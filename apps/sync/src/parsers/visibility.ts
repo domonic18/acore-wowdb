@@ -1,10 +1,14 @@
 import { CU_FLAGS } from '@acore-wowdb/shared';
 
-/** 测试项 / 占位数据命名特征（对标 AoWoW cuFlags 软隐藏口径） */
+/** 测试项 / 占位数据命名特征（对标 AoWoW cuFlags 软隐藏口径；`Monster -` 为 562 把占位武器） */
 const PLACEHOLDER_PATTERNS: readonly RegExp[] = [
   /\[\s*PH\s*\]/i,
   /\[\s*DND\s*\]/i,
+  /<UNUSED>/i,
+  /<NYI>/i,
+  /zzOLD/i,
   /\bTEST\b/i,
+  /\bMonster\s*-/i,
   /占位/,
   /触发器/,
 ];

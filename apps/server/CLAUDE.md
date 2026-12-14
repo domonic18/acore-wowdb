@@ -22,18 +22,20 @@ pnpm --filter @acore-wowdb/server mcp:token -- list   # 令牌 CLI（或 make mc
 
 ```
 src/
-├── config/        # env.ts（Zod fail-fast，唯一 process.env 读取点）
+├── config/        # env.ts（Zod fail-fast，唯一 process.env 读取点，含 CSP assetOrigin）
 ├── db/            # kysely.ts（mysql2 连接池，惰性建连）、redis.ts
 ├── errors/        # AppError 体系（code → HTTP 状态码 / JSON-RPC 错误码唯一映射）
-├── middleware/    # request-id、pino-http 日志、error-handler（后续：cors 分域、rate-limit）
-├── repositories/  # Kysely 强类型参数化查询（按域拆分 *.repo.ts）      [M1a]
-├── services/      # 领域服务 + 版本化缓存编排 + 动态 Tooltip 内存拼装   [M1a]
-├── routes/        # Express 薄路由：/healthz、/api/v1/*、aowow 重定向、SPA 托管
-├── mcp/           # McpServer、五重安全闸门、只读工具注册表、审计落盘   [M1a]
-├── cli/           # MCP 令牌生命周期 CLI（create/list/rotate/revoke/stats）
-├── app.ts         # Express 组装工厂（不 listen，供测试直接复用）
+├── middleware/    # request-id、pino-http 日志、error-handler（后续：rate-limit）
+├── repositories/  # Kysely 参数化查询与 DTO 映射（item / search / tooltip）+ 就近单测
+├── services/      # 领域服务 + 版本化 Redis 缓存 + 动态 Tooltip 拼装（LRU ≤500）+ 就近单测
+├── routes/        # Express 薄路由：/healthz、/api/v1/{items,search,tooltip}
+├── cli/           # MCP 令牌生命周期 CLI（create/list/rotate/revoke/stats，M1a 后续）
+├── app.ts         # Express 组装工厂（不 listen，含 Helmet CSP 与静态 SPA 托管）
 └── server.ts      # 进程入口：listen + SIGTERM 优雅退出
-tests/             # API / MCP 集成测试（Supertest + createApp）
+tests/
+├── fixtures/      # Tooltip 载荷黄金样本（tooltip-payload-cases.json）
+├── healthz.test.ts           # 无 DB 轻量端点测试
+└── *.integration.test.ts     # 真实 acore_wowdb_test + Redis 集成测试（独立 vitest.integration.config.ts）
 ```
 
 **依赖方向（强制，ESLint 静态阻断）**：

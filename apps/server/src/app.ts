@@ -1,15 +1,40 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 
-import { corsAllowedOrigins } from './config/env.js';
+import { assetOrigin, corsAllowedOrigins } from './config/env.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { httpLogger } from './middleware/logger.js';
 import { requestId } from './middleware/request-id.js';
+import { apiRouter } from './routes/api.route.js';
 import { healthzRouter } from './routes/healthz.route.js';
 
+export interface CreateAppOptions {
+  /** 静态 SPA 目录覆写（生产容器默认 ./dist/public，测试可按需指定） */
+  readonly publicDir?: string | null;
+}
+
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+
+function resolveDefaultPublicDir(): string | null {
+  const candidates = [
+    path.resolve(currentDir, 'public'),
+    path.resolve(currentDir, '../dist/public'),
+  ];
+  for (const dir of candidates) {
+    if (existsSync(path.join(dir, 'index.html'))) {
+      return dir;
+    }
+  }
+  return null;
+}
+
 /** Express 组装工厂：只装配不监听，供集成测试零端口冲突复用 */
-export function createApp(): Express {
+export function createApp(options?: CreateAppOptions): Express {
   const app = express();
   app.disable('x-powered-by');
   // SCF / API 网关反向代理后需按 X-Forwarded-For 取真实客户端 IP（限流与审计依赖）
@@ -17,11 +42,45 @@ export function createApp(): Express {
 
   app.use(requestId);
   app.use(httpLogger);
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:', ...(assetOrigin ? [assetOrigin] : [])],
+          connectSrc: ["'self'"],
+        },
+      },
+    }),
+  );
   app.use(cors({ origin: corsAllowedOrigins.length > 0 ? corsAllowedOrigins : false }));
   app.use(express.json({ limit: '64kb' }));
 
+  // TODO(M1a 后续): 挂载分域 IP 限流中间件（Tooltip / MCP）
+
   app.use(healthzRouter);
+  app.use('/api/v1', apiRouter);
+
+  // 未命中的 API 路径始终返回 JSON 404，绝不回落到 SPA HTML
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: { code: 'NOT_FOUND', message: '资源不存在' } });
+  });
+
+  const publicDir =
+    options?.publicDir !== undefined ? options.publicDir : resolveDefaultPublicDir();
+  if (publicDir && existsSync(path.join(publicDir, 'index.html'))) {
+    app.use('/embed', cors({ origin: '*', methods: ['GET', 'OPTIONS'], credentials: false }));
+    app.use(express.static(publicDir, { index: false }));
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        next();
+        return;
+      }
+      res.sendFile(path.join(publicDir, 'index.html'));
+    });
+  }
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: '资源不存在' } });

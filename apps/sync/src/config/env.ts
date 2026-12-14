@@ -25,6 +25,8 @@ const envSchema = z.object({
   REDIS_URL: z.string().url().optional(),
   REDIS_KEY_PREFIX: z.string().min(1).default('wowdb:dev:'),
 
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+
   DBC_DIR: z.string().min(1).default('./workspace/dbc'),
   MPQ_DIR: z.string().min(1).default('./workspace/mpq'),
   SYNC_CACHE_DIR: z.string().min(1).default('./workspace/cache'),

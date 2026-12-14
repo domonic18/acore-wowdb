@@ -225,6 +225,9 @@ importers:
       '@acore-wowdb/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      ioredis:
+        specifier: 'catalog:'
+        version: 6.1.1
       mysql2:
         specifier: 'catalog:'
         version: 3.26.6(@types/node@22.20.8)

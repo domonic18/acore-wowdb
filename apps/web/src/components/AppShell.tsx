@@ -16,6 +16,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link to="/" className="text-lg font-bold text-[#ffd100]">
               acore-wowdb
             </Link>
+            <Link to="/items" className="text-sm hover:text-[#ffd100]">
+              物品
+            </Link>
             <Link to="/search" className="text-sm hover:text-[#ffd100]">
               搜索
             </Link>

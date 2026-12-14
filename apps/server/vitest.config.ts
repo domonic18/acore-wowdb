@@ -3,7 +3,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+    exclude: ['**/*.integration.test.ts'],
     // env.ts 在模块加载时 fail-fast 校验，测试所需配置在此一次性注入
     env: {
       NODE_ENV: 'test',

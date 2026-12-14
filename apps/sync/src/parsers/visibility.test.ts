@@ -29,6 +29,24 @@ const cases: [string, VisibilityInput, number, string | null][] = [
     'placeholder',
   ],
   [
+    '当命名为 Monster - 占位武器时应标记占位',
+    { name: 'Monster - 1H Axe', hasSource: true },
+    CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
+    'placeholder',
+  ],
+  [
+    '当命名含 zzOLD 时应标记占位',
+    { name: 'Sword zzOLD', hasSource: true },
+    CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
+    'placeholder',
+  ],
+  [
+    '当命名含 <UNUSED> 时应标记占位',
+    { name: '<UNUSED> Tabard', hasSource: false },
+    CU_FLAGS.EXCLUDE_FOR_LISTVIEW | CU_FLAGS.UNAVAILABLE,
+    'placeholder+unavailable',
+  ],
+  [
     '当无任何获取来源时应仅标记不可获取',
     { name: '绝版护符', hasSource: false },
     CU_FLAGS.UNAVAILABLE,

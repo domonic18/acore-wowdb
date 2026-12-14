@@ -1,0 +1,489 @@
+[
+  {
+    "case": "独立掉落（GroupId=0）",
+    "entries": [
+      {
+        "item": 1001,
+        "reference": 0,
+        "chance": 100,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 0,
+        "minCount": 1,
+        "maxCount": 2
+      },
+      {
+        "item": 1002,
+        "reference": 0,
+        "chance": 12.5,
+        "questRequired": true,
+        "lootMode": 1,
+        "groupId": 0,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "item": 1003,
+        "reference": 0,
+        "chance": 50,
+        "questRequired": false,
+        "lootMode": 0,
+        "groupId": 0,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "references": {},
+    "expected": [
+      {
+        "itemId": 1001,
+        "dropChance": 100,
+        "minCount": 1,
+        "maxCount": 2,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": null
+      },
+      {
+        "itemId": 1002,
+        "dropChance": 12.5,
+        "minCount": 1,
+        "maxCount": 1,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": true,
+        "referenceChain": null
+      }
+    ]
+  },
+  {
+    "case": "互斥组全均分（GroupId=1, Chance=0）",
+    "entries": [
+      {
+        "item": 2001,
+        "reference": 0,
+        "chance": 0,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 1,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "item": 2002,
+        "reference": 0,
+        "chance": 0,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 1,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "item": 2003,
+        "reference": 0,
+        "chance": 0,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 1,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "references": {},
+    "expected": [
+      {
+        "itemId": 2001,
+        "dropChance": 33.3333,
+        "minCount": 1,
+        "maxCount": 1,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": null
+      },
+      {
+        "itemId": 2002,
+        "dropChance": 33.3333,
+        "minCount": 1,
+        "maxCount": 1,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": null
+      },
+      {
+        "itemId": 2003,
+        "dropChance": 33.3333,
+        "minCount": 1,
+        "maxCount": 1,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": null
+      }
+    ]
+  },
+  {
+    "case": "互斥组显式概率与均分混合",
+    "entries": [
+      {
+        "item": 2101,
+        "reference": 0,
+        "chance": 40,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 1,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "item": 2102,
+        "reference": 0,
+        "chance": 0,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 1,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "item": 2103,
+        "reference": 0,
+        "chance": 0,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 1,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "references": {},
+    "expected": [
+      {
+        "itemId": 2101,
+        "dropChance": 40,
+        "minCount": 1,
+        "maxCount": 1,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": null
+      },
+      {
+        "itemId": 2102,
+        "dropChance": 30,
+        "minCount": 1,
+        "maxCount": 1,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": null
+      },
+      {
+        "itemId": 2103,
+        "dropChance": 30,
+        "minCount": 1,
+        "maxCount": 1,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": null
+      }
+    ]
+  },
+  {
+    "case": "互斥组显式概率溢出时截断并忽略均分项",
+    "entries": [
+      {
+        "item": 2201,
+        "reference": 0,
+        "chance": 70,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 1,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "item": 2202,
+        "reference": 0,
+        "chance": 50,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 1,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "item": 2203,
+        "reference": 0,
+        "chance": 0,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 1,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "references": {},
+    "expected": [
+      {
+        "itemId": 2201,
+        "dropChance": 70,
+        "minCount": 1,
+        "maxCount": 1,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": null
+      },
+      {
+        "itemId": 2202,
+        "dropChance": 30,
+        "minCount": 1,
+        "maxCount": 1,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": null
+      }
+    ]
+  },
+  {
+    "case": "多层 Reference 递归 + MinCount 重复抽取（1 - (1 - p)^k）",
+    "entries": [
+      {
+        "item": 0,
+        "reference": 100,
+        "chance": 100,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 0,
+        "minCount": 2,
+        "maxCount": 2
+      }
+    ],
+    "references": {
+      "100": [
+        {
+          "item": 0,
+          "reference": 200,
+          "chance": 50,
+          "questRequired": false,
+          "lootMode": 1,
+          "groupId": 0,
+          "minCount": 1,
+          "maxCount": 1
+        }
+      ],
+      "200": [
+        {
+          "item": 3001,
+          "reference": 0,
+          "chance": 0,
+          "questRequired": false,
+          "lootMode": 1,
+          "groupId": 1,
+          "minCount": 1,
+          "maxCount": 1
+        },
+        {
+          "item": 3002,
+          "reference": 0,
+          "chance": 0,
+          "questRequired": false,
+          "lootMode": 1,
+          "groupId": 1,
+          "minCount": 1,
+          "maxCount": 1
+        }
+      ]
+    },
+    "expected": [
+      {
+        "itemId": 3001,
+        "dropChance": 43.75,
+        "minCount": 1,
+        "maxCount": 1,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": "100>200"
+      },
+      {
+        "itemId": 3002,
+        "dropChance": 43.75,
+        "minCount": 1,
+        "maxCount": 1,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": "100>200"
+      }
+    ]
+  },
+  {
+    "case": "同物品跨独立分支合并（1 - Π(1 - p_i)）",
+    "entries": [
+      {
+        "item": 4001,
+        "reference": 0,
+        "chance": 50,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 0,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "item": 0,
+        "reference": 400,
+        "chance": 100,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 0,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "references": {
+      "400": [
+        {
+          "item": 4001,
+          "reference": 0,
+          "chance": 20,
+          "questRequired": false,
+          "lootMode": 1,
+          "groupId": 0,
+          "minCount": 1,
+          "maxCount": 3
+        }
+      ]
+    },
+    "expected": [
+      {
+        "itemId": 4001,
+        "dropChance": 60,
+        "minCount": 1,
+        "maxCount": 3,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": null
+      }
+    ]
+  },
+  {
+    "case": "同互斥组内两引用指向同物品应互斥相加而非独立合并",
+    "entries": [
+      {
+        "item": 0,
+        "reference": 501,
+        "chance": 50,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 1,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "item": 0,
+        "reference": 502,
+        "chance": 50,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 1,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "references": {
+      "501": [
+        {
+          "item": 5001,
+          "reference": 0,
+          "chance": 100,
+          "questRequired": false,
+          "lootMode": 1,
+          "groupId": 0,
+          "minCount": 1,
+          "maxCount": 1
+        }
+      ],
+      "502": [
+        {
+          "item": 5001,
+          "reference": 0,
+          "chance": 100,
+          "questRequired": false,
+          "lootMode": 1,
+          "groupId": 0,
+          "minCount": 1,
+          "maxCount": 1
+        }
+      ]
+    },
+    "expected": [
+      {
+        "itemId": 5001,
+        "dropChance": 100,
+        "minCount": 1,
+        "maxCount": 1,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": "501"
+      }
+    ]
+  },
+  {
+    "case": "不同 LootMode 互不挤压互斥组概率且分别输出",
+    "entries": [
+      {
+        "item": 6001,
+        "reference": 0,
+        "chance": 0,
+        "questRequired": false,
+        "lootMode": 1,
+        "groupId": 1,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "item": 6002,
+        "reference": 0,
+        "chance": 0,
+        "questRequired": false,
+        "lootMode": 2,
+        "groupId": 1,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "references": {},
+    "expected": [
+      {
+        "itemId": 6001,
+        "dropChance": 100,
+        "minCount": 1,
+        "maxCount": 1,
+        "lootMode": 1,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": null
+      },
+      {
+        "itemId": 6002,
+        "dropChance": 100,
+        "minCount": 1,
+        "maxCount": 1,
+        "lootMode": 2,
+        "difficultyTag": "",
+        "isQuestRequired": false,
+        "referenceChain": null
+      }
+    ]
+  }
+]

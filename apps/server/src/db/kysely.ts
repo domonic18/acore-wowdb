@@ -23,6 +23,8 @@ export function getDb(): Kysely<Database> {
       maxIdle: 2,
       idleTimeout: 30000,
       decimalNumbers: true,
+      // MySQL 8 默认 caching_sha2_password，内网/本地无 TLS 连接需允许拉取服务端公钥
+      allowPublicKeyRetrieval: true,
     });
     db = new Kysely<Database>({ dialect: new MysqlDialect({ pool }) });
   }

@@ -3,7 +3,7 @@ PROJECT := acore-wowdb
 COMPOSE_DEV := docker compose -f docker/docker-compose.dev.yml -p $(PROJECT) --env-file .env
 COMPOSE_PROD := docker compose -f docker/docker-compose.yml -p $(PROJECT) --env-file .env
 
-.PHONY: help install dev dev-up dev-down build check test test-integration test-e2e up down logs sync backup mcp-token
+.PHONY: help install dev dev-up dev-down build check test test-integration test-e2e up down logs migrate sync backup mcp-token
 
 help: ## 显示可用命令
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -31,8 +31,10 @@ check: ## 唯一质量闸门：类型检查 + Lint/格式 + 单元测试
 test: ## 运行全仓单元测试
 	pnpm test
 
-test-integration: ## 运行集成测试（需先执行 make dev-up）
-	@echo "集成测试尚未就绪：见 docs/plan/development-plan.md M1a"
+test-integration: ## 运行集成测试（依赖本地 .env 指向 acore_wowdb_test 与 Redis）
+	pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build
+	cd apps/sync && WOWDB_MYSQL_DATABASE=acore_wowdb_test REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
+	cd apps/server && WOWDB_MYSQL_DATABASE=acore_wowdb_test REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
 
 test-e2e: ## 运行顶层 Playwright E2E 测试（需先 make up 并导出 E2E_BASE_URL）
 	pnpm --dir e2e test:e2e
@@ -46,8 +48,11 @@ down: ## 停止本地全栈容器模拟栈
 logs: ## 查看本地全栈容器日志
 	$(COMPOSE_PROD) logs -f
 
-sync: ## 本地执行离线同步器 wowdb-sync（默认 verify；可通过 ARGS="full" 覆盖）
+sync: ## 本地执行离线同步器 wowdb-sync（默认 verify；例：make sync ARGS="full --entities items --limit 500"）
 	pnpm --filter @acore-wowdb/sync start -- $(if $(ARGS),$(ARGS),verify)
+
+migrate: ## 对派生库应用 packages/db/migrations/*.sql（幂等，需 .env 的 WOWDB_MYSQL_*）
+	pnpm --filter @acore-wowdb/sync start -- migrate
 
 backup: ## 执行 MySQL 逻辑备份并自动清理 14 天前旧包
 	bash scripts/backup/backup-mysql.sh

@@ -20,13 +20,13 @@ pnpm --filter @acore-wowdb/web test       # vitest run
 
 ```
 src/
-├── app/            # App（Router + QueryClientProvider）、query-client、theme.css
-├── components/     # 跨页公共组件（AppShell …）
-├── features/       # 业务域自治：<domain>/{api.ts, hooks.ts, pages/, components/}
-├── lib/            # env（VITE_*）、api（唯一 HTTP 出口）、纯工具
+├── app/            # App（Router：/、/items、/item/:id、/search + QueryClientProvider）、theme.css
+├── components/     # 跨页公共组件：AppShell、ItemIcon、tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink}
+├── features/       # 业务域自治：home/、items/{api,hooks,components/,pages/}、search/
+├── lib/            # env（VITE_*）、api（唯一 HTTP 出口）、quality
 ├── main.tsx        # 入口
 └── vite-env.d.ts
-tests/              # 页面级集成测试（RTL + jsdom）
+tests/              # 页面级集成测试（SearchPage / ItemListPage / ItemDetailPage，RTL + jsdom）
 ```
 
 **依赖方向（强制）**：

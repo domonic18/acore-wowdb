@@ -60,12 +60,12 @@ describe('SearchPage', () => {
     expect(urls[0]).toContain('/api/v1/search?q=%E5%BD%B1%E4%B9%8B%E5%93%80%E4%BC%A4');
   });
 
-  it('接口失败时明确提示尚未就绪，而不是空白页', async () => {
+  it('接口失败时给出明确错误提示，而不是空白页', async () => {
     stubFetch({}, false);
 
     renderPage('/search?q=foo');
 
-    expect(await screen.findByText(/搜索接口尚未就绪/)).toBeTruthy();
+    expect(await screen.findByText(/搜索请求失败/)).toBeTruthy();
   });
 
   it('无关键词时不发起请求', () => {

@@ -11,10 +11,12 @@
 ## 2. 开发命令
 
 ```bash
-pnpm --filter @acore-wowdb/sync start -- verify          # 本地只读校验
-pnpm --filter @acore-wowdb/sync start -- full            # 全量同步（原子切换）
+make migrate                                                         # 幂等建表（35 张表）
+pnpm --filter @acore-wowdb/sync start -- verify                      # 本地只读校验
+pnpm --filter @acore-wowdb/sync start -- full --entities items       # 全量物品同步（原子切表）
 pnpm --filter @acore-wowdb/sync typecheck
-pnpm --filter @acore-wowdb/sync test
+pnpm --filter @acore-wowdb/sync test                                 # 纯内存单测
+make test-integration                                                # 真实库切表集成测试
 ```
 
 正式同步走 GitHub Actions `sync.yml`（`workflow_dispatch` @ self-hosted runner，手动选 staging / production）。
@@ -24,13 +26,17 @@ pnpm --filter @acore-wowdb/sync test
 ```
 src/
 ├── config/      # env.ts（Zod fail-fast，唯一 process.env 读取点）
-├── extractors/  # 只读批量拉取 acore_world + 二进制解析 .dbc（纯 I/O）
-├── parsers/     # 纯函数：掉落递归展开、法术变量解析、坐标投影、任务链 DAG、cu_flags 打分
-├── builders/    # 组装 32 张业务宽表与反查表记录流
-├── loaders/     # 影子表建表 → 分批写入 → 质量守卫 → 原子 RENAME → Redis 切版本
-├── assets/      # 可选：MPQ/BLP → WebP、COS 增量上传
-└── cli.ts       # CLI 入口（full / verify / assets upload / audit prune）
-tests/fixtures/  # 3.3.5a 黄金回归样本（M1a 起）
+├── extractors/  # 只读批量拉取 acore_world + 二进制解析 .dbc（dbc/{wdbc,layouts,dbc-source}.ts）
+├── parsers/     # 纯函数：掉落递归展开（loot.ts）、cu_flags 可见性（visibility.ts）
+├── builders/    # 组装业务宽表与反查表记录流（item / item-source / search-index）
+├── loaders/     # 迁移、scope、影子表建表/写入、质量守卫、原子 RENAME、sync_runs、Redis 版本键
+├── pipelines/   # 按实体串联五段式同步管道（items.pipeline.ts）
+├── logger.ts    # pino 日志（输出至 stderr，保持 stdout 纯净 JSON）
+└── cli.ts       # CLI 入口（migrate / full / verify / help）
+tests/
+├── fixtures/    # 3.3.5a 黄金回归样本（loot-cases.json 等）
+├── helpers/     # 测试构造器（wdbc-builder.ts）
+└── *.integration.test.ts  # 真实 acore_world + acore_wowdb_test 集成测试（独立 vitest.integration.config.ts）
 ```
 
 **依赖方向（强制）**：`parsers/` 必须是**零数据库 / 零文件 I/O 的纯函数**；只允许依赖 `@acore-wowdb/shared`、`@acore-wowdb/db` 与 mysql2/pino/zod；禁止引入 `apps/server`、`apps/web`、`apps/embed`（ESLint 静态阻断）。

@@ -1,19 +1,8 @@
-import type { EntityType, PaginatedResult } from '@acore-wowdb/shared';
+import type { EntityType, PaginatedResult, SearchHit } from '@acore-wowdb/shared';
 
 import { apiGet } from '../../lib/api';
 
-/** 检索结果 DTO：仓储层 snake_case 列已统一映射为 camelCase */
-export interface SearchHit {
-  entityType: EntityType;
-  entityId: number;
-  nameZh: string;
-  nameEn: string;
-  subTextZh: string;
-  icon: string;
-  quality: number;
-  itemLevel: number;
-  reqLevel: number;
-}
+export type { SearchHit };
 
 export interface SearchParams {
   q: string;

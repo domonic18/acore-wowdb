@@ -1,0 +1,261 @@
+import type {
+  ItemSourcesTable,
+  ItemsTable,
+  LootIndexTable,
+  SearchIndexTable,
+} from '@acore-wowdb/db';
+import type { Logger } from 'pino';
+
+import type { DbcSource } from '../extractors/dbc/dbc-source.js';
+import { extractItems } from '../extractors/item.extractor.js';
+import { extractCreatureLoot } from '../extractors/loot.extractor.js';
+import type { WorldDbClient } from '../extractors/world-db.js';
+import { buildCreatureItemSources } from '../builders/item-source.builder.js';
+import { buildItemRecords } from '../builders/item.builder.js';
+import { buildItemSearchIndexRecords } from '../builders/search-index.builder.js';
+import { migrateWowDb } from '../loaders/migrate.js';
+import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
+import { ITEM_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
+import { recreateShadowTables, dropShadowTables } from '../loaders/shadow-tables.js';
+import {
+  buildSyncVersion,
+  finishSyncRun,
+  insertSyncRun,
+  type TargetEnv,
+} from '../loaders/sync-runs.js';
+import { switchShadowTables } from '../loaders/switch.js';
+import type { WowDbClient } from '../loaders/target-db.js';
+import { publishSyncVersion } from '../loaders/version-key.js';
+
+const ITEM_COLUMNS: readonly (keyof ItemsTable)[] = [
+  'id',
+  'name_zh',
+  'name_en',
+  'description_zh',
+  'description_en',
+  'icon',
+  'display_id',
+  'quality',
+  'item_class',
+  'item_subclass',
+  'inventory_type',
+  'item_level',
+  'required_level',
+  'bonding',
+  'allowable_class_mask',
+  'allowable_race_mask',
+  'item_set_id',
+  'source_mask',
+  'armor',
+  'dps',
+  'delay',
+  'stat_str',
+  'stat_agi',
+  'stat_sta',
+  'stat_int',
+  'stat_spi',
+  'stat_sp',
+  'stat_ap',
+  'stat_crit',
+  'stat_haste',
+  'stat_hit',
+  'stat_arp',
+  'stat_resil',
+  'cu_flags',
+  'detail_json',
+];
+
+const SOURCE_COLUMNS: readonly (keyof Omit<ItemSourcesTable, 'id'>)[] = [
+  'item_id',
+  'source_type',
+  'ref_type',
+  'ref_id',
+  'difficulty_tag',
+  'zone_id',
+  'drop_chance',
+  'extra_json',
+];
+
+const LOOT_INDEX_COLUMNS: readonly (keyof Omit<LootIndexTable, 'id'>)[] = [
+  'loot_type',
+  'source_id',
+  'item_id',
+  'drop_chance',
+  'min_count',
+  'max_count',
+  'loot_mode',
+  'difficulty_tag',
+  'is_quest_required',
+  'reference_chain',
+  'condition_desc',
+];
+
+const SEARCH_INDEX_COLUMNS: readonly (keyof SearchIndexTable)[] = [
+  'entity_type',
+  'entity_id',
+  'name_zh',
+  'name_en',
+  'sub_text_zh',
+  'icon',
+  'quality',
+  'item_level',
+  'req_level',
+  'cu_flags',
+  'popularity',
+];
+
+export class QualityGateError extends Error {
+  override readonly name = 'QualityGateError';
+  constructor(readonly issues: readonly string[]) {
+    super(`质量守卫未通过：\n- ${issues.join('\n- ')}`);
+  }
+}
+
+export interface ItemsSyncOptions {
+  /** 抽样条数（按 entry 升序取前 N 条），仅用于本地验证；省略为全量 */
+  readonly limit?: number;
+  readonly targetEnv: TargetEnv;
+  readonly redisUrl?: string;
+  readonly redisKeyPrefix: string;
+}
+
+export interface ItemsSyncResult {
+  readonly runId: number;
+  readonly syncVersion: string;
+  readonly gate: QualityGateResult;
+  readonly durationMs: number;
+  readonly redisPublished: boolean;
+  readonly stats: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * 物品实体端到端同步：抽取 → 构建 → 影子表写入 → 质量守卫 → 原子切表 → 记录 sync_run → 刷新 Redis 版本。
+ * 失败时删除影子表并标记 sync_run 为 failed，绝不切表。
+ */
+export async function runItemsSync(
+  worldDb: WorldDbClient,
+  wowDb: WowDbClient,
+  dbcSource: DbcSource,
+  options: ItemsSyncOptions,
+  log: Logger,
+): Promise<ItemsSyncResult> {
+  const startedAt = Date.now();
+  const limited = options.limit !== undefined;
+
+  const extraction = await extractItems(worldDb, dbcSource, { limit: options.limit });
+  log.info(
+    { items: extraction.items.length, locales: extraction.locales.size, limit: options.limit },
+    '物品抽取完成',
+  );
+
+  const syncVersion = buildSyncVersion(extraction.sourceAnchor, extraction.dbcFingerprint);
+  const runId = await insertSyncRun(wowDb, {
+    syncVersion,
+    targetEnv: options.targetEnv,
+    sourceWorldAnchor: extraction.sourceAnchor,
+    dbcFingerprint: extraction.dbcFingerprint,
+  });
+
+  try {
+    const loot = await extractCreatureLoot(worldDb);
+    const validItemIds = new Set(extraction.items.map((row) => row.entry));
+    const sources = buildCreatureItemSources(loot, validItemIds);
+    log.info(
+      {
+        lootTemplates: loot.creatureLootByLootId.size,
+        lootIndex: sources.lootIndexRows.length,
+        itemSources: sources.itemSourceRows.length,
+      },
+      '掉落展开完成',
+    );
+
+    const items = buildItemRecords(
+      extraction.items,
+      extraction.locales,
+      extraction.iconsByDisplayId,
+      sources.sourceMaskByItemId,
+    );
+    const searchIndex = buildItemSearchIndexRecords(items);
+
+    await recreateShadowTables(wowDb, ITEM_SCOPE_TABLES);
+    const insertedItems = await wowDb.insertMany(shadowName('wowdb_items'), ITEM_COLUMNS, items);
+    const insertedSources = await wowDb.insertMany(
+      shadowName('wowdb_item_sources'),
+      SOURCE_COLUMNS,
+      sources.itemSourceRows,
+    );
+    const insertedLoot = await wowDb.insertMany(
+      shadowName('wowdb_loot_index'),
+      LOOT_INDEX_COLUMNS,
+      sources.lootIndexRows,
+    );
+    const insertedSearch = await wowDb.insertMany(
+      shadowName('wowdb_search_index'),
+      SEARCH_INDEX_COLUMNS,
+      searchIndex,
+    );
+    log.info(
+      {
+        items: insertedItems,
+        itemSources: insertedSources,
+        lootIndex: insertedLoot,
+        searchIndex: insertedSearch,
+      },
+      '影子表写入完成',
+    );
+
+    const gate = await runQualityGate(wowDb, {
+      expectedItems: limited ? null : extraction.totalSourceCount,
+      tables: ITEM_SCOPE_TABLES,
+    });
+    for (const warning of gate.warnings) log.warn(warning);
+    if (!gate.passed) throw new QualityGateError(gate.errors);
+
+    await switchShadowTables(wowDb, ITEM_SCOPE_TABLES);
+    log.info({ tables: ITEM_SCOPE_TABLES }, '原子切表完成');
+
+    const redisPublished = await publishSyncVersion(
+      options.redisUrl,
+      options.redisKeyPrefix,
+      syncVersion,
+    );
+
+    const durationMs = Date.now() - startedAt;
+    const stats = {
+      ...gate.metrics,
+      limited,
+      warnings: gate.warnings,
+      redisPublished,
+    };
+    await finishSyncRun(wowDb, runId, { status: 'succeeded', statsJson: stats, durationMs });
+    log.info({ syncVersion, runId, durationMs, redisPublished }, '同步成功');
+
+    return { runId, syncVersion, gate, durationMs, redisPublished, stats };
+  } catch (error) {
+    await dropShadowTables(wowDb, ITEM_SCOPE_TABLES).catch((cleanupError: unknown) => {
+      log.error({ err: cleanupError }, '清理影子表失败');
+    });
+    const durationMs = Date.now() - startedAt;
+    await finishSyncRun(wowDb, runId, {
+      status: 'failed',
+      statsJson: { error: error instanceof Error ? error.message : String(error), limited },
+      durationMs,
+    }).catch((updateError: unknown) => {
+      log.error({ err: updateError }, '更新 sync_run 状态失败');
+    });
+    throw error;
+  }
+}
+
+export async function runMigrate(wowDb: WowDbClient, log: Logger): Promise<void> {
+  const result = await migrateWowDb(wowDb);
+  log.info(
+    {
+      files: result.files,
+      applied: result.appliedStatements,
+      skippedExisting: result.skippedExisting,
+      tables: result.tableCount,
+    },
+    '迁移完成',
+  );
+}

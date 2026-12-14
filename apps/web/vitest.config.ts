@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.tsx'],
+    exclude: ['**/*.integration.test.ts', '**/*.integration.test.tsx'],
     setupFiles: ['tests/setup.ts'],
   },
 });

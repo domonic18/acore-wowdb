@@ -19,7 +19,8 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
     ports:
-      - '127.0.0.1:${DEV_MYSQL_PORT:-3306}:3306'
+      # 默认 13306：避免与本机已运行的 acore 栈（3306）撞端口；需要时在 .env 覆盖
+      - '127.0.0.1:${DEV_MYSQL_PORT:-13306}:3306'
     volumes:
       # mysqld --initialize 要求数据目录为空，故与 .gitkeep 隔离为 data 子目录
       - ../workspace/mysql/data:/var/lib/mysql
@@ -34,7 +35,8 @@ services:
     image: redis:7.4-alpine
     restart: unless-stopped
     ports:
-      - '127.0.0.1:${DEV_REDIS_PORT:-6379}:6379'
+      # 默认 16379：避免与本机已运行的 acore 栈（6379）撞端口；需要时在 .env 覆盖
+      - '127.0.0.1:${DEV_REDIS_PORT:-16379}:6379'
     volumes:
       - ../workspace/redis:/data
     healthcheck:

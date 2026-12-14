@@ -22,6 +22,7 @@ const envSchema = z.object({
 
   PUBLIC_BASE_URL: z.string().url(),
   CORS_ALLOWED_ORIGINS: z.string().default(''),
+  VITE_ASSET_BASE_URL: z.string().default(''),
 
   MCP_IP_RPM: z.coerce.number().int().positive().default(120),
   MCP_AUDIT_TIMEOUT_MS: z.coerce.number().int().positive().default(500),
@@ -38,3 +39,15 @@ export const env: Env = envSchema.parse(process.env);
 export const corsAllowedOrigins: string[] = env.CORS_ALLOWED_ORIGINS.split(',')
   .map((origin) => origin.trim())
   .filter((origin) => origin.length > 0);
+
+function parseOrigin(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  try {
+    return new URL(trimmed).origin;
+  } catch {
+    return null;
+  }
+}
+
+export const assetOrigin: string | null = parseOrigin(env.VITE_ASSET_BASE_URL);

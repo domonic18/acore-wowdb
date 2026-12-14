@@ -42,12 +42,14 @@
 仓库唯一命令入口是 `Makefile`（`make help` 查看全部）；质量闸门只有一个：
 
 ```bash
-make install   # corepack enable + pnpm install --frozen-lockfile
-make dev       # 起 MySQL/Redis 依赖栈 + 并行热重载 web/server
-make check     # 类型检查 + Lint/格式 + 单元测试（提交前必跑）
-make build     # 全仓构建（含 power.js 体积门禁）
-make sync      # 本地同步器（默认 verify）
-make backup    # MySQL 逻辑备份 + 14 天清理
+make install           # corepack enable + pnpm install --frozen-lockfile
+make dev               # 起 MySQL/Redis 依赖栈 + 并行热重载 web/server
+make check             # 类型检查 + Lint/格式 + 单元测试（提交前必跑）
+make test-integration  # 真实测试库（acore_wowdb_test）+ Redis 集成测试
+make build             # 全仓构建（含 power.js 体积门禁）
+make migrate           # 应用 packages/db/migrations/*.sql（幂等）
+make sync              # 本地同步器（默认 verify；支持 ARGS="full --entities items"）
+make backup            # MySQL 逻辑备份 + 14 天清理
 ```
 
 ### 3.2 依赖与版本

@@ -1,0 +1,31 @@
+import { itemListQuerySchema, paginationQuerySchema } from '@acore-wowdb/shared';
+import { Router, type IRouter } from 'express';
+import { z } from 'zod';
+
+import * as itemService from '../services/item.service.js';
+
+const positiveIdSchema = z
+  .string()
+  .regex(/^[1-9]\d*$/, '物品 ID 必须为正整数')
+  .transform(Number);
+
+export const itemsRouter: IRouter = Router();
+
+itemsRouter.get('/items', async (req, res) => {
+  const query = itemListQuerySchema.parse(req.query);
+  const result = await itemService.listItems(query);
+  res.json(result);
+});
+
+itemsRouter.get('/items/:id', async (req, res) => {
+  const id = positiveIdSchema.parse(req.params.id);
+  const item = await itemService.getItemDetail(id);
+  res.json(item);
+});
+
+itemsRouter.get('/items/:id/sources', async (req, res) => {
+  const id = positiveIdSchema.parse(req.params.id);
+  const pagination = paginationQuerySchema.parse(req.query);
+  const sources = await itemService.getItemSources(id, pagination);
+  res.json(sources);
+});

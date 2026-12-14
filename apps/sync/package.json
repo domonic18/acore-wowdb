@@ -5,7 +5,7 @@
   "type": "module",
   "description": "离线 ETL 同步器 wowdb-sync：acore_world + DBC → 32 张 wowdb_* 业务表原子切换（绝不打入生产镜像）",
   "scripts": {
-    "start": "tsx src/cli.ts",
+    "start": "tsx --env-file-if-exists=../../.env src/cli.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
     "test": "vitest run"
@@ -13,6 +13,7 @@
   "dependencies": {
     "@acore-wowdb/db": "workspace:*",
     "@acore-wowdb/shared": "workspace:*",
+    "ioredis": "catalog:",
     "mysql2": "catalog:",
     "pino": "catalog:",
     "zod": "catalog:"
