@@ -1,0 +1,25 @@
+{
+  "name": "@acore-wowdb/embed",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "对外 Tooltip SDK：零运行时依赖 IIFE，产物 dist/power.js（≤15KB gzip）",
+  "exports": {
+    "./power.js": "./dist/power.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "pnpm build && vitest run"
+  },
+  "devDependencies": {
+    "@acore-wowdb/shared": "workspace:*",
+    "esbuild": "catalog:",
+    "jsdom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

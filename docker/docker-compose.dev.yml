@@ -1,0 +1,45 @@
+# 本地开发依赖栈：仅启动 MySQL 8 + Redis 7，应用本体在宿主机热重载
+# 统一通过 Makefile 调用：docker compose -f docker/docker-compose.dev.yml -p acore-wowdb --env-file .env up -d
+# 数据一律 bind mount 至 ../workspace/（禁用 named volume），重置 = 删对应目录
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+services:
+  mysql:
+    image: mysql:8.0.41
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中配置}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-acore_wowdb}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - '127.0.0.1:${DEV_MYSQL_PORT:-3306}:3306'
+    volumes:
+      # mysqld --initialize 要求数据目录为空，故与 .gitkeep 隔离为 data 子目录
+      - ../workspace/mysql/data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${DEV_REDIS_PORT:-6379}:6379'
+    volumes:
+      - ../workspace/redis:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-h', '127.0.0.1', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    logging: *default-logging

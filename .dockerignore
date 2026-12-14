@@ -1,0 +1,21 @@
+.git
+.github
+.env
+.env.*
+node_modules
+**/node_modules
+**/dist
+coverage
+workspace
+docs
+scripts
+**/*.test.ts
+**/*.test.tsx
+*.md
+
+# pnpm install --frozen-lockfile 会校验全部 workspace importer 的 package.json，
+# 故对被排除目录仅放行 package.json（源码、测试与资产仍不进镜像）
+apps/sync/*
+!apps/sync/package.json
+e2e/*
+!e2e/package.json

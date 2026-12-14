@@ -1,0 +1,56 @@
+SHELL := /bin/bash
+PROJECT := acore-wowdb
+COMPOSE_DEV := docker compose -f docker/docker-compose.dev.yml -p $(PROJECT) --env-file .env
+COMPOSE_PROD := docker compose -f docker/docker-compose.yml -p $(PROJECT) --env-file .env
+
+.PHONY: help install dev dev-up dev-down build check test test-integration test-e2e up down logs sync backup mcp-token
+
+help: ## 显示可用命令
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
+
+install: ## 安装全部 workspace 依赖（锁定 lockfile）
+	corepack enable
+	pnpm install --frozen-lockfile
+
+dev-up: ## 启动本地 MySQL 8 + Redis 7 开发依赖栈
+	$(COMPOSE_DEV) up -d
+
+dev-down: ## 停止本地开发依赖栈
+	$(COMPOSE_DEV) down
+
+dev: dev-up ## 启动本地依赖栈并并行热重载 web + server
+	pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build
+	pnpm --parallel --filter @acore-wowdb/web --filter @acore-wowdb/server dev
+
+build: ## 全仓构建（含 apps/embed power.js 产出）
+	pnpm -r build
+
+check: ## 唯一质量闸门：类型检查 + Lint/格式 + 单元测试
+	pnpm typecheck && pnpm lint && pnpm test
+
+test: ## 运行全仓单元测试
+	pnpm test
+
+test-integration: ## 运行集成测试（需先执行 make dev-up）
+	@echo "集成测试尚未就绪：见 docs/plan/development-plan.md M1a"
+
+test-e2e: ## 运行顶层 Playwright E2E 测试（需先 make up 并导出 E2E_BASE_URL）
+	pnpm --dir e2e test:e2e
+
+up: ## 启动本地全栈容器模拟栈（app + mysql + redis）
+	$(COMPOSE_PROD) up -d --build
+
+down: ## 停止本地全栈容器模拟栈
+	$(COMPOSE_PROD) down
+
+logs: ## 查看本地全栈容器日志
+	$(COMPOSE_PROD) logs -f
+
+sync: ## 本地执行离线同步器 wowdb-sync（默认 verify；可通过 ARGS="full" 覆盖）
+	pnpm --filter @acore-wowdb/sync start -- $(if $(ARGS),$(ARGS),verify)
+
+backup: ## 执行 MySQL 逻辑备份并自动清理 14 天前旧包
+	bash scripts/backup/backup-mysql.sh
+
+mcp-token: ## 执行 MCP 令牌 CLI（示例：make mcp-token ARGS="list"）
+	pnpm --filter @acore-wowdb/server mcp:token -- $(ARGS)

@@ -1,0 +1,42 @@
+import { z } from 'zod';
+
+/**
+ * 同步器唯一配置入口（ESLint 静态守卫：除本文件外禁止读 process.env）。
+ * ACORE_WORLD_* 凭据仅存在于 self-hosted runner / 本地，绝不注入 SCF 生产函数。
+ */
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  APP_ENV: z.enum(['development', 'staging', 'production']).default('development'),
+
+  // 源库：游戏 worldserver 最终库，严格只读、零 DDL
+  ACORE_WORLD_MYSQL_HOST: z.string().min(1),
+  ACORE_WORLD_MYSQL_PORT: z.coerce.number().int().min(1).max(65535).default(3306),
+  ACORE_WORLD_MYSQL_USER: z.string().min(1),
+  ACORE_WORLD_MYSQL_PASSWORD: z.string().default(''),
+  ACORE_WORLD_MYSQL_DATABASE: z.string().min(1),
+
+  // 目标库：派生库 acore_wowdb（32 张业务表原子切换 + 3 张控制表）
+  WOWDB_MYSQL_HOST: z.string().min(1),
+  WOWDB_MYSQL_PORT: z.coerce.number().int().min(1).max(65535).default(3306),
+  WOWDB_MYSQL_USER: z.string().min(1),
+  WOWDB_MYSQL_PASSWORD: z.string().default(''),
+  WOWDB_MYSQL_DATABASE: z.string().min(1),
+
+  REDIS_URL: z.string().url().optional(),
+  REDIS_KEY_PREFIX: z.string().min(1).default('wowdb:dev:'),
+
+  DBC_DIR: z.string().min(1).default('./workspace/dbc'),
+  MPQ_DIR: z.string().min(1).default('./workspace/mpq'),
+  SYNC_CACHE_DIR: z.string().min(1).default('./workspace/cache'),
+
+  // COS 资产上传（仅 assets upload 阶段消费）
+  COS_SECRET_ID: z.string().optional(),
+  COS_SECRET_KEY: z.string().optional(),
+  COS_BUCKET: z.string().optional(),
+  COS_REGION: z.string().default('ap-beijing'),
+  COS_PREFIX: z.string().default('wowdb'),
+});
+
+export type SyncEnv = z.infer<typeof envSchema>;
+
+export const env: SyncEnv = envSchema.parse(process.env);

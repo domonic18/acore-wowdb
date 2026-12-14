@@ -1,0 +1,30 @@
+{
+  "name": "@acore-wowdb/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "零框架依赖公共契约：3.3.5a 常量、REST/Tooltip/MCP Zod 契约与纯工具函数",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

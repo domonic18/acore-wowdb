@@ -1,0 +1,73 @@
+name: Data & Asset Sync
+
+# 仅手动触发：游戏服更新补丁 / 新增坐骑物品 / 调掉率 / 升级 AzerothCore 版本后执行
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: '目标环境'
+        type: choice
+        required: true
+        default: 'staging'
+        options: [staging, production]
+      sync_assets:
+        description: '是否同时提取并增量上传图标/地图至 COS'
+        type: boolean
+        default: false
+      dry_run:
+        description: '仅校验源库与 DBC 完整性，不写目标库'
+        type: boolean
+        default: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+  PNPM_VERSION: '9.15.9'
+
+jobs:
+  sync:
+    name: wowdb-sync / 离线数据同步
+    runs-on: [self-hosted]
+    environment: ${{ inputs.target }}
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout / 检出代码
+        uses: actions/checkout@v4.2.2
+
+      - name: Setup pnpm / 安装 pnpm
+        uses: pnpm/action-setup@v4.1.0
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      # 复用 self-hosted runner 本机 Node（actions/setup-node 国内拉不动），并挂载 workspace/dbc 与 workspace/mpq
+      - name: Install Dependencies / 安装依赖
+        run: |
+          node -v
+          pnpm -v
+          pnpm install --frozen-lockfile
+
+      - name: Verify or Sync / 校验或同步
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            pnpm --filter @acore-wowdb/sync start -- verify --target ${{ inputs.target }}
+          else
+            pnpm --filter @acore-wowdb/sync start -- full --target ${{ inputs.target }}
+          fi
+
+      - name: Upload Assets / 增量上传图标与地图
+        if: inputs.sync_assets == true && inputs.dry_run == false
+        run: pnpm --filter @acore-wowdb/sync start -- assets upload --target ${{ inputs.target }}
+
+      - name: Summary / 输出同步摘要
+        if: always()
+        run: |
+          {
+            echo "### wowdb-sync (${{ inputs.target }})"
+            echo ""
+            echo "- dry_run: ${{ inputs.dry_run }}"
+            echo "- sync_assets: ${{ inputs.sync_assets }}"
+            echo "- 结论: ${{ job.status }}"
+            echo ""
+            echo "详细行数校验、耗时与资产增量见同步器 stdout 日志（CLS / workspace/logs）。"
+          } >> "$GITHUB_STEP_SUMMARY"

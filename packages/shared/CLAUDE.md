@@ -1,0 +1,60 @@
+# @acore-wowdb/shared — Claude Code AI 上下文
+
+> 本目录规则是对仓库根 [CLAUDE.md](../../CLAUDE.md) 的补充，通用规则以根文件为准。
+
+## 1. 定位 / 技术栈
+
+- **定位**：跨端共享的零框架契约层，承载 3.3.5a 常量、REST / Tooltip / MCP 的 Zod 契约与纯工具函数；**不放任何业务逻辑、I/O 与框架代码**。
+- **技术栈**：TypeScript 5.9（NodeNext ESM）+ zod 4；构建产物 `dist/`（`tsc`）。
+
+## 2. 开发命令
+
+```bash
+pnpm --filter @acore-wowdb/shared build      # tsc 产出 dist
+pnpm --filter @acore-wowdb/shared typecheck  # 含就近单测的类型检查
+pnpm --filter @acore-wowdb/shared test       # vitest run
+```
+
+## 3. 目录结构约定
+
+```
+src/
+├── constants/   # 3.3.5a 位掩码、品质色、实体类型等跨端常量
+├── contracts/   # Zod Schema + z.infer DTO（REST / Tooltip / MCP 共用）
+├── utils/       # 纯函数（货币、时长、百分比格式化等）
+└── index.ts     # 唯一对外出口（export *）
+```
+
+**依赖方向（强制）**：仅允许依赖 `zod`；禁止引入 React、Express、Kysely、mysql2、ioredis 与任何 `node:*` 模块（ESLint 静态阻断，`tsconfig` 中 `types: []` 关闭 Node 全局类型）。
+
+## 4. 编码规范
+
+### 命名约定
+
+| 类型 | 规范 | 示例 |
+|------|------|------|
+| 文件 | `kebab-case.ts` | `tooltip.ts`、`game.ts` |
+| 类型 / 接口 | `PascalCase` | `TooltipPayload` |
+| Zod Schema | `camelCase` + `Schema` 后缀 | `tooltipPayloadSchema` |
+| 常量 | `UPPER_SNAKE_CASE` | `CU_FLAGS`、`ENTITY_TYPES` |
+| 函数 | `camelCase` | `formatMoney` |
+
+### 架构强制项（违反视为事故级）
+
+1. 契约变更必须同步 `apps/server` 与 `apps/web` / `apps/embed` 的消费方，禁止单边改字段。
+2. 导出类型一律由 `z.infer` 推导，禁止手写与 Schema 重复的 interface。
+3. 所有对外入参 Schema 必须带硬上限（分页 `pageSize ≤ 50`、字符串长度等），防止响应体与 LLM 上下文膨胀。
+4. 纯函数不得读写文件、网络、环境变量或全局可变状态。
+
+## 5. 测试规范
+
+- 单测**就近放置**（`src/**/*.test.ts`），Vitest 纯内存运行，零网络 / DB 依赖。
+- 表驱动优先：`it.each([...])`，用例描述采用「当 <前置条件> 时应 <预期结果>」。
+- 新增或修改 Schema 必须同时补「合法解析 + 非法拒绝」两类用例。
+
+## 6. 任务完成后检查清单
+
+1. `pnpm --filter @acore-wowdb/shared typecheck`
+2. `pnpm --filter @acore-wowdb/shared test`
+3. 契约字段变更时确认 `apps/server` / `apps/web` / `apps/embed` 已同步（必要时运行根 `make check`）
+4. 每轮迭代 CodeReview：按根 CLAUDE.md §3 执行，问题清零后收尾

@@ -1,0 +1,68 @@
+# @acore-wowdb/web — Claude Code AI 上下文
+
+> 本目录规则是对仓库根 [CLAUDE.md](../../CLAUDE.md) 的补充，通用规则以根文件为准。
+
+## 1. 定位 / 技术栈
+
+- **定位**：`acore-wowdb` 主站 SPA（独立子域名根路径部署），仅深色魔兽主题；构建产物 `dist/` 由 `apps/server` 静态托管。
+- **技术栈**：React 19 + TypeScript 5.9 + Vite 6 + React Router 7 + Tailwind CSS v4 + TanStack Query v5；测试 Vitest + Testing Library（jsdom）。
+
+## 2. 开发命令
+
+```bash
+pnpm --filter @acore-wowdb/web dev        # Vite 开发服务器（/api 代理到 127.0.0.1:9000）
+pnpm --filter @acore-wowdb/web build      # 产出 dist/
+pnpm --filter @acore-wowdb/web typecheck  # tsc --noEmit（含 src 与 tests）
+pnpm --filter @acore-wowdb/web test       # vitest run
+```
+
+## 3. 目录结构约定（Feature-First）
+
+```
+src/
+├── app/            # App（Router + QueryClientProvider）、query-client、theme.css
+├── components/     # 跨页公共组件（AppShell …）
+├── features/       # 业务域自治：<domain>/{api.ts, hooks.ts, pages/, components/}
+├── lib/            # env（VITE_*）、api（唯一 HTTP 出口）、纯工具
+├── main.tsx        # 入口
+└── vite-env.d.ts
+tests/              # 页面级集成测试（RTL + jsdom）
+```
+
+**依赖方向（强制）**：
+- `features/A` 禁止 import `features/B` 内部文件；跨域复用必须下沉到 `components/` 或 `lib/`。
+- 禁止导入 `@acore-wowdb/db`、`apps/server`、`apps/sync` 及任何 `node:*` 模块（ESLint 静态阻断）。
+- 仅可依赖 `@acore-wowdb/shared`（契约与常量）。
+
+## 4. 编码规范
+
+### 命名约定
+
+| 类型 | 规范 | 示例 |
+|------|------|------|
+| 组件文件 | `PascalCase.tsx` | `SearchPage.tsx`、`AppShell.tsx` |
+| 非组件源码 | `kebab-case.ts` | `query-client.ts` |
+| Hooks | `useXxx` | `useSearch` |
+| DTO 字段 | `camelCase`（与 API 输出一致） | `itemLevel`、`entityType` |
+
+### 架构强制项（违反视为事故级）
+
+1. **UI 组件禁止裸调 `fetch`**：统一 `lib/api.ts` + `features/<domain>/hooks.ts`（TanStack Query）。
+2. **禁止 `dangerouslySetInnerHTML`**（ESLint 静态拦截）：Tooltip 等富文本一律结构化渲染。
+3. **只读展示，不做 SEO 专项**：不引入 SSR / 预渲染 / meta 注入。
+4. **`?embed=1` 必须隐藏导航与页脚**（iframe 嵌入协议，与同生态站点一致）。
+5. 密钥零容忍：`VITE_*` 变量会进浏览器产物，只允许公开配置（API 前缀、资产前缀、版本号）。
+6. 接口未就绪时必须给出**明确的里程碑提示**，禁止渲染空白页或吞掉错误。
+
+## 5. 测试规范
+
+- 页面级测试放 `tests/`（`*.test.tsx`），用 Testing Library 从用户视角断言（`findByText` / `getByRole`），禁止断言实现细节。
+- 网络一律 `vi.stubGlobal('fetch', …)` 打桩，零真实请求；`QueryClient` 在测试中关闭 `retry`。
+- 每个页面至少覆盖：成功渲染、接口失败、无输入/空态三类路径。
+
+## 6. 任务完成后检查清单
+
+1. `pnpm --filter @acore-wowdb/web typecheck`
+2. `pnpm --filter @acore-wowdb/web test`
+3. `pnpm --filter @acore-wowdb/web build`（确认产物可被 server 静态托管）
+4. 新增路由 / 业务域时同步更新 `src/app/App.tsx` 与 `docs/arch/00` 目录树

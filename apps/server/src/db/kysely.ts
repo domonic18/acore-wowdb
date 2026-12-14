@@ -1,0 +1,36 @@
+import type { Database } from '@acore-wowdb/db';
+import { Kysely, MysqlDialect } from 'kysely';
+import { createPool } from 'mysql2';
+
+import { env } from '../config/env.js';
+
+let db: Kysely<Database> | undefined;
+
+/**
+ * 惰性建连：SCF 冷启动不触发 TCP 握手，首个查询才建池。
+ * `decimalNumbers: true` 是 packages/db 类型映射（DECIMAL → number）的前置条件。
+ */
+export function getDb(): Kysely<Database> {
+  if (!db) {
+    const pool = createPool({
+      host: env.WOWDB_MYSQL_HOST,
+      port: env.WOWDB_MYSQL_PORT,
+      user: env.WOWDB_MYSQL_USER,
+      password: env.WOWDB_MYSQL_PASSWORD,
+      database: env.WOWDB_MYSQL_DATABASE,
+      charset: 'utf8mb4',
+      connectionLimit: 5,
+      maxIdle: 2,
+      idleTimeout: 30000,
+      decimalNumbers: true,
+    });
+    db = new Kysely<Database>({ dialect: new MysqlDialect({ pool }) });
+  }
+  return db;
+}
+
+export async function closeDb(): Promise<void> {
+  if (!db) return;
+  await db.destroy();
+  db = undefined;
+}

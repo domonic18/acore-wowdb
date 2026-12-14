@@ -1,0 +1,35 @@
+{
+  "name": "acore-wowdb",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AzerothCore 3.3.5a (WLK 80) game database, embeddable Tooltip SDK, and authenticated MCP server",
+  "engines": {
+    "node": ">=22.14.0 <23",
+    "pnpm": ">=9.15.0 <11"
+  },
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "build": "pnpm -r build",
+    "typecheck": "pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build && pnpm -r typecheck",
+    "lint": "eslint . && prettier --check .",
+    "lint:fix": "eslint . --fix && prettier --write .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build && pnpm -r test",
+    "check": "pnpm typecheck && pnpm lint && pnpm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "catalog:",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "catalog:"
+  }
+}

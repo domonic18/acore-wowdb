@@ -1,0 +1,75 @@
+# @acore-wowdb/server — Claude Code AI 上下文
+
+> 本目录规则是对仓库根 [CLAUDE.md](../../CLAUDE.md) 的补充，通用规则以根文件为准。
+
+## 1. 定位 / 技术栈
+
+- **定位**：唯一在线服务进程——REST 查询 API、Tooltip API、只读 MCP、静态 SPA 托管与 AoWoW 兼容重定向；监听 `HOST=0.0.0.0:9000`，以腾讯云 SCF 容器镜像函数形态运行。
+- **技术栈**：Node.js 22 + Express 5 + TypeScript 5.9（NodeNext ESM）+ Kysely + mysql2 + ioredis + zod 4 + pino + helmet + cors；测试 Vitest + Supertest。
+
+## 2. 开发命令
+
+```bash
+pnpm --filter @acore-wowdb/server dev         # tsx watch 热重载
+pnpm --filter @acore-wowdb/server build       # tsc 产出 dist/
+pnpm --filter @acore-wowdb/server start       # node dist/server.js
+pnpm --filter @acore-wowdb/server typecheck   # 含 tests/ 与 vitest.config.ts
+pnpm --filter @acore-wowdb/server test        # vitest run
+pnpm --filter @acore-wowdb/server mcp:token -- list   # 令牌 CLI（或 make mcp-token ARGS="list"）
+```
+
+## 3. 目录结构约定（六层单向架构）
+
+```
+src/
+├── config/        # env.ts（Zod fail-fast，唯一 process.env 读取点）
+├── db/            # kysely.ts（mysql2 连接池，惰性建连）、redis.ts
+├── errors/        # AppError 体系（code → HTTP 状态码 / JSON-RPC 错误码唯一映射）
+├── middleware/    # request-id、pino-http 日志、error-handler（后续：cors 分域、rate-limit）
+├── repositories/  # Kysely 强类型参数化查询（按域拆分 *.repo.ts）      [M1a]
+├── services/      # 领域服务 + 版本化缓存编排 + 动态 Tooltip 内存拼装   [M1a]
+├── routes/        # Express 薄路由：/healthz、/api/v1/*、aowow 重定向、SPA 托管
+├── mcp/           # McpServer、五重安全闸门、只读工具注册表、审计落盘   [M1a]
+├── cli/           # MCP 令牌生命周期 CLI（create/list/rotate/revoke/stats）
+├── app.ts         # Express 组装工厂（不 listen，供测试直接复用）
+└── server.ts      # 进程入口：listen + SIGTERM 优雅退出
+tests/             # API / MCP 集成测试（Supertest + createApp）
+```
+
+**依赖方向（强制，ESLint 静态阻断）**：
+- `routes/` 与 `mcp/` **禁止直连 `repositories/` 或 `db/`**，必须经 `services/`——保证 Web、Tooltip、MCP 三条出口口径 100% 同源。
+- 禁止依赖 `apps/sync` / `apps/web` / `apps/embed`；仅可依赖 `@acore-wowdb/shared` 与 `@acore-wowdb/db`。
+
+## 4. 编码规范
+
+### 命名约定
+
+| 类型 | 规范 | 示例 |
+|------|------|------|
+| 路由文件 | `<domain>.route.ts` | `healthz.route.ts` |
+| 仓储 / 服务 | `<domain>.repo.ts` / `<domain>.service.ts` | `item.repo.ts` |
+| 错误码 | `UPPER_SNAKE_CASE` | `RATE_LIMITED` |
+| DTO 字段 | `camelCase`（仓储层负责 snake_case → camelCase 映射） | `itemLevel` |
+
+### 架构强制项（违反视为事故级）
+
+1. **配置单一入口**：只有 `src/config/env.ts` 可读 `process.env`；其余模块一律 `import { env }`。
+2. **SQL 100% 经 Kysely 参数化**，禁止字符串拼接 SQL；连接池必须 `decimalNumbers: true`（与 `packages/db` 类型映射一致）、`connectionLimit: 5`。
+3. **连接惰性建立**：`getDb()` / `getRedis()` 首次调用才建连，保障 SCF 冷启动与 `/healthz` 亚毫秒返回。
+4. **`app.ts` 与 `server.ts` 严格分离**：测试只用 `createApp()`，绝不监听端口。
+5. **统一错误出口**：业务抛 `AppError`，兜底走 `errorHandler`；禁止把堆栈或连接串返回给客户端。
+6. **日志只用 pino**（`console` 在 `src/**` 被 ESLint 拦截，仅 `src/cli/**` 例外）；令牌、Cookie、连接串永不落日志。
+7. **SCF 运行期约束**：无状态、不写本地磁盘（`/tmp` 除外）、`SIGTERM` 排空后退出；MCP 审计落盘必须带超时保护。
+
+## 5. 测试规范
+
+- 集成测试放 `tests/*.test.ts`，用 Supertest 打 `createApp()`，零端口占用。
+- 所需环境变量统一在 `vitest.config.ts` 的 `test.env` 注入（`env.ts` 模块加载即校验）。
+- 每个对外端点至少覆盖：正常返回、参数非法、未知路由三类路径。
+
+## 6. 任务完成后检查清单
+
+1. `pnpm --filter @acore-wowdb/server typecheck`
+2. `pnpm --filter @acore-wowdb/server test`
+3. 新增配置项时同步 `.env.example`（含用途、默认值与代码落点）与 `docker/docker-compose*.yml`
+4. 新增端点时确认未绕过 `services/` 层，且错误码已在 `errors/` 登记
