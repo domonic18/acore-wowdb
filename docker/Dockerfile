@@ -6,19 +6,19 @@
 # Stage 1: 全量构建
 # 钉定小版本（严禁 latest）；构建层使用构建机原生架构（Mac arm64 高速编译），产物为架构无关 JS
 # ============================================================
-FROM --platform=$BUILDPLATFORM node:22.14-alpine AS builder
+FROM --platform=$BUILDPLATFORM node:22.22-alpine AS builder
 WORKDIR /app
 
 RUN corepack enable
 
-ARG VITE_ASSET_BASE_URL=https://cdn.example.com/wowdb
+ARG VITE_ASSET_BASE_URL=
 ARG VITE_APP_VERSION=dev
 ARG BUILD_SHA=unknown
 ARG BUILD_TIME=unknown
 ENV VITE_ASSET_BASE_URL=${VITE_ASSET_BASE_URL}
 ENV VITE_APP_VERSION=${VITE_APP_VERSION}
 
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
 COPY packages/shared/package.json packages/shared/package.json
 COPY packages/db/package.json packages/db/package.json
 COPY apps/server/package.json apps/server/package.json
@@ -50,7 +50,7 @@ RUN pnpm --filter @acore-wowdb/server deploy --prod /prod/server
 # ============================================================
 # Stage 2: 生产运行镜像
 # ============================================================
-FROM node:22.14-alpine AS production
+FROM node:22.22-alpine AS production
 WORKDIR /app
 
 ARG BUILD_SHA=unknown

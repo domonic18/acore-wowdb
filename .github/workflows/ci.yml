@@ -23,13 +23,13 @@ on:
 env:
   # 强制 GitHub Actions 使用 Node.js 24 runtime，消除 Node 20 action 弃用警告
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
-  NODE_VERSION: '22.14'
+  NODE_VERSION: '22.22'
   PNPM_VERSION: '9.15.9'
   REGISTRY: ccr.ccs.tencentyun.com
   NAMESPACE: ${{ secrets.TCR_NAMESPACE }}
   IMAGE_NAME: acore-wowdb
-  # 前端构建参数 —— Vite 在编译时内联到静态产物中
-  VITE_ASSET_BASE_URL: ${{ vars.VITE_ASSET_BASE_URL || 'https://cdn.example.com/wowdb' }}
+  # 前端构建参数 —— Vite 在编译时内联到静态产物中（图标管线就绪前留空走占位渲染）
+  VITE_ASSET_BASE_URL: ${{ vars.VITE_ASSET_BASE_URL || '' }}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -116,10 +116,12 @@ jobs:
           SHORT_SHA=$(git rev-parse --short HEAD)
           BRANCH=$(echo "${GITHUB_REF#refs/heads/}" | tr '/' '-')
           APP_VERSION=$(cat VERSION)
+          BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           echo "sha_short=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
           echo "branch=${BRANCH}" >> "$GITHUB_OUTPUT"
           echo "image_tag=${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.IMAGE_NAME }}:${BRANCH}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
           echo "app_version=${APP_VERSION}.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "build_time=${BUILD_TIME}" >> "$GITHUB_OUTPUT"
 
       - name: Build and Push / 构建并推送
         id: build
@@ -136,7 +138,7 @@ jobs:
             VITE_APP_VERSION=${{ steps.vars.outputs.app_version }}
             APP_VERSION=${{ steps.vars.outputs.app_version }}
             BUILD_SHA=${{ steps.vars.outputs.sha_short }}
-            BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            BUILD_TIME=${{ steps.vars.outputs.build_time }}
 
       - name: Output image info / 输出镜像信息
         id: image_info

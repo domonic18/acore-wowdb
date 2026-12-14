@@ -44,6 +44,8 @@ export function createApp(options?: CreateAppOptions): Express {
   app.use(httpLogger);
   app.use(
     helmet({
+      // 兼容同生态站点的 ?embed=1 iframe 嵌入协议
+      frameguard: false,
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
@@ -51,6 +53,9 @@ export function createApp(options?: CreateAppOptions): Express {
           styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", 'data:', ...(assetOrigin ? [assetOrigin] : [])],
           connectSrc: ["'self'"],
+          frameAncestors: ['*'],
+          // 允许内网/本地 HTTP 反代验证，避免强制升级为 HTTPS 导致静态资源加载失败
+          upgradeInsecureRequests: null,
         },
       },
     }),
@@ -71,7 +76,14 @@ export function createApp(options?: CreateAppOptions): Express {
   const publicDir =
     options?.publicDir !== undefined ? options.publicDir : resolveDefaultPublicDir();
   if (publicDir && existsSync(path.join(publicDir, 'index.html'))) {
-    app.use('/embed', cors({ origin: '*', methods: ['GET', 'OPTIONS'], credentials: false }));
+    app.use(
+      '/embed',
+      cors({ origin: '*', methods: ['GET', 'OPTIONS'], credentials: false }),
+      (_req, res, next) => {
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        next();
+      },
+    );
     app.use(express.static(publicDir, { index: false }));
     app.use((req, res, next) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
