@@ -1,9 +1,11 @@
 import {
+  ITEM_SIDES,
   ITEM_SORT_VALUES,
   QUALITY_NAMES_ZH,
   getItemClassNameZh,
   getItemSubTextZh,
   type ItemQuality,
+  type ItemSide,
   type ItemSort,
 } from '@acore-wowdb/shared';
 import { useSearchParams } from 'react-router';
@@ -21,11 +23,25 @@ function parseOptionalInt(raw: string | null): number | undefined {
   return Number(raw);
 }
 
+/** URL 里的 CSV 多选（quality=4,5）→ 去重数字列表；非法片段忽略 */
+function parseIntList(raw: string | null): number[] {
+  if (!raw) return [];
+  const values = raw
+    .split(',')
+    .map((part) => parseOptionalInt(part.trim()))
+    .filter((value): value is number => value !== undefined);
+  return [...new Set(values)];
+}
+
 function parseSort(raw: string | null): ItemSort {
   if (raw && (ITEM_SORT_VALUES as readonly string[]).includes(raw)) {
     return raw as ItemSort;
   }
   return '-ilvl';
+}
+
+function parseSide(raw: string | null): ItemSide | '' {
+  return raw && (ITEM_SIDES as readonly string[]).includes(raw) ? (raw as ItemSide) : '';
 }
 
 export function ItemListPage() {
@@ -36,10 +52,13 @@ export function ItemListPage() {
     q: params.get('q') ?? '',
     classValue: params.get('class') ?? '',
     subclassValue: params.get('subclass') ?? '',
-    qualityValue: params.get('quality') ?? '',
-    slotValue: params.get('slot') ?? '',
+    qualityValues: parseIntList(params.get('quality')),
+    slotValues: parseIntList(params.get('slot')),
     minIlvl: params.get('minIlvl') ?? '',
     maxIlvl: params.get('maxIlvl') ?? '',
+    minReqLevel: params.get('minReqLevel') ?? '',
+    maxReqLevel: params.get('maxReqLevel') ?? '',
+    sideValue: parseSide(params.get('side')),
     sort: parseSort(params.get('sort')),
   };
 
@@ -49,10 +68,13 @@ export function ItemListPage() {
     q: filterValues.q.trim() || undefined,
     class: parseOptionalInt(filterValues.classValue),
     subclass: parseOptionalInt(filterValues.subclassValue),
-    quality: parseOptionalInt(filterValues.qualityValue),
-    slot: parseOptionalInt(filterValues.slotValue),
+    quality: filterValues.qualityValues.length > 0 ? [...filterValues.qualityValues] : undefined,
+    slot: filterValues.slotValues.length > 0 ? [...filterValues.slotValues] : undefined,
     minIlvl: parseOptionalInt(filterValues.minIlvl),
     maxIlvl: parseOptionalInt(filterValues.maxIlvl),
+    minReqLevel: parseOptionalInt(filterValues.minReqLevel),
+    maxReqLevel: parseOptionalInt(filterValues.maxReqLevel),
+    side: filterValues.sideValue || undefined,
     sort: filterValues.sort,
     page,
     pageSize: PAGE_SIZE,
@@ -66,10 +88,13 @@ export function ItemListPage() {
     if (merged.q) next.set('q', merged.q);
     if (merged.classValue) next.set('class', merged.classValue);
     if (merged.subclassValue) next.set('subclass', merged.subclassValue);
-    if (merged.qualityValue) next.set('quality', merged.qualityValue);
-    if (merged.slotValue) next.set('slot', merged.slotValue);
+    if (merged.qualityValues.length > 0) next.set('quality', merged.qualityValues.join(','));
+    if (merged.slotValues.length > 0) next.set('slot', merged.slotValues.join(','));
     if (merged.minIlvl) next.set('minIlvl', merged.minIlvl);
     if (merged.maxIlvl) next.set('maxIlvl', merged.maxIlvl);
+    if (merged.minReqLevel) next.set('minReqLevel', merged.minReqLevel);
+    if (merged.maxReqLevel) next.set('maxReqLevel', merged.maxReqLevel);
+    if (merged.sideValue) next.set('side', merged.sideValue);
     if (merged.sort !== '-ilvl') next.set('sort', merged.sort);
     setParams(next, { replace: true });
   }

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -125,6 +125,65 @@ describe('ItemListPage', () => {
     renderList('/items?q=不存在的武器');
 
     expect(await screen.findByText('没有符合条件的物品。')).toBeTruthy();
+  });
+
+  it('当点击品质 / 槽位 / 阵营 chips 与需求等级时应按 CSV 口径刷新请求', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        urls.push(String(url));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ total: 0, page: 1, pageSize: 20, items: [] }),
+        } as unknown as Response;
+      }),
+    );
+
+    renderList('/items');
+
+    await screen.findByText('没有符合条件的物品。');
+
+    const epic = screen.getByRole('button', { name: '史诗' });
+    fireEvent.click(epic);
+    expect(epic.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: '传说' }));
+    fireEvent.click(screen.getByRole('button', { name: '胸部' }));
+    fireEvent.click(screen.getByRole('button', { name: '联盟' }));
+    fireEvent.change(screen.getByPlaceholderText('80'), { target: { value: '70' } });
+
+    await waitFor(() => expect(urls.at(-1)).toContain('quality=4%2C5'));
+    expect(urls.at(-1)).toContain('slot=5');
+    expect(urls.at(-1)).toContain('side=alliance');
+    expect(urls.at(-1)).toContain('maxReqLevel=70');
+  });
+
+  it('当 URL 带多选与阵营参数时应去重解析并透传', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        urls.push(String(url));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ total: 0, page: 1, pageSize: 20, items: [] }),
+        } as unknown as Response;
+      }),
+    );
+
+    renderList('/items?quality=4,5,4&slot=1,2&side=horde&minReqLevel=60&maxReqLevel=70');
+
+    await screen.findByText('没有符合条件的物品。');
+
+    expect(urls[0]).toContain('quality=4%2C5');
+    expect(urls[0]).toContain('slot=1%2C2');
+    expect(urls[0]).toContain('side=horde');
+    expect(urls[0]).toContain('minReqLevel=60');
+    expect(urls[0]).toContain('maxReqLevel=70');
+    expect(screen.getByRole('button', { name: '部落' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: '优秀' }).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('当接口异常时应显示明确错误提示', async () => {

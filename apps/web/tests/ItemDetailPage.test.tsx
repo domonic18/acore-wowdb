@@ -164,6 +164,106 @@ describe('ItemDetailPage', () => {
     expect(screen.getByRole('link', { name: '巫妖王' }).getAttribute('href')).toBe('/npc/39168');
     expect(screen.getByText('20.99%')).toBeTruthy();
     expect(screen.getByRole('img', { name: '格罗萨格，白银之手骑士团圣剑' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
+      'https://www.wowhead.com/wotlk/item=50730',
+    );
+    expect(screen.queryByRole('heading', { name: '同模型外观' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '分解产物' })).toBeNull();
+  });
+
+  it('当物品有分解产物与同模型时应渲染对应区块', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        const href = String(url);
+        if (href.endsWith('/api/v1/items/49623')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              ...SAMPLE_DETAIL,
+              id: 49623,
+              nameZh: '影之哀伤',
+              nameEn: 'Shadowmourne',
+              icon: 'inv_axe_113',
+              quality: 5,
+              detail: { ...SAMPLE_DETAIL.detail, disenchantId: 48, requiredDisenchantSkill: 375 },
+            }),
+          };
+        }
+        if (href.includes('/api/v1/items/49623/same-model')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              items: [
+                {
+                  id: 19019,
+                  nameZh: '联盟试炼护符',
+                  nameEn: 'Alliance Trial Talisman',
+                  icon: 'inv_jewelry_trinket_04',
+                  quality: 4,
+                  itemLevel: 200,
+                },
+              ],
+            }),
+          };
+        }
+        if (href.includes('/api/v1/items/49623/disenchant')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              items: [
+                {
+                  itemId: 34335,
+                  nameZh: '无模型测试物品',
+                  icon: '',
+                  quality: 2,
+                  itemLevel: 1,
+                  dropChance: 100,
+                  minCount: 1,
+                  maxCount: 3,
+                  lootMode: 1,
+                  isQuestRequired: false,
+                  referenceChain: null,
+                  conditionDesc: null,
+                },
+              ],
+            }),
+          };
+        }
+        if (href.includes('/api/v1/items/49623/sources')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ total: 0, page: 1, pageSize: 20, items: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      }),
+    );
+
+    renderDetail('/item/49623');
+
+    expect(await screen.findByRole('heading', { name: '影之哀伤' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '分解产物' })).toBeTruthy();
+    expect(screen.getByText('需分解技能 375')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /无模型测试物品/ }).getAttribute('href')).toBe(
+      '/item/34335',
+    );
+    expect(screen.getByText('100%')).toBeTruthy();
+    expect(screen.getByText('1 - 3')).toBeTruthy();
+
+    expect(screen.getByRole('heading', { name: '同模型外观' })).toBeTruthy();
+    expect(screen.getByText('共 1 件')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /联盟试炼护符/ }).getAttribute('href')).toBe(
+      '/item/19019',
+    );
+    expect(screen.getByText('装等 200')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
+      'https://www.wowhead.com/wotlk/item=49623',
+    );
   });
 
   it('当物品不存在返回 404 时应展示未找到提示', async () => {

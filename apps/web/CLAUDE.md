@@ -20,22 +20,28 @@ pnpm --filter @acore-wowdb/web test       # vitest run
 
 ```
 src/
-├── app/            # App（Router：/、/items、/item/:id、/npcs、/npc/:id、/search + QueryClientProvider）、AppShell（?embed=1 Layout）、SiteFooter（版权 + 版本 / 构建 / 数据更新时间）、theme.css
-├── components/     # 跨页公共组件：SiteLogo、SiteSearchBox（sm 顶栏 / lg 首页，只跳转 /search?q=）、ItemIcon、tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink,NpcLink}
-├── features/       # 业务域自治：home/、site/（站点元信息 api + hooks）、items/{api,hooks,components/,pages/}、npcs/{api,hooks,components/,pages/}、search/
-├── lib/            # env（VITE_*）、api（唯一 HTTP 出口）、site（站名 / 版权 / 分区入口等品牌常量）、use-page-title（document.title）、quality（品质色 qualityColor / 精英类型色 rankColor）
+├── app/            # App（Router：/、/items、/item/:id、/npcs、/npc/:id、/search + QueryClientProvider）、AppShell（顶栏导航 + ?embed=1 Layout）、SiteFooter（版权 + 版本 / 构建 / 数据更新时间）、theme.css
+├── components/     # 跨页公共组件：SiteLogo、SiteSearchBox（顶栏 / 首页，200ms 防抖联想下拉，↑↓/Enter/Esc）、NavMenu（一级链接 + ▾ 子菜单，open = hovered || pinned）、
+│                   #   EntityLinks（Wowhead 外链 + 「链接」对话框：页面 URL / BBCode / 游戏内代码 + 复制）、ItemIcon、tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink,NpcLink}
+├── features/       # 业务域自治：home/、site/（站点元信息 api + hooks）、items/{api,hooks,components/,pages/}、npcs/{api,hooks,components/,pages/}、search/（联想 + 按类型分 tab 的结果页）
+├── lib/            # env（VITE_*）、api（唯一 HTTP 出口；数组参数序列化为 CSV）、site（站名 / 导航菜单 NAV_ENTRIES / 版权 / 分区入口等品牌常量）、use-debounced-value、use-page-title（document.title）、quality（品质色 qualityColor / 精英类型色 rankColor）
 ├── main.tsx        # 入口
 └── vite-env.d.ts
 public/             # favicon.svg（单一图案来源，SiteLogo 与 <link rel="icon"> 共用）
-tests/              # 页面级集成测试（AppShell / HomePage / SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage，RTL + jsdom）
+tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage / SiteSearchBox / EntityLinks，RTL + jsdom）
 ```
 
 **实体链接约定**：跨页跳转一律用 `components/tooltip/` 的 `ItemLink` / `NpcLink`（自带悬浮 Tooltip + 按品质 / 精英类型着色），业务页不得手写 `<Link to="/item/…">`；`NpcLink` 的 `rankType` 缺省 0（白），检索表命中行没有该字段时用缺省即可。
 
 **依赖方向（强制）**：
 - `features/A` 禁止 import `features/B` 内部文件；跨域复用必须下沉到 `components/` 或 `lib/`。
+- 唯一特许：`components/SiteSearchBox` 是全站搜索入口，允许 import `features/search/hooks`（联想）；其余 `components/` 不得反向依赖 `features/`。
 - 禁止导入 `@acore-wowdb/db`、`apps/server`、`apps/sync` 及任何 `node:*` 模块（ESLint 静态阻断）。
 - 仅可依赖 `@acore-wowdb/shared`（契约与常量）。
+
+**顶栏下拉（`NavMenu`）**：一级文字始终是链接（点击即跳转），旁边的 ▾ 按钮负责展开；`open = hovered || pinned`——悬停与点击分开记状态，点击只做 pin 切换，否则鼠标用户悬停展开后再点 ▾ 反而会收起。Esc / 焦点移出 / 点击菜单项均解除 pin。
+
+**详情页外链小件（`EntityLinks`）**：Wowhead 外链固定 `https://www.wowhead.com/wotlk/<type>=<id>`（`target=_blank` + `rel="noopener noreferrer"`）；「链接」对话框内容由纯函数 `buildEntityCodes(ref, origin)` 生成（页面 URL / BBCode / 游戏内代码，物品按品质着色、`nameEn` 非空时附英文代码），格式改动必须先改 `tests/EntityLinks.test.tsx` 的黄金断言。
 
 ## 4. 编码规范
 
@@ -63,7 +69,8 @@ tests/              # 页面级集成测试（AppShell / HomePage / SearchPage /
 - 页面级测试放 `tests/`（`*.test.tsx`），用 Testing Library 从用户视角断言（`findByText` / `getByRole`），禁止断言实现细节。
 - 网络一律 `vi.stubGlobal('fetch', …)` 打桩，零真实请求；`QueryClient` 在测试中关闭 `retry`。
 - 筛选栏的 `<option>` / 面包屑会与表格单元格同名（如「世界首领」「#30641」），断言用 `within(row)` 收窄或 `getAllByText` 计数，不要依赖全文 `getByText` 唯一性。
-- 布尔筛选项经 `apiGet` 序列化为 `isBoss=true`（不是 `1`），断言 URL 时以此为准。
+- 布尔筛选项经 `apiGet` 序列化为 `isBoss=true`（不是 `1`），断言 URL 时以此为准；多选 chips（品质 / 槽位）序列化为 CSV（`quality=4,5`），单选不带逗号。
+- 站名 / 导航菜单 / 分区入口以 `lib/site.ts` 为唯一来源，测试里不得硬编码站名；新增导航项先改 `NAV_ENTRIES`，再按 `key` 点亮首页分区。
 - 每个页面至少覆盖：成功渲染、接口失败、无输入/空态三类路径。
 
 ## 6. 任务完成后检查清单

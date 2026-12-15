@@ -1,41 +1,167 @@
-import { type FormEvent, useState } from 'react';
+import type { EntityType, SearchHit } from '@acore-wowdb/shared';
+import { type FormEvent, type KeyboardEvent, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+
+import { useSuggest } from '../features/search/hooks';
+import { qualityColor } from '../lib/quality';
+import { ItemIcon } from './ItemIcon';
 
 const SIZE_CLASSES = {
   sm: 'w-full rounded border border-[#2a2d33] bg-[#0b0d10] px-3 py-1.5 text-sm outline-none focus:border-[#ffd100] sm:w-56',
   lg: 'min-w-0 flex-1 rounded-lg border border-[#2a2d33] bg-[#12151a] px-4 py-3 text-base outline-none focus:border-[#ffd100]',
 } as const;
 
-/** 顶栏 / 首页共用的搜索入口：只负责跳转 /search?q=…，查询由搜索页自己发起 */
+/** 已上线详情页的实体直达；其余类型回落到以名称为关键词的搜索页 */
+const LIVE_DETAIL_PATHS: Readonly<Partial<Record<EntityType, string>>> = {
+  item: '/item',
+  npc: '/npc',
+};
+
+const ENTITY_TYPE_LABELS: Readonly<Partial<Record<EntityType, string>>> = {
+  item: '物品',
+  npc: 'NPC',
+  quest: '任务',
+  spell: '法术',
+  object: '物体',
+  achievement: '成就',
+  zone: '区域',
+  faction: '阵营',
+  item_set: '套装',
+  mount: '坐骑',
+  title: '头衔',
+  currency: '货币',
+};
+
+export function searchHitPath(hit: SearchHit): string {
+  const prefix = LIVE_DETAIL_PATHS[hit.entityType];
+  if (prefix !== undefined) return `${prefix}/${hit.entityId}`;
+  return `/search?${new URLSearchParams({ q: hit.nameZh })}`;
+}
+
+const OPTION_CLASS =
+  'flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-[#1e232b] aria-selected:bg-[#1e232b]';
+
+/**
+ * 顶栏 / 首页共用的搜索入口：输入时 200ms 防抖联想（↑↓ 选择、Enter 直达实体、Esc 收起），
+ * 未选中联想项时提交跳转 /search?q=…，结果查询由搜索页自己发起。
+ */
 export function SiteSearchBox({ size = 'sm' }: { size?: 'sm' | 'lg' }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const keyword = params.get('q') ?? '';
   // 输入框显示用户草稿，未编辑时跟随 URL 的 q；提交后草稿清空回到跟随状态
   const [draft, setDraft] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const value = draft ?? keyword;
+  const { data: suggestions } = useSuggest(value);
+  const list = suggestions ?? [];
+  const showList = open && value.trim() !== '' && list.length > 0;
+  const listboxId = size === 'lg' ? 'site-search-suggest-lg' : 'site-search-suggest-sm';
+
+  function go(path: string) {
+    setDraft(null);
+    setOpen(false);
+    setActiveIndex(-1);
+    navigate(path);
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (showList && activeIndex >= 0 && list[activeIndex] !== undefined) {
+      go(searchHitPath(list[activeIndex]));
+      return;
+    }
     const trimmed = value.trim();
-    setDraft(null);
-    navigate(trimmed ? `/search?${new URLSearchParams({ q: trimmed })}` : '/search');
+    go(trimmed ? `/search?${new URLSearchParams({ q: trimmed })}` : '/search');
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Escape') {
+      setOpen(false);
+      setActiveIndex(-1);
+      return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (list.length === 0) return;
+      event.preventDefault();
+      setOpen(true);
+      setActiveIndex((current) =>
+        event.key === 'ArrowDown'
+          ? current >= list.length - 1
+            ? 0
+            : current + 1
+          : current <= 0
+            ? list.length - 1
+            : current - 1,
+      );
+    }
   }
 
   return (
     <form
       role="search"
       onSubmit={handleSubmit}
-      className={size === 'lg' ? 'flex gap-2' : undefined}
+      className={`relative ${size === 'lg' ? 'flex gap-2' : undefined}`}
     >
-      <input
-        type="search"
-        aria-label="全站搜索"
-        placeholder="搜索物品、NPC 名称或 ID"
-        value={value}
-        onChange={(event) => setDraft(event.target.value)}
-        className={SIZE_CLASSES[size]}
-      />
+      <div className={size === 'lg' ? 'relative min-w-0 flex-1' : 'relative'}>
+        <input
+          type="search"
+          aria-label="全站搜索"
+          aria-autocomplete="list"
+          aria-expanded={showList}
+          aria-controls={listboxId}
+          aria-activedescendant={
+            showList && activeIndex >= 0 ? `${listboxId}-${activeIndex}` : undefined
+          }
+          placeholder="搜索物品、NPC 名称或 ID"
+          value={value}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setOpen(true);
+            setActiveIndex(-1);
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => {
+            setOpen(false);
+            setActiveIndex(-1);
+          }}
+          onKeyDown={handleKeyDown}
+          className={SIZE_CLASSES[size]}
+        />
+        {showList && (
+          <ul
+            id={listboxId}
+            role="listbox"
+            aria-label="搜索联想"
+            // 阻止 mousedown 抢走输入框焦点，否则 onBlur 先收起列表导致点击失效
+            onMouseDown={(event) => event.preventDefault()}
+            className="absolute top-full left-0 z-40 mt-1 max-h-80 w-full min-w-56 overflow-y-auto rounded border border-[#2a2d33] bg-[#12151a] py-1 shadow-xl shadow-black/50"
+          >
+            {list.map((hit, index) => (
+              <li
+                key={`${hit.entityType}:${hit.entityId}`}
+                id={`${listboxId}-${index}`}
+                role="option"
+                aria-selected={index === activeIndex}
+                onClick={() => go(searchHitPath(hit))}
+                className={OPTION_CLASS}
+              >
+                <ItemIcon icon={hit.icon} name={hit.nameZh} quality={hit.quality} size="sm" />
+                <span className="min-w-0 flex-1 truncate">
+                  <span style={{ color: qualityColor(hit.quality) }}>{hit.nameZh}</span>
+                  {hit.nameEn !== '' && (
+                    <span className="ml-1.5 text-xs text-[#7d7a70]">{hit.nameEn}</span>
+                  )}
+                </span>
+                <span className="shrink-0 text-xs text-[#7d7a70]">
+                  {ENTITY_TYPE_LABELS[hit.entityType] ?? hit.entityType}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       {size === 'lg' && (
         <button
           type="submit"

@@ -47,7 +47,7 @@ describe('HomePage', () => {
 
     renderPage();
 
-    expect(screen.getByRole('heading', { level: 1, name: /洛卡数据库/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: /老克塔数据库/ })).toBeTruthy();
     expect(screen.getByRole('searchbox', { name: '全站搜索' })).toBeTruthy();
     expect(await screen.findByText('46,321 条')).toBeTruthy();
     expect(screen.getByText('30,171 条')).toBeTruthy();
@@ -86,6 +86,6 @@ describe('HomePage', () => {
 
     renderPage();
 
-    expect(document.title).toBe('洛卡数据库 · LoktaDB');
+    expect(document.title).toBe('老克塔数据库 · LoktaDB');
   });
 });

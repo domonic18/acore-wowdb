@@ -1,0 +1,118 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { buildEntityCodes, EntityLinks } from '../src/components/EntityLinks';
+
+function stubClipboard(): ReturnType<typeof vi.fn> {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  return writeText;
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(navigator, 'clipboard');
+});
+
+describe('buildEntityCodes', () => {
+  it('当物品带品质与英文名时应生成页面 URL / BBCode / 品质色游戏内代码及英文代码', () => {
+    expect(
+      buildEntityCodes(
+        { type: 'item', id: 49623, nameZh: '影之哀伤', nameEn: 'Shadowmourne', quality: 5 },
+        'https://db.example.com',
+      ),
+    ).toEqual([
+      { label: '页面 URL', value: 'https://db.example.com/item/49623' },
+      { label: 'BBCode', value: '[url=https://db.example.com/item/49623]影之哀伤[/url]' },
+      { label: '游戏内代码', value: '|cffff8000|Hitem:49623::::::::|h[影之哀伤]|h|r' },
+      { label: '游戏内代码（英文）', value: '|cffff8000|Hitem:49623::::::::|h[Shadowmourne]|h|r' },
+    ]);
+  });
+
+  it('当 NPC 无英文名时应只生成固定黄色的中文代码且不附英文行', () => {
+    const codes = buildEntityCodes(
+      { type: 'npc', id: 30641, nameZh: '辛达苟萨', nameEn: '', quality: 1 },
+      'https://db.example.com',
+    );
+
+    expect(codes).toHaveLength(3);
+    expect(codes[2]).toEqual({
+      label: '游戏内代码',
+      value: '|cffffd100|Hnpc:30641|h[辛达苟萨]|h|r',
+    });
+  });
+});
+
+describe('EntityLinks', () => {
+  it('当点击链接时应弹出对话框展示各类代码，复制后显示已复制，Esc 应关闭', async () => {
+    const writeText = stubClipboard();
+
+    render(
+      <EntityLinks type="item" id={49623} nameZh="影之哀伤" nameEn="Shadowmourne" quality={5} />,
+    );
+
+    const wowhead = screen.getByRole('link', { name: 'Wowhead' });
+    expect(wowhead.getAttribute('href')).toBe('https://www.wowhead.com/wotlk/item=49623');
+    expect(wowhead.getAttribute('target')).toBe('_blank');
+    expect(wowhead.getAttribute('rel')).toContain('noopener');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '链接' }));
+
+    // vitest 的 jsdom 默认 origin 为 http://localhost:3000，以运行时值为准
+    const pageUrl = `${window.location.origin}/item/49623`;
+    const dialog = screen.getByRole('dialog', { name: '链接与代码' });
+    expect(within(dialog).getByLabelText('页面 URL')).toHaveProperty('value', pageUrl);
+    expect(within(dialog).getByLabelText('BBCode')).toHaveProperty(
+      'value',
+      `[url=${pageUrl}]影之哀伤[/url]`,
+    );
+    expect(within(dialog).getByLabelText('游戏内代码')).toHaveProperty(
+      'value',
+      '|cffff8000|Hitem:49623::::::::|h[影之哀伤]|h|r',
+    );
+    expect(within(dialog).getByLabelText('游戏内代码（英文）')).toHaveProperty(
+      'value',
+      '|cffff8000|Hitem:49623::::::::|h[Shadowmourne]|h|r',
+    );
+
+    const copyButtons = within(dialog).getAllByRole('button', { name: '复制' });
+    expect(copyButtons).toHaveLength(4);
+    fireEvent.click(copyButtons[0] as HTMLElement);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: '已复制' })).toBeTruthy());
+    expect(writeText).toHaveBeenCalledWith(pageUrl);
+    expect(screen.getAllByRole('button', { name: '复制' })).toHaveLength(3);
+
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('当 NPC 无英文名时 Wowhead 应指向 npc 页且对话框不出现英文代码', () => {
+    stubClipboard();
+
+    render(<EntityLinks type="npc" id={30641} nameZh="辛达苟萨" />);
+
+    expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
+      'https://www.wowhead.com/wotlk/npc=30641',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '链接' }));
+
+    const dialog = screen.getByRole('dialog', { name: '链接与代码' });
+    expect(within(dialog).getByLabelText('游戏内代码')).toHaveProperty(
+      'value',
+      '|cffffd100|Hnpc:30641|h[辛达苟萨]|h|r',
+    );
+    expect(within(dialog).queryByLabelText('游戏内代码（英文）')).toBeNull();
+  });
+
+  it('当剪贴板不可用时应提示复制失败而不抛错', () => {
+    render(<EntityLinks type="item" id={49623} nameZh="影之哀伤" quality={5} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '链接' }));
+    const dialog = screen.getByRole('dialog', { name: '链接与代码' });
+    fireEvent.click(within(dialog).getAllByRole('button', { name: '复制' })[0] as HTMLElement);
+
+    expect(screen.getAllByRole('button', { name: '复制失败' })).toHaveLength(3);
+    expect(screen.getByText('当前环境不允许访问剪贴板，请手动选中复制。')).toBeTruthy();
+  });
+});

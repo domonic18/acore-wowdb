@@ -3,6 +3,7 @@ import type {
   ItemListQuery,
   ItemSource,
   ItemSummary,
+  NpcDrop,
   PaginatedResult,
   PaginationQuery,
 } from '@acore-wowdb/shared';
@@ -19,8 +20,11 @@ export function fetchItems(params: ItemListParams = {}): Promise<PaginatedResult
     quality: params.quality,
     minIlvl: params.minIlvl,
     maxIlvl: params.maxIlvl,
+    minReqLevel: params.minReqLevel,
+    maxReqLevel: params.maxReqLevel,
     slot: params.slot,
     bonding: params.bonding,
+    side: params.side,
     sort: params.sort,
     page: params.page,
     pageSize: params.pageSize,
@@ -29,6 +33,14 @@ export function fetchItems(params: ItemListParams = {}): Promise<PaginatedResult
 
 export function fetchItemDetail(id: number): Promise<ItemDetail> {
   return apiGet<ItemDetail>(`/items/${id}`);
+}
+
+export function fetchSameModelItems(id: number): Promise<ItemSummary[]> {
+  return apiGet<{ items: ItemSummary[] }>(`/items/${id}/same-model`).then((result) => result.items);
+}
+
+export function fetchDisenchantDrops(id: number): Promise<NpcDrop[]> {
+  return apiGet<{ items: NpcDrop[] }>(`/items/${id}/disenchant`).then((result) => result.items);
 }
 
 export function fetchItemSources(

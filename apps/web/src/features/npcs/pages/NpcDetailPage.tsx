@@ -12,6 +12,7 @@ import {
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 
+import { EntityLinks } from '../../../components/EntityLinks';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
@@ -272,6 +273,13 @@ export function NpcDetailPage() {
           {npc.subNameZh && <p className="text-sm text-[#ffd100]">&lt;{npc.subNameZh}&gt;</p>}
           {npc.nameEn && <p className="text-sm text-[#a39f93]">{npc.nameEn}</p>}
         </div>
+        <EntityLinks
+          type="npc"
+          id={npc.id}
+          nameZh={npc.nameZh}
+          nameEn={npc.nameEn}
+          className="ml-auto self-start"
+        />
       </header>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_1fr]">

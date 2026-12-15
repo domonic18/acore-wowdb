@@ -202,6 +202,11 @@ describe('NpcDetailPage', () => {
     expect(screen.getByText('#631')).toBeTruthy();
     expect(screen.getByText('4413.5, 2211.2, 330.1')).toBeTruthy();
     expect(screen.getByText('7天')).toBeTruthy();
+
+    expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
+      'https://www.wowhead.com/wotlk/npc=30641',
+    );
+    expect(screen.getByRole('button', { name: '链接' })).toBeTruthy();
   });
 
   it('当 NPC 不存在返回 404 时应展示未找到提示', async () => {

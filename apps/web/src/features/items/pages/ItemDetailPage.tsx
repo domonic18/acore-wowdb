@@ -13,14 +13,16 @@ import {
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 
+import { EntityLinks } from '../../../components/EntityLinks';
 import { ItemIcon } from '../../../components/ItemIcon';
+import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
 import { ApiError } from '../../../lib/api';
 import { qualityColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
-import { useItemDetail, useItemSources } from '../hooks';
+import { useItemDetail, useItemDisenchantDrops, useItemSources, useSameModelItems } from '../hooks';
 
 const SOURCE_PAGE_SIZE = 20;
 
@@ -44,6 +46,11 @@ export function ItemDetailPage() {
     id,
     sourcePage,
     SOURCE_PAGE_SIZE,
+  );
+  const { data: sameModel } = useSameModelItems(id, item?.displayId ?? 0);
+  const { data: disenchantDrops, isPending: disenchantPending } = useItemDisenchantDrops(
+    id,
+    item?.detail.disenchantId ?? 0,
   );
   usePageTitle(item ? `${item.nameZh} - 物品` : '物品');
 
@@ -144,6 +151,14 @@ export function ItemDetailPage() {
           </div>
           {item.nameEn && <p className="text-sm text-[#a39f93]">{item.nameEn}</p>}
         </div>
+        <EntityLinks
+          type="item"
+          id={item.id}
+          nameZh={item.nameZh}
+          nameEn={item.nameEn}
+          quality={item.quality}
+          className="ml-auto self-start"
+        />
       </header>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
@@ -278,6 +293,89 @@ export function ItemDetailPage() {
           </>
         )}
       </div>
+
+      {item.detail.disenchantId > 0 && (
+        <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-sm font-bold text-[#ffd100]">分解产物</h2>
+            {item.detail.requiredDisenchantSkill > 0 && (
+              <span className="text-xs text-[#a39f93]">
+                需分解技能 {item.detail.requiredDisenchantSkill}
+              </span>
+            )}
+          </div>
+
+          {disenchantPending && <p className="text-sm text-[#a39f93]">正在加载分解产物…</p>}
+          {disenchantDrops && disenchantDrops.length === 0 && (
+            <p className="text-sm text-[#7d7a70]">暂无分解产物记录。</p>
+          )}
+          {disenchantDrops && disenchantDrops.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-[#2a2d33] text-left text-xs text-[#a39f93]">
+                    <th className="py-2 pr-3">物品</th>
+                    <th className="py-2 pr-3 text-right">等级</th>
+                    <th className="py-2 pr-3 text-right">几率</th>
+                    <th className="py-2 text-right">数量</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {disenchantDrops.map((drop) => (
+                    <tr key={drop.itemId} className="border-b border-[#1b1e23] last:border-b-0">
+                      <td className="py-2 pr-3">
+                        <ItemLink
+                          id={drop.itemId}
+                          nameZh={drop.nameZh}
+                          quality={drop.quality}
+                          icon={drop.icon}
+                          showIcon
+                        />
+                      </td>
+                      <td className="py-2 pr-3 text-right font-mono text-[#ffd100]">
+                        {drop.itemLevel}
+                      </td>
+                      <td className="py-2 pr-3 text-right font-mono text-[#ffd100]">
+                        {formatPercent(drop.dropChance)}
+                      </td>
+                      <td className="py-2 text-right font-mono text-[#a39f93]">
+                        {drop.minCount === drop.maxCount
+                          ? drop.minCount
+                          : `${drop.minCount} - ${drop.maxCount}`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {sameModel && sameModel.length > 0 && (
+        <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-sm font-bold text-[#ffd100]">同模型外观</h2>
+            <span className="text-xs text-[#a39f93]">共 {sameModel.length} 件</span>
+          </div>
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {sameModel.map((other) => (
+              <li key={other.id} className="flex items-center gap-2 text-sm">
+                <ItemLink
+                  id={other.id}
+                  nameZh={other.nameZh}
+                  quality={other.quality}
+                  icon={other.icon}
+                  showIcon
+                />
+                <span className="ml-auto shrink-0 font-mono text-xs text-[#a39f93]">
+                  装等 {other.itemLevel}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

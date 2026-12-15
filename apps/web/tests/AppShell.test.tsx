@@ -19,6 +19,8 @@ function renderShell(entry: string) {
           <Routes>
             <Route path="/" element={<p>首页内容</p>} />
             <Route path="/search" element={<LocationProbe />} />
+            <Route path="/items" element={<LocationProbe />} />
+            <Route path="/npcs" element={<LocationProbe />} />
           </Routes>
         </AppShell>
       </MemoryRouter>
@@ -58,12 +60,49 @@ describe('AppShell', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('当点击导航子菜单按钮时应展开下拉并经子项跳转到分类列表', async () => {
+    stubFetch(SITE_META);
+
+    renderShell('/');
+
+    const trigger = screen.getByRole('button', { name: '物品子菜单' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(trigger);
+
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const weapon = screen.getByRole('menuitem', { name: '武器' });
+    expect(weapon.getAttribute('href')).toBe('/items?class=2');
+    fireEvent.click(weapon);
+
+    expect(await screen.findByTestId('location')).toHaveProperty('textContent', '/items?class=2');
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('当按 Esc 时应收起已展开的子菜单', () => {
+    stubFetch(SITE_META);
+
+    renderShell('/');
+
+    const trigger = screen.getByRole('button', { name: 'NPC子菜单' });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menuitem', { name: '精英' }).getAttribute('href')).toBe(
+      '/npcs?rank=1',
+    );
+
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('当提交顶栏搜索时应跳转到 /search?q=…', async () => {
     stubFetch(SITE_META);
 
     renderShell('/');
 
-    expect(screen.getByRole('link', { name: /洛卡数据库/ }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: /老克塔数据库/ }).getAttribute('href')).toBe('/');
     const input = screen.getByRole('searchbox', { name: '全站搜索' });
     fireEvent.change(input, { target: { value: '  辛达苟萨  ' } });
     fireEvent.submit(input.closest('form') as HTMLFormElement);

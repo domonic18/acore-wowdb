@@ -1,6 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { fetchItemDetail, fetchItems, fetchItemSources, type ItemListParams } from './api';
+import {
+  fetchDisenchantDrops,
+  fetchItemDetail,
+  fetchItems,
+  fetchItemSources,
+  fetchSameModelItems,
+  type ItemListParams,
+} from './api';
 
 export function useItems(params: ItemListParams) {
   return useQuery({
@@ -22,5 +29,21 @@ export function useItemSources(id: number, page = 1, pageSize = 20) {
     queryKey: ['item-sources', id, page, pageSize],
     queryFn: () => fetchItemSources(id, { page, pageSize }),
     enabled: Number.isInteger(id) && id > 0,
+  });
+}
+
+export function useSameModelItems(id: number, displayId: number) {
+  return useQuery({
+    queryKey: ['item-same-model', id],
+    queryFn: () => fetchSameModelItems(id),
+    enabled: Number.isInteger(id) && id > 0 && displayId > 0,
+  });
+}
+
+export function useItemDisenchantDrops(id: number, disenchantId: number) {
+  return useQuery({
+    queryKey: ['item-disenchant', id],
+    queryFn: () => fetchDisenchantDrops(id),
+    enabled: Number.isInteger(id) && id > 0 && disenchantId > 0,
   });
 }
