@@ -13,6 +13,7 @@
 ```bash
 make migrate                                                         # 幂等建表（35 张表）
 pnpm --filter @acore-wowdb/sync start -- verify                      # 本地只读校验
+pnpm --filter @acore-wowdb/sync start -- verify --target staging     # 校验 staging 命名空间（版本键前缀 wowdb:staging:）
 pnpm --filter @acore-wowdb/sync start -- full --entities items       # 全量物品同步（原子切表）
 pnpm --filter @acore-wowdb/sync typecheck
 pnpm --filter @acore-wowdb/sync test                                 # 纯内存单测
@@ -20,6 +21,8 @@ make test-integration                                                # 真实库
 ```
 
 正式同步走 GitHub Actions `sync.yml`（`workflow_dispatch` @ self-hosted runner，手动选 staging / production）。
+`--target` 显式给出时版本键前缀固定为 `wowdb:<target>:`，与该环境服务端的 `REDIS_KEY_PREFIX` 对齐；
+省略时 target 由 `APP_ENV` 推导、前缀取 `REDIS_KEY_PREFIX`（本地默认 `wowdb:dev:`）。
 
 ## 3. 目录结构约定（五段式 ETL）
 

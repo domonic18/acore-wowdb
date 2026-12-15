@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { FileDbcSource } from './extractors/dbc/dbc-source.js';
 import { createWorldDb } from './extractors/world-db.js';
 import type { TargetEnv } from './loaders/sync-runs.js';
+import { parseTarget, resolveRedisKeyPrefix, resolveTargetEnv } from './loaders/target.js';
 import { createWowDb } from './loaders/target-db.js';
 import { VERSION_KEY_SUFFIX } from './loaders/version-key.js';
 import { logger } from './logger.js';
@@ -18,9 +19,13 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 
 用法：
   wowdb-sync migrate                                   按序应用 packages/db/migrations/*.sql（幂等）
-  wowdb-sync full [--entities items] [--limit N]       全量同步：影子表 → 质量守卫 → 原子切表 → 刷新版本
-  wowdb-sync verify                                    只读校验派生库 / sync_runs / Redis 版本一致性
+  wowdb-sync full [--entities items] [--limit N] [--target staging|production]
+                                                       全量同步：影子表 → 质量守卫 → 原子切表 → 刷新版本
+  wowdb-sync verify [--target staging|production]      只读校验派生库 / sync_runs / Redis 版本一致性
   wowdb-sync help                                      显示本帮助
+
+--target 显式给出时，Redis 版本键前缀固定为 wowdb:<target>:（与该环境服务端 REDIS_KEY_PREFIX 对齐）；
+省略时 target 由 APP_ENV 推导、前缀取 REDIS_KEY_PREFIX（本地开发默认 wowdb:dev:）。
 
 环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_MYSQL_* / REDIS_URL / DBC_DIR）。
 `;
@@ -28,11 +33,13 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 interface CliOptions {
   readonly entities: readonly string[];
   readonly limit: number | undefined;
+  readonly target: TargetEnv | undefined;
 }
 
 function parseOptions(args: readonly string[]): CliOptions {
   let entities = ['items'];
   let limit: number | undefined;
+  let target: TargetEnv | undefined;
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -50,6 +57,9 @@ function parseOptions(args: readonly string[]): CliOptions {
       }
       limit = Number(value);
       i++;
+    } else if (arg === '--target') {
+      target = parseTarget(value);
+      i++;
     } else {
       throw new Error(`未知参数：${arg}`);
     }
@@ -59,11 +69,18 @@ function parseOptions(args: readonly string[]): CliOptions {
   if (unsupported.length > 0) {
     throw new Error(`暂不支持的实体：${unsupported.join(', ')}（本轮仅 items）`);
   }
-  return { entities, limit };
+  return { entities, limit, target };
 }
 
-function resolveTargetEnv(): TargetEnv {
-  return env.APP_ENV === 'production' ? 'production' : 'staging';
+/** verify 只接受 --target，避免静默吞掉 --entities / --limit 造成「校验了别的东西」的错觉 */
+function parseTargetOnly(args: readonly string[]): TargetEnv | undefined {
+  let target: TargetEnv | undefined;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] !== '--target') throw new Error(`未知参数：${args[i]}`);
+    target = parseTarget(args[i + 1]);
+    i++;
+  }
+  return target;
 }
 
 const wowDbConfig = {
@@ -93,6 +110,8 @@ async function cmdMigrate(): Promise<void> {
 
 async function cmdFull(args: readonly string[]): Promise<void> {
   const options = parseOptions(args);
+  const targetEnv = resolveTargetEnv(options.target, env.APP_ENV);
+  const redisKeyPrefix = resolveRedisKeyPrefix(options.target, env.REDIS_KEY_PREFIX);
   const worldDb = createWorldDb(worldDbConfig);
   const wowDb = createWowDb(wowDbConfig);
   try {
@@ -102,9 +121,9 @@ async function cmdFull(args: readonly string[]): Promise<void> {
       new FileDbcSource(env.DBC_DIR),
       {
         limit: options.limit,
-        targetEnv: resolveTargetEnv(),
+        targetEnv,
         redisUrl: env.REDIS_URL,
-        redisKeyPrefix: env.REDIS_KEY_PREFIX,
+        redisKeyPrefix,
       },
       logger,
     );
@@ -114,6 +133,8 @@ async function cmdFull(args: readonly string[]): Promise<void> {
           ok: true,
           syncVersion: result.syncVersion,
           runId: result.runId,
+          targetEnv,
+          redisKeyPrefix,
           durationMs: result.durationMs,
           stats: result.stats,
         },
@@ -133,7 +154,9 @@ interface VerifyCheck {
   detail: string;
 }
 
-async function cmdVerify(): Promise<void> {
+async function cmdVerify(args: readonly string[]): Promise<void> {
+  const target = parseTargetOnly(args);
+  const redisKeyPrefix = resolveRedisKeyPrefix(target, env.REDIS_KEY_PREFIX);
   const checks: VerifyCheck[] = [];
   const worldDb = createWorldDb(worldDbConfig);
   const wowDb = createWowDb(wowDbConfig);
@@ -191,11 +214,11 @@ async function cmdVerify(): Promise<void> {
       const redis = new Redis(env.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 });
       try {
         await redis.connect();
-        const version = await redis.get(`${env.REDIS_KEY_PREFIX}${VERSION_KEY_SUFFIX}`);
+        const version = await redis.get(`${redisKeyPrefix}${VERSION_KEY_SUFFIX}`);
         checks.push({
           name: 'Redis 版本键 == 最近成功的 sync_version',
           ok: version === run.sync_version,
-          detail: `redis=${version ?? 'nil'} db=${run.sync_version}`,
+          detail: `prefix=${redisKeyPrefix} redis=${version ?? 'nil'} db=${run.sync_version}`,
         });
       } finally {
         redis.disconnect();
@@ -230,7 +253,7 @@ async function main(): Promise<void> {
       await cmdFull(args);
       break;
     case 'verify':
-      await cmdVerify();
+      await cmdVerify(args);
       break;
     case 'help':
     case '--help':
