@@ -63,6 +63,8 @@ export interface CreaturesTable {
   name_en: string;
   sub_name_zh: string;
   sub_name_en: string;
+  icon: string;
+  display_id: number | null;
   min_level: number;
   max_level: number;
   rank_type: number;

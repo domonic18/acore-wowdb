@@ -15,6 +15,9 @@ make migrate                                                         # 幂等建
 pnpm --filter @acore-wowdb/sync start -- verify                      # 本地只读校验
 pnpm --filter @acore-wowdb/sync start -- verify --target staging     # 校验 staging 命名空间（版本键前缀 wowdb:staging:）
 pnpm --filter @acore-wowdb/sync start -- full --entities items       # 全量物品同步（原子切表）
+pnpm --filter @acore-wowdb/sync start -- full --entities npcs        # 全量 NPC 同步（creatures / spawns / search_index npc）
+pnpm --filter @acore-wowdb/sync start -- full --entities items,npcs  # 两实体顺序执行，sync.yml 固定用此口径
+pnpm --filter @acore-wowdb/sync start -- full --entities npcs --limit 500  # 限量冒烟（守卫放开全量比对）
 pnpm --filter @acore-wowdb/sync typecheck
 pnpm --filter @acore-wowdb/sync test                                 # 纯内存单测
 make test-integration                                                # 真实库切表集成测试
@@ -29,15 +32,16 @@ make test-integration                                                # 真实库
 ```
 src/
 ├── config/      # env.ts（Zod fail-fast，唯一 process.env 读取点）
-├── extractors/  # 只读批量拉取 acore_world + 二进制解析 .dbc（dbc/{wdbc,layouts,dbc-source}.ts）
-├── parsers/     # 纯函数：掉落递归展开（loot.ts）、cu_flags 可见性（visibility.ts）
-├── builders/    # 组装业务宽表与反查表记录流（item / item-source / search-index）
-├── loaders/     # 迁移、scope、影子表建表/写入、质量守卫、原子 RENAME、sync_runs、Redis 版本键
-├── pipelines/   # 按实体串联五段式同步管道（items.pipeline.ts）
+├── extractors/  # 只读批量拉取 acore_world（item / loot / creature_template / creature 刷新点）+ 二进制解析 .dbc
+│                #   dbc/{wdbc,layouts,dbc-source}.ts：ItemDisplayInfo / CreatureDisplayInfo / CreatureFamily / CreatureType
+├── parsers/     # 纯函数：掉落递归展开（loot.ts）、cu_flags 可见性（visibility.ts，物品 + NPC）
+├── builders/    # 组装业务宽表与反查表记录流（item / item-source / creature / spawn / search-index）
+├── loaders/     # 迁移、scope（ITEM / NPC_SCOPE_TABLES）、search-carry-over、影子表建表/写入、质量守卫、原子 RENAME、sync_runs、Redis 版本键
+├── pipelines/   # 按实体串联五段式同步管道（items.pipeline.ts / npcs.pipeline.ts，结构同构）
 ├── logger.ts    # pino 日志（输出至 stderr，保持 stdout 纯净 JSON）
-└── cli.ts       # CLI 入口（migrate / full / verify / help）
+└── cli.ts       # CLI 入口（migrate / full --entities / verify / help）
 tests/
-├── fixtures/    # 3.3.5a 黄金回归样本（loot-cases.json 等）
+├── fixtures/    # 3.3.5a 黄金回归样本（loot-cases.json、迷你 DBC 等）
 ├── helpers/     # 测试构造器（wdbc-builder.ts）
 └── *.integration.test.ts  # 真实 acore_world + acore_wowdb_test 集成测试（独立 vitest.integration.config.ts）
 ```
@@ -57,11 +61,13 @@ tests/
 ### 架构强制项（违反视为事故级）
 
 1. **源库只读**：`acore_world` 账号只有 `SELECT`，代码中禁止出现针对源库的 `INSERT/UPDATE/DELETE/DDL`。
-2. **切表必须走影子表**：写入 `wowdb_*__next`，质量守卫通过后用**单条** `RENAME TABLE` 原子切换 32 张表；`wowdb_sys_*` 三张控制表永不参与切表（表清单以 `@acore-wowdb/db` 的 `CONTENT_TABLES` 为准）。
-3. **切换必须写 `wowdb_sys_sync_runs`**（`sync_version`、`target_env`、`status`、`dbc_fingerprint`、`stats_json`、`duration_ms`）并刷新 Redis 版本键。
+2. **切表必须走影子表且按实体 scope**：写入 `wowdb_*__next`，质量守卫通过后用**单条** `RENAME TABLE` 原子切换该实体的 scope 表（`ITEM_SCOPE_TABLES` / `NPC_SCOPE_TABLES`，最终收敛至 `CONTENT_TABLES` 全部 32 张）；`wowdb_sys_*` 三张控制表永不参与切表。失败只 drop 影子表并记 `failed`，绝不带病切表。
+3. **切换必须写 `wowdb_sys_sync_runs`**（`sync_version`、`target_env`、`status`、`dbc_fingerprint`、`stats_json`、`duration_ms`）并刷新 Redis 版本键；多实体逐实体各写一行。
 4. **可见性软标记**：数据全量入库，噪音靠 `cu_flags` 屏蔽，禁止物理删除行。
-5. 解析器改动必须同步更新黄金样本（`tests/fixtures/`）与回归用例。
-6. 日志统一 `pino`；仅 `src/cli.ts` 允许 `console`。
+5. **共享表跨 scope 必须 carry-over**：`wowdb_search_index` 同属 item / npc scope，单独重建一个实体时另一个实体的检索行从线上表原样带入影子表并由守卫核对行数；新实体接入 `search_index` 时沿用 `loaders/search-carry-over.ts`，不得让任一管道清空他人行。
+6. **真相源在 DBC 的名称由同步器入库**（生物类型 / 家族中文名写 `detail_json`），不在 `packages/shared` 硬编码；`creature.IconName` 是 gossip 光标不是头像，NPC 头像只取 `CreatureDisplayInfo.PortraitTextureName` → `CreatureFamily.IconFile`。
+7. 解析器改动必须同步更新黄金样本（`tests/fixtures/`）与回归用例。
+8. 日志统一 `pino`；仅 `src/cli.ts` 允许 `console`。
 
 ## 5. 测试规范
 

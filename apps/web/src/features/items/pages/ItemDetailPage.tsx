@@ -15,6 +15,7 @@ import { Link, useParams } from 'react-router';
 
 import { ItemIcon } from '../../../components/ItemIcon';
 import { useTooltip } from '../../../components/tooltip/hooks';
+import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
 import { ApiError } from '../../../lib/api';
 import { qualityColor } from '../../../lib/quality';
@@ -222,9 +223,16 @@ export function ItemDetailPage() {
                       className="border-b border-[#1b1e23] last:border-b-0"
                     >
                       <td className="py-2 pr-3">
-                        <span className="text-[#e6e1d3]">
-                          {src.refNameZh || src.refNameEn || `${src.refType} #${src.refId}`}
-                        </span>
+                        {src.refType === 'creature' ? (
+                          <NpcLink
+                            id={src.refId}
+                            nameZh={src.refNameZh || src.refNameEn || `creature #${src.refId}`}
+                          />
+                        ) : (
+                          <span className="text-[#e6e1d3]">
+                            {src.refNameZh || src.refNameEn || `${src.refType} #${src.refId}`}
+                          </span>
+                        )}
                         <span className="ml-2 font-mono text-xs text-[#7d7a70]">#{src.refId}</span>
                       </td>
                       <td className="py-2 pr-3 text-[#a39f93]">

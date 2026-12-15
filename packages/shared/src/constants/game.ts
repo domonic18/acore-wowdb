@@ -373,3 +373,77 @@ export const SOURCE_MASK = {
   EVENT: 1 << 14,
   STARTER: 1 << 15,
 } as const;
+
+// ------------------------------------------------------------
+// NPC 静态中文名与位掩码（AzerothCore 3.3.5a）
+// ------------------------------------------------------------
+
+/** creature_template.type_flags 位掩码（SharedDefines.h CreatureTypeFlags） */
+export const CREATURE_TYPE_FLAGS = {
+  /** 客户端头像等级显示为 ??，免疫击退 */
+  BOSS_MOB: 0x00000004,
+} as const;
+
+/** creature_template.flags_extra 位掩码（CreatureData.h CreatureFlagsExtra） */
+export const CREATURE_FLAGS_EXTRA = {
+  /** 触发器生物：玩家不可见，不应出现在列表与搜索 */
+  TRIGGER: 0x00000080,
+} as const;
+
+/** 精英类型（SharedDefines.h CreatureEliteType），对应 wowdb_creatures.rank_type */
+export const CREATURE_RANK_NAMES_ZH: Readonly<Record<number, string>> = {
+  0: '普通',
+  1: '精英',
+  2: '稀有精英',
+  3: '世界首领',
+  4: '稀有',
+  5: '未知',
+};
+
+/** 精英类型对应的 NPC 名称着色（对标客户端：普通白 / 精英金 / 稀有精英橙 / 世界首领红 / 稀有绿） */
+export const CREATURE_RANK_COLORS: Readonly<Record<number, string>> = {
+  0: '#ffffff',
+  1: '#ffd100',
+  2: '#ff8000',
+  3: '#ff2020',
+  4: '#1eff00',
+  5: '#9d9d9d',
+};
+
+/** 单位职业（creature_template.unit_class），仅 1 / 2 / 4 / 8 四个取值 */
+export const UNIT_CLASS_NAMES_ZH: Readonly<Record<number, string>> = {
+  1: '战士',
+  2: '圣骑士',
+  4: '法师',
+  8: '术士',
+};
+
+/**
+ * 商人位掩码（UnitDefines.h UNIT_NPC_FLAG_VENDOR_MASK）：任一命中只展示一个「商人」标签，
+ * 避免「商人 / 弹药商人 / 食物商人 …」在列表与 Tooltip 里堆叠。
+ */
+export const NPC_VENDOR_MASK = 0x00000080 | 0x00000100 | 0x00000200 | 0x00000400 | 0x00000800;
+
+/** npc_flags 位 → 中文职能标签（UnitDefines.h UNIT_NPC_FLAG_*，已排除商人位） */
+export const NPC_FLAG_LABELS_ZH: Readonly<Record<number, string>> = {
+  0x00000001: '对话',
+  0x00000002: '任务',
+  0x00000010: '训练师',
+  0x00000020: '职业训练师',
+  0x00000040: '专业训练师',
+  0x00001000: '修理',
+  0x00002000: '飞行管理员',
+  0x00004000: '灵魂医者',
+  0x00008000: '灵魂向导',
+  0x00010000: '旅店老板',
+  0x00020000: '银行',
+  0x00040000: '申请',
+  0x00080000: '战袍设计师',
+  0x00100000: '战场管理员',
+  0x00200000: '拍卖师',
+  0x00400000: '兽栏管理员',
+  0x00800000: '公会银行',
+  0x01000000: '法术点击',
+  0x02000000: '载具',
+  0x04000000: '邮箱',
+};

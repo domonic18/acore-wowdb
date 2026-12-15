@@ -60,6 +60,34 @@ describe('SearchPage', () => {
     expect(urls[0]).toContain('/api/v1/search?q=%E5%BD%B1%E4%B9%8B%E5%93%80%E4%BC%A4');
   });
 
+  it('当命中 NPC 时应渲染指向 NPC 详情的链接', async () => {
+    stubFetch({
+      total: 1,
+      page: 1,
+      pageSize: 20,
+      items: [
+        {
+          entityType: 'npc',
+          entityId: 30641,
+          nameZh: '辛达苟萨',
+          nameEn: 'Sindragosa',
+          subTextZh: '冰霜女王',
+          icon: '',
+          quality: -1,
+          itemLevel: 0,
+          reqLevel: 0,
+        },
+      ],
+    });
+
+    renderPage('/search?q=辛达苟萨');
+
+    const link = await screen.findByRole('link', { name: /辛达苟萨/ });
+    expect(link.getAttribute('href')).toBe('/npc/30641');
+    expect(screen.getByText('NPC')).toBeTruthy();
+    expect(screen.getByText('冰霜女王')).toBeTruthy();
+  });
+
   it('接口失败时给出明确错误提示，而不是空白页', async () => {
     stubFetch({}, false);
 

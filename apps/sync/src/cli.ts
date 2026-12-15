@@ -9,6 +9,7 @@ import { createWowDb } from './loaders/target-db.js';
 import { VERSION_KEY_SUFFIX } from './loaders/version-key.js';
 import { logger } from './logger.js';
 import { runItemsSync, runMigrate } from './pipelines/items.pipeline.js';
+import { runNpcsSync } from './pipelines/npcs.pipeline.js';
 
 const rawArgv = process.argv.slice(2);
 const strippedArgv = rawArgv[0] === '--' ? rawArgv.slice(1) : rawArgv;
@@ -19,10 +20,13 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 
 用法：
   wowdb-sync migrate                                   按序应用 packages/db/migrations/*.sql（幂等）
-  wowdb-sync full [--entities items] [--limit N] [--target staging|production]
+  wowdb-sync full [--entities items,npcs] [--limit N] [--target staging|production]
                                                        全量同步：影子表 → 质量守卫 → 原子切表 → 刷新版本
   wowdb-sync verify [--target staging|production]      只读校验派生库 / sync_runs / Redis 版本一致性
   wowdb-sync help                                      显示本帮助
+
+--entities 按给定顺序逐实体执行，各自独立影子表 / 守卫 / 切表 / sync_run / 版本键；
+未重建的 entity_type 检索行由 carry-over 保留，单独跑一方不会清空另一方。
 
 --target 显式给出时，Redis 版本键前缀固定为 wowdb:<target>:（与该环境服务端 REDIS_KEY_PREFIX 对齐）；
 省略时 target 由 APP_ENV 推导、前缀取 REDIS_KEY_PREFIX（本地开发默认 wowdb:dev:）。
@@ -30,14 +34,17 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_MYSQL_* / REDIS_URL / DBC_DIR）。
 `;
 
+const SUPPORTED_ENTITIES = ['items', 'npcs'] as const;
+type SyncEntity = (typeof SUPPORTED_ENTITIES)[number];
+
 interface CliOptions {
-  readonly entities: readonly string[];
+  readonly entities: readonly SyncEntity[];
   readonly limit: number | undefined;
   readonly target: TargetEnv | undefined;
 }
 
 function parseOptions(args: readonly string[]): CliOptions {
-  let entities = ['items'];
+  let entities: readonly SyncEntity[] = ['items'];
   let limit: number | undefined;
   let target: TargetEnv | undefined;
 
@@ -49,7 +56,15 @@ function parseOptions(args: readonly string[]): CliOptions {
       entities = value
         .split(',')
         .map((item) => item.trim())
-        .filter(Boolean);
+        .filter(Boolean)
+        .map((item) => {
+          if (!(SUPPORTED_ENTITIES as readonly string[]).includes(item)) {
+            throw new Error(
+              `暂不支持的实体：${item}（当前支持 ${SUPPORTED_ENTITIES.join(' / ')}）`,
+            );
+          }
+          return item as SyncEntity;
+        });
       i++;
     } else if (arg === '--limit') {
       if (!value || !/^\d+$/.test(value) || Number(value) <= 0) {
@@ -65,10 +80,6 @@ function parseOptions(args: readonly string[]): CliOptions {
     }
   }
 
-  const unsupported = entities.filter((entity) => entity !== 'items');
-  if (unsupported.length > 0) {
-    throw new Error(`暂不支持的实体：${unsupported.join(', ')}（本轮仅 items）`);
-  }
   return { entities, limit, target };
 }
 
@@ -114,34 +125,37 @@ async function cmdFull(args: readonly string[]): Promise<void> {
   const redisKeyPrefix = resolveRedisKeyPrefix(options.target, env.REDIS_KEY_PREFIX);
   const worldDb = createWorldDb(worldDbConfig);
   const wowDb = createWowDb(wowDbConfig);
+  const dbcSource = new FileDbcSource(env.DBC_DIR);
   try {
-    const result = await runItemsSync(
-      worldDb,
-      wowDb,
-      new FileDbcSource(env.DBC_DIR),
-      {
+    // 逐实体顺序执行：各自独立影子表 / 守卫 / 切表 / sync_run / 版本键，失败按实体隔离
+    for (const entity of options.entities) {
+      const syncOptions = {
         limit: options.limit,
         targetEnv,
         redisUrl: env.REDIS_URL,
         redisKeyPrefix,
-      },
-      logger,
-    );
-    console.log(
-      JSON.stringify(
-        {
-          ok: true,
-          syncVersion: result.syncVersion,
-          runId: result.runId,
-          targetEnv,
-          redisKeyPrefix,
-          durationMs: result.durationMs,
-          stats: result.stats,
-        },
-        null,
-        2,
-      ),
-    );
+      };
+      const result =
+        entity === 'items'
+          ? await runItemsSync(worldDb, wowDb, dbcSource, syncOptions, logger)
+          : await runNpcsSync(worldDb, wowDb, dbcSource, syncOptions, logger);
+      console.log(
+        JSON.stringify(
+          {
+            ok: true,
+            entity,
+            syncVersion: result.syncVersion,
+            runId: result.runId,
+            targetEnv,
+            redisKeyPrefix,
+            durationMs: result.durationMs,
+            stats: result.stats,
+          },
+          null,
+          2,
+        ),
+      );
+    }
   } finally {
     await worldDb.close();
     await wowDb.close();
@@ -208,6 +222,42 @@ async function cmdVerify(args: readonly string[]): Promise<void> {
       name: 'wowdb_items ≥ 源库 item_template × 98%',
       ok: ratio >= 0.98,
       detail: `wowdb=${counts?.items} source=${sourceItems} ratio=${ratio.toFixed(4)}`,
+    });
+
+    const [npcCounts] = await wowDb.query<{
+      creatures: number;
+      search_npcs: number;
+      spawns: number;
+      creature_loot: number;
+    }>(
+      `SELECT
+         (SELECT COUNT(*) FROM wowdb_creatures) AS creatures,
+         (SELECT COUNT(*) FROM wowdb_search_index WHERE entity_type = 'npc') AS search_npcs,
+         (SELECT COUNT(*) FROM wowdb_spawns WHERE entity_type = 'creature') AS spawns,
+         (SELECT COUNT(*) FROM wowdb_loot_index WHERE loot_type = 'creature') AS creature_loot`,
+    );
+    checks.push({
+      name: 'search_index NPC 行数 == wowdb_creatures',
+      ok: Number(npcCounts?.creatures) === Number(npcCounts?.search_npcs),
+      detail: `creatures=${npcCounts?.creatures} search=${npcCounts?.search_npcs} spawns=${npcCounts?.spawns}`,
+    });
+
+    const [sourceCreatureCount] = await worldDb.query<{ cnt: number }>(
+      'SELECT COUNT(*) AS cnt FROM creature_template',
+    );
+    const sourceCreatures = Number(sourceCreatureCount?.cnt ?? 0);
+    const creatureRatio =
+      sourceCreatures > 0 ? Number(npcCounts?.creatures ?? 0) / sourceCreatures : 0;
+    checks.push({
+      name: 'wowdb_creatures ≥ 源库 creature_template × 98%',
+      ok: creatureRatio >= 0.98,
+      detail: `wowdb=${npcCounts?.creatures} source=${sourceCreatures} ratio=${creatureRatio.toFixed(4)}`,
+    });
+
+    checks.push({
+      name: 'wowdb_loot_index 存在 creature 掉落行（NPC 掉落跨实体依赖）',
+      ok: Number(npcCounts?.creature_loot ?? 0) > 0,
+      detail: `creature_loot=${npcCounts?.creature_loot}`,
     });
 
     if (env.REDIS_URL && run) {

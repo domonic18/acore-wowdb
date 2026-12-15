@@ -19,6 +19,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link to="/items" className="text-sm hover:text-[#ffd100]">
               物品
             </Link>
+            <Link to="/npcs" className="text-sm hover:text-[#ffd100]">
+              NPC
+            </Link>
             <Link to="/search" className="text-sm hover:text-[#ffd100]">
               搜索
             </Link>

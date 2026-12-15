@@ -1,7 +1,12 @@
 import { CU_FLAGS } from '@acore-wowdb/shared';
 import { describe, expect, it } from 'vitest';
 
-import { classifyVisibility, type VisibilityInput } from './visibility.js';
+import {
+  classifyCreatureVisibility,
+  classifyVisibility,
+  type CreatureVisibilityInput,
+  type VisibilityInput,
+} from './visibility.js';
 
 const cases: [string, VisibilityInput, number, string | null][] = [
   [
@@ -70,5 +75,50 @@ describe('classifyVisibility', () => {
       cuFlags: 0,
       reason: null,
     });
+  });
+});
+
+const creatureCases: [string, CreatureVisibilityInput, number, string[]][] = [
+  [
+    '当为触发器生物且有来源时应仅标记排除列表',
+    { name: '风暴之核', hasSource: true, isTrigger: true },
+    CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
+    ['trigger'],
+  ],
+  [
+    '当为触发器且无任何来源时应同时标记排除与不可获取',
+    { name: '风暴之核', hasSource: false, isTrigger: true },
+    CU_FLAGS.EXCLUDE_FOR_LISTVIEW | CU_FLAGS.UNAVAILABLE,
+    ['trigger', 'unavailable'],
+  ],
+  [
+    '当命名含 [PH] 时应标记占位',
+    { name: '[PH] 测试守卫', hasSource: true, isTrigger: false },
+    CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
+    ['placeholder'],
+  ],
+  [
+    '当既是触发器又是占位命名时应叠加两个原因',
+    { name: '[DND] 触发器', hasSource: true, isTrigger: true },
+    CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
+    ['trigger', 'placeholder'],
+  ],
+  [
+    '当无刷新点与掉落时应仅标记不可获取',
+    { name: '绝版训练假人', hasSource: false, isTrigger: false },
+    CU_FLAGS.UNAVAILABLE,
+    ['unavailable'],
+  ],
+  [
+    '当命名正常且有来源时应保持零标记',
+    { name: '巫妖王', subName: '冰冠堡垒', hasSource: true, isTrigger: false },
+    0,
+    [],
+  ],
+];
+
+describe('classifyCreatureVisibility', () => {
+  it.each(creatureCases)('%s', (_name, input, cuFlags, reasons) => {
+    expect(classifyCreatureVisibility(input)).toEqual({ cuFlags, reasons });
   });
 });

@@ -1,0 +1,40 @@
+import { useQuery } from '@tanstack/react-query';
+
+import {
+  fetchNpcDetail,
+  fetchNpcDrops,
+  fetchNpcs,
+  fetchNpcSpawns,
+  type NpcListParams,
+} from './api';
+
+export function useNpcs(params: NpcListParams) {
+  return useQuery({
+    queryKey: ['npcs', params],
+    queryFn: () => fetchNpcs(params),
+  });
+}
+
+export function useNpcDetail(id: number) {
+  return useQuery({
+    queryKey: ['npc', id],
+    queryFn: () => fetchNpcDetail(id),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+}
+
+export function useNpcDrops(id: number, page = 1, pageSize = 20) {
+  return useQuery({
+    queryKey: ['npc-drops', id, page, pageSize],
+    queryFn: () => fetchNpcDrops(id, { page, pageSize }),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+}
+
+export function useNpcSpawns(id: number, page = 1, pageSize = 20) {
+  return useQuery({
+    queryKey: ['npc-spawns', id, page, pageSize],
+    queryFn: () => fetchNpcSpawns(id, { page, pageSize }),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+}

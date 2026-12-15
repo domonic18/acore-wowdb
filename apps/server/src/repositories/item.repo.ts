@@ -23,7 +23,7 @@ function normalizeUnsignedMask(mask: number): number {
   return mask === UNRESTRICTED_UINT32_MASK ? -1 : mask;
 }
 
-function parseJsonColumn(raw: JsonValue | null): Record<string, unknown> {
+export function parseJsonColumn(raw: JsonValue | null): Record<string, unknown> {
   if (raw === null) return {};
   if (typeof raw === 'string') {
     const parsed: unknown = JSON.parse(raw);

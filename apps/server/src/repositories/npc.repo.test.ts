@@ -1,0 +1,174 @@
+import type { CreaturesTable, SpawnsTable } from '@acore-wowdb/db';
+import type { Selectable } from 'kysely';
+import { describe, expect, it } from 'vitest';
+
+import { toNpcDetail, toNpcDrop, toNpcSpawn, toNpcSummary } from './npc.repo.js';
+
+function makeCreatureRow(
+  overrides: Partial<Selectable<CreaturesTable>> = {},
+): Selectable<CreaturesTable> {
+  return {
+    id: 30641,
+    name_zh: '辛达苟斯',
+    name_en: 'Sindragosa',
+    sub_name_zh: '冰霜女王',
+    sub_name_en: 'The Frost Queen',
+    icon: 'ability_boss_sindragosa',
+    display_id: 30842,
+    min_level: 80,
+    max_level: 83,
+    rank_type: 3,
+    creature_type: 2,
+    family_id: 0,
+    faction_id: 14,
+    npc_flags: 0,
+    zone_id: 4812,
+    base_creature_id: null,
+    difficulty_ids_json: [36853, 38435],
+    is_boss: 1,
+    cu_flags: 0,
+    detail_json: {
+      typeNameZh: '龙类',
+      familyNameZh: '',
+      unitClass: 1,
+      healthModifier: 1250,
+      lootId: 36497,
+    },
+    ...overrides,
+  };
+}
+
+describe('toNpcSummary', () => {
+  it('当数据库行齐全时应映射为 camelCase 并从 detail_json 拍平类型与家族中文名', () => {
+    const summary = toNpcSummary(makeCreatureRow());
+
+    expect(summary).toMatchObject({
+      id: 30641,
+      nameZh: '辛达苟斯',
+      nameEn: 'Sindragosa',
+      subNameZh: '冰霜女王',
+      icon: 'ability_boss_sindragosa',
+      displayId: 30842,
+      minLevel: 80,
+      maxLevel: 83,
+      rankType: 3,
+      creatureType: 2,
+      typeNameZh: '龙类',
+      familyId: 0,
+      familyNameZh: '',
+      zoneId: 4812,
+      baseCreatureId: null,
+      difficultyIds: [36853, 38435],
+      isBoss: true,
+      cuFlags: 0,
+    });
+  });
+
+  it('当 detail_json / difficulty_ids_json 为 null 时应回落到契约默认值', () => {
+    const summary = toNpcSummary(
+      makeCreatureRow({
+        detail_json: null,
+        difficulty_ids_json: null,
+        display_id: null,
+        zone_id: null,
+        is_boss: 0,
+      }),
+    );
+
+    expect(summary.typeNameZh).toBe('');
+    expect(summary.familyNameZh).toBe('');
+    expect(summary.difficultyIds).toEqual([]);
+    expect(summary.displayId).toBeNull();
+    expect(summary.zoneId).toBeNull();
+    expect(summary.isBoss).toBe(false);
+  });
+
+  it('当 difficulty_ids_json 为 JSON 字符串或含非正整数时应只保留合法变体 ID', () => {
+    expect(
+      toNpcSummary(makeCreatureRow({ difficulty_ids_json: '[36853,0,-1,1.5]' })).difficultyIds,
+    ).toEqual([36853]);
+  });
+});
+
+describe('toNpcDetail', () => {
+  it('当 detail_json 仅有部分字段时应由 npcDetailJsonSchema 补齐默认值', () => {
+    const detail = toNpcDetail(makeCreatureRow());
+
+    expect(detail.detail.typeNameZh).toBe('龙类');
+    expect(detail.detail.lootId).toBe(36497);
+    expect(detail.detail.healthModifier).toBe(1250);
+    expect(detail.detail.manaModifier).toBe(1);
+    expect(detail.detail.speedWalk).toBe(1);
+    expect(detail.detail.unitFlags).toBe(0);
+  });
+});
+
+describe('toNpcDrop', () => {
+  it('当掉落行来自 loot_index join 物品表时应拍平为 NpcDrop 并还原布尔位', () => {
+    const drop = toNpcDrop({
+      item_id: 51999,
+      name_zh: '辛达苟斯之怒',
+      icon: 'inv_sword_129',
+      quality: 4,
+      item_level: 277,
+      drop_chance: 12.5,
+      min_count: 1,
+      max_count: 2,
+      loot_mode: 1,
+      is_quest_required: 1,
+      reference_chain: '36497',
+      condition_desc: null,
+    });
+
+    expect(drop).toEqual({
+      itemId: 51999,
+      nameZh: '辛达苟斯之怒',
+      icon: 'inv_sword_129',
+      quality: 4,
+      itemLevel: 277,
+      dropChance: 12.5,
+      minCount: 1,
+      maxCount: 2,
+      lootMode: 1,
+      isQuestRequired: true,
+      referenceChain: '36497',
+      conditionDesc: null,
+    });
+  });
+});
+
+describe('toNpcSpawn', () => {
+  it('当刷新点行齐全时应映射为 NpcSpawn 并保留可空列', () => {
+    const row: Selectable<SpawnsTable> = {
+      id: 42,
+      entity_type: 'creature',
+      entity_id: 30641,
+      guid: 123456,
+      map_id: 631,
+      zone_id: 4812,
+      floor: 0,
+      area_x: null,
+      area_y: null,
+      world_x: 5853.2,
+      world_y: 1621.4,
+      world_z: 621.5,
+      respawn_sec: 604800,
+      spawn_mask: 1,
+      phase_mask: 1,
+    };
+
+    expect(toNpcSpawn(row)).toEqual({
+      id: 42,
+      guid: 123456,
+      mapId: 631,
+      zoneId: 4812,
+      floor: 0,
+      worldX: 5853.2,
+      worldY: 1621.4,
+      worldZ: 621.5,
+      respawnSec: 604800,
+      spawnMask: 1,
+      phaseMask: 1,
+    });
+  });
+});

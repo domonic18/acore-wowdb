@@ -7,6 +7,8 @@ export interface ItemIconProps {
   readonly icon: string;
   readonly name: string;
   readonly quality?: number;
+  /** 显式边框色（NPC 按精英类型着色时传入），缺省由 quality 推导 */
+  readonly color?: string;
   readonly size?: 'sm' | 'md' | 'lg';
 }
 
@@ -16,9 +18,9 @@ const SIZE_CLASSES = {
   lg: 'h-12 w-12 text-base',
 } as const;
 
-export function ItemIcon({ icon, name, quality = 1, size = 'md' }: ItemIconProps) {
+export function ItemIcon({ icon, name, quality = 1, color, size = 'md' }: ItemIconProps) {
   const [failed, setFailed] = useState(false);
-  const borderColor = qualityColor(quality);
+  const borderColor = color ?? qualityColor(quality);
   const baseUrl = env.assetBaseUrl.replace(/\/+$/, '');
   const src = baseUrl && icon ? `${baseUrl}/icons/${icon}.webp` : '';
 

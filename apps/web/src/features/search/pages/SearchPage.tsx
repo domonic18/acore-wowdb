@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router';
 
 import { ItemLink } from '../../../components/tooltip/ItemLink';
+import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { qualityColor } from '../../../lib/quality';
 import { useSearch } from '../hooks';
 
@@ -56,7 +57,7 @@ export function SearchPage() {
           const next = event.target.value;
           setParams(next ? { q: next } : {}, { replace: true });
         }}
-        placeholder="输入物品中文/英文名或 ID（如：影之哀伤、49623）"
+        placeholder="输入物品 / NPC 中文名、英文名或 ID（如：影之哀伤、辛达苟斯、49623）"
         className="w-full max-w-md rounded border border-[#2a2d33] bg-[#12151a] px-3 py-2 text-sm outline-none focus:border-[#ffd100]"
       />
 
@@ -100,6 +101,8 @@ export function SearchPage() {
                           icon={hit.icon}
                           showIcon
                         />
+                      ) : hit.entityType === 'npc' ? (
+                        <NpcLink id={hit.entityId} nameZh={hit.nameZh} icon={hit.icon} showIcon />
                       ) : (
                         <span style={{ color: qualityColor(hit.quality) }}>{hit.nameZh}</span>
                       )}

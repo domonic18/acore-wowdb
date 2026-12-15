@@ -2,13 +2,19 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { tooltipPayloadSchema, type ItemDetail, type TooltipLine } from '@acore-wowdb/shared';
+import {
+  tooltipPayloadSchema,
+  type ItemDetail,
+  type NpcDetail,
+  type TooltipLine,
+} from '@acore-wowdb/shared';
 import { describe, expect, it } from 'vitest';
 
 import { LruCache } from './cache.service.js';
 import {
   TOOLTIP_BATCH_MAX_KEYS,
   buildItemTooltipPayload,
+  buildNpcTooltipPayload,
   parseTooltipBatchKeys,
   type TooltipDynamicParams,
 } from './tooltip.service.js';
@@ -32,6 +38,103 @@ describe('buildItemTooltipPayload', () => {
     expect(payload.key).toBe(`item:${tc.item.id}`);
     expect(payload.url).toBe(`https://db.example.com/item/${tc.item.id}`);
     expect(payload.lines).toEqual(tc.expectedLines);
+  });
+});
+
+function makeNpc(overrides: Partial<NpcDetail> = {}): NpcDetail {
+  return {
+    id: 30641,
+    nameZh: '辛达苟斯',
+    nameEn: 'Sindragosa',
+    subNameZh: '冰霜女王',
+    subNameEn: 'The Frost Queen',
+    icon: 'ability_boss_sindragosa',
+    displayId: 30842,
+    minLevel: 80,
+    maxLevel: 83,
+    rankType: 3,
+    creatureType: 2,
+    typeNameZh: '龙类',
+    familyId: 0,
+    familyNameZh: '',
+    factionId: 14,
+    npcFlags: 0x00000001 | 0x00000080,
+    zoneId: 4812,
+    baseCreatureId: null,
+    difficultyIds: [],
+    isBoss: true,
+    cuFlags: 0,
+    detail: {
+      typeNameZh: '龙类',
+      familyNameZh: '',
+      unitClass: 1,
+      unitFlags: 0,
+      unitFlags2: 0,
+      typeFlags: 4,
+      flagsExtra: 0,
+      lootId: 36497,
+      pickpocketLootId: 0,
+      skinLootId: 0,
+      minGold: 0,
+      maxGold: 0,
+      healthModifier: 1250,
+      manaModifier: 1,
+      armorModifier: 1,
+      damageModifier: 1,
+      baseAttackTime: 2000,
+      rangeAttackTime: 2000,
+      speedWalk: 1,
+      speedRun: 1,
+    },
+    ...overrides,
+  };
+}
+
+describe('buildNpcTooltipPayload', () => {
+  it('当 NPC 为世界首领且带称号 / 类型 / 职能时应产出着色行与站内 URL', () => {
+    const payload = buildNpcTooltipPayload(makeNpc(), 'https://db.example.com/');
+
+    expect(() => tooltipPayloadSchema.parse(payload)).not.toThrow();
+    expect(payload.key).toBe('npc:30641');
+    expect(payload.entityType).toBe('npc');
+    expect(payload.quality).toBe(-1);
+    expect(payload.url).toBe('https://db.example.com/npc/30641');
+    expect(payload.lines).toEqual([
+      { text: '冰霜女王', color: '#ffd100' },
+      { text: '等级 80 - 83', color: '#ffffff' },
+      { text: '世界首领', color: '#ff2020' },
+      { text: '首领', color: '#ffd100' },
+      { text: '类型：龙类', color: '#ffffff' },
+      { text: '对话、商人', color: '#1eff00' },
+    ]);
+  });
+
+  it('当 NPC 为无称号无职能的普通怪时应只保留等级行', () => {
+    const payload = buildNpcTooltipPayload(
+      makeNpc({
+        subNameZh: '',
+        rankType: 0,
+        isBoss: false,
+        typeNameZh: '',
+        familyNameZh: '',
+        npcFlags: 0,
+        minLevel: 55,
+        maxLevel: 55,
+      }),
+      'https://db.example.com/',
+    );
+
+    expect(payload.lines).toEqual([{ text: '等级 55', color: '#ffffff' }]);
+  });
+
+  it('当 NPC 带家族名时应追加家族行', () => {
+    const payload = buildNpcTooltipPayload(
+      makeNpc({ familyId: 1, familyNameZh: '狼', rankType: 1, isBoss: false }),
+      'https://db.example.com/',
+    );
+
+    expect(payload.lines).toContainEqual({ text: '家族：狼', color: '#ffffff' });
+    expect(payload.lines).toContainEqual({ text: '精英', color: '#ffd100' });
   });
 });
 

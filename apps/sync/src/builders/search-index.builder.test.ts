@@ -1,8 +1,14 @@
 import { CU_FLAGS, SOURCE_MASK } from '@acore-wowdb/shared';
 import { describe, expect, it } from 'vitest';
 
+import type { CreatureRecord } from './creature.builder.js';
 import type { ItemRecord } from './item.builder.js';
-import { buildItemSearchIndexRecords, computeItemPopularity } from './search-index.builder.js';
+import {
+  buildItemSearchIndexRecords,
+  buildNpcSearchIndexRecords,
+  computeItemPopularity,
+  computeNpcPopularity,
+} from './search-index.builder.js';
 
 function makeItem(overrides: Partial<ItemRecord> = {}): ItemRecord {
   return {
@@ -73,5 +79,65 @@ describe('buildItemSearchIndexRecords', () => {
     expect(normal).toBeGreaterThan(unavailable);
     expect(unavailable).toBeGreaterThan(0);
     expect(hidden).toBe(0);
+  });
+});
+
+function makeCreature(overrides: Partial<CreatureRecord> = {}): CreatureRecord {
+  return {
+    id: 36597,
+    name_zh: '巫妖王',
+    name_en: 'The Lich King',
+    sub_name_zh: '冰冠堡垒',
+    sub_name_en: 'Icecrown Citadel',
+    icon: 'spell_nature_web',
+    display_id: 1000,
+    min_level: 80,
+    max_level: 80,
+    rank_type: 3,
+    creature_type: 6,
+    family_id: 0,
+    faction_id: 16,
+    npc_flags: 0,
+    zone_id: 4812,
+    base_creature_id: null,
+    difficulty_ids_json: [],
+    is_boss: 1,
+    cu_flags: 0,
+    detail_json: null,
+    ...overrides,
+  };
+}
+
+describe('buildNpcSearchIndexRecords', () => {
+  it('当构建 NPC 搜索索引时应写入称号并把品质与装等置为占位值', () => {
+    const [row] = buildNpcSearchIndexRecords([makeCreature()], new Set([36597]));
+    expect(row).toEqual({
+      entity_type: 'npc',
+      entity_id: 36597,
+      name_zh: '巫妖王',
+      name_en: 'The Lich King',
+      sub_text_zh: '冰冠堡垒',
+      icon: 'spell_nature_web',
+      quality: -1,
+      item_level: 0,
+      req_level: 0,
+      cu_flags: 0,
+      popularity: 680,
+    });
+  });
+
+  it('当无刷新点时应不加分', () => {
+    const [row] = buildNpcSearchIndexRecords([makeCreature()], new Set());
+    expect(row?.popularity).toBe(580);
+  });
+
+  it('当触发器或占位项时应把实用度分置 0', () => {
+    const hidden = computeNpcPopularity(
+      makeCreature({ cu_flags: CU_FLAGS.EXCLUDE_FOR_LISTVIEW }),
+      true,
+    );
+    const normal = computeNpcPopularity(makeCreature({ is_boss: 0 }), true);
+    expect(hidden).toBe(0);
+    expect(normal).toBe(180);
   });
 });

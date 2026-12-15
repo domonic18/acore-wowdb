@@ -33,8 +33,9 @@ export interface MigrateResult {
 }
 
 const ER_TABLE_EXISTS = 1050;
+const ER_DUP_FIELDNAME = 1060;
 
-/** 按文件名顺序应用 migrations/*.sql；已存在的表（ER_TABLE_EXISTS）视为幂等跳过 */
+/** 按文件名顺序应用 migrations/*.sql；表已存在（1050）与列已存在（1060）视为幂等跳过 */
 export async function migrateWowDb(
   db: WowDbClient,
   dir: string = resolveMigrationsDir(),
@@ -51,7 +52,7 @@ export async function migrateWowDb(
         appliedStatements++;
       } catch (error) {
         const errno = (error as { errno?: number }).errno;
-        if (errno === ER_TABLE_EXISTS) {
+        if (errno === ER_TABLE_EXISTS || errno === ER_DUP_FIELDNAME) {
           skippedExisting++;
           continue;
         }

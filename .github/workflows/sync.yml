@@ -73,7 +73,7 @@ jobs:
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             pnpm --filter @acore-wowdb/sync start -- verify --target ${{ inputs.target }}
           else
-            pnpm --filter @acore-wowdb/sync start -- full --entities items --target ${{ inputs.target }}
+            pnpm --filter @acore-wowdb/sync start -- full --entities items,npcs --target ${{ inputs.target }}
           fi
 
       # 图标资产管线（MPQ/BLP → WebP → COS）落地后再恢复 sync_assets 输入与 `assets upload` 步骤

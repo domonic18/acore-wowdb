@@ -52,3 +52,48 @@ export function classifyVisibility(input: VisibilityInput): VisibilityResult {
 
   return { cuFlags, reason };
 }
+
+export interface CreatureVisibilityInput {
+  name: string;
+  subName?: string | null;
+  /** 是否存在任何获取来源（有刷新点 || lootid > 0 || pickpocketloot > 0 || skinloot > 0） */
+  hasSource: boolean;
+  /** flags_extra & CREATURE_FLAG_EXTRA_TRIGGER：玩家不可见的触发器生物 */
+  isTrigger: boolean;
+}
+
+export type CreatureVisibilityReason = 'trigger' | 'placeholder' | 'unavailable';
+
+export interface CreatureVisibilityResult {
+  cuFlags: number;
+  /** 判定原因，可叠加；正常数据为空数组 */
+  reasons: readonly CreatureVisibilityReason[];
+}
+
+/**
+ * 纯函数：NPC 的 cu_flags 判定。触发器生物（1,744 个模板）对玩家不可见，
+ * 必须与占位命名一起排除出列表与搜索；ID 直达仍可见，故只打软标记。
+ */
+export function classifyCreatureVisibility(
+  input: CreatureVisibilityInput,
+): CreatureVisibilityResult {
+  const text = `${input.name} ${input.subName ?? ''}`;
+  const placeholder = PLACEHOLDER_PATTERNS.some((pattern) => pattern.test(text));
+
+  let cuFlags = 0;
+  const reasons: CreatureVisibilityReason[] = [];
+  if (input.isTrigger) {
+    cuFlags |= CU_FLAGS.EXCLUDE_FOR_LISTVIEW;
+    reasons.push('trigger');
+  }
+  if (placeholder) {
+    cuFlags |= CU_FLAGS.EXCLUDE_FOR_LISTVIEW;
+    reasons.push('placeholder');
+  }
+  if (!input.hasSource) {
+    cuFlags |= CU_FLAGS.UNAVAILABLE;
+    reasons.push('unavailable');
+  }
+
+  return { cuFlags, reasons };
+}

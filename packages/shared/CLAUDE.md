@@ -19,9 +19,9 @@ pnpm --filter @acore-wowdb/shared test       # vitest run
 
 ```
 src/
-├── constants/   # 3.3.5a 位掩码、品质色、实体类型等跨端常量
-├── contracts/   # Zod Schema + z.infer DTO（REST / Tooltip / MCP 共用）
-├── utils/       # 纯函数（货币、时长、百分比格式化等）
+├── constants/   # 3.3.5a 位掩码、品质色、精英类型名/色、单位职业、NPC 职能位标签、实体类型等跨端常量（game.ts）
+├── contracts/   # Zod Schema + z.infer DTO（REST / Tooltip / MCP 共用）：item / creature / search / tooltip / common
+├── utils/       # 纯函数（货币、时长、百分比格式化；物品 / NPC 中文标签取值）
 └── index.ts     # 唯一对外出口（export *）
 ```
 
@@ -45,6 +45,7 @@ src/
 2. 导出类型一律由 `z.infer` 推导，禁止手写与 Schema 重复的 interface。
 3. 所有对外入参 Schema 必须带硬上限（分页 `pageSize ≤ 50`、字符串长度等），防止响应体与 LLM 上下文膨胀。
 4. 纯函数不得读写文件、网络、环境变量或全局可变状态。
+5. **客户端语义的静态表才进 `constants/`**（品质、精英类型、位掩码标签）；真相源在 DBC 的名称（生物类型 / 家族、地图 / 区域）一律由同步器解析入库（`detail_json` / 字典表），禁止在这里硬编码会漂移的副本。
 
 ## 5. 测试规范
 

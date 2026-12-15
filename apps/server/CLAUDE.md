@@ -26,16 +26,16 @@ src/
 ├── db/            # kysely.ts（mysql2 连接池，惰性建连）、redis.ts
 ├── errors/        # AppError 体系（code → HTTP 状态码 / JSON-RPC 错误码唯一映射）
 ├── middleware/    # request-id、pino-http 日志、error-handler（后续：rate-limit）
-├── repositories/  # Kysely 参数化查询与 DTO 映射（item / search / tooltip）+ 就近单测
+├── repositories/  # Kysely 参数化查询与 DTO 映射（item / npc / search / tooltip）+ 就近单测
 ├── services/      # 领域服务 + 版本化 Redis 缓存 + 动态 Tooltip 拼装（LRU ≤500）+ 就近单测
-├── routes/        # Express 薄路由：/healthz、/api/v1/{items,search,tooltip}
+├── routes/        # Express 薄路由：/healthz、/api/v1/{items,npcs,search,tooltip}
 ├── cli/           # MCP 令牌生命周期 CLI（create/list/rotate/revoke/stats，M1a 后续）
 ├── app.ts         # Express 组装工厂（不 listen，含 Helmet CSP 与静态 SPA 托管）
 └── server.ts      # 进程入口：listen + SIGTERM 优雅退出
 tests/
 ├── fixtures/      # Tooltip 载荷黄金样本（tooltip-payload-cases.json）
 ├── healthz.test.ts           # 无 DB 轻量端点测试
-└── *.integration.test.ts     # 真实 acore_wowdb_test + Redis 集成测试（独立 vitest.integration.config.ts）
+└── *.integration.test.ts     # 真实 acore_wowdb_test + Redis 集成测试（独立 vitest.integration.config.ts；文件串行，共用同一测试库与 Redis 前缀）
 ```
 
 **依赖方向（强制，ESLint 静态阻断）**：
@@ -62,6 +62,7 @@ tests/
 5. **统一错误出口**：业务抛 `AppError`，兜底走 `errorHandler`；禁止把堆栈或连接串返回给客户端。
 6. **日志只用 pino**（`console` 在 `src/**` 被 ESLint 拦截，仅 `src/cli/**` 例外）；令牌、Cookie、连接串永不落日志。
 7. **SCF 运行期约束**：无状态、不写本地磁盘（`/tmp` 除外）、`SIGTERM` 排空后退出；MCP 审计落盘必须带超时保护。
+8. **跨实体读表不另建副本**：NPC 掉落（`/npcs/:id/drops`）直接读物品同步产出的 `wowdb_loot_index`（`loot_type='creature'`）join `wowdb_items`，`detail_json` 入领域层前必须经 `@acore-wowdb/shared` 对应 Schema parse；列表默认过滤 `CU_FLAGS.EXCLUDE_FOR_LISTVIEW`，`UNAVAILABLE` 仍可直达详情。
 
 ## 5. 测试规范
 

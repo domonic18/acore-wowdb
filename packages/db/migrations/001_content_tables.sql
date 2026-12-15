@@ -56,6 +56,8 @@ CREATE TABLE wowdb_creatures (
   name_en             VARCHAR(160) NOT NULL DEFAULT '',
   sub_name_zh         VARCHAR(160) NOT NULL DEFAULT '',
   sub_name_en         VARCHAR(160) NOT NULL DEFAULT '',
+  icon                VARCHAR(64) NOT NULL DEFAULT '',
+  display_id          INT UNSIGNED NULL,
   min_level           SMALLINT UNSIGNED NOT NULL DEFAULT 1,
   max_level           SMALLINT UNSIGNED NOT NULL DEFAULT 1,
   rank_type           TINYINT UNSIGNED NOT NULL DEFAULT 0,

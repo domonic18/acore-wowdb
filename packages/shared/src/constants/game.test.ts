@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  CREATURE_RANK_COLORS,
+  CREATURE_RANK_NAMES_ZH,
   ITEM_CLASS_NAMES_ZH,
   ITEM_SUBCLASS_NAMES_ZH,
   SOURCE_MASK,
   SOURCE_TYPES,
   STAT_TYPE_COLUMN,
   STAT_TYPE_NAMES_ZH,
+  UNIT_CLASS_NAMES_ZH,
 } from './game.js';
 
 describe('SOURCE_MASK', () => {
@@ -36,6 +39,21 @@ describe('物品静态名表', () => {
     for (const [statType, column] of Object.entries(STAT_TYPE_COLUMN)) {
       expect(STAT_TYPE_NAMES_ZH[Number(statType)]).toBeTruthy();
       expect(column).toMatch(/^stat_[a-z]+$/);
+    }
+  });
+});
+
+describe('NPC 静态名表', () => {
+  it('当遍历 0–5 精英类型时每个都应有中文名与名称着色', () => {
+    for (let rank = 0; rank <= 5; rank++) {
+      expect(CREATURE_RANK_NAMES_ZH[rank]).toBeTruthy();
+      expect(CREATURE_RANK_COLORS[rank]).toMatch(/^#[0-9a-f]{6}$/i);
+    }
+  });
+
+  it('当遍历 1 / 2 / 4 / 8 单位职业时每个都应有中文名', () => {
+    for (const unitClass of [1, 2, 4, 8]) {
+      expect(UNIT_CLASS_NAMES_ZH[unitClass]).toBeTruthy();
     }
   });
 });

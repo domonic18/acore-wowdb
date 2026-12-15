@@ -6,5 +6,7 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.integration.test.ts'],
     testTimeout: 60_000,
+    // 物品与 NPC 管道用例共用同一 acore_wowdb_test 与 Redis 版本键且互相切表，文件必须串行
+    fileParallelism: false,
   },
 });

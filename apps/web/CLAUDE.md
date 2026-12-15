@@ -20,14 +20,16 @@ pnpm --filter @acore-wowdb/web test       # vitest run
 
 ```
 src/
-├── app/            # App（Router：/、/items、/item/:id、/search + QueryClientProvider）、theme.css
-├── components/     # 跨页公共组件：AppShell、ItemIcon、tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink}
-├── features/       # 业务域自治：home/、items/{api,hooks,components/,pages/}、search/
-├── lib/            # env（VITE_*）、api（唯一 HTTP 出口）、quality
+├── app/            # App（Router：/、/items、/item/:id、/npcs、/npc/:id、/search + QueryClientProvider）、theme.css
+├── components/     # 跨页公共组件：AppShell、ItemIcon、tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink,NpcLink}
+├── features/       # 业务域自治：home/、items/{api,hooks,components/,pages/}、npcs/{api,hooks,components/,pages/}、search/
+├── lib/            # env（VITE_*）、api（唯一 HTTP 出口）、quality（品质色 qualityColor / 精英类型色 rankColor）
 ├── main.tsx        # 入口
 └── vite-env.d.ts
-tests/              # 页面级集成测试（SearchPage / ItemListPage / ItemDetailPage，RTL + jsdom）
+tests/              # 页面级集成测试（SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage，RTL + jsdom）
 ```
+
+**实体链接约定**：跨页跳转一律用 `components/tooltip/` 的 `ItemLink` / `NpcLink`（自带悬浮 Tooltip + 按品质 / 精英类型着色），业务页不得手写 `<Link to="/item/…">`；`NpcLink` 的 `rankType` 缺省 0（白），检索表命中行没有该字段时用缺省即可。
 
 **依赖方向（强制）**：
 - `features/A` 禁止 import `features/B` 内部文件；跨域复用必须下沉到 `components/` 或 `lib/`。
@@ -58,6 +60,8 @@ tests/              # 页面级集成测试（SearchPage / ItemListPage / ItemDe
 
 - 页面级测试放 `tests/`（`*.test.tsx`），用 Testing Library 从用户视角断言（`findByText` / `getByRole`），禁止断言实现细节。
 - 网络一律 `vi.stubGlobal('fetch', …)` 打桩，零真实请求；`QueryClient` 在测试中关闭 `retry`。
+- 筛选栏的 `<option>` / 面包屑会与表格单元格同名（如「世界首领」「#30641」），断言用 `within(row)` 收窄或 `getAllByText` 计数，不要依赖全文 `getByText` 唯一性。
+- 布尔筛选项经 `apiGet` 序列化为 `isBoss=true`（不是 `1`），断言 URL 时以此为准。
 - 每个页面至少覆盖：成功渲染、接口失败、无输入/空态三类路径。
 
 ## 6. 任务完成后检查清单

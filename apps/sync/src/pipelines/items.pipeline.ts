@@ -15,6 +15,7 @@ import { buildItemRecords } from '../builders/item.builder.js';
 import { buildItemSearchIndexRecords } from '../builders/search-index.builder.js';
 import { migrateWowDb } from '../loaders/migrate.js';
 import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
+import { readSearchIndexCarryOver } from '../loaders/search-carry-over.js';
 import { ITEM_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
 import { recreateShadowTables, dropShadowTables } from '../loaders/shadow-tables.js';
 import {
@@ -176,6 +177,8 @@ export async function runItemsSync(
       sources.sourceMaskByItemId,
     );
     const searchIndex = buildItemSearchIndexRecords(items);
+    // 检索表整表重建：本次不重建的 entity_type（NPC 等）必须 carry-over，否则单独跑物品会清空对方
+    const carryOver = await readSearchIndexCarryOver(wowDb, ['item']);
 
     await recreateShadowTables(wowDb, ITEM_SCOPE_TABLES);
     const insertedItems = await wowDb.insertMany(shadowName('wowdb_items'), ITEM_COLUMNS, items);
@@ -192,7 +195,7 @@ export async function runItemsSync(
     const insertedSearch = await wowDb.insertMany(
       shadowName('wowdb_search_index'),
       SEARCH_INDEX_COLUMNS,
-      searchIndex,
+      [...searchIndex, ...carryOver.rows],
     );
     log.info(
       {
@@ -200,13 +203,16 @@ export async function runItemsSync(
         itemSources: insertedSources,
         lootIndex: insertedLoot,
         searchIndex: insertedSearch,
+        searchCarryOver: carryOver.rows.length,
       },
       '影子表写入完成',
     );
 
     const gate = await runQualityGate(wowDb, {
       expectedItems: limited ? null : extraction.totalSourceCount,
+      expectedCreatures: null,
       tables: ITEM_SCOPE_TABLES,
+      carryOverCounts: carryOver.countsByType,
     });
     for (const warning of gate.warnings) log.warn(warning);
     if (!gate.passed) throw new QualityGateError(gate.errors);

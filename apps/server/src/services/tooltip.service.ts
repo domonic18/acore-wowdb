@@ -1,13 +1,17 @@
 import {
+  CREATURE_RANK_COLORS,
   DAMAGE_TYPE_NAMES_ZH,
   ENTITY_PATH_SEGMENTS,
   buildEntityUrl,
   formatMoney,
   getBondingNameZh,
+  getCreatureRankNameZh,
   getItemSubTextZh,
+  getNpcFlagLabelsZh,
   getStatTypeNameZh,
   tooltipEntityTypeSchema,
   type ItemDetail,
+  type NpcDetail,
   type TooltipBatchSummary,
   type TooltipEntityType,
   type TooltipLine,
@@ -19,6 +23,7 @@ import { AppError } from '../errors/app-error.js';
 import { findTooltipBatchSummaries, type ParsedTooltipKey } from '../repositories/tooltip.repo.js';
 import { LruCache, getDataVersion, getOrSetCached } from './cache.service.js';
 import { getItemDetail } from './item.service.js';
+import { getNpcDetail } from './npc.service.js';
 
 export const TOOLTIP_BATCH_MAX_KEYS = 50;
 export const TOOLTIP_DYNAMIC_LRU_LIMIT = 500;
@@ -259,11 +264,76 @@ export function buildItemTooltipPayload(
   };
 }
 
+/** 纯函数：从 NPC 详情拼装 Tooltip 载荷；NPC 无品质概念，quality 恒为 -1 由渲染端按精英色自行着色 */
+export function buildNpcTooltipPayload(npc: NpcDetail, publicBaseUrl: string): TooltipPayload {
+  const lines: TooltipLine[] = [];
+
+  if (npc.subNameZh) {
+    lines.push({ text: npc.subNameZh, color: COLOR_GOLD });
+  }
+
+  lines.push({
+    text:
+      npc.minLevel === npc.maxLevel
+        ? `等级 ${npc.maxLevel}`
+        : `等级 ${npc.minLevel} - ${npc.maxLevel}`,
+    color: COLOR_WHITE,
+  });
+
+  // 普通（rank 0）不占行，避免每个 NPC 的 Tooltip 都挂着「普通」
+  if (npc.rankType > 0) {
+    lines.push({
+      text: getCreatureRankNameZh(npc.rankType),
+      color: CREATURE_RANK_COLORS[npc.rankType] ?? COLOR_WHITE,
+    });
+  }
+
+  if (npc.isBoss) {
+    lines.push({ text: '首领', color: COLOR_GOLD });
+  }
+
+  if (npc.typeNameZh) {
+    lines.push({ text: `类型：${npc.typeNameZh}`, color: COLOR_WHITE });
+  }
+  if (npc.familyNameZh) {
+    lines.push({ text: `家族：${npc.familyNameZh}`, color: COLOR_WHITE });
+  }
+
+  const flagLabels = getNpcFlagLabelsZh(npc.npcFlags);
+  if (flagLabels.length > 0) {
+    lines.push({ text: flagLabels.join('、'), color: COLOR_GREEN });
+  }
+
+  return {
+    key: `npc:${npc.id}`,
+    entityType: 'npc',
+    id: npc.id,
+    nameZh: npc.nameZh,
+    nameEn: npc.nameEn,
+    quality: -1,
+    icon: npc.icon,
+    lines,
+    url: buildEntityUrl(publicBaseUrl, ENTITY_PATH_SEGMENTS.npc, npc.id),
+  };
+}
+
 export async function getTooltip(
   entityType: TooltipEntityType,
   id: number,
   params?: TooltipDynamicParams,
 ): Promise<TooltipPayload> {
+  // NPC 没有附魔 / 宝石 / 套装概念，动态参数无意义，恒走版本化 Redis 缓存
+  if (entityType === 'npc') {
+    const cached = await getOrSetCached(`tooltip:npc:${id}`, async () => {
+      const npc = await getNpcDetail(id);
+      return buildNpcTooltipPayload(npc, env.PUBLIC_BASE_URL);
+    });
+    if (!cached) {
+      throw AppError.notFound(`NPC ${id} 不存在`);
+    }
+    return cached;
+  }
+
   if (entityType !== 'item') {
     throw AppError.notFound(`实体类型 ${entityType} 暂未同步`);
   }

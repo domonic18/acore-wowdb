@@ -1,0 +1,56 @@
+import type {
+  NpcDetail,
+  NpcDrop,
+  NpcListQuery,
+  NpcSpawn,
+  NpcSummary,
+  PaginatedResult,
+  PaginationQuery,
+} from '@acore-wowdb/shared';
+
+import { AppError } from '../errors/app-error.js';
+import * as npcRepo from '../repositories/npc.repo.js';
+import { getOrSetCached } from './cache.service.js';
+
+export async function listNpcs(query: NpcListQuery): Promise<PaginatedResult<NpcSummary>> {
+  if (
+    query.minLevel !== undefined &&
+    query.maxLevel !== undefined &&
+    query.minLevel > query.maxLevel
+  ) {
+    throw AppError.badRequest('minLevel 不能大于 maxLevel');
+  }
+  return npcRepo.listNpcs(query);
+}
+
+export async function getNpcDetail(id: number): Promise<NpcDetail> {
+  const npc = await getOrSetCached(`npc:${id}`, () => npcRepo.findNpcById(id));
+  if (!npc) {
+    throw AppError.notFound(`NPC ${id} 不存在`);
+  }
+  return npc;
+}
+
+export async function getNpcDrops(
+  id: number,
+  pagination: PaginationQuery,
+): Promise<PaginatedResult<NpcDrop>> {
+  await getNpcDetail(id);
+  const drops = await getOrSetCached(
+    `npc:${id}:drops:${pagination.page}:${pagination.pageSize}`,
+    () => npcRepo.findNpcDrops(id, pagination),
+  );
+  return drops ?? { total: 0, page: pagination.page, pageSize: pagination.pageSize, items: [] };
+}
+
+export async function getNpcSpawns(
+  id: number,
+  pagination: PaginationQuery,
+): Promise<PaginatedResult<NpcSpawn>> {
+  await getNpcDetail(id);
+  const spawns = await getOrSetCached(
+    `npc:${id}:spawns:${pagination.page}:${pagination.pageSize}`,
+    () => npcRepo.findNpcSpawns(id, pagination),
+  );
+  return spawns ?? { total: 0, page: pagination.page, pageSize: pagination.pageSize, items: [] };
+}

@@ -1,6 +1,8 @@
+import { ALL_TABLES } from '@acore-wowdb/db';
 import { describe, expect, it } from 'vitest';
 
-import { resolveMigrationsDir, splitSqlStatements } from './migrate.js';
+import { migrateWowDb, resolveMigrationsDir, splitSqlStatements } from './migrate.js';
+import type { WowDbClient } from './target-db.js';
 
 describe('splitSqlStatements', () => {
   it('当 DDL 含注释与多条语句时应去除注释并按分号切分', () => {
@@ -32,5 +34,31 @@ describe('resolveMigrationsDir', () => {
     const files = await readdir(dir);
     expect(files).toContain('001_content_tables.sql');
     expect(files).toContain('002_sys_tables.sql');
+  });
+});
+
+describe('migrateWowDb', () => {
+  it('当补列语句因列已存在（1060）失败时应幂等跳过而不中断迁移', async () => {
+    const executed: string[] = [];
+    const db = {
+      query: async () => ALL_TABLES.map((table) => ({ table_name: table })),
+      execute: async (sql: string) => {
+        executed.push(sql);
+        if (sql.includes('ADD COLUMN')) {
+          const error = new Error('Duplicate column name') as Error & { errno: number };
+          error.errno = 1060;
+          throw error;
+        }
+        return { affectedRows: 0 };
+      },
+      insertMany: async () => 0,
+      close: async () => {},
+    } as unknown as WowDbClient;
+
+    const result = await migrateWowDb(db);
+
+    expect(result.skippedExisting).toBe(1);
+    expect(result.tableCount).toBe(ALL_TABLES.length);
+    expect(executed.some((sql) => sql.includes('ADD COLUMN'))).toBe(true);
   });
 });

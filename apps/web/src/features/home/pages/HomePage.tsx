@@ -4,7 +4,7 @@ import { ItemLink } from '../../../components/tooltip/ItemLink';
 
 const MILESTONES = [
   'M0 工程骨架：已完成（六包 Monorepo、35 张表 DDL、power.js 骨架、/healthz、CI/CD 与 Docker）',
-  'M1a 核心闭环与首次上线：进行中（物品同步 + 列表/详情/掉落/搜索 + 站内 Tooltip 闭环已就绪）',
+  'M1a 核心闭环与首次上线：进行中（物品 + NPC 同步、列表/详情/掉落/搜索与站内 Tooltip 闭环已就绪）',
   'M1b 补齐 P0 资料库与复合筛选：待实现',
   'M2 完整对标 db.nfuwow.com/80/ 与对外 Tooltip：待实现',
   'M3 进阶体验（装备对比、3D 预览）：待实现',
@@ -26,6 +26,12 @@ export function HomePage() {
           className="rounded border border-[#ffd100]/60 bg-[#1a1812] px-4 py-2 font-medium text-[#ffd100] hover:bg-[#262218]"
         >
           浏览物品数据库 →
+        </Link>
+        <Link
+          to="/npcs"
+          className="rounded border border-[#2a2d33] bg-[#12151a] px-4 py-2 text-[#e6e1d3] hover:border-[#ffd100]"
+        >
+          浏览 NPC 数据库 →
         </Link>
         <Link
           to="/search"

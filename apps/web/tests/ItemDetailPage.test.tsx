@@ -161,6 +161,7 @@ describe('ItemDetailPage', () => {
     expect(screen.getByText('41金23银45铜')).toBeTruthy();
     expect(await screen.findByText('物品等级 284')).toBeTruthy();
     expect(await screen.findByText('巫妖王')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '巫妖王' }).getAttribute('href')).toBe('/npc/39168');
     expect(screen.getByText('20.99%')).toBeTruthy();
     expect(screen.getByRole('img', { name: '格罗萨格，白银之手骑士团圣剑' })).toBeTruthy();
   });
