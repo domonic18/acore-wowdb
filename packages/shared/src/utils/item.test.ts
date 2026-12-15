@@ -23,6 +23,10 @@ describe('getItemSide', () => {
     ['仅血精灵', 1 << 9, 'horde'],
     ['双方各一种族', 1 | (1 << 9), 'both'],
     ['不含任何玩家种族位', 1 << 24, 'both'],
+    // 源库黄金样本：联盟马缰绳 1101 / 部落狼号角 690 / 联盟豹与机械陆行鸟 2098253（高位为客户端扩展位）
+    ['联盟专属坐骑（源库 1101）', 1101, 'alliance'],
+    ['部落专属坐骑（源库 690）', 690, 'horde'],
+    ['联盟专属坐骑含扩展位（源库 2098253）', 2098253, 'alliance'],
   ] as const)('当 AllowableRaces 为 %s 时应判定为 %s', (_case, mask, expected) => {
     expect(getItemSide(mask)).toBe(expected);
   });

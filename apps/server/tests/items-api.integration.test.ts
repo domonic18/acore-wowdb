@@ -184,7 +184,8 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
           required_level: 60,
           bonding: 1,
           allowable_class_mask: 0xffffffff,
-          allowable_race_mask: 1039,
+          // 源库联盟专属坐骑的真实掩码（RACEMASK_ALL_ALLIANCE）
+          allowable_race_mask: 1101,
           item_set_id: null,
           source_mask: 0,
           armor: 0,
@@ -463,7 +464,7 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
         49623, 50730, 19019, 34335,
       ]);
       expect(res.body.items[0].allowableRaceMask).toBe(-1);
-      expect(res.body.items[2].allowableRaceMask).toBe(1039);
+      expect(res.body.items[2].allowableRaceMask).toBe(1101);
     });
 
     it.each([

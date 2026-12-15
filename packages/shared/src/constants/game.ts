@@ -259,10 +259,14 @@ export const BONDING_NAMES_ZH: Readonly<Record<number, string>> = {
   4: '任务物品',
 };
 
-/** 玩家可选种族位掩码（SharedDefines.h RaceMask）：联盟 = 人类 / 矮人 / 暗夜精灵 / 侏儒 / 德莱尼 */
-export const RACE_MASK_ALLIANCE = (1 | 2 | 4 | 8 | (1 << 10)) >>> 0;
+/**
+ * 玩家可选种族位掩码 = `1 << (RACE_X - 1)`（SharedDefines.h RaceMasks）。Races 枚举 9 号留给地精，
+ * 所以血精灵 = 10 → 位 9、德莱尼 = 11 → 位 10，不能按「第 N 个种族」顺推。
+ * 与源库实测一致：联盟专属坐骑 AllowableRace = 1101（马缰绳），部落专属 = 690（狼号角 / 迅猛龙）。
+ */
+export const RACE_MASK_ALLIANCE = ((1 << 0) | (1 << 2) | (1 << 3) | (1 << 6) | (1 << 10)) >>> 0;
 /** 部落 = 兽人 / 亡灵 / 牛头人 / 巨魔 / 血精灵 */
-export const RACE_MASK_HORDE = ((1 << 4) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 9)) >>> 0;
+export const RACE_MASK_HORDE = ((1 << 1) | (1 << 4) | (1 << 5) | (1 << 7) | (1 << 9)) >>> 0;
 
 /** 物品可用阵营（由 item_template.AllowableRaces 推导），对应列表筛选 `side` */
 export const ITEM_SIDES = ['alliance', 'horde', 'both'] as const;
