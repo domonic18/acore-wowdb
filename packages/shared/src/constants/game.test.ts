@@ -1,14 +1,29 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BONDING_NAMES_EN,
+  BONDING_NAMES_ZH,
   CREATURE_RANK_COLORS,
+  CREATURE_RANK_NAMES_EN,
   CREATURE_RANK_NAMES_ZH,
+  DAMAGE_TYPE_NAMES_EN,
+  DAMAGE_TYPE_NAMES_ZH,
+  INVENTORY_TYPE_NAMES_EN,
+  INVENTORY_TYPE_NAMES_ZH,
+  ITEM_CLASS_NAMES_EN,
   ITEM_CLASS_NAMES_ZH,
+  ITEM_SUBCLASS_NAMES_EN,
   ITEM_SUBCLASS_NAMES_ZH,
+  NPC_FLAG_LABELS_EN,
+  NPC_FLAG_LABELS_ZH,
+  QUALITY_NAMES_EN,
+  QUALITY_NAMES_ZH,
   SOURCE_MASK,
   SOURCE_TYPES,
   STAT_TYPE_COLUMN,
+  STAT_TYPE_NAMES_EN,
   STAT_TYPE_NAMES_ZH,
+  UNIT_CLASS_NAMES_EN,
   UNIT_CLASS_NAMES_ZH,
 } from './game.js';
 
@@ -54,6 +69,48 @@ describe('NPC 静态名表', () => {
   it('当遍历 1 / 2 / 4 / 8 单位职业时每个都应有中文名', () => {
     for (const unitClass of [1, 2, 4, 8]) {
       expect(UNIT_CLASS_NAMES_ZH[unitClass]).toBeTruthy();
+    }
+  });
+});
+
+/** 英文表漏键会让英文 UI 直接显示空标签，这里强制中英键集完全一致 */
+describe('中英文静态名表键集', () => {
+  const flatTables: readonly [
+    string,
+    Readonly<Record<number, string>>,
+    Readonly<Record<number, string>>,
+  ][] = [
+    ['品质', QUALITY_NAMES_ZH, QUALITY_NAMES_EN],
+    ['物品大类', ITEM_CLASS_NAMES_ZH, ITEM_CLASS_NAMES_EN],
+    ['装备槽位', INVENTORY_TYPE_NAMES_ZH, INVENTORY_TYPE_NAMES_EN],
+    ['绑定类型', BONDING_NAMES_ZH, BONDING_NAMES_EN],
+    ['属性类型', STAT_TYPE_NAMES_ZH, STAT_TYPE_NAMES_EN],
+    ['伤害学派', DAMAGE_TYPE_NAMES_ZH, DAMAGE_TYPE_NAMES_EN],
+    ['精英类型', CREATURE_RANK_NAMES_ZH, CREATURE_RANK_NAMES_EN],
+    ['单位职业', UNIT_CLASS_NAMES_ZH, UNIT_CLASS_NAMES_EN],
+    ['NPC 职能', NPC_FLAG_LABELS_ZH, NPC_FLAG_LABELS_EN],
+  ];
+
+  it.each(flatTables)('当遍历「%s」表时中英文键集应一致且值非空', (_name, zh, en) => {
+    expect(Object.keys(en).sort()).toEqual(Object.keys(zh).sort());
+    for (const key of Object.keys(zh)) {
+      expect(zh[Number(key)]).toBeTruthy();
+      expect(en[Number(key)]).toBeTruthy();
+    }
+  });
+
+  it('当遍历物品子类表时每个大类的中英文子类键集应一致且值非空', () => {
+    expect(Object.keys(ITEM_SUBCLASS_NAMES_EN).sort()).toEqual(
+      Object.keys(ITEM_SUBCLASS_NAMES_ZH).sort(),
+    );
+    for (const [itemClass, zhSubclasses] of Object.entries(ITEM_SUBCLASS_NAMES_ZH)) {
+      const enSubclasses = ITEM_SUBCLASS_NAMES_EN[Number(itemClass)];
+      expect(enSubclasses).toBeDefined();
+      expect(Object.keys(enSubclasses ?? {}).sort()).toEqual(Object.keys(zhSubclasses).sort());
+      for (const key of Object.keys(zhSubclasses)) {
+        expect(zhSubclasses[Number(key)]).toBeTruthy();
+        expect(enSubclasses?.[Number(key)]).toBeTruthy();
+      }
     }
   });
 });

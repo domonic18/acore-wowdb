@@ -19,13 +19,15 @@ pnpm --filter @acore-wowdb/shared test       # vitest run
 
 ```
 src/
-├── constants/   # 3.3.5a 位掩码、品质色、精英类型名/色、单位职业、NPC 职能位标签、实体类型等跨端常量（game.ts）
+├── constants/   # 3.3.5a 位掩码、品质色、精英类型名/色、单位职业、NPC 职能位标签、实体类型等跨端常量（game.ts）；locale.ts（Locale / LOCALES / LocaleText）
 ├── contracts/   # Zod Schema + z.infer DTO（REST / Tooltip / MCP 共用）：item / creature / search / tooltip / common
-├── utils/       # 纯函数（货币、时长、百分比格式化；物品 / NPC 中文标签取值）
+├── utils/       # 纯函数（货币、时长、百分比格式化；物品 / NPC 静态名取值——均带必填 locale 参数）
 └── index.ts     # 唯一对外出口（export *）
 ```
 
 **依赖方向（强制）**：仅允许依赖 `zod`；禁止引入 React、Express、Kysely、mysql2、ioredis 与任何 `node:*` 模块（ESLint 静态阻断，`tsconfig` 中 `types: []` 关闭 Node 全局类型）。
+
+> `apps/web` 经构建产物 `dist/` 解析本包：改完 shared 必须先 `pnpm --filter @acore-wowdb/shared build`，否则 web 类型检查读到旧 `dist` 会报「无导出成员」。
 
 ## 4. 编码规范
 
@@ -46,6 +48,7 @@ src/
 3. 所有对外入参 Schema 必须带硬上限（分页 `pageSize ≤ 50`、字符串长度等），防止响应体与 LLM 上下文膨胀。
 4. 纯函数不得读写文件、网络、环境变量或全局可变状态。
 5. **客户端语义的静态表才进 `constants/`**（品质、精英类型、位掩码标签）；真相源在 DBC 的名称（生物类型 / 家族、地图 / 区域）一律由同步器解析入库（`detail_json` / 字典表），禁止在这里硬编码会漂移的副本。
+6. 静态名表中英成对（`*_NAMES_ZH` / `*_NAMES_EN`），取值函数必须带必填 `locale: Locale` 参数、不得默认中文；品牌 / 导航等不入字典的随语言短文案用 `LocaleText`（`{ zh, en }`）承载。
 
 ## 5. 测试规范
 

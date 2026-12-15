@@ -4,13 +4,14 @@ import {
   ENTITY_PATH_SEGMENTS,
   buildEntityUrl,
   formatMoney,
-  getBondingNameZh,
-  getCreatureRankNameZh,
-  getItemSubTextZh,
-  getNpcFlagLabelsZh,
-  getStatTypeNameZh,
+  getBondingName,
+  getCreatureRankName,
+  getItemSubText,
+  getNpcFlagLabels,
+  getStatTypeName,
   tooltipEntityTypeSchema,
   type ItemDetail,
+  type Locale,
   type NpcDetail,
   type TooltipBatchSummary,
   type TooltipEntityType,
@@ -27,6 +28,9 @@ import { getNpcDetail } from './npc.service.js';
 
 export const TOOLTIP_BATCH_MAX_KEYS = 50;
 export const TOOLTIP_DYNAMIC_LRU_LIMIT = 500;
+
+/** Tooltip 协议（含 /embed/power.js）当前只输出中文；多语言接入时改为按请求 lang 取值 */
+const LOCALE: Locale = 'zh-CN';
 
 const COLOR_WHITE = '#ffffff';
 const COLOR_GOLD = '#ffd100';
@@ -114,7 +118,7 @@ export function buildItemTooltipPayload(
     lines.push({ text: `物品等级 ${item.itemLevel}`, color: COLOR_GOLD });
   }
 
-  const bondingName = getBondingNameZh(item.bonding);
+  const bondingName = getBondingName(item.bonding, LOCALE);
   if (bondingName) {
     lines.push({ text: bondingName, color: COLOR_WHITE });
   }
@@ -125,7 +129,7 @@ export function buildItemTooltipPayload(
     lines.push({ text: `唯一（${detail.maxCount}）`, color: COLOR_WHITE });
   }
 
-  const subText = getItemSubTextZh(item.itemClass, item.itemSubclass, item.inventoryType);
+  const subText = getItemSubText(item.itemClass, item.itemSubclass, item.inventoryType, LOCALE);
   if (item.itemClass === 1 && detail.containerSlots > 0) {
     lines.push({ text: `${detail.containerSlots}格${subText || '容器'}`, color: COLOR_WHITE });
   } else if (subText) {
@@ -159,7 +163,7 @@ export function buildItemTooltipPayload(
 
   const secondaryStats: { type: number; value: number; name: string }[] = [];
   for (const stat of detail.statList) {
-    const name = getStatTypeNameZh(stat.type);
+    const name = getStatTypeName(stat.type, LOCALE);
     if (!name) continue;
     if (PRIMARY_STAT_TYPES.has(stat.type)) {
       lines.push({ text: formatSignedStat(stat.value, name), color: COLOR_WHITE });
@@ -248,7 +252,7 @@ export function buildItemTooltipPayload(
   }
 
   if (detail.sellPrice > 0) {
-    lines.push({ text: `售价：${formatMoney(detail.sellPrice)}`, color: COLOR_WHITE });
+    lines.push({ text: `售价：${formatMoney(detail.sellPrice, LOCALE)}`, color: COLOR_WHITE });
   }
 
   return {
@@ -283,7 +287,7 @@ export function buildNpcTooltipPayload(npc: NpcDetail, publicBaseUrl: string): T
   // 普通（rank 0）不占行，避免每个 NPC 的 Tooltip 都挂着「普通」
   if (npc.rankType > 0) {
     lines.push({
-      text: getCreatureRankNameZh(npc.rankType),
+      text: getCreatureRankName(npc.rankType, LOCALE),
       color: CREATURE_RANK_COLORS[npc.rankType] ?? COLOR_WHITE,
     });
   }
@@ -299,7 +303,7 @@ export function buildNpcTooltipPayload(npc: NpcDetail, publicBaseUrl: string): T
     lines.push({ text: `家族：${npc.familyNameZh}`, color: COLOR_WHITE });
   }
 
-  const flagLabels = getNpcFlagLabelsZh(npc.npcFlags);
+  const flagLabels = getNpcFlagLabels(npc.npcFlags, LOCALE);
   if (flagLabels.length > 0) {
     lines.push({ text: flagLabels.join('、'), color: COLOR_GREEN });
   }

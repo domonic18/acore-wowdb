@@ -1,5 +1,5 @@
 import type { SearchIndexTable } from '@acore-wowdb/db';
-import { CU_FLAGS, getItemSubTextZh } from '@acore-wowdb/shared';
+import { CU_FLAGS, getItemSubText } from '@acore-wowdb/shared';
 
 import type { CreatureRecord } from './creature.builder.js';
 import type { ItemRecord } from './item.builder.js';
@@ -26,10 +26,13 @@ export function buildItemSearchIndexRecords(items: readonly ItemRecord[]): Searc
     entity_id: item.id,
     name_zh: item.name_zh,
     name_en: item.name_en,
-    sub_text_zh: getItemSubTextZh(item.item_class, item.item_subclass, item.inventory_type).slice(
-      0,
-      255,
-    ),
+    // 列名即 sub_text_zh：检索表只物化中文副标题，英文 UI 待 enUS DBC 回填后再议
+    sub_text_zh: getItemSubText(
+      item.item_class,
+      item.item_subclass,
+      item.inventory_type,
+      'zh-CN',
+    ).slice(0, 255),
     icon: item.icon,
     quality: item.quality,
     item_level: item.item_level,

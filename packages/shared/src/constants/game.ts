@@ -25,6 +25,18 @@ export const QUALITY_COLORS = {
   7: '#e6cc80',
 } as const satisfies Record<ItemQuality, string>;
 
+/** 品质英文名（enUS 客户端 ItemQuality），键集必须与 QUALITY_NAMES_ZH 一致 */
+export const QUALITY_NAMES_EN = {
+  0: 'Poor',
+  1: 'Common',
+  2: 'Uncommon',
+  3: 'Rare',
+  4: 'Epic',
+  5: 'Legendary',
+  6: 'Artifact',
+  7: 'Heirloom',
+} as const satisfies Record<ItemQuality, string>;
+
 /**
  * cu_flags 分级可见性位掩码（对标 AoWoW / db.nfuwow.com）：
  * 全量入库不物理删除，靠软标记保证列表与搜索结果干净。
@@ -92,6 +104,27 @@ export const ITEM_CLASS_NAMES_ZH: Readonly<Record<number, string>> = {
   14: '永久',
   15: '杂项',
   16: '雕文',
+};
+
+/** 物品大类英文名（enUS ItemSubClass.dbc 的 classname 列），键集必须与 ITEM_CLASS_NAMES_ZH 一致 */
+export const ITEM_CLASS_NAMES_EN: Readonly<Record<number, string>> = {
+  0: 'Consumable',
+  1: 'Container',
+  2: 'Weapon',
+  3: 'Gem',
+  4: 'Armor',
+  5: 'Enchantment',
+  6: 'Projectile',
+  7: 'Trade Goods',
+  8: 'Generic',
+  9: 'Recipe',
+  10: 'Currency',
+  11: 'Quiver',
+  12: 'Quest',
+  13: 'Key',
+  14: 'Permanent',
+  15: 'Miscellaneous',
+  16: 'Glyph',
 };
 
 /**
@@ -219,6 +252,130 @@ export const ITEM_SUBCLASS_NAMES_ZH: Readonly<Record<number, Readonly<Record<num
   },
 };
 
+/**
+ * 物品子类英文名：武器子类同样只存基础名（Axe / Mace / Sword），单双手由 utils/item.ts 拼接。
+ * 键集（外层与内层）必须与 ITEM_SUBCLASS_NAMES_ZH 完全一致。
+ */
+export const ITEM_SUBCLASS_NAMES_EN: Readonly<Record<number, Readonly<Record<number, string>>>> = {
+  0: {
+    0: 'Miscellaneous',
+    1: 'Potion',
+    2: 'Elixir',
+    3: 'Flask',
+    4: 'Scroll',
+    5: 'Food & Drink',
+    6: 'Item Enhancement',
+    7: 'Bandage',
+    8: 'Other',
+  },
+  1: {
+    0: 'Bag',
+    1: 'Soul Bag',
+    2: 'Herb Bag',
+    3: 'Enchanting Bag',
+    4: 'Engineering Bag',
+    5: 'Gem Bag',
+    6: 'Mining Bag',
+    7: 'Leatherworking Bag',
+    8: 'Inscription Bag',
+  },
+  2: {
+    0: 'Axe',
+    1: 'Axe',
+    2: 'Bow',
+    3: 'Gun',
+    4: 'Mace',
+    5: 'Mace',
+    6: 'Polearm',
+    7: 'Sword',
+    8: 'Sword',
+    10: 'Staff',
+    13: 'Fist Weapon',
+    14: 'Miscellaneous',
+    15: 'Dagger',
+    16: 'Thrown',
+    18: 'Crossbow',
+    19: 'Wand',
+    20: 'Fishing Pole',
+  },
+  3: {
+    0: 'Red',
+    1: 'Blue',
+    2: 'Yellow',
+    3: 'Purple',
+    4: 'Green',
+    5: 'Orange',
+    6: 'Meta',
+    7: 'Simple',
+    8: 'Prismatic',
+  },
+  4: {
+    0: 'Miscellaneous',
+    1: 'Cloth',
+    2: 'Leather',
+    3: 'Mail',
+    4: 'Plate',
+    6: 'Shield',
+    7: 'Libram',
+    8: 'Idol',
+    9: 'Totem',
+    10: 'Sigil',
+  },
+  5: { 0: 'Enchantment' },
+  6: { 2: 'Arrow', 3: 'Bullet' },
+  7: {
+    0: 'Trade Goods',
+    1: 'Parts',
+    2: 'Explosives',
+    3: 'Devices',
+    4: 'Jewelcrafting',
+    5: 'Cloth',
+    6: 'Leather',
+    7: 'Metal & Stone',
+    8: 'Meat',
+    9: 'Herb',
+    10: 'Elemental',
+    11: 'Other',
+    12: 'Enchanting',
+    13: 'Materials',
+    14: 'Item Enchantment',
+    15: 'Weapon Enchantment',
+  },
+  8: { 0: 'Other' },
+  9: {
+    0: 'Book',
+    1: 'Leatherworking',
+    2: 'Tailoring',
+    3: 'Engineering',
+    4: 'Blacksmithing',
+    5: 'Cooking',
+    6: 'Alchemy',
+    7: 'First Aid',
+    8: 'Enchanting',
+    9: 'Fishing',
+    10: 'Jewelcrafting',
+    11: 'Inscription',
+  },
+  10: { 0: 'Currency' },
+  11: { 2: 'Quiver', 3: 'Ammo Pouch' },
+  12: { 0: 'Quest' },
+  13: { 0: 'Key', 1: 'Lockpick' },
+  14: { 0: 'Permanent' },
+  15: { 0: 'Junk', 1: 'Reagent', 2: 'Companion Pet', 3: 'Holiday', 4: 'Other', 5: 'Mount' },
+  16: {
+    1: 'Warrior Glyph',
+    2: 'Paladin Glyph',
+    3: 'Hunter Glyph',
+    4: 'Rogue Glyph',
+    5: 'Priest Glyph',
+    6: 'Death Knight Glyph',
+    7: 'Shaman Glyph',
+    8: 'Mage Glyph',
+    9: 'Warlock Glyph',
+    11: 'Druid Glyph',
+  },
+};
+
 /** 装备槽位（3.3.5a InventoryType 0–28），对应 wowdb_items.inventory_type；0 为不可装备 */
 export const INVENTORY_TYPE_NAMES_ZH: Readonly<Record<number, string>> = {
   1: '头部',
@@ -251,12 +408,52 @@ export const INVENTORY_TYPE_NAMES_ZH: Readonly<Record<number, string>> = {
   28: '圣物',
 };
 
+/** 装备槽位英文名（enUS InventoryType.dbc），键集必须与 INVENTORY_TYPE_NAMES_ZH 一致 */
+export const INVENTORY_TYPE_NAMES_EN: Readonly<Record<number, string>> = {
+  1: 'Head',
+  2: 'Neck',
+  3: 'Shoulder',
+  4: 'Shirt',
+  5: 'Chest',
+  6: 'Waist',
+  7: 'Legs',
+  8: 'Feet',
+  9: 'Wrist',
+  10: 'Hands',
+  11: 'Finger',
+  12: 'Trinket',
+  13: 'One-Hand',
+  14: 'Shield',
+  15: 'Ranged',
+  16: 'Back',
+  17: 'Two-Hand',
+  18: 'Bag',
+  19: 'Tabard',
+  20: 'Robe',
+  21: 'Main Hand',
+  22: 'Off Hand',
+  23: 'Held In Off-Hand',
+  24: 'Ammo',
+  25: 'Thrown',
+  26: 'Ranged',
+  27: 'Quiver',
+  28: 'Relic',
+};
+
 /** 绑定类型（3.3.5a ItemBondingType），0 为不绑定（无文案） */
 export const BONDING_NAMES_ZH: Readonly<Record<number, string>> = {
   1: '拾取后绑定',
   2: '装备后绑定',
   3: '使用后绑定',
   4: '任务物品',
+};
+
+/** 绑定类型英文名，键集必须与 BONDING_NAMES_ZH 一致 */
+export const BONDING_NAMES_EN: Readonly<Record<number, string>> = {
+  1: 'Binds when picked up',
+  2: 'Binds when equipped',
+  3: 'Binds when used',
+  4: 'Quest Item',
 };
 
 /**
@@ -319,6 +516,53 @@ export const STAT_TYPE_NAMES_ZH: Readonly<Record<number, string>> = {
   48: '格挡值',
 };
 
+/** 属性类型英文名（enUS ItemModType），键集必须与 STAT_TYPE_NAMES_ZH 一致 */
+export const STAT_TYPE_NAMES_EN: Readonly<Record<number, string>> = {
+  0: 'Mana',
+  1: 'Health',
+  3: 'Agility',
+  4: 'Strength',
+  5: 'Intellect',
+  6: 'Spirit',
+  7: 'Stamina',
+  12: 'Defense Rating',
+  13: 'Dodge Rating',
+  14: 'Parry Rating',
+  15: 'Block Rating',
+  16: 'Melee Hit Rating',
+  17: 'Ranged Hit Rating',
+  18: 'Spell Hit Rating',
+  19: 'Melee Crit Rating',
+  20: 'Ranged Crit Rating',
+  21: 'Spell Crit Rating',
+  22: 'Melee Hit Avoidance Rating',
+  23: 'Ranged Hit Avoidance Rating',
+  24: 'Spell Hit Avoidance Rating',
+  25: 'Melee Crit Avoidance Rating',
+  26: 'Ranged Crit Avoidance Rating',
+  27: 'Spell Crit Avoidance Rating',
+  28: 'Melee Haste Rating',
+  29: 'Ranged Haste Rating',
+  30: 'Spell Haste Rating',
+  31: 'Hit Rating',
+  32: 'Crit Rating',
+  33: 'Hit Avoidance Rating',
+  34: 'Crit Avoidance Rating',
+  35: 'Resilience Rating',
+  36: 'Haste Rating',
+  37: 'Expertise Rating',
+  38: 'Attack Power',
+  39: 'Ranged Attack Power',
+  41: 'Healing',
+  42: 'Spell Damage',
+  43: 'Mana per 5 sec',
+  44: 'Armor Penetration Rating',
+  45: 'Spell Power',
+  46: 'Health per 5 sec',
+  47: 'Spell Penetration',
+  48: 'Block Value',
+};
+
 /** 高频属性类型 → wowdb_items 物化列；未覆盖的类型保留在 detail_json.stat_list */
 export const STAT_TYPE_COLUMN: Readonly<Record<number, string>> = {
   3: 'stat_agi',
@@ -344,6 +588,17 @@ export const DAMAGE_TYPE_NAMES_ZH: Readonly<Record<number, string>> = {
   4: '冰霜',
   5: '暗影',
   6: '奥术',
+};
+
+/** 伤害学派英文名（enUS SpellSchoolLabel），键集必须与 DAMAGE_TYPE_NAMES_ZH 一致 */
+export const DAMAGE_TYPE_NAMES_EN: Readonly<Record<number, string>> = {
+  0: 'Physical',
+  1: 'Holy',
+  2: 'Fire',
+  3: 'Nature',
+  4: 'Frost',
+  5: 'Shadow',
+  6: 'Arcane',
 };
 
 /** 物品获取来源类型，顺序与 wowdb_item_sources.source_type ENUM 一致 */
@@ -413,6 +668,16 @@ export const CREATURE_RANK_NAMES_ZH: Readonly<Record<number, string>> = {
   5: '未知',
 };
 
+/** 精英类型英文名，键集必须与 CREATURE_RANK_NAMES_ZH 一致 */
+export const CREATURE_RANK_NAMES_EN: Readonly<Record<number, string>> = {
+  0: 'Normal',
+  1: 'Elite',
+  2: 'Rare Elite',
+  3: 'World Boss',
+  4: 'Rare',
+  5: 'Unknown',
+};
+
 /** 精英类型对应的 NPC 名称着色（对标客户端：普通白 / 精英金 / 稀有精英橙 / 世界首领红 / 稀有绿） */
 export const CREATURE_RANK_COLORS: Readonly<Record<number, string>> = {
   0: '#ffffff',
@@ -429,6 +694,14 @@ export const UNIT_CLASS_NAMES_ZH: Readonly<Record<number, string>> = {
   2: '圣骑士',
   4: '法师',
   8: '术士',
+};
+
+/** 单位职业英文名，键集必须与 UNIT_CLASS_NAMES_ZH 一致 */
+export const UNIT_CLASS_NAMES_EN: Readonly<Record<number, string>> = {
+  1: 'Warrior',
+  2: 'Paladin',
+  4: 'Mage',
+  8: 'Warlock',
 };
 
 /**
@@ -459,4 +732,28 @@ export const NPC_FLAG_LABELS_ZH: Readonly<Record<number, string>> = {
   0x01000000: '法术点击',
   0x02000000: '载具',
   0x04000000: '邮箱',
+};
+
+/** npc_flags 位 → 英文职能标签（enUS 客户端字符串），键集必须与 NPC_FLAG_LABELS_ZH 一致 */
+export const NPC_FLAG_LABELS_EN: Readonly<Record<number, string>> = {
+  0x00000001: 'Gossip',
+  0x00000002: 'Questgiver',
+  0x00000010: 'Trainer',
+  0x00000020: 'Class Trainer',
+  0x00000040: 'Profession Trainer',
+  0x00001000: 'Repairer',
+  0x00002000: 'Flight Master',
+  0x00004000: 'Spirit Healer',
+  0x00008000: 'Spirit Guide',
+  0x00010000: 'Innkeeper',
+  0x00020000: 'Banker',
+  0x00040000: 'Petitioner',
+  0x00080000: 'Tabard Designer',
+  0x00100000: 'Battle Master',
+  0x00200000: 'Auctioneer',
+  0x00400000: 'Stable Master',
+  0x00800000: 'Guild Banker',
+  0x01000000: 'Spell Click',
+  0x02000000: 'Vehicle',
+  0x04000000: 'Mailbox',
 };

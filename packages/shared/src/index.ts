@@ -1,4 +1,5 @@
 export * from './constants/game.js';
+export * from './constants/locale.js';
 export * from './contracts/common.js';
 export * from './contracts/creature.js';
 export * from './contracts/item.js';
