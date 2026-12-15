@@ -46,6 +46,10 @@ jobs:
       - name: Install Dependencies / 安装依赖
         run: pnpm install --frozen-lockfile
 
+      # 同步器经 tsx 直跑源码，@acore-wowdb/shared 与 @acore-wowdb/db 需先产出 dist/
+      - name: Build workspace packages / 构建共享包
+        run: pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build
+
       # 干净 checkout 没有 .env，同步器的 env fail-fast 只能靠这里注入；
       # 版本键前缀由 --target 推导为 wowdb:<target>:，与该环境服务端 REDIS_KEY_PREFIX 对齐
       - name: Verify or Sync / 校验或同步
