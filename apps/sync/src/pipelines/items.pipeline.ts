@@ -10,7 +10,7 @@ import type { DbcSource } from '../extractors/dbc/dbc-source.js';
 import { extractItems } from '../extractors/item.extractor.js';
 import { extractCreatureLoot } from '../extractors/loot.extractor.js';
 import type { WorldDbClient } from '../extractors/world-db.js';
-import { buildCreatureItemSources } from '../builders/item-source.builder.js';
+import { buildCreatureItemSources, buildDisenchantLoot } from '../builders/item-source.builder.js';
 import { buildItemRecords } from '../builders/item.builder.js';
 import { buildItemSearchIndexRecords } from '../builders/search-index.builder.js';
 import { migrateWowDb } from '../loaders/migrate.js';
@@ -161,10 +161,18 @@ export async function runItemsSync(
     const loot = await extractCreatureLoot(worldDb);
     const validItemIds = new Set(extraction.items.map((row) => row.entry));
     const sources = buildCreatureItemSources(loot, validItemIds);
+    const disenchant = buildDisenchantLoot(loot, validItemIds);
+    // source_mask 按位叠加：同一材料既可能掉落也可能由分解获得
+    const sourceMaskByItemId = new Map(sources.sourceMaskByItemId);
+    for (const [itemId, mask] of disenchant.sourceMaskByItemId) {
+      sourceMaskByItemId.set(itemId, (sourceMaskByItemId.get(itemId) ?? 0) | mask);
+    }
+    const lootIndexRows = [...sources.lootIndexRows, ...disenchant.lootIndexRows];
     log.info(
       {
         lootTemplates: loot.creatureLootByLootId.size,
         lootIndex: sources.lootIndexRows.length,
+        disenchantLootIndex: disenchant.lootIndexRows.length,
         itemSources: sources.itemSourceRows.length,
       },
       '掉落展开完成',
@@ -174,7 +182,7 @@ export async function runItemsSync(
       extraction.items,
       extraction.locales,
       extraction.iconsByDisplayId,
-      sources.sourceMaskByItemId,
+      sourceMaskByItemId,
     );
     const searchIndex = buildItemSearchIndexRecords(items);
     // 检索表整表重建：本次不重建的 entity_type（NPC 等）必须 carry-over，否则单独跑物品会清空对方
@@ -190,7 +198,7 @@ export async function runItemsSync(
     const insertedLoot = await wowDb.insertMany(
       shadowName('wowdb_loot_index'),
       LOOT_INDEX_COLUMNS,
-      sources.lootIndexRows,
+      lootIndexRows,
     );
     const insertedSearch = await wowDb.insertMany(
       shadowName('wowdb_search_index'),

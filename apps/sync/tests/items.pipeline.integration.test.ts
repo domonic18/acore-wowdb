@@ -114,6 +114,14 @@ describe('items.pipeline 真实库集成测试', () => {
     );
     expect(sampleItem?.icon).toMatch(/^inv_testicon_\d+$/);
 
+    // 分解产物行（loot_type='disenchant'）只允许引用本次已入库的物品；--limit 模式下前 200 件不含分解材料，行数可为 0
+    const [danglingDisenchant] = await wowDb.query<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM wowdb_loot_index l
+        WHERE l.loot_type = 'disenchant'
+          AND NOT EXISTS (SELECT 1 FROM wowdb_items i WHERE i.id = l.item_id)`,
+    );
+    expect(Number(danglingDisenchant?.n)).toBe(0);
+
     const [runRow] = await wowDb.query<{ status: string; sync_version: string }>(
       'SELECT status, sync_version FROM wowdb_sys_sync_runs WHERE id = ?',
       [first.runId],

@@ -32,11 +32,11 @@ make test-integration                                                # 真实库
 ```
 src/
 ├── config/      # env.ts（Zod fail-fast，唯一 process.env 读取点）
-├── extractors/  # 只读批量拉取 acore_world（item / loot / creature_template / creature 刷新点）+ 二进制解析 .dbc
+├── extractors/  # 只读批量拉取 acore_world（item / loot：creature + reference + disenchant 三类模板 / creature_template / creature 刷新点）+ 二进制解析 .dbc
 │                #   dbc/{wdbc,layouts,dbc-source}.ts：ItemDisplayInfo / CreatureDisplayInfo / CreatureFamily / CreatureType
 ├── parsers/     # 纯函数：掉落递归展开（loot.ts）、cu_flags 可见性（visibility.ts，物品 + NPC）
-├── builders/    # 组装业务宽表与反查表记录流（item / item-source / creature / spawn / search-index）
-├── loaders/     # 迁移、scope（ITEM / NPC_SCOPE_TABLES）、search-carry-over、影子表建表/写入、质量守卫、原子 RENAME、sync_runs、Redis 版本键
+├── builders/    # 组装业务宽表与反查表记录流（item / item-source：生物掉落 + 分解产物 / creature / spawn / search-index）
+├── loaders/     # 迁移（1050 / 1060 / 1061 视为幂等跳过）、scope（ITEM / NPC_SCOPE_TABLES）、search-carry-over、影子表建表/写入、质量守卫、原子 RENAME、sync_runs、Redis 版本键
 ├── pipelines/   # 按实体串联五段式同步管道（items.pipeline.ts / npcs.pipeline.ts，结构同构）
 ├── logger.ts    # pino 日志（输出至 stderr，保持 stdout 纯净 JSON）
 └── cli.ts       # CLI 入口（migrate / full --entities / verify / help）
@@ -67,7 +67,8 @@ tests/
 5. **共享表跨 scope 必须 carry-over**：`wowdb_search_index` 同属 item / npc scope，单独重建一个实体时另一个实体的检索行从线上表原样带入影子表并由守卫核对行数；新实体接入 `search_index` 时沿用 `loaders/search-carry-over.ts`，不得让任一管道清空他人行。
 6. **真相源在 DBC 的名称由同步器入库**（生物类型 / 家族中文名写 `detail_json`），不在 `packages/shared` 硬编码；`creature.IconName` 是 gossip 光标不是头像，NPC 头像只取 `CreatureDisplayInfo.PortraitTextureName` → `CreatureFamily.IconFile`。
 7. 解析器改动必须同步更新黄金样本（`tests/fixtures/`）与回归用例。
-8. 日志统一 `pino`；仅 `src/cli.ts` 允许 `console`。
+8. **`wowdb_loot_index` 的 `source_id` 语义随 `loot_type` 变化**：`creature` → `creature_template.entry`；`disenchant` → `item_template.DisenchantID`（即 `disenchant_loot_template.Entry`），由物品管道 `buildDisenchantLoot` 写入，不产生 `item_sources` 行；分解材料的 `source_mask` 与掉落来源**按位或**叠加（同一材料既可能掉落也可能分解获得），禁止覆盖写。
+9. 日志统一 `pino`；仅 `src/cli.ts` 允许 `console`。
 
 ## 5. 测试规范
 
