@@ -1,0 +1,97 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { AppShell } from '../src/app/AppShell';
+
+function LocationProbe() {
+  const location = useLocation();
+  return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
+}
+
+function renderShell(entry: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[entry]}>
+        <AppShell>
+          <Routes>
+            <Route path="/" element={<p>首页内容</p>} />
+            <Route path="/search" element={<LocationProbe />} />
+          </Routes>
+        </AppShell>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function stubFetch(response: unknown, ok = true) {
+  const fetchMock = vi.fn(async () => ({ ok, json: async () => response }) as unknown as Response);
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+const SITE_META = {
+  version: '0.1.0.123',
+  buildSha: 'abc1234',
+  buildTime: '2026-12-15T12:30:00Z',
+  dataUpdatedAt: '2026-12-15T12:31:40Z',
+  dataVersion: '20261215T120000Z-1ebfc0e',
+  stats: { items: 46321, npcs: 30171 },
+};
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('AppShell', () => {
+  it('当 ?embed=1 时应隐藏导航与页脚且不请求站点元信息', () => {
+    const fetchMock = stubFetch(SITE_META);
+
+    renderShell('/?embed=1');
+
+    expect(screen.getByText('首页内容')).toBeTruthy();
+    expect(screen.queryByRole('banner')).toBeNull();
+    expect(screen.queryByRole('contentinfo')).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('当提交顶栏搜索时应跳转到 /search?q=…', async () => {
+    stubFetch(SITE_META);
+
+    renderShell('/');
+
+    expect(screen.getByRole('link', { name: /洛卡数据库/ }).getAttribute('href')).toBe('/');
+    const input = screen.getByRole('searchbox', { name: '全站搜索' });
+    fireEvent.change(input, { target: { value: '  辛达苟萨  ' } });
+    fireEvent.submit(input.closest('form') as HTMLFormElement);
+
+    expect(await screen.findByTestId('location')).toHaveProperty(
+      'textContent',
+      `/search?${new URLSearchParams({ q: '辛达苟萨' })}`,
+    );
+  });
+
+  it('当站点元信息接口成功时应在页脚展示版本、构建号与数据更新时间', async () => {
+    stubFetch(SITE_META);
+
+    renderShell('/');
+
+    expect(await screen.findByText(/build abc1234/)).toBeTruthy();
+    expect(screen.getByText(/数据更新于 \d{4}-\d{2}-\d{2} \d{2}:\d{2}/)).toBeTruthy();
+    expect(screen.getByText(/© 2026 lokta\.cn/)).toBeTruthy();
+    expect(screen.getByText(/与 Blizzard Entertainment 无关/)).toBeTruthy();
+  });
+
+  it('当站点元信息接口失败时应静默降级为仅显示前端版本号', async () => {
+    stubFetch({}, false);
+
+    renderShell('/');
+
+    expect(await screen.findByText(/^v/)).toBeTruthy();
+    expect(screen.queryByText(/build/)).toBeNull();
+    expect(screen.getByText(/© 2026 lokta\.cn/)).toBeTruthy();
+  });
+});

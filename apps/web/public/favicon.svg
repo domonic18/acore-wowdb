@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <radialGradient id="dbGlow" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#1c2740" />
+      <stop offset="100%" stop-color="#0b0d10" />
+    </radialGradient>
+    <linearGradient id="dbGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffec8b" />
+      <stop offset="50%" stop-color="#daa520" />
+      <stop offset="100%" stop-color="#8b6914" />
+    </linearGradient>
+  </defs>
+
+  <!-- 外框与内圈符文：与泰坦之眼（acore-ranking）同族 -->
+  <circle cx="16" cy="16" r="14.5" fill="url(#dbGlow)" stroke="url(#dbGold)" stroke-width="1.2" />
+  <circle cx="16" cy="16" r="11" fill="none" stroke="url(#dbGold)" stroke-width="0.7" stroke-dasharray="2 2" opacity="0.7" />
+
+  <!-- 打开的典籍 -->
+  <path
+    d="M16 12c-1.8-1.6-4.4-2.2-7-2v12c2.6-.2 5.2.4 7 2 1.8-1.6 4.4-2.2 7-2V10c-2.6-.2-5.2.4-7 2z"
+    fill="#141006"
+    stroke="url(#dbGold)"
+    stroke-width="1"
+    stroke-linejoin="round"
+  />
+  <path d="M16 12v12" stroke="url(#dbGold)" stroke-width="0.8" />
+  <path
+    d="M11.5 12.8h2.6M11.5 15.2h2.6M11.5 17.6h2.6M17.9 12.8h2.6M17.9 15.2h2.6M17.9 17.6h2.6"
+    stroke="#daa520"
+    stroke-width="0.6"
+    opacity="0.75"
+    stroke-linecap="round"
+  />
+
+  <!-- 中央青色数据核 -->
+  <circle cx="16" cy="20.6" r="1.5" fill="#00f0ff" opacity="0.95" />
+</svg>

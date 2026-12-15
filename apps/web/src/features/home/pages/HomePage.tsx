@@ -1,56 +1,106 @@
 import { Link } from 'react-router';
 
-import { ItemLink } from '../../../components/tooltip/ItemLink';
+import { SiteLogo } from '../../../components/SiteLogo';
+import { SiteSearchBox } from '../../../components/SiteSearchBox';
+import {
+  POPULAR_SEARCHES,
+  SITE_NAME_EN,
+  SITE_NAME_ZH,
+  SITE_SECTIONS,
+  SITE_TAGLINE,
+  type SiteSection,
+} from '../../../lib/site';
+import { usePageTitle } from '../../../lib/use-page-title';
+import { useSiteMeta } from '../../site/hooks';
 
-const MILESTONES = [
-  'M0 工程骨架：已完成（六包 Monorepo、35 张表 DDL、power.js 骨架、/healthz、CI/CD 与 Docker）',
-  'M1a 核心闭环与首次上线：进行中（物品 + NPC 同步、列表/详情/掉落/搜索与站内 Tooltip 闭环已就绪）',
-  'M1b 补齐 P0 资料库与复合筛选：待实现',
-  'M2 完整对标 db.nfuwow.com/80/ 与对外 Tooltip：待实现',
-  'M3 进阶体验（装备对比、3D 预览）：待实现',
-];
+function SectionCard({
+  section,
+  count,
+}: {
+  section: SiteSection;
+  count: number | null | undefined;
+}) {
+  const title = (
+    <>
+      <span className="text-base font-bold">{section.label}</span>
+      {section.to === undefined && (
+        <span className="ml-2 rounded bg-[#1b1e23] px-1.5 py-0.5 text-[10px] text-[#7d7a70]">
+          待上线
+        </span>
+      )}
+    </>
+  );
+
+  if (section.to === undefined) {
+    return (
+      <div
+        aria-disabled="true"
+        className="cursor-not-allowed rounded border border-[#2a2d33]/60 bg-[#0f1115] p-4 opacity-60"
+      >
+        <div className="flex items-center">{title}</div>
+        <p className="mt-2 text-xs text-[#7d7a70]">{section.description}</p>
+      </div>
+    );
+  }
+
+  return (
+    <Link
+      to={section.to}
+      className="group rounded border border-[#2a2d33] bg-[#12151a] p-4 hover:border-[#ffd100]"
+    >
+      <div className="flex items-center">{title}</div>
+      <p className="mt-1 font-mono text-xs text-[#ffd100]">
+        {count === null || count === undefined ? '—' : `${count.toLocaleString('zh-CN')} 条`}
+      </p>
+      <p className="mt-2 text-xs text-[#7d7a70] group-hover:text-[#a39f93]">
+        {section.description}
+      </p>
+    </Link>
+  );
+}
 
 export function HomePage() {
+  usePageTitle();
+  const { data } = useSiteMeta();
+  const stats = data?.stats;
+
   return (
-    <section className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-[#ffd100]">acore-wowdb</h1>
-        <p className="mt-2 text-sm text-[#a39f93]">
-          AzerothCore 3.3.5a 游戏数据库 · 对外 Tooltip SDK · 只读 MCP 服务
-        </p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-4 text-sm">
-        <Link
-          to="/items"
-          className="rounded border border-[#ffd100]/60 bg-[#1a1812] px-4 py-2 font-medium text-[#ffd100] hover:bg-[#262218]"
-        >
-          浏览物品数据库 →
-        </Link>
-        <Link
-          to="/npcs"
-          className="rounded border border-[#2a2d33] bg-[#12151a] px-4 py-2 text-[#e6e1d3] hover:border-[#ffd100]"
-        >
-          浏览 NPC 数据库 →
-        </Link>
-        <Link
-          to="/search"
-          className="rounded border border-[#2a2d33] bg-[#12151a] px-4 py-2 text-[#e6e1d3] hover:border-[#ffd100]"
-        >
-          全站搜索 →
-        </Link>
-        <span className="text-xs text-[#7d7a70]">示例：</span>
-        <ItemLink id={49623} nameZh="影之哀伤" quality={5} icon="inv_axe_113" showIcon />
-      </div>
-
-      <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-        <h2 className="text-sm font-bold">当前迭代状态</h2>
-        <ul className="mt-3 space-y-2 text-sm text-[#a39f93]">
-          {MILESTONES.map((item) => (
-            <li key={item}>{item}</li>
+    <section className="space-y-10">
+      <div className="flex flex-col items-center gap-4 py-8 text-center">
+        <SiteLogo size={96} />
+        <h1 className="text-3xl font-bold text-[#ffd100]">
+          {SITE_NAME_ZH}
+          <span className="ml-3 text-xl font-medium text-[#a39f93]">{SITE_NAME_EN}</span>
+        </h1>
+        <p className="text-sm text-[#a39f93]">{SITE_TAGLINE}</p>
+        <div className="w-full max-w-2xl">
+          <SiteSearchBox size="lg" />
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[#7d7a70]">
+          <span>热门搜索：</span>
+          {POPULAR_SEARCHES.map((search) => (
+            <Link
+              key={search.q}
+              to={`/search?${new URLSearchParams({ q: search.q })}`}
+              className="hover:text-[#ffd100]"
+            >
+              {search.label}
+            </Link>
           ))}
-        </ul>
-        <p className="mt-4 text-xs text-[#7d7a70]">状态真相源：docs/plan/development-plan.md</p>
+        </div>
+      </div>
+
+      <div>
+        <h2 className="text-sm font-bold text-[#a39f93]">资料库</h2>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {SITE_SECTIONS.map((section) => (
+            <SectionCard
+              key={section.key}
+              section={section}
+              count={section.statKey === undefined ? undefined : stats?.[section.statKey]}
+            />
+          ))}
+        </div>
       </div>
     </section>
   );

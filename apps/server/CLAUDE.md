@@ -26,15 +26,16 @@ src/
 ├── db/            # kysely.ts（mysql2 连接池，惰性建连）、redis.ts
 ├── errors/        # AppError 体系（code → HTTP 状态码 / JSON-RPC 错误码唯一映射）
 ├── middleware/    # request-id、pino-http 日志、error-handler（后续：rate-limit）
-├── repositories/  # Kysely 参数化查询与 DTO 映射（item / npc / search / tooltip）+ 就近单测
-├── services/      # 领域服务 + 版本化 Redis 缓存 + 动态 Tooltip 拼装（LRU ≤500）+ 就近单测
-├── routes/        # Express 薄路由：/healthz、/api/v1/{items,npcs,search,tooltip}
+├── repositories/  # Kysely 参数化查询与 DTO 映射（item / npc / search / tooltip / site）+ 就近单测
+├── services/      # 领域服务 + 版本化 Redis 缓存 + 动态 Tooltip 拼装（LRU ≤500）+ 站点元信息（site，数据侧失败静默降级）+ 就近单测
+├── routes/        # Express 薄路由：/healthz、/api/v1/{site,items,npcs,search,tooltip}
 ├── cli/           # MCP 令牌生命周期 CLI（create/list/rotate/revoke/stats，M1a 后续）
 ├── app.ts         # Express 组装工厂（不 listen，含 Helmet CSP 与静态 SPA 托管）
 └── server.ts      # 进程入口：listen + SIGTERM 优雅退出
 tests/
 ├── fixtures/      # Tooltip 载荷黄金样本（tooltip-payload-cases.json）
 ├── healthz.test.ts           # 无 DB 轻量端点测试
+├── site.test.ts              # 站点元信息降级路径（vi.mock 掉 DB / Redis，仍返回构建三元组）
 └── *.integration.test.ts     # 真实 acore_wowdb_test + Redis 集成测试（独立 vitest.integration.config.ts；文件串行，共用同一测试库与 Redis 前缀）
 ```
 

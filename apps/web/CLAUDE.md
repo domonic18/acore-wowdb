@@ -20,13 +20,14 @@ pnpm --filter @acore-wowdb/web test       # vitest run
 
 ```
 src/
-├── app/            # App（Router：/、/items、/item/:id、/npcs、/npc/:id、/search + QueryClientProvider）、theme.css
-├── components/     # 跨页公共组件：AppShell、ItemIcon、tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink,NpcLink}
-├── features/       # 业务域自治：home/、items/{api,hooks,components/,pages/}、npcs/{api,hooks,components/,pages/}、search/
-├── lib/            # env（VITE_*）、api（唯一 HTTP 出口）、quality（品质色 qualityColor / 精英类型色 rankColor）
+├── app/            # App（Router：/、/items、/item/:id、/npcs、/npc/:id、/search + QueryClientProvider）、AppShell（?embed=1 Layout）、SiteFooter（版权 + 版本 / 构建 / 数据更新时间）、theme.css
+├── components/     # 跨页公共组件：SiteLogo、SiteSearchBox（sm 顶栏 / lg 首页，只跳转 /search?q=）、ItemIcon、tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink,NpcLink}
+├── features/       # 业务域自治：home/、site/（站点元信息 api + hooks）、items/{api,hooks,components/,pages/}、npcs/{api,hooks,components/,pages/}、search/
+├── lib/            # env（VITE_*）、api（唯一 HTTP 出口）、site（站名 / 版权 / 分区入口等品牌常量）、use-page-title（document.title）、quality（品质色 qualityColor / 精英类型色 rankColor）
 ├── main.tsx        # 入口
 └── vite-env.d.ts
-tests/              # 页面级集成测试（SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage，RTL + jsdom）
+public/             # favicon.svg（单一图案来源，SiteLogo 与 <link rel="icon"> 共用）
+tests/              # 页面级集成测试（AppShell / HomePage / SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage，RTL + jsdom）
 ```
 
 **实体链接约定**：跨页跳转一律用 `components/tooltip/` 的 `ItemLink` / `NpcLink`（自带悬浮 Tooltip + 按品质 / 精英类型着色），业务页不得手写 `<Link to="/item/…">`；`NpcLink` 的 `rankType` 缺省 0（白），检索表命中行没有该字段时用缺省即可。
@@ -54,7 +55,8 @@ tests/              # 页面级集成测试（SearchPage / ItemListPage / ItemDe
 3. **只读展示，不做 SEO 专项**：不引入 SSR / 预渲染 / meta 注入。
 4. **`?embed=1` 必须隐藏导航与页脚**（iframe 嵌入协议，与同生态站点一致）。
 5. 密钥零容忍：`VITE_*` 变量会进浏览器产物，只允许公开配置（API 前缀、资产前缀、版本号）。
-6. 接口未就绪时必须给出**明确的里程碑提示**，禁止渲染空白页或吞掉错误。
+6. 接口未就绪时必须给出**明确的里程碑提示**，禁止渲染空白页或吞掉错误（例外：站点外壳的版本 / 构建号 / 数据更新时间等非关键元信息允许静默降级为仅显示 `VITE_APP_VERSION`）。
+7. **页面不得暴露内部迭代状态**（里程碑清单、`docs/` 路径等）；首页分区入口以 `lib/site.ts` 的 `SITE_SECTIONS` 为准，未上线分区灰显「待上线」；每个页面必须调用 `usePageTitle` 设置浏览器标题。
 
 ## 5. 测试规范
 

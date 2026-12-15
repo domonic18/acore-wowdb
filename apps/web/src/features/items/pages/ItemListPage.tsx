@@ -10,6 +10,7 @@ import { useSearchParams } from 'react-router';
 
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { qualityColor } from '../../../lib/quality';
+import { usePageTitle } from '../../../lib/use-page-title';
 import { ItemFilterBar, type ItemFilterValues } from '../components/ItemFilterBar';
 import { useItems } from '../hooks';
 
@@ -28,6 +29,7 @@ function parseSort(raw: string | null): ItemSort {
 }
 
 export function ItemListPage() {
+  usePageTitle('物品');
   const [params, setParams] = useSearchParams();
 
   const filterValues: ItemFilterValues = {

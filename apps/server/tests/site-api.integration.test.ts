@@ -1,0 +1,139 @@
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { createApp } from '../src/app.js';
+import { env } from '../src/config/env.js';
+import { closeDb, getDb } from '../src/db/kysely.js';
+import { closeRedis, getRedis } from '../src/db/redis.js';
+import { resetCacheVersionForTest } from '../src/services/cache.service.js';
+
+const TEST_SYNC_VERSIONS = [
+  'site-test-items',
+  'site-test-npcs',
+  'site-test-failed',
+  'site-test-limited',
+  'site-test-production',
+];
+
+interface SyncRunSeed {
+  readonly sync_version: string;
+  readonly target_env: 'staging' | 'production';
+  readonly status: 'running' | 'succeeded' | 'failed';
+  readonly stats: Record<string, unknown>;
+  readonly finishedAt: string;
+}
+
+const SEEDS: readonly SyncRunSeed[] = [
+  {
+    sync_version: 'site-test-npcs',
+    target_env: 'staging',
+    status: 'succeeded',
+    stats: { creatures: 60, spawns: 500, limited: false },
+    finishedAt: '2999-01-01T00:01:00.000Z',
+  },
+  {
+    sync_version: 'site-test-items',
+    target_env: 'staging',
+    status: 'succeeded',
+    stats: { items: 100, search_index_items: 100, limited: false },
+    finishedAt: '2999-01-01T00:02:00.000Z',
+  },
+  {
+    sync_version: 'site-test-failed',
+    target_env: 'staging',
+    status: 'failed',
+    stats: { items: 999, limited: false },
+    finishedAt: '2999-01-01T00:03:00.000Z',
+  },
+  {
+    sync_version: 'site-test-limited',
+    target_env: 'staging',
+    status: 'succeeded',
+    stats: { items: 7, limited: true },
+    finishedAt: '2999-01-01T00:04:00.000Z',
+  },
+  {
+    sync_version: 'site-test-production',
+    target_env: 'production',
+    status: 'succeeded',
+    stats: { items: 888, limited: false },
+    finishedAt: '2999-01-01T00:05:00.000Z',
+  },
+];
+
+function toRow(seed: SyncRunSeed) {
+  const at = new Date(seed.finishedAt);
+  return {
+    sync_version: seed.sync_version,
+    target_env: seed.target_env,
+    status: seed.status,
+    source_world_anchor: 'site-test',
+    dbc_fingerprint: 'site-test',
+    stats_json: JSON.stringify(seed.stats),
+    duration_ms: 1,
+    started_at: at,
+    finished_at: at,
+  };
+}
+
+describe('GET /api/v1/site 真实库与 Redis 集成测试', () => {
+  const app = createApp({ publicDir: null });
+
+  beforeAll(async () => {
+    if (!env.WOWDB_MYSQL_DATABASE.endsWith('_test')) {
+      throw new Error(
+        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_MYSQL_DATABASE=${env.WOWDB_MYSQL_DATABASE}`,
+      );
+    }
+
+    resetCacheVersionForTest();
+    const redis = getRedis();
+    if (redis.status === 'wait') {
+      await redis.connect();
+    }
+    const keys = await redis.keys(`${env.REDIS_KEY_PREFIX}*`);
+    if (keys.length > 0) {
+      await redis.del(...keys);
+    }
+    await redis.set(`${env.REDIS_KEY_PREFIX}version`, 'site-test-v1');
+
+    const db = getDb();
+    await db
+      .deleteFrom('wowdb_sys_sync_runs')
+      .where('sync_version', 'in', TEST_SYNC_VERSIONS)
+      .execute();
+    await db.insertInto('wowdb_sys_sync_runs').values(SEEDS.map(toRow)).execute();
+  });
+
+  afterAll(async () => {
+    await getDb()
+      .deleteFrom('wowdb_sys_sync_runs')
+      .where('sync_version', 'in', TEST_SYNC_VERSIONS)
+      .execute();
+    await closeDb();
+    await closeRedis();
+  });
+
+  it('当存在本环境的全量同步行时应合并物品与 NPC 计数并取最新成功时间为数据更新时间', async () => {
+    const response = await request(app).get('/api/v1/site');
+
+    expect(response.status).toBe(200);
+    // 构建三元组来自进程 env（集成测试经 .env 注入，值不固定），数据侧才是本用例的断言重点
+    expect(response.body).toEqual({
+      version: env.APP_VERSION,
+      buildSha: env.BUILD_SHA,
+      buildTime: env.BUILD_TIME,
+      dataUpdatedAt: '2999-01-01T00:02:00.000Z',
+      dataVersion: 'site-test-items',
+      stats: { items: 100, npcs: 60 },
+    });
+  });
+
+  it('当再次请求时应命中缓存并返回相同结果', async () => {
+    const first = await request(app).get('/api/v1/site');
+    const second = await request(app).get('/api/v1/site');
+
+    expect(second.status).toBe(200);
+    expect(second.body).toEqual(first.body);
+  });
+});

@@ -19,6 +19,7 @@ import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
 import { ApiError } from '../../../lib/api';
 import { rankColor } from '../../../lib/quality';
+import { usePageTitle } from '../../../lib/use-page-title';
 import { useNpcDetail, useNpcDrops, useNpcSpawns } from '../hooks';
 
 const SUB_PAGE_SIZE = 20;
@@ -157,6 +158,7 @@ export function NpcDetailPage() {
   const { data: tooltip } = useTooltip('npc', id, id > 0);
   const { data: drops, isPending: dropsPending } = useNpcDrops(id, dropPage, SUB_PAGE_SIZE);
   const { data: spawns, isPending: spawnsPending } = useNpcSpawns(id, spawnPage, SUB_PAGE_SIZE);
+  usePageTitle(npc ? `${npc.nameZh} - NPC` : 'NPC');
 
   if (id <= 0) {
     return (

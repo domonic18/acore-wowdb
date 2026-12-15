@@ -19,6 +19,7 @@ import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
 import { ApiError } from '../../../lib/api';
 import { qualityColor } from '../../../lib/quality';
+import { usePageTitle } from '../../../lib/use-page-title';
 import { useItemDetail, useItemSources } from '../hooks';
 
 const SOURCE_PAGE_SIZE = 20;
@@ -44,6 +45,7 @@ export function ItemDetailPage() {
     sourcePage,
     SOURCE_PAGE_SIZE,
   );
+  usePageTitle(item ? `${item.nameZh} - 物品` : '物品');
 
   if (id <= 0) {
     return (

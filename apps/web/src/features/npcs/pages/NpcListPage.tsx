@@ -8,6 +8,7 @@ import { useSearchParams } from 'react-router';
 
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { rankColor } from '../../../lib/quality';
+import { usePageTitle } from '../../../lib/use-page-title';
 import { NpcFilterBar, type NpcFilterValues } from '../components/NpcFilterBar';
 import { useNpcs } from '../hooks';
 
@@ -30,6 +31,7 @@ function formatLevelRange(minLevel: number, maxLevel: number): string {
 }
 
 export function NpcListPage() {
+  usePageTitle('NPC');
   const [params, setParams] = useSearchParams();
 
   const filterValues: NpcFilterValues = {

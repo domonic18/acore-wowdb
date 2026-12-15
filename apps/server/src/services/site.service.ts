@@ -1,0 +1,77 @@
+import { siteMetaSchema, type SiteMeta, type SiteStats } from '@acore-wowdb/shared';
+
+import { env } from '../config/env.js';
+import { logger } from '../middleware/logger.js';
+import type { SiteSyncRunRow, SyncTargetEnv } from '../repositories/site.repo.js';
+import * as siteRepo from '../repositories/site.repo.js';
+import { getOrSetCached } from './cache.service.js';
+
+export interface SiteData {
+  readonly dataUpdatedAt: string;
+  readonly dataVersion: string;
+  readonly stats: SiteStats;
+}
+
+const SITE_DATA_CACHE_SEGMENT = 'site:meta';
+const SITE_DATA_TTL_SEC = 600;
+
+function pickCount(stats: Record<string, unknown>, key: string): number | null {
+  const value = stats[key];
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/**
+ * stats_json 没有实体维度：items / npcs 管道各写一行（items 行含 items，npcs 行含 creatures），
+ * 按时间倒序各取最近一行；limited=true 是限量冒烟，不能当全量数据展示。
+ */
+export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null {
+  let dataUpdatedAt: string | null = null;
+  let dataVersion = '';
+  let items: number | null = null;
+  let npcs: number | null = null;
+
+  for (const row of rows) {
+    if (row.stats.limited === true) continue;
+    if (dataUpdatedAt === null) {
+      dataUpdatedAt = row.finishedAt.toISOString();
+      dataVersion = row.syncVersion;
+    }
+    if (items === null) items = pickCount(row.stats, 'items');
+    if (npcs === null) npcs = pickCount(row.stats, 'creatures');
+    if (items !== null && npcs !== null) break;
+  }
+
+  if (dataUpdatedAt === null) return null;
+  return { dataUpdatedAt, dataVersion, stats: { items, npcs } };
+}
+
+/** 与同步器 resolveTargetEnv 同口径：development 归入 staging（target_env ENUM 无 development） */
+function resolveTargetEnv(): SyncTargetEnv {
+  return env.APP_ENV === 'production' ? 'production' : 'staging';
+}
+
+async function loadSiteData(): Promise<SiteData | null> {
+  try {
+    return mergeSiteData(await siteRepo.findRecentSucceededRuns(resolveTargetEnv()));
+  } catch (error) {
+    logger.warn({ err: error }, '读取同步记录失败，站点数据元信息降级为空');
+    return null;
+  }
+}
+
+export async function getSiteMeta(): Promise<SiteMeta> {
+  // 只缓存数据侧：Redis 缓存跨部署存活，缓存 buildSha 会让新部署后的页脚在 TTL 内显示旧提交
+  const data = await getOrSetCached<SiteData>(
+    SITE_DATA_CACHE_SEGMENT,
+    loadSiteData,
+    SITE_DATA_TTL_SEC,
+  );
+  return siteMetaSchema.parse({
+    version: env.APP_VERSION,
+    buildSha: env.BUILD_SHA,
+    buildTime: env.BUILD_TIME,
+    dataUpdatedAt: data?.dataUpdatedAt ?? null,
+    dataVersion: data?.dataVersion ?? null,
+    stats: data?.stats ?? { items: null, npcs: null },
+  });
+}

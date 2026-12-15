@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { qualityColor } from '../../../lib/quality';
+import { usePageTitle } from '../../../lib/use-page-title';
 import { useSearch } from '../hooks';
 
 const PAGE_SIZE = 20;
@@ -31,6 +32,7 @@ export function SearchPage() {
 
   const { data, isPending, isError } = useSearch({ q: keyword, page, pageSize: PAGE_SIZE });
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  usePageTitle(trimmed ? `${trimmed} - 搜索` : '全站搜索');
 
   function goToPage(nextPage: number) {
     const next = new URLSearchParams(params);

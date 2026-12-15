@@ -1,0 +1,91 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { HomePage } from '../src/features/home/pages/HomePage';
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function stubFetch(response: unknown, ok = true): string[] {
+  const urls: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: URL) => {
+      urls.push(String(url));
+      return { ok, json: async () => response } as unknown as Response;
+    }),
+  );
+  return urls;
+}
+
+const SITE_META = {
+  version: '0.1.0.123',
+  buildSha: 'abc1234',
+  buildTime: '2026-12-15T12:30:00Z',
+  dataUpdatedAt: '2026-12-15T12:31:40Z',
+  dataVersion: '20261215T120000Z-1ebfc0e',
+  stats: { items: 46321, npcs: 30171 },
+};
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('HomePage', () => {
+  it('当站点元信息可用时应渲染站名、大搜索框、分区入口与计数', async () => {
+    const urls = stubFetch(SITE_META);
+
+    renderPage();
+
+    expect(screen.getByRole('heading', { level: 1, name: /洛卡数据库/ })).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: '全站搜索' })).toBeTruthy();
+    expect(await screen.findByText('46,321 条')).toBeTruthy();
+    expect(screen.getByText('30,171 条')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /物品/ }).getAttribute('href')).toBe('/items');
+    expect(screen.getByRole('link', { name: /NPC/ }).getAttribute('href')).toBe('/npcs');
+    expect(urls[0]).toContain('/api/v1/site');
+  });
+
+  it('当分区尚未上线时应灰显为待上线且不可点击', async () => {
+    stubFetch(SITE_META);
+
+    renderPage();
+
+    await screen.findByText('46,321 条');
+    expect(screen.getAllByText('待上线')).toHaveLength(6);
+    expect(screen.queryByRole('link', { name: /任务/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /套装/ })).toBeNull();
+  });
+
+  it('当站点元信息接口失败时仍应渲染搜索框与分区入口且不显示内部迭代状态', async () => {
+    stubFetch({}, false);
+
+    renderPage();
+
+    expect(screen.getByRole('searchbox', { name: '全站搜索' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /物品/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '影之哀伤' }).getAttribute('href')).toBe(
+      `/search?${new URLSearchParams({ q: '影之哀伤' })}`,
+    );
+    expect(screen.queryByText('当前迭代状态')).toBeNull();
+    expect(screen.queryByText(/docs\/plan/)).toBeNull();
+  });
+
+  it('当渲染首页时应把浏览器标题设为站名', () => {
+    stubFetch(SITE_META);
+
+    renderPage();
+
+    expect(document.title).toBe('洛卡数据库 · LoktaDB');
+  });
+});
