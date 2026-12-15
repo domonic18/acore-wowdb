@@ -1,6 +1,61 @@
 import { describe, expect, it } from 'vitest';
 
-import { searchHitSchema, searchQuerySchema } from './search.js';
+import {
+  SEARCH_OVERVIEW_GROUP_LIMIT,
+  SEARCH_SUGGEST_LIMIT,
+  searchHitSchema,
+  searchKeywordQuerySchema,
+  searchOverviewSchema,
+  searchQuerySchema,
+  searchSuggestSchema,
+} from './search.js';
+
+describe('searchKeywordQuerySchema / suggest / overview', () => {
+  const hit = {
+    entityType: 'item',
+    entityId: 49623,
+    nameZh: '影之哀伤',
+    itemLevel: 284,
+    reqLevel: 80,
+  };
+
+  it('当联想入参为空或超长时应校验失败', () => {
+    expect(searchKeywordQuerySchema.parse({ q: ' 影之哀伤 ' })).toEqual({ q: '影之哀伤' });
+    expect(() => searchKeywordQuerySchema.parse({ q: '  ' })).toThrow();
+    expect(() => searchKeywordQuerySchema.parse({ q: 'a'.repeat(51) })).toThrow();
+  });
+
+  it('当联想结果不超过上限时应解析通过，超限应拒绝', () => {
+    expect(searchSuggestSchema.parse({ suggestions: [hit] }).suggestions).toHaveLength(1);
+    expect(() =>
+      searchSuggestSchema.parse({
+        suggestions: Array.from({ length: SEARCH_SUGGEST_LIMIT + 1 }, () => hit),
+      }),
+    ).toThrow();
+  });
+
+  it('当总览分组行数不超过上限时应解析通过，超限应拒绝', () => {
+    const parsed = searchOverviewSchema.parse({
+      groups: [{ entityType: 'item', total: 12, items: [hit] }],
+    });
+    expect(parsed.groups[0]).toMatchObject({ entityType: 'item', total: 12 });
+
+    expect(() =>
+      searchOverviewSchema.parse({
+        groups: [
+          {
+            entityType: 'npc',
+            total: 99,
+            items: Array.from({ length: SEARCH_OVERVIEW_GROUP_LIMIT + 1 }, () => ({
+              ...hit,
+              entityType: 'npc',
+            })),
+          },
+        ],
+      }),
+    ).toThrow();
+  });
+});
 
 describe('searchQuerySchema', () => {
   it('当只传关键字时应套用默认分页', () => {

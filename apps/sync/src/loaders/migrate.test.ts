@@ -38,15 +38,18 @@ describe('resolveMigrationsDir', () => {
 });
 
 describe('migrateWowDb', () => {
-  it('当补列语句因列已存在（1060）失败时应幂等跳过而不中断迁移', async () => {
+  it.each([
+    { clause: 'ADD COLUMN', errno: 1060, label: '列已存在' },
+    { clause: 'ADD INDEX', errno: 1061, label: '索引已存在' },
+  ])('当 $clause 语句因$label（$errno）失败时应幂等跳过而不中断迁移', async ({ clause, errno }) => {
     const executed: string[] = [];
     const db = {
       query: async () => ALL_TABLES.map((table) => ({ table_name: table })),
       execute: async (sql: string) => {
         executed.push(sql);
-        if (sql.includes('ADD COLUMN')) {
-          const error = new Error('Duplicate column name') as Error & { errno: number };
-          error.errno = 1060;
+        if (sql.includes(clause)) {
+          const error = new Error('Duplicate key name') as Error & { errno: number };
+          error.errno = errno;
           throw error;
         }
         return { affectedRows: 0 };
@@ -59,6 +62,6 @@ describe('migrateWowDb', () => {
 
     expect(result.skippedExisting).toBe(1);
     expect(result.tableCount).toBe(ALL_TABLES.length);
-    expect(executed.some((sql) => sql.includes('ADD COLUMN'))).toBe(true);
+    expect(executed.some((sql) => sql.includes(clause))).toBe(true);
   });
 });

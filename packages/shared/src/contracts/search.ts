@@ -25,3 +25,31 @@ export const searchHitSchema = z.object({
   reqLevel: nonNegative,
 });
 export type SearchHit = z.infer<typeof searchHitSchema>;
+
+/** 联想入参：与 searchQuerySchema 同口径的关键词上限 */
+export const searchKeywordQuerySchema = z.object({
+  q: z.string().trim().min(1).max(50),
+});
+export type SearchKeywordQuery = z.infer<typeof searchKeywordQuerySchema>;
+
+export const SEARCH_SUGGEST_LIMIT = 10;
+export const SEARCH_OVERVIEW_GROUP_LIMIT = 8;
+
+/** 搜索框联想：跨实体类型混合的前 10 条（前缀命中优先） */
+export const searchSuggestSchema = z.object({
+  suggestions: z.array(searchHitSchema).max(SEARCH_SUGGEST_LIMIT),
+});
+export type SearchSuggest = z.infer<typeof searchSuggestSchema>;
+
+/** 搜索总览：每种已上线实体类型各给总数 + 首页行，无命中的类型不出现 */
+export const searchOverviewSchema = z.object({
+  groups: z.array(
+    z.object({
+      entityType: z.enum(ENTITY_TYPES),
+      total: nonNegative,
+      items: z.array(searchHitSchema).max(SEARCH_OVERVIEW_GROUP_LIMIT),
+    }),
+  ),
+});
+export type SearchOverviewGroup = z.infer<typeof searchOverviewSchema>['groups'][number];
+export type SearchOverview = z.infer<typeof searchOverviewSchema>;

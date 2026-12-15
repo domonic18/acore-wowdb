@@ -3,8 +3,23 @@ import {
   INVENTORY_TYPE_NAMES_ZH,
   ITEM_CLASS_NAMES_ZH,
   ITEM_SUBCLASS_NAMES_ZH,
+  RACE_MASK_ALLIANCE,
+  RACE_MASK_HORDE,
   STAT_TYPE_NAMES_ZH,
+  type ItemSide,
 } from '../constants/game.js';
+
+/**
+ * 物品阵营归属：不限（0 / -1 / 不含任何玩家种族位）与双方都可用的归 both，
+ * 否则按允许位里出现的是联盟还是部落种族判定。
+ */
+export function getItemSide(raceMask: number): ItemSide {
+  const mask = raceMask < 0 ? 0xffffffff : raceMask >>> 0;
+  const alliance = (mask & RACE_MASK_ALLIANCE) !== 0;
+  const horde = (mask & RACE_MASK_HORDE) !== 0;
+  if (alliance === horde) return 'both';
+  return alliance ? 'alliance' : 'horde';
+}
 
 export function getItemClassNameZh(itemClass: number): string {
   return ITEM_CLASS_NAMES_ZH[itemClass] ?? '';

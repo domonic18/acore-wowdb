@@ -1,14 +1,32 @@
 import { describe, expect, it } from 'vitest';
 
+import { RACE_MASK_ALLIANCE, RACE_MASK_HORDE } from '../constants/game.js';
 import {
   expandSlotFilter,
   getBondingNameZh,
   getItemClassNameZh,
+  getItemSide,
   getItemSubclassNameZh,
   getItemSubTextZh,
   getInventoryTypeNameZh,
   getStatTypeNameZh,
 } from './item.js';
+
+describe('getItemSide', () => {
+  it.each([
+    ['不限种族（0）', 0, 'both'],
+    ['源库 -1（不限）', -1, 'both'],
+    ['全掩码', 0xffffffff, 'both'],
+    ['仅联盟种族', RACE_MASK_ALLIANCE, 'alliance'],
+    ['仅人类', 1, 'alliance'],
+    ['仅部落种族', RACE_MASK_HORDE, 'horde'],
+    ['仅血精灵', 1 << 9, 'horde'],
+    ['双方各一种族', 1 | (1 << 9), 'both'],
+    ['不含任何玩家种族位', 1 << 24, 'both'],
+  ] as const)('当 AllowableRaces 为 %s 时应判定为 %s', (_case, mask, expected) => {
+    expect(getItemSide(mask)).toBe(expected);
+  });
+});
 
 describe('getItemClassNameZh', () => {
   it.each([

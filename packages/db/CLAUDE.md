@@ -23,7 +23,8 @@ pnpm --filter @acore-wowdb/db test       # DDL ↔ 表清单一致性单测
 migrations/
 ├── 001_content_tables.sql   # 32 张业务表（参与原子 RENAME TABLE 切换）；新建库一步到位的完整列集
 ├── 002_sys_tables.sql       # 3 张控制表（独立持久维护，绝不切表）
-└── 003_creature_icon.sql    # M1a-2 增量：仅 ALTER TABLE wowdb_creatures ADD COLUMN icon / display_id
+├── 003_creature_icon.sql    # M1a-2 增量：仅 ALTER TABLE wowdb_creatures ADD COLUMN icon / display_id
+└── 004_search_index_name_en.sql  # 阶段 1a 增量：仅 ADD INDEX idx_name_en（联想按英文名前缀匹配；影子表 CREATE … LIKE 自动复制）
 src/
 ├── schema.ts   # 35 个 Kysely 表接口 + Database 聚合类型
 ├── tables.ts   # CONTENT_TABLES / SYS_TABLES / 影子表名等权威清单
@@ -31,7 +32,7 @@ src/
 └── *.test.ts   # 就近单测
 ```
 
-**增量列变更约定**：已建库不会重跑 `001`（`CREATE TABLE IF NOT EXISTS` 命中 1050 即跳过），因此新增列必须同时改两处——`001` 补列（新库一步到位）+ 新编号的纯 `ALTER TABLE` 文件（老库增量）；`apps/sync` 的 `migrate` 把 1050 / 1060（列已存在）视为幂等跳过。增量文件不要带 `CREATE TABLE`，否则 `tables.test.ts` 的 35 表断言会误判。
+**增量列变更约定**：已建库不会重跑 `001`（`CREATE TABLE IF NOT EXISTS` 命中 1050 即跳过），因此新增列必须同时改两处——`001` 补列（新库一步到位）+ 新编号的纯 `ALTER TABLE` 文件（老库增量）；`apps/sync` 的 `migrate` 把 1050 / 1060 / 1061（表 / 列 / 索引已存在）视为幂等跳过。增量文件不要带 `CREATE TABLE`，否则 `tables.test.ts` 的 35 表断言会误判；索引增量同样要在 `001` 的 `CREATE TABLE` 内补齐 `KEY`。
 
 **依赖方向（强制）**：运行时依赖仅 `kysely`（类型用途）；禁止引入任何 `apps/*` 包、mysql2、ioredis、React、Express（ESLint 静态阻断）。
 

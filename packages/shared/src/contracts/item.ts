@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { SOURCE_TYPES } from '../constants/game.js';
+import { ITEM_SIDES, SOURCE_TYPES } from '../constants/game.js';
 import { paginationQuerySchema } from './common.js';
 
 /** 列表筛选的整型入参：空串视为未传（URL Query 分享残留 `&class=&` 不得被强转成 0） */
@@ -8,6 +8,25 @@ const optionalInt = (min: number, max: number) =>
   z.preprocess(
     (value) => (value === '' ? undefined : value),
     z.coerce.number().int().min(min).max(max).optional(),
+  );
+
+/** chips 多选入参：`quality=4,5` 或重复参数 `quality=4&quality=5`；去重，空串 / 全空视为未传 */
+const optionalIntCsv = (min: number, max: number, maxItems: number) =>
+  z.preprocess(
+    (value) => {
+      if (value === undefined || value === '') return undefined;
+      const parts = Array.isArray(value) ? value : String(value).split(',');
+      const nums = [
+        ...new Set(
+          parts
+            .map((part) => String(part).trim())
+            .filter((part) => /^\d+$/.test(part))
+            .map(Number),
+        ),
+      ];
+      return nums.length === 0 ? undefined : nums;
+    },
+    z.array(z.number().int().min(min).max(max)).min(1).max(maxItems).optional(),
   );
 
 /** `-` 前缀表示降序 */
@@ -29,11 +48,14 @@ export const itemListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),
   class: optionalInt(0, 16),
   subclass: optionalInt(0, 31),
-  quality: optionalInt(0, 7),
+  quality: optionalIntCsv(0, 7, 8),
   minIlvl: optionalInt(0, 999),
   maxIlvl: optionalInt(0, 999),
-  slot: optionalInt(0, 28),
+  slot: optionalIntCsv(0, 28, 29),
   bonding: optionalInt(0, 5),
+  minReqLevel: optionalInt(0, 80),
+  maxReqLevel: optionalInt(0, 80),
+  side: z.enum(ITEM_SIDES).optional(),
   sort: z.enum(ITEM_SORT_VALUES).default('-ilvl'),
 });
 export type ItemListQuery = z.infer<typeof itemListQuerySchema>;

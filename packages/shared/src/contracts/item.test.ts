@@ -66,17 +66,31 @@ describe('itemListQuerySchema', () => {
       sort: '-ilvl',
       class: 4,
       subclass: 4,
-      quality: 4,
+      quality: [4],
       minIlvl: 200,
       maxIlvl: 284,
-      slot: 1,
+      slot: [1],
       bonding: 1,
       q: '头盔',
     });
   });
 
+  it('当品质 / 槽位以 CSV 或重复参数传入时应去重解析为多选数组', () => {
+    expect(itemListQuerySchema.parse({ quality: '4,5,4,', slot: ['1', '2'] })).toMatchObject({
+      quality: [4, 5],
+      slot: [1, 2],
+    });
+    expect(itemListQuerySchema.parse({ quality: ['', ','] }).quality).toBeUndefined();
+  });
+
+  it('当传入需求等级区间与阵营时应保留筛选值', () => {
+    expect(
+      itemListQuerySchema.parse({ minReqLevel: '60', maxReqLevel: '70', side: 'horde' }),
+    ).toMatchObject({ minReqLevel: 60, maxReqLevel: 70, side: 'horde' });
+  });
+
   it('当筛选参数为空串时应视为未传而不是强转成 0', () => {
-    expect(itemListQuerySchema.parse({ class: '', quality: '' })).toEqual({
+    expect(itemListQuerySchema.parse({ class: '', quality: '', slot: '' })).toEqual({
       page: 1,
       pageSize: 20,
       sort: '-ilvl',
@@ -86,7 +100,11 @@ describe('itemListQuerySchema', () => {
   it.each([
     ['class 超出 0–16', { class: 17 }],
     ['slot 超出 0–28', { slot: 29 }],
+    ['slot 多选含越界值', { slot: '1,29' }],
     ['quality 超出 0–7', { quality: 8 }],
+    ['quality 多选含越界值', { quality: '4,8' }],
+    ['side 不在白名单', { side: 'neutral' }],
+    ['minReqLevel 超出 0–80', { minReqLevel: 81 }],
     ['sort 非白名单', { sort: 'name_zh; DROP TABLE' }],
     ['q 超过 50 字', { q: 'a'.repeat(51) }],
     ['pageSize 超过 50', { pageSize: 51 }],

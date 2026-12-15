@@ -518,5 +518,6 @@ CREATE TABLE wowdb_search_index (
   FULLTEXT KEY ft_zh (name_zh, sub_text_zh) WITH PARSER ngram,
   FULLTEXT KEY ft_en (name_en),
   KEY idx_name_zh (name_zh(32)),
+  KEY idx_name_en (name_en(32)),
   KEY idx_entity_id (entity_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

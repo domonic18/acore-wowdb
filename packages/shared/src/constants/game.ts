@@ -259,6 +259,15 @@ export const BONDING_NAMES_ZH: Readonly<Record<number, string>> = {
   4: '任务物品',
 };
 
+/** 玩家可选种族位掩码（SharedDefines.h RaceMask）：联盟 = 人类 / 矮人 / 暗夜精灵 / 侏儒 / 德莱尼 */
+export const RACE_MASK_ALLIANCE = (1 | 2 | 4 | 8 | (1 << 10)) >>> 0;
+/** 部落 = 兽人 / 亡灵 / 牛头人 / 巨魔 / 血精灵 */
+export const RACE_MASK_HORDE = ((1 << 4) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 9)) >>> 0;
+
+/** 物品可用阵营（由 item_template.AllowableRaces 推导），对应列表筛选 `side` */
+export const ITEM_SIDES = ['alliance', 'horde', 'both'] as const;
+export type ItemSide = (typeof ITEM_SIDES)[number];
+
 /** 属性类型（3.3.5a ItemModType），用于 detail_json.stat_list 与 Tooltip 行 */
 export const STAT_TYPE_NAMES_ZH: Readonly<Record<number, string>> = {
   0: '法力',
