@@ -3,7 +3,6 @@ import {
   CU_FLAGS,
   npcDetailJsonSchema,
   type NpcDetail,
-  type NpcDrop,
   type NpcListQuery,
   type NpcSort,
   type NpcSpawn,
@@ -15,22 +14,6 @@ import { sql, type Selectable } from 'kysely';
 
 import { getDb } from '../db/kysely.js';
 import { escapeLike, parseJsonColumn } from './item.repo.js';
-
-/** wowdb_loot_index join wowdb_items 的投影行 */
-export interface NpcDropRow {
-  readonly item_id: number;
-  readonly name_zh: string;
-  readonly icon: string;
-  readonly quality: number;
-  readonly item_level: number;
-  readonly drop_chance: number;
-  readonly min_count: number;
-  readonly max_count: number;
-  readonly loot_mode: number;
-  readonly is_quest_required: number;
-  readonly reference_chain: string | null;
-  readonly condition_desc: string | null;
-}
 
 function parseDifficultyIds(raw: JsonValue | null): number[] {
   if (raw === null) return [];
@@ -73,23 +56,6 @@ export function toNpcDetail(row: Selectable<CreaturesTable>): NpcDetail {
   return {
     ...toNpcSummary(row),
     detail: npcDetailJsonSchema.parse(parseJsonColumn(row.detail_json)),
-  };
-}
-
-export function toNpcDrop(row: NpcDropRow): NpcDrop {
-  return {
-    itemId: row.item_id,
-    nameZh: row.name_zh,
-    icon: row.icon,
-    quality: row.quality,
-    itemLevel: row.item_level,
-    dropChance: row.drop_chance,
-    minCount: row.min_count,
-    maxCount: row.max_count,
-    lootMode: row.loot_mode,
-    isQuestRequired: row.is_quest_required === 1,
-    referenceChain: row.reference_chain,
-    conditionDesc: row.condition_desc,
   };
 }
 
@@ -174,52 +140,6 @@ export async function findNpcById(id: number): Promise<NpcDetail | null> {
     .where('id', '=', id)
     .executeTakeFirst();
   return row ? toNpcDetail(row) : null;
-}
-
-/** NPC 掉落不重建：直接读物品管道产出的 wowdb_loot_index（loot_type='creature'）并 join 物品表 */
-export async function findNpcDrops(
-  creatureId: number,
-  pagination: PaginationQuery,
-): Promise<PaginatedResult<NpcDrop>> {
-  const db = getDb();
-  const base = db
-    .selectFrom('wowdb_loot_index as loot')
-    .innerJoin('wowdb_items as item', 'item.id', 'loot.item_id')
-    .where('loot.loot_type', '=', 'creature')
-    .where('loot.source_id', '=', creatureId);
-  const offset = (pagination.page - 1) * pagination.pageSize;
-
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    base
-      .select([
-        'loot.item_id as item_id',
-        'item.name_zh as name_zh',
-        'item.icon as icon',
-        'item.quality as quality',
-        'item.item_level as item_level',
-        'loot.drop_chance as drop_chance',
-        'loot.min_count as min_count',
-        'loot.max_count as max_count',
-        'loot.loot_mode as loot_mode',
-        'loot.is_quest_required as is_quest_required',
-        'loot.reference_chain as reference_chain',
-        'loot.condition_desc as condition_desc',
-      ])
-      .orderBy('loot.drop_chance', 'desc')
-      .orderBy('loot.item_id', 'asc')
-      .orderBy('loot.id', 'asc')
-      .limit(pagination.pageSize)
-      .offset(offset)
-      .execute(),
-  ]);
-
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: pagination.page,
-    pageSize: pagination.pageSize,
-    items: rows.map(toNpcDrop),
-  };
 }
 
 export async function findNpcSpawns(

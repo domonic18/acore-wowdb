@@ -29,3 +29,15 @@ itemsRouter.get('/items/:id/sources', async (req, res) => {
   const sources = await itemService.getItemSources(id, pagination);
   res.json(sources);
 });
+
+itemsRouter.get('/items/:id/same-model', async (req, res) => {
+  const id = positiveIdSchema.parse(req.params.id);
+  const items = await itemService.getSameModelItems(id);
+  res.json({ items });
+});
+
+itemsRouter.get('/items/:id/disenchant', async (req, res) => {
+  const id = positiveIdSchema.parse(req.params.id);
+  const items = await itemService.getItemDisenchantDrops(id);
+  res.json({ items });
+});

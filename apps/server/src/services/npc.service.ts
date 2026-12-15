@@ -9,6 +9,7 @@ import type {
 } from '@acore-wowdb/shared';
 
 import { AppError } from '../errors/app-error.js';
+import * as lootRepo from '../repositories/loot.repo.js';
 import * as npcRepo from '../repositories/npc.repo.js';
 import { getOrSetCached } from './cache.service.js';
 
@@ -31,6 +32,7 @@ export async function getNpcDetail(id: number): Promise<NpcDetail> {
   return npc;
 }
 
+/** NPC 掉落不重建：直接读物品管道产出的 wowdb_loot_index（loot_type='creature'）并 join 物品表 */
 export async function getNpcDrops(
   id: number,
   pagination: PaginationQuery,
@@ -38,7 +40,7 @@ export async function getNpcDrops(
   await getNpcDetail(id);
   const drops = await getOrSetCached(
     `npc:${id}:drops:${pagination.page}:${pagination.pageSize}`,
-    () => npcRepo.findNpcDrops(id, pagination),
+    () => lootRepo.findLootDrops('creature', id, pagination),
   );
   return drops ?? { total: 0, page: pagination.page, pageSize: pagination.pageSize, items: [] };
 }

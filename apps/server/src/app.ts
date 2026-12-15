@@ -11,6 +11,7 @@ import { errorHandler } from './middleware/error-handler.js';
 import { httpLogger } from './middleware/logger.js';
 import { requestId } from './middleware/request-id.js';
 import { apiRouter } from './routes/api.route.js';
+import { compatRouter } from './routes/compat.route.js';
 import { healthzRouter } from './routes/healthz.route.js';
 
 export interface CreateAppOptions {
@@ -72,6 +73,9 @@ export function createApp(options?: CreateAppOptions): Express {
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: '资源不存在' } });
   });
+
+  // AoWoW 兼容链接（/?item= 等）先于静态 SPA 与 SPA fallback 命中
+  app.use(compatRouter);
 
   const publicDir =
     options?.publicDir !== undefined ? options.publicDir : resolveDefaultPublicDir();

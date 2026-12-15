@@ -44,7 +44,13 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
     const db = getDb();
     await db.deleteFrom('wowdb_item_sources').execute();
     await db.deleteFrom('wowdb_search_index').where('entity_type', '=', 'item').execute();
+    await db
+      .deleteFrom('wowdb_search_index')
+      .where('entity_type', '=', 'npc')
+      .where('entity_id', 'in', [900011, 900012])
+      .execute();
     await db.deleteFrom('wowdb_items').execute();
+    await db.deleteFrom('wowdb_loot_index').where('loot_type', '=', 'disenchant').execute();
 
     await db
       .insertInto('wowdb_items')
@@ -86,6 +92,8 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
           cu_flags: CU_FLAGS.UNAVAILABLE,
           detail_json: JSON.stringify({
             sellPrice: 504762,
+            disenchantId: 48,
+            requiredDisenchantSkill: 375,
             maxCount: 1,
             maxDurability: 145,
             socketBonusSpellId: 3312,
@@ -161,13 +169,87 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
           }),
         },
         {
+          id: 19019,
+          name_zh: '联盟试炼护符',
+          name_en: 'Alliance Trial Talisman',
+          description_zh: null,
+          description_en: null,
+          icon: 'inv_jewelry_trinket_04',
+          display_id: 65153,
+          quality: 4,
+          item_class: 4,
+          item_subclass: 0,
+          inventory_type: 12,
+          item_level: 200,
+          required_level: 60,
+          bonding: 1,
+          allowable_class_mask: 0xffffffff,
+          allowable_race_mask: 1039,
+          item_set_id: null,
+          source_mask: 0,
+          armor: 0,
+          dps: null,
+          delay: 0,
+          stat_str: 0,
+          stat_agi: 0,
+          stat_sta: 0,
+          stat_int: 0,
+          stat_spi: 0,
+          stat_sp: 0,
+          stat_ap: 0,
+          stat_crit: 0,
+          stat_haste: 0,
+          stat_hit: 0,
+          stat_arp: 0,
+          stat_resil: 0,
+          cu_flags: 0,
+          detail_json: null,
+        },
+        {
+          id: 34335,
+          name_zh: '无模型测试物品',
+          name_en: 'Modelless Test Item',
+          description_zh: null,
+          description_en: null,
+          icon: 'inv_misc_questionmark',
+          display_id: 0,
+          quality: 2,
+          item_class: 0,
+          item_subclass: 0,
+          inventory_type: 0,
+          item_level: 1,
+          required_level: 0,
+          bonding: 0,
+          allowable_class_mask: 0xffffffff,
+          allowable_race_mask: 0,
+          item_set_id: null,
+          source_mask: 0,
+          armor: 0,
+          dps: null,
+          delay: 0,
+          stat_str: 0,
+          stat_agi: 0,
+          stat_sta: 0,
+          stat_int: 0,
+          stat_spi: 0,
+          stat_sp: 0,
+          stat_ap: 0,
+          stat_crit: 0,
+          stat_haste: 0,
+          stat_hit: 0,
+          stat_arp: 0,
+          stat_resil: 0,
+          cu_flags: 0,
+          detail_json: null,
+        },
+        {
           id: 999901,
           name_zh: '[PH] 测试占位武器',
           name_en: '[PH] Debug Weapon',
           description_zh: null,
           description_en: null,
           icon: 'inv_sword_01',
-          display_id: 1,
+          display_id: 65153,
           quality: 1,
           item_class: 2,
           item_subclass: 7,
@@ -276,6 +358,91 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
           cu_flags: CU_FLAGS.EXCLUDE_FOR_LISTVIEW | CU_FLAGS.UNAVAILABLE,
           popularity: 0,
         },
+        {
+          entity_type: 'item',
+          entity_id: 19019,
+          name_zh: '联盟试炼护符',
+          name_en: 'Alliance Trial Talisman',
+          sub_text_zh: '饰品',
+          icon: 'inv_jewelry_trinket_04',
+          quality: 4,
+          item_level: 200,
+          req_level: 60,
+          cu_flags: 0,
+          popularity: 10,
+        },
+        {
+          entity_type: 'item',
+          entity_id: 34335,
+          name_zh: '无模型测试物品',
+          name_en: 'Modelless Test Item',
+          sub_text_zh: '杂项',
+          icon: 'inv_misc_questionmark',
+          quality: 2,
+          item_level: 1,
+          req_level: 0,
+          cu_flags: 0,
+          popularity: 0,
+        },
+        {
+          entity_type: 'npc',
+          entity_id: 900011,
+          name_zh: '希尔斯布莱德农民',
+          name_en: 'Hillsbrad Farmer',
+          sub_text_zh: '人形生物',
+          icon: '',
+          quality: 0,
+          item_level: 20,
+          req_level: 0,
+          cu_flags: 0,
+          popularity: 120,
+        },
+        {
+          entity_type: 'npc',
+          entity_id: 900012,
+          name_zh: '希尔斯布莱德步兵',
+          name_en: 'Hillsbrad Footman',
+          sub_text_zh: '人形生物',
+          icon: '',
+          quality: 0,
+          item_level: 20,
+          req_level: 0,
+          cu_flags: 0,
+          popularity: 90,
+        },
+      ])
+      .execute();
+
+    // 影之哀伤（disenchantId=48）的分解产物：掉率降序
+    await db
+      .insertInto('wowdb_loot_index')
+      .values([
+        {
+          loot_type: 'disenchant',
+          source_id: 48,
+          item_id: 19019,
+          drop_chance: 20,
+          min_count: 1,
+          max_count: 2,
+          loot_mode: 1,
+          difficulty_tag: '',
+          is_quest_required: 0,
+          reference_chain: null,
+          condition_desc: null,
+        },
+        {
+          loot_type: 'disenchant',
+          source_id: 48,
+          item_id: 34335,
+          drop_chance: 100,
+          min_count: 1,
+          max_count: 3,
+          loot_mode: 1,
+          difficulty_tag: '',
+          is_quest_required: 0,
+          reference_chain: null,
+          condition_desc: null,
+        },
       ])
       .execute();
   });
@@ -291,16 +458,113 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
       const res = await request(app).get('/api/v1/items?sort=-quality');
 
       expect(res.status).toBe(200);
-      expect(res.body.total).toBe(2);
-      expect(res.body.items.map((item: { id: number }) => item.id)).toEqual([49623, 50730]);
+      expect(res.body.total).toBe(4);
+      expect(res.body.items.map((item: { id: number }) => item.id)).toEqual([
+        49623, 50730, 19019, 34335,
+      ]);
       expect(res.body.items[0].allowableRaceMask).toBe(-1);
+      expect(res.body.items[2].allowableRaceMask).toBe(1039);
     });
 
-    it('当传入 minIlvl > maxIlvl 时应返回 400 BAD_REQUEST', async () => {
-      const res = await request(app).get('/api/v1/items?minIlvl=300&maxIlvl=200');
+    it.each([
+      { query: { quality: '4,5,4' }, ids: [49623, 50730, 19019] },
+      { query: { quality: '5' }, ids: [49623] },
+      { query: { slot: '17' }, ids: [49623, 50730] },
+      { query: { side: 'alliance' }, ids: [19019] },
+      { query: { side: 'horde' }, ids: [] },
+      { query: { side: 'both' }, ids: [49623, 50730, 34335] },
+      { query: { minReqLevel: '80' }, ids: [49623, 50730] },
+      { query: { maxReqLevel: '60' }, ids: [19019, 34335] },
+      { query: { minReqLevel: '1', maxReqLevel: '60', side: 'alliance' }, ids: [19019] },
+    ])('当传入筛选 $query 时应只返回 $ids', async ({ query, ids }) => {
+      const res = await request(app).get('/api/v1/items').query(query);
+
+      expect(res.status).toBe(200);
+      expect(res.body.items.map((item: { id: number }) => item.id)).toEqual(ids);
+    });
+
+    it.each([
+      { query: { quality: '8' } },
+      { query: { slot: '29' } },
+      { query: { side: 'neutral' } },
+      { query: { minReqLevel: '81' } },
+    ])('当传入非法筛选 $query 时应返回 400 BAD_REQUEST', async ({ query }) => {
+      const res = await request(app).get('/api/v1/items').query(query);
 
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('BAD_REQUEST');
+    });
+
+    it.each([
+      { query: { minIlvl: '300', maxIlvl: '200' } },
+      { query: { minReqLevel: '70', maxReqLevel: '60' } },
+    ])('当区间下限大于上限 $query 时应返回 400 BAD_REQUEST', async ({ query }) => {
+      const res = await request(app).get('/api/v1/items').query(query);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('BAD_REQUEST');
+    });
+  });
+
+  describe('GET /api/v1/items/:id/same-model', () => {
+    it('当查询同模型时应返回共享 display_id 的可见物品并按装等降序、排除自身与占位项', async () => {
+      const res = await request(app).get('/api/v1/items/49623/same-model');
+
+      expect(res.status).toBe(200);
+      expect(res.body.items.map((item: { id: number }) => item.id)).toEqual([19019]);
+      expect(res.body.items[0].nameZh).toBe('联盟试炼护符');
+    });
+
+    it('当物品 display_id 为 0 时应返回空数组', async () => {
+      const res = await request(app).get('/api/v1/items/34335/same-model');
+
+      expect(res.status).toBe(200);
+      expect(res.body.items).toEqual([]);
+    });
+
+    it('当物品不存在或 ID 非法时应分别返回 404 与 400', async () => {
+      const notFound = await request(app).get('/api/v1/items/7777777/same-model');
+      expect(notFound.status).toBe(404);
+
+      const badId = await request(app).get('/api/v1/items/abc/same-model');
+      expect(badId.status).toBe(400);
+    });
+  });
+
+  describe('GET /api/v1/items/:id/disenchant', () => {
+    it('当物品有 DisenchantID 时应按掉率降序返回 loot_index 中的分解产物', async () => {
+      const res = await request(app).get('/api/v1/items/49623/disenchant');
+
+      expect(res.status).toBe(200);
+      expect(res.body.items).toHaveLength(2);
+      expect(res.body.items[0]).toMatchObject({
+        itemId: 34335,
+        nameZh: '无模型测试物品',
+        dropChance: 100,
+        minCount: 1,
+        maxCount: 3,
+        isQuestRequired: false,
+      });
+      expect(res.body.items[1]).toMatchObject({
+        itemId: 19019,
+        nameZh: '联盟试炼护符',
+        dropChance: 20,
+      });
+    });
+
+    it('当物品 DisenchantID 为 0 时应返回空数组且不查 loot_index', async () => {
+      const res = await request(app).get('/api/v1/items/50730/disenchant');
+
+      expect(res.status).toBe(200);
+      expect(res.body.items).toEqual([]);
+    });
+
+    it('当物品不存在或 ID 非法时应分别返回 404 与 400', async () => {
+      const notFound = await request(app).get('/api/v1/items/7777777/disenchant');
+      expect(notFound.status).toBe(404);
+
+      const badId = await request(app).get('/api/v1/items/abc/disenchant');
+      expect(badId.status).toBe(400);
     });
   });
 
@@ -355,6 +619,86 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
       const hiddenRes = await request(app).get('/api/v1/search').query({ q: '测试占位' });
       expect(hiddenRes.status).toBe(200);
       expect(hiddenRes.body.total).toBe(0);
+    });
+  });
+
+  describe('GET /api/v1/search/suggest', () => {
+    it('当输入中文前缀时应返回联想并排除占位项', async () => {
+      const res = await request(app).get('/api/v1/search/suggest').query({ q: '影之' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.suggestions.map((hit: { entityId: number }) => hit.entityId)).toEqual([
+        49623,
+      ]);
+      expect(res.body.suggestions[0]).toMatchObject({
+        entityType: 'item',
+        nameZh: '影之哀伤',
+        nameEn: 'Shadowmourne',
+        quality: 5,
+      });
+    });
+
+    it('当输入英文前缀时应命中英文名', async () => {
+      const res = await request(app).get('/api/v1/search/suggest').query({ q: 'Shad' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.suggestions.map((hit: { entityId: number }) => hit.entityId)).toEqual([
+        49623,
+      ]);
+    });
+
+    it('当输入数字 ID 时应直达该实体并优先于名称匹配', async () => {
+      const res = await request(app).get('/api/v1/search/suggest').query({ q: '34335' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.suggestions[0]).toMatchObject({ entityType: 'item', entityId: 34335 });
+    });
+
+    it('当关键词命中多个类型时应合并返回且不超过 10 条', async () => {
+      const res = await request(app).get('/api/v1/search/suggest').query({ q: '希尔斯布莱德' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.suggestions).toHaveLength(2);
+      expect(res.body.suggestions.map((hit: { entityId: number }) => hit.entityId)).toEqual([
+        900011, 900012,
+      ]);
+      expect(
+        res.body.suggestions.every((hit: { entityType: string }) => hit.entityType === 'npc'),
+      ).toBe(true);
+    });
+
+    it.each([{ q: '' }, { q: 'x'.repeat(51) }])('当关键词非法 $q 时应返回 400', async (query) => {
+      const res = await request(app).get('/api/v1/search/suggest').query(query);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('BAD_REQUEST');
+    });
+  });
+
+  describe('GET /api/v1/search/overview', () => {
+    it('当关键词命中多类型时应按 entity_type 分组返回总数与首页行', async () => {
+      const res = await request(app).get('/api/v1/search/overview').query({ q: '希尔斯布莱德' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.groups).toHaveLength(1);
+      expect(res.body.groups[0].entityType).toBe('npc');
+      expect(res.body.groups[0].total).toBe(2);
+      expect(res.body.groups[0].items.map((hit: { entityId: number }) => hit.entityId)).toEqual([
+        900011, 900012,
+      ]);
+    });
+
+    it('当关键词无命中时应返回空分组', async () => {
+      const res = await request(app).get('/api/v1/search/overview').query({ q: '不存在的关键词' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.groups).toEqual([]);
+    });
+
+    it('当缺少关键词时应返回 400', async () => {
+      const res = await request(app).get('/api/v1/search/overview');
+
+      expect(res.status).toBe(400);
     });
   });
 

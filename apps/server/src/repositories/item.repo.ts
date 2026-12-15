@@ -1,11 +1,14 @@
 import type { ItemSourcesTable, ItemsTable, JsonValue } from '@acore-wowdb/db';
 import {
   CU_FLAGS,
+  RACE_MASK_ALLIANCE,
+  RACE_MASK_HORDE,
   expandSlotFilter,
   itemDetailJsonSchema,
   itemSourceExtraSchema,
   type ItemDetail,
   type ItemListQuery,
+  type ItemSide,
   type ItemSort,
   type ItemSource,
   type ItemSummary,
@@ -117,6 +120,23 @@ const SORT_COLUMNS: Record<ItemSort, { column: keyof ItemsTable; direction: 'asc
   '-requiredLevel': { column: 'required_level', direction: 'desc' },
 };
 
+/**
+ * 阵营筛选（与 shared getItemSide 同口径）：允许位里同时含联盟与部落种族、或不含任何玩家种族位（含 0 / 0xffffffff）为 both；
+ * 只含一方即该阵营。裸 sql 片段不会被 Kysely 自动加括号，含 OR 的分支必须自带括号，否则会绕过并列的 WHERE 条件。
+ */
+function sideCondition(side: ItemSide) {
+  const allianceBits = sql<number>`(allowable_race_mask & ${RACE_MASK_ALLIANCE})`;
+  const hordeBits = sql<number>`(allowable_race_mask & ${RACE_MASK_HORDE})`;
+  switch (side) {
+    case 'alliance':
+      return sql<boolean>`${allianceBits} <> 0 AND ${hordeBits} = 0`;
+    case 'horde':
+      return sql<boolean>`${hordeBits} <> 0 AND ${allianceBits} = 0`;
+    case 'both':
+      return sql<boolean>`((${allianceBits} = 0 AND ${hordeBits} = 0) OR (${allianceBits} <> 0 AND ${hordeBits} <> 0))`;
+  }
+}
+
 export async function listItems(query: ItemListQuery): Promise<PaginatedResult<ItemSummary>> {
   const db = getDb();
   let base = db
@@ -138,12 +158,16 @@ export async function listItems(query: ItemListQuery): Promise<PaginatedResult<I
 
   if (query.class !== undefined) base = base.where('item_class', '=', query.class);
   if (query.subclass !== undefined) base = base.where('item_subclass', '=', query.subclass);
-  if (query.quality !== undefined) base = base.where('quality', '=', query.quality);
+  if (query.quality !== undefined) base = base.where('quality', 'in', query.quality);
   if (query.minIlvl !== undefined) base = base.where('item_level', '>=', query.minIlvl);
   if (query.maxIlvl !== undefined) base = base.where('item_level', '<=', query.maxIlvl);
-  if (query.slot !== undefined)
-    base = base.where('inventory_type', 'in', expandSlotFilter(query.slot));
+  if (query.slot !== undefined) {
+    base = base.where('inventory_type', 'in', [...new Set(query.slot.flatMap(expandSlotFilter))]);
+  }
   if (query.bonding !== undefined) base = base.where('bonding', '=', query.bonding);
+  if (query.minReqLevel !== undefined) base = base.where('required_level', '>=', query.minReqLevel);
+  if (query.maxReqLevel !== undefined) base = base.where('required_level', '<=', query.maxReqLevel);
+  if (query.side !== undefined) base = base.where(sideCondition(query.side));
 
   const sortSpec = SORT_COLUMNS[query.sort];
   const offset = (query.page - 1) * query.pageSize;
@@ -176,6 +200,25 @@ export async function findItemById(id: number): Promise<ItemDetail | null> {
     .where('id', '=', id)
     .executeTakeFirst();
   return row ? toItemDetail(row) : null;
+}
+
+/** 同模型：排除占位隐藏项与自身，按装等降序；idx_display 支撑 */
+export async function findSameModelItems(
+  displayId: number,
+  excludeItemId: number,
+  limit = 50,
+): Promise<ItemSummary[]> {
+  const rows = await getDb()
+    .selectFrom('wowdb_items')
+    .selectAll()
+    .where('display_id', '=', displayId)
+    .where('id', '!=', excludeItemId)
+    .where(sql<boolean>`(cu_flags & ${CU_FLAGS.EXCLUDE_FOR_LISTVIEW}) = 0`)
+    .orderBy('item_level', 'desc')
+    .orderBy('id', 'asc')
+    .limit(limit)
+    .execute();
+  return rows.map(toItemSummary);
 }
 
 export async function findItemSources(
