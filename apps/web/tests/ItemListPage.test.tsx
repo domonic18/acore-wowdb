@@ -4,13 +4,16 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ItemListPage } from '../src/features/items/pages/ItemListPage';
+import { LocaleProvider, LOCALE_STORAGE_KEY } from '../src/lib/i18n';
 
 function renderList(entry = '/items') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
-        <ItemListPage />
+        <LocaleProvider>
+          <ItemListPage />
+        </LocaleProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -195,5 +198,33 @@ describe('ItemListPage', () => {
     renderList('/items');
 
     expect(await screen.findByText(/物品列表加载失败/)).toBeTruthy();
+  });
+
+  it('当语言为 English 时应渲染英文文案且静态名表随语言切换', async () => {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, 'en-US');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ total: 1, page: 1, pageSize: 20, items: [SAMPLE_ITEM] }),
+      })),
+    );
+
+    renderList('/items');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Item Database' })).toBeTruthy();
+    // 数量 1 走 .one 复数文案
+    expect(await screen.findByText('1 item (page 1 / 1)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Epic' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Legendary' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Horde' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Weapon' })).toBeTruthy();
+    // 英文界面下链接主名为英文、副名为中文（图标占位文字 / aria 与主名同名，故用正则匹配）
+    const link = screen.getByRole('link', { name: /^Shadowmourne/ });
+    expect(link.getAttribute('href')).toBe('/item/49623');
+    expect(link.textContent).toContain('Shadowmourne');
+    expect(link.textContent).toContain('影之哀伤');
+    expect(screen.getByRole('columnheader', { name: 'Type / Slot' })).toBeTruthy();
   });
 });

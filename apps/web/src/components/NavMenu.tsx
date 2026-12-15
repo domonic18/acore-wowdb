@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router';
 
+import { pickText, useLocale } from '../lib/i18n';
 import type { NavEntry } from '../lib/site';
 
 export const NAV_LINK_CLASS = ({ isActive }: { isActive: boolean }) =>
@@ -19,8 +20,10 @@ interface NavMenuProps {
  * 悬停与点击分开记状态（open = hovered || pinned）：若点击只做 toggle，鼠标用户悬停展开后再点 ▾ 反而会收起。
  */
 export function NavMenu({ entry }: NavMenuProps) {
+  const { locale, t } = useLocale();
   const [pinned, setPinned] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const label = pickText(entry.label, locale);
   const hasChildren = entry.children !== undefined && entry.children.length > 0;
   const open = hovered || pinned;
 
@@ -28,10 +31,10 @@ export function NavMenu({ entry }: NavMenuProps) {
     return (
       <span
         aria-disabled="true"
-        title="待上线"
+        title={t('common.comingSoon')}
         className="shrink-0 cursor-not-allowed text-sm text-[#7d7a70]"
       >
-        {entry.label}
+        {label}
       </span>
     );
   }
@@ -39,7 +42,7 @@ export function NavMenu({ entry }: NavMenuProps) {
   if (!hasChildren) {
     return (
       <NavLink to={entry.to} className={NAV_LINK_CLASS}>
-        {entry.label}
+        {label}
       </NavLink>
     );
   }
@@ -61,11 +64,11 @@ export function NavMenu({ entry }: NavMenuProps) {
       }}
     >
       <NavLink to={entry.to} className={NAV_LINK_CLASS}>
-        {entry.label}
+        {label}
       </NavLink>
       <button
         type="button"
-        aria-label={`${entry.label}子菜单`}
+        aria-label={t('nav.submenuLabel', { label })}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setPinned((value) => !value)}
@@ -78,7 +81,7 @@ export function NavMenu({ entry }: NavMenuProps) {
       {open && (
         <div
           role="menu"
-          aria-label={entry.label}
+          aria-label={label}
           className={`absolute top-full z-30 min-w-36 rounded border border-[#2a2d33] bg-[#12151a] py-1 shadow-xl shadow-black/50 ${
             entry.align === 'right' ? 'right-0' : 'left-0'
           }`}
@@ -89,7 +92,7 @@ export function NavMenu({ entry }: NavMenuProps) {
             onClick={closeOnNavigate}
             className={`${MENU_ITEM_CLASS} font-medium text-[#ffd100]`}
           >
-            全部{entry.label}
+            {t('nav.allOf', { label })}
           </Link>
           {entry.children?.map((child) => (
             <Link

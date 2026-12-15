@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 
 import { SiteLogo } from '../../../components/SiteLogo';
 import { SiteSearchBox } from '../../../components/SiteSearchBox';
+import { pickText, useLocale } from '../../../lib/i18n';
 import {
   POPULAR_SEARCHES,
   SITE_NAME_EN,
@@ -20,12 +21,15 @@ function SectionCard({
   section: SiteSection;
   count: number | null | undefined;
 }) {
+  const { locale, t, tn } = useLocale();
+  const label = pickText(section.label, locale);
+  const description = pickText(section.description, locale);
   const title = (
     <>
-      <span className="text-base font-bold">{section.label}</span>
+      <span className="text-base font-bold">{label}</span>
       {section.to === undefined && (
         <span className="ml-2 rounded bg-[#1b1e23] px-1.5 py-0.5 text-[10px] text-[#7d7a70]">
-          待上线
+          {t('common.comingSoon')}
         </span>
       )}
     </>
@@ -38,7 +42,7 @@ function SectionCard({
         className="cursor-not-allowed rounded border border-[#2a2d33]/60 bg-[#0f1115] p-4 opacity-60"
       >
         <div className="flex items-center">{title}</div>
-        <p className="mt-2 text-xs text-[#7d7a70]">{section.description}</p>
+        <p className="mt-2 text-xs text-[#7d7a70]">{description}</p>
       </div>
     );
   }
@@ -50,17 +54,16 @@ function SectionCard({
     >
       <div className="flex items-center">{title}</div>
       <p className="mt-1 font-mono text-xs text-[#ffd100]">
-        {count === null || count === undefined ? '—' : `${count.toLocaleString('zh-CN')} 条`}
+        {count === null || count === undefined ? '—' : tn('home.statCount', count)}
       </p>
-      <p className="mt-2 text-xs text-[#7d7a70] group-hover:text-[#a39f93]">
-        {section.description}
-      </p>
+      <p className="mt-2 text-xs text-[#7d7a70] group-hover:text-[#a39f93]">{description}</p>
     </Link>
   );
 }
 
 export function HomePage() {
   usePageTitle();
+  const { locale, t } = useLocale();
   const { data } = useSiteMeta();
   const stats = data?.stats;
 
@@ -72,12 +75,12 @@ export function HomePage() {
           {SITE_NAME_ZH}
           <span className="ml-3 text-xl font-medium text-[#a39f93]">{SITE_NAME_EN}</span>
         </h1>
-        <p className="text-sm text-[#a39f93]">{SITE_TAGLINE}</p>
+        <p className="text-sm text-[#a39f93]">{pickText(SITE_TAGLINE, locale)}</p>
         <div className="w-full max-w-2xl">
           <SiteSearchBox size="lg" />
         </div>
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[#7d7a70]">
-          <span>热门搜索：</span>
+          <span>{t('home.popularSearches')}</span>
           {POPULAR_SEARCHES.map((search) => (
             <Link
               key={search.q}
@@ -91,7 +94,7 @@ export function HomePage() {
       </div>
 
       <div>
-        <h2 className="text-sm font-bold text-[#a39f93]">资料库</h2>
+        <h2 className="text-sm font-bold text-[#a39f93]">{t('home.sections')}</h2>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {SITE_SECTIONS.map((section) => (
             <SectionCard

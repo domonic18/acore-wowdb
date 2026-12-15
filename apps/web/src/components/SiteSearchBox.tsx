@@ -3,6 +3,7 @@ import { type FormEvent, type KeyboardEvent, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { useSuggest } from '../features/search/hooks';
+import { ENTITY_TYPE_LABEL_KEYS, useEntityName, useLocale } from '../lib/i18n';
 import { qualityColor } from '../lib/quality';
 import { ItemIcon } from './ItemIcon';
 
@@ -17,21 +18,6 @@ const LIVE_DETAIL_PATHS: Readonly<Partial<Record<EntityType, string>>> = {
   npc: '/npc',
 };
 
-const ENTITY_TYPE_LABELS: Readonly<Partial<Record<EntityType, string>>> = {
-  item: '物品',
-  npc: 'NPC',
-  quest: '任务',
-  spell: '法术',
-  object: '物体',
-  achievement: '成就',
-  zone: '区域',
-  faction: '阵营',
-  item_set: '套装',
-  mount: '坐骑',
-  title: '头衔',
-  currency: '货币',
-};
-
 export function searchHitPath(hit: SearchHit): string {
   const prefix = LIVE_DETAIL_PATHS[hit.entityType];
   if (prefix !== undefined) return `${prefix}/${hit.entityId}`;
@@ -41,11 +27,41 @@ export function searchHitPath(hit: SearchHit): string {
 const OPTION_CLASS =
   'flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-[#1e232b] aria-selected:bg-[#1e232b]';
 
+function SuggestionOption({
+  id,
+  hit,
+  active,
+  onSelect,
+}: {
+  readonly id: string;
+  readonly hit: SearchHit;
+  readonly active: boolean;
+  readonly onSelect: () => void;
+}) {
+  const { t } = useLocale();
+  const name = useEntityName(hit.nameZh, hit.nameEn);
+  return (
+    <li id={id} role="option" aria-selected={active} onClick={onSelect} className={OPTION_CLASS}>
+      <ItemIcon icon={hit.icon} name={name.primary} quality={hit.quality} size="sm" />
+      <span className="min-w-0 flex-1 truncate">
+        <span style={{ color: qualityColor(hit.quality) }}>{name.primary}</span>
+        {name.secondary !== '' && (
+          <span className="ml-1.5 text-xs text-[#7d7a70]">{name.secondary}</span>
+        )}
+      </span>
+      <span className="shrink-0 text-xs text-[#7d7a70]">
+        {t(ENTITY_TYPE_LABEL_KEYS[hit.entityType])}
+      </span>
+    </li>
+  );
+}
+
 /**
  * 顶栏 / 首页共用的搜索入口：输入时 200ms 防抖联想（↑↓ 选择、Enter 直达实体、Esc 收起），
  * 未选中联想项时提交跳转 /search?q=…，结果查询由搜索页自己发起。
  */
 export function SiteSearchBox({ size = 'sm' }: { size?: 'sm' | 'lg' }) {
+  const { t } = useLocale();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const keyword = params.get('q') ?? '';
@@ -107,14 +123,14 @@ export function SiteSearchBox({ size = 'sm' }: { size?: 'sm' | 'lg' }) {
       <div className={size === 'lg' ? 'relative min-w-0 flex-1' : 'relative'}>
         <input
           type="search"
-          aria-label="全站搜索"
+          aria-label={t('search.boxLabel')}
           aria-autocomplete="list"
           aria-expanded={showList}
           aria-controls={listboxId}
           aria-activedescendant={
             showList && activeIndex >= 0 ? `${listboxId}-${activeIndex}` : undefined
           }
-          placeholder="搜索物品、NPC 名称或 ID"
+          placeholder={t('search.placeholder')}
           value={value}
           onChange={(event) => {
             setDraft(event.target.value);
@@ -133,31 +149,19 @@ export function SiteSearchBox({ size = 'sm' }: { size?: 'sm' | 'lg' }) {
           <ul
             id={listboxId}
             role="listbox"
-            aria-label="搜索联想"
+            aria-label={t('search.suggestLabel')}
             // 阻止 mousedown 抢走输入框焦点，否则 onBlur 先收起列表导致点击失效
             onMouseDown={(event) => event.preventDefault()}
             className="absolute top-full left-0 z-40 mt-1 max-h-80 w-full min-w-56 overflow-y-auto rounded border border-[#2a2d33] bg-[#12151a] py-1 shadow-xl shadow-black/50"
           >
             {list.map((hit, index) => (
-              <li
+              <SuggestionOption
                 key={`${hit.entityType}:${hit.entityId}`}
                 id={`${listboxId}-${index}`}
-                role="option"
-                aria-selected={index === activeIndex}
-                onClick={() => go(searchHitPath(hit))}
-                className={OPTION_CLASS}
-              >
-                <ItemIcon icon={hit.icon} name={hit.nameZh} quality={hit.quality} size="sm" />
-                <span className="min-w-0 flex-1 truncate">
-                  <span style={{ color: qualityColor(hit.quality) }}>{hit.nameZh}</span>
-                  {hit.nameEn !== '' && (
-                    <span className="ml-1.5 text-xs text-[#7d7a70]">{hit.nameEn}</span>
-                  )}
-                </span>
-                <span className="shrink-0 text-xs text-[#7d7a70]">
-                  {ENTITY_TYPE_LABELS[hit.entityType] ?? hit.entityType}
-                </span>
-              </li>
+                hit={hit}
+                active={index === activeIndex}
+                onSelect={() => go(searchHitPath(hit))}
+              />
             ))}
           </ul>
         )}
@@ -167,7 +171,7 @@ export function SiteSearchBox({ size = 'sm' }: { size?: 'sm' | 'lg' }) {
           type="submit"
           className="shrink-0 cursor-pointer rounded-lg border border-[#ffd100]/60 bg-[#1a1812] px-5 text-sm font-medium whitespace-nowrap text-[#ffd100] hover:bg-[#262218]"
         >
-          搜索
+          {t('search.submit')}
         </button>
       )}
     </form>

@@ -4,13 +4,16 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { NpcListPage } from '../src/features/npcs/pages/NpcListPage';
+import { LocaleProvider } from '../src/lib/i18n';
 
 function renderList(entry = '/npcs') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
-        <NpcListPage />
+        <LocaleProvider>
+          <NpcListPage />
+        </LocaleProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );

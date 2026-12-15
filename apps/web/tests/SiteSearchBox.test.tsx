@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SiteSearchBox } from '../src/components/SiteSearchBox';
+import { LocaleProvider } from '../src/lib/i18n';
 
 function LocationProbe() {
   const location = useLocation();
@@ -15,12 +16,14 @@ function renderBox(entry = '/') {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
-        <SiteSearchBox />
-        <Routes>
-          <Route path="/item/:id" element={<LocationProbe />} />
-          <Route path="/npc/:id" element={<LocationProbe />} />
-          <Route path="/search" element={<LocationProbe />} />
-        </Routes>
+        <LocaleProvider>
+          <SiteSearchBox />
+          <Routes>
+            <Route path="/item/:id" element={<LocationProbe />} />
+            <Route path="/npc/:id" element={<LocationProbe />} />
+            <Route path="/search" element={<LocationProbe />} />
+          </Routes>
+        </LocaleProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );

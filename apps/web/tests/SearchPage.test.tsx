@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SearchPage } from '../src/features/search/pages/SearchPage';
+import { LocaleProvider } from '../src/lib/i18n';
 
 const ITEM_HIT = {
   entityType: 'item',
@@ -34,7 +35,9 @@ function renderPage(entry: string) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
-        <SearchPage />
+        <LocaleProvider>
+          <SearchPage />
+        </LocaleProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );

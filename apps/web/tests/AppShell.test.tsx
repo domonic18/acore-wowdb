@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppShell } from '../src/app/AppShell';
+import { LocaleProvider } from '../src/lib/i18n';
 
 function LocationProbe() {
   const location = useLocation();
@@ -15,14 +16,16 @@ function renderShell(entry: string) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
-        <AppShell>
-          <Routes>
-            <Route path="/" element={<p>首页内容</p>} />
-            <Route path="/search" element={<LocationProbe />} />
-            <Route path="/items" element={<LocationProbe />} />
-            <Route path="/npcs" element={<LocationProbe />} />
-          </Routes>
-        </AppShell>
+        <LocaleProvider>
+          <AppShell>
+            <Routes>
+              <Route path="/" element={<p>首页内容</p>} />
+              <Route path="/search" element={<LocationProbe />} />
+              <Route path="/items" element={<LocationProbe />} />
+              <Route path="/npcs" element={<LocationProbe />} />
+            </Routes>
+          </AppShell>
+        </LocaleProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -132,5 +135,27 @@ describe('AppShell', () => {
     expect(await screen.findByText(/^v/)).toBeTruthy();
     expect(screen.queryByText(/build/)).toBeNull();
     expect(screen.getByText(/© 2026 lokta\.cn/)).toBeTruthy();
+  });
+
+  it('当经语言菜单切到 English 时导航与子菜单应改为英文且链接不变', async () => {
+    stubFetch(SITE_META);
+
+    renderShell('/');
+
+    fireEvent.click(screen.getByRole('button', { name: '语言' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'English' }));
+
+    expect(screen.queryByRole('link', { name: '物品' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Items' }).getAttribute('href')).toBe('/items');
+    expect(screen.getByRole('link', { name: 'NPCs' }).getAttribute('href')).toBe('/npcs');
+    expect(screen.queryByRole('searchbox', { name: 'Site search' })).toBeTruthy();
+
+    const trigger = screen.getByRole('button', { name: 'Items submenu' });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menuitem', { name: 'Weapon' }).getAttribute('href')).toBe(
+      '/items?class=2',
+    );
+
+    expect(await screen.findByText(/Data updated \d{4}-\d{2}-\d{2} \d{2}:\d{2}/)).toBeTruthy();
   });
 });

@@ -4,15 +4,18 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ItemDetailPage } from '../src/features/items/pages/ItemDetailPage';
+import { LocaleProvider } from '../src/lib/i18n';
 
 function renderDetail(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/item/:id" element={<ItemDetailPage />} />
-        </Routes>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/item/:id" element={<ItemDetailPage />} />
+          </Routes>
+        </LocaleProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -161,7 +164,10 @@ describe('ItemDetailPage', () => {
     expect(screen.getByText('41金23银45铜')).toBeTruthy();
     expect(await screen.findByText('物品等级 284')).toBeTruthy();
     expect(await screen.findByText('巫妖王')).toBeTruthy();
-    expect(screen.getByRole('link', { name: '巫妖王' }).getAttribute('href')).toBe('/npc/39168');
+    // 链接文字 = 当前语言主名 + 另一语言副名
+    expect(screen.getByRole('link', { name: '巫妖王The Lich King' }).getAttribute('href')).toBe(
+      '/npc/39168',
+    );
     expect(screen.getByText('20.99%')).toBeTruthy();
     expect(screen.getByRole('img', { name: '格罗萨格，白银之手骑士团圣剑' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(

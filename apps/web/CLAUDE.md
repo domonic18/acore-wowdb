@@ -21,14 +21,14 @@ pnpm --filter @acore-wowdb/web test       # vitest run
 ```
 src/
 ├── app/            # App（Router：/、/items、/item/:id、/npcs、/npc/:id、/search + QueryClientProvider）、AppShell（顶栏导航 + ?embed=1 Layout）、SiteFooter（版权 + 版本 / 构建 / 数据更新时间）、theme.css
-├── components/     # 跨页公共组件：SiteLogo、SiteSearchBox（顶栏 / 首页，200ms 防抖联想下拉，↑↓/Enter/Esc）、NavMenu（一级链接 + ▾ 子菜单，open = hovered || pinned）、
+├── components/     # 跨页公共组件：SiteLogo、SiteSearchBox（顶栏 / 首页，200ms 防抖联想下拉，↑↓/Enter/Esc）、NavMenu（一级链接 + ▾ 子菜单，open = hovered || pinned）、LocaleMenu（语言菜单）、
 │                   #   EntityLinks（Wowhead 外链 + 「链接」对话框：页面 URL / BBCode / 游戏内代码 + 复制）、ItemIcon、tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink,NpcLink}
 ├── features/       # 业务域自治：home/、site/（站点元信息 api + hooks）、items/{api,hooks,components/,pages/}、npcs/{api,hooks,components/,pages/}、search/（联想 + 按类型分 tab 的结果页）
-├── lib/            # env（VITE_*）、api（唯一 HTTP 出口；数组参数序列化为 CSV）、site（站名 / 导航菜单 NAV_ENTRIES / 版权 / 分区入口等品牌常量）、use-debounced-value、use-page-title（document.title）、quality（品质色 qualityColor / 精英类型色 rankColor）
+├── lib/            # env（VITE_*）、api（唯一 HTTP 出口；数组参数序列化为 CSV）、i18n/（index：LocaleProvider + useLocale + t / tn；messages.zh-CN 基准字典 + messages.en-US 同键字典）、site（站名 / 导航菜单 NAV_ENTRIES / 版权 / 分区入口等品牌常量，均为 LocaleText，经 getNavEntries(locale) 取值）、use-debounced-value、use-page-title（document.title）、quality（品质色 qualityColor / 精英类型色 rankColor）
 ├── main.tsx        # 入口
 └── vite-env.d.ts
 public/             # favicon.svg（单一图案来源，SiteLogo 与 <link rel="icon"> 共用）
-tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage / SiteSearchBox / EntityLinks，RTL + jsdom）
+tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage / SiteSearchBox / EntityLinks / i18n，RTL + jsdom；渲染一律包 MemoryRouter + LocaleProvider）
 ```
 
 **实体链接约定**：跨页跳转一律用 `components/tooltip/` 的 `ItemLink` / `NpcLink`（自带悬浮 Tooltip + 按品质 / 精英类型着色），业务页不得手写 `<Link to="/item/…">`；`NpcLink` 的 `rankType` 缺省 0（白），检索表命中行没有该字段时用缺省即可。
@@ -42,6 +42,8 @@ tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / 
 **顶栏下拉（`NavMenu`）**：一级文字始终是链接（点击即跳转），旁边的 ▾ 按钮负责展开；`open = hovered || pinned`——悬停与点击分开记状态，点击只做 pin 切换，否则鼠标用户悬停展开后再点 ▾ 反而会收起。Esc / 焦点移出 / 点击菜单项均解除 pin。
 
 **详情页外链小件（`EntityLinks`）**：Wowhead 外链固定 `https://www.wowhead.com/wotlk/<type>=<id>`（`target=_blank` + `rel="noopener noreferrer"`）；「链接」对话框内容由纯函数 `buildEntityCodes(ref, origin)` 生成（页面 URL / BBCode / 游戏内代码，物品按品质着色、`nameEn` 非空时附英文代码），格式改动必须先改 `tests/EntityLinks.test.tsx` 的黄金断言。
+
+**中英文（`lib/i18n`）**：`LocaleProvider` 位于 `BrowserRouter` 内，初始语言 = `?locale=`（AoWoW 口径 `4`=zh-CN / `0`=en-US，挂载后 replace 清理该参数）→ localStorage `wowdb:locale` → 默认 zh-CN，并同步 `<html lang>`；文案一律 `t('section.key', params)`，复数 `tn(key, count, params)`（`.one` / `.other` 成对）；实体名经 `useEntityName(nameZh, nameEn)`（当前语言主名 + 另一语言副名，`nameEn` 为空时英文界面回落中文名）；品牌 / 导航 / 分区等不入字典的短文案以 `LocaleText`（`{ zh, en }`）留在 `lib/site.ts`；静态标签双语表在 `@acore-wowdb/shared`（`*_NAMES_ZH` / `*_NAMES_EN`，取值函数带必填 `locale`）。Tooltip 与 `/embed/power.js` 在 enUS DBC 回填 `name_en` 前保持中文。
 
 ## 4. 编码规范
 
@@ -63,6 +65,7 @@ tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / 
 5. 密钥零容忍：`VITE_*` 变量会进浏览器产物，只允许公开配置（API 前缀、资产前缀、版本号）。
 6. 接口未就绪时必须给出**明确的里程碑提示**，禁止渲染空白页或吞掉错误（例外：站点外壳的版本 / 构建号 / 数据更新时间等非关键元信息允许静默降级为仅显示 `VITE_APP_VERSION`）。
 7. **页面不得暴露内部迭代状态**（里程碑清单、`docs/` 路径等）；首页分区入口以 `lib/site.ts` 的 `SITE_SECTIONS` 为准，未上线分区灰显「待上线」；每个页面必须调用 `usePageTitle` 设置浏览器标题。
+8. **新页面从第一行走 i18n**：界面文案禁止硬编码中文，一律 `t()` / `tn()` + `useEntityName`；新增文案先补 `messages.zh-CN.ts`（基准键）再补 `messages.en-US.ts`（`Record<MessageKey, string>`，缺键即类型报错）；品牌 / 导航等不入字典的短文案用 `LocaleText` 留在 `lib/site.ts`。
 
 ## 5. 测试规范
 
@@ -70,6 +73,8 @@ tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / 
 - 网络一律 `vi.stubGlobal('fetch', …)` 打桩，零真实请求；`QueryClient` 在测试中关闭 `retry`。
 - 筛选栏的 `<option>` / 面包屑会与表格单元格同名（如「世界首领」「#30641」），断言用 `within(row)` 收窄或 `getAllByText` 计数，不要依赖全文 `getByText` 唯一性。
 - 布尔筛选项经 `apiGet` 序列化为 `isBoss=true`（不是 `1`），断言 URL 时以此为准；多选 chips（品质 / 槽位）序列化为 CSV（`quality=4,5`），单选不带逗号。
+- 渲染一律包 `<MemoryRouter>` + `<LocaleProvider>`（Provider 依赖 `useSearchParams`）；`tests/setup.ts` 每个用例后清空 localStorage，避免语言持久化串扰后续用例。
+- `ItemLink` / `NpcLink` 的可访问名称 = 当前语言主名 + 另一语言副名（如「巫妖王The Lich King」，带图标占位时前缀为图标首字母），断言链接用正则或 `textContent`，不要依赖精确 name。
 - 站名 / 导航菜单 / 分区入口以 `lib/site.ts` 为唯一来源，测试里不得硬编码站名；新增导航项先改 `NAV_ENTRIES`，再按 `key` 点亮首页分区。
 - 每个页面至少覆盖：成功渲染、接口失败、无输入/空态三类路径。
 

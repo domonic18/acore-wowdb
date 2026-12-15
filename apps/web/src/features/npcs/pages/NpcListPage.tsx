@@ -1,12 +1,13 @@
 import {
-  CREATURE_RANK_NAMES_ZH,
   NPC_SORT_VALUES,
-  getNpcFlagLabelsZh,
+  getCreatureRankName,
+  getNpcFlagLabels,
   type NpcSort,
 } from '@acore-wowdb/shared';
 import { useSearchParams } from 'react-router';
 
 import { NpcLink } from '../../../components/tooltip/NpcLink';
+import { LIST_SEPARATOR, useLocale } from '../../../lib/i18n';
 import { rankColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { NpcFilterBar, type NpcFilterValues } from '../components/NpcFilterBar';
@@ -31,7 +32,8 @@ function formatLevelRange(minLevel: number, maxLevel: number): string {
 }
 
 export function NpcListPage() {
-  usePageTitle('NPC');
+  const { locale, t, tn } = useLocale();
+  usePageTitle(t('npcs.title'));
   const [params, setParams] = useSearchParams();
 
   const filterValues: NpcFilterValues = {
@@ -89,27 +91,27 @@ export function NpcListPage() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-bold text-[#ffd100]">NPC 数据库</h1>
+        <h1 className="text-xl font-bold text-[#ffd100]">{t('npcs.dbTitle')}</h1>
         {data && (
           <span className="text-xs text-[#a39f93]">
-            共 {data.total.toLocaleString('zh-CN')} 个 NPC（第 {data.page} / {totalPages} 页）
+            {tn('npcs.summary', data.total, { page: data.page, pages: totalPages })}
           </span>
         )}
       </div>
 
       <NpcFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
 
-      {isPending && <p className="py-6 text-sm text-[#a39f93]">正在加载 NPC 列表…</p>}
+      {isPending && <p className="py-6 text-sm text-[#a39f93]">{t('npcs.loading')}</p>}
 
       {isError && (
         <p className="rounded border border-[#5a2424] bg-[#241212] p-3 text-sm text-[#ff8a8a]">
-          NPC 列表加载失败，请确认筛选条件或稍后重试。
+          {t('npcs.loadFailed')}
         </p>
       )}
 
       {data && data.items.length === 0 && (
         <p className="rounded border border-[#2a2d33] bg-[#12151a] p-6 text-center text-sm text-[#a39f93]">
-          没有符合条件的 NPC。
+          {t('npcs.empty')}
         </p>
       )}
 
@@ -119,16 +121,18 @@ export function NpcListPage() {
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-[#2a2d33] bg-[#161920] text-left text-xs text-[#a39f93]">
-                  <th className="px-3 py-2.5">名称</th>
-                  <th className="px-3 py-2.5 text-right">等级</th>
-                  <th className="px-3 py-2.5">精英</th>
-                  <th className="px-3 py-2.5">类型</th>
-                  <th className="px-3 py-2.5">职能</th>
+                  <th className="px-3 py-2.5">{t('npcs.col.name')}</th>
+                  <th className="px-3 py-2.5 text-right">{t('npcs.col.level')}</th>
+                  <th className="px-3 py-2.5">{t('npcs.col.rank')}</th>
+                  <th className="px-3 py-2.5">{t('npcs.col.type')}</th>
+                  <th className="px-3 py-2.5">{t('npcs.col.flags')}</th>
                 </tr>
               </thead>
               <tbody>
                 {data.items.map((npc) => {
-                  const flagLabels = getNpcFlagLabelsZh(npc.npcFlags);
+                  const flagLabels = getNpcFlagLabels(npc.npcFlags, locale);
+                  const subName =
+                    locale === 'en-US' && npc.subNameEn !== '' ? npc.subNameEn : npc.subNameZh;
                   return (
                     <tr
                       key={npc.id}
@@ -138,18 +142,17 @@ export function NpcListPage() {
                         <NpcLink
                           id={npc.id}
                           nameZh={npc.nameZh}
+                          nameEn={npc.nameEn}
                           rankType={npc.rankType}
                           icon={npc.icon}
                           showIcon
                         />
-                        {npc.subNameZh && (
-                          <span className="ml-2 text-xs text-[#ffd100]">
-                            &lt;{npc.subNameZh}&gt;
-                          </span>
+                        {subName && (
+                          <span className="ml-2 text-xs text-[#ffd100]">&lt;{subName}&gt;</span>
                         )}
                         {npc.isBoss && (
                           <span className="ml-2 rounded border border-[#664d1f] bg-[#2a2110] px-1.5 py-0.5 text-[11px] text-[#ffd100]">
-                            首领
+                            {t('common.boss')}
                           </span>
                         )}
                       </td>
@@ -157,7 +160,7 @@ export function NpcListPage() {
                         {formatLevelRange(npc.minLevel, npc.maxLevel)}
                       </td>
                       <td className="px-3 py-2 text-xs" style={{ color: rankColor(npc.rankType) }}>
-                        {npc.rankType > 0 ? CREATURE_RANK_NAMES_ZH[npc.rankType] : '—'}
+                        {npc.rankType > 0 ? getCreatureRankName(npc.rankType, locale) : '—'}
                       </td>
                       <td className="px-3 py-2 text-[#a39f93]">
                         {npc.typeNameZh || '—'}
@@ -166,7 +169,7 @@ export function NpcListPage() {
                         )}
                       </td>
                       <td className="px-3 py-2 text-xs text-[#1eff00]">
-                        {flagLabels.length > 0 ? flagLabels.join('、') : '—'}
+                        {flagLabels.length > 0 ? flagLabels.join(LIST_SEPARATOR[locale]) : '—'}
                       </td>
                     </tr>
                   );
@@ -182,10 +185,10 @@ export function NpcListPage() {
               onClick={() => goToPage(page - 1)}
               className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              上一页
+              {t('common.prevPage')}
             </button>
             <span className="text-xs text-[#a39f93]">
-              第 {data.page} / {totalPages} 页
+              {t('common.pageStatus', { page: data.page, pages: totalPages })}
             </span>
             <button
               type="button"
@@ -193,7 +196,7 @@ export function NpcListPage() {
               onClick={() => goToPage(page + 1)}
               className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              下一页
+              {t('common.nextPage')}
             </button>
           </div>
         </>

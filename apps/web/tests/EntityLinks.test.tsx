@@ -1,7 +1,23 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { buildEntityCodes, EntityLinks } from '../src/components/EntityLinks';
+import {
+  buildEntityCodes,
+  type EntityLinksProps,
+  EntityLinks,
+} from '../src/components/EntityLinks';
+import { LocaleProvider } from '../src/lib/i18n';
+
+function renderLinks(props: EntityLinksProps) {
+  return render(
+    <MemoryRouter>
+      <LocaleProvider>
+        <EntityLinks {...props} />
+      </LocaleProvider>
+    </MemoryRouter>,
+  );
+}
 
 function stubClipboard(): ReturnType<typeof vi.fn> {
   const writeText = vi.fn().mockResolvedValue(undefined);
@@ -21,10 +37,16 @@ describe('buildEntityCodes', () => {
         'https://db.example.com',
       ),
     ).toEqual([
-      { label: '页面 URL', value: 'https://db.example.com/item/49623' },
-      { label: 'BBCode', value: '[url=https://db.example.com/item/49623]影之哀伤[/url]' },
-      { label: '游戏内代码', value: '|cffff8000|Hitem:49623::::::::|h[影之哀伤]|h|r' },
-      { label: '游戏内代码（英文）', value: '|cffff8000|Hitem:49623::::::::|h[Shadowmourne]|h|r' },
+      { labelKey: 'links.pageUrl', value: 'https://db.example.com/item/49623' },
+      {
+        labelKey: 'links.bbcode',
+        value: '[url=https://db.example.com/item/49623]影之哀伤[/url]',
+      },
+      { labelKey: 'links.inGameCode', value: '|cffff8000|Hitem:49623::::::::|h[影之哀伤]|h|r' },
+      {
+        labelKey: 'links.inGameCodeEn',
+        value: '|cffff8000|Hitem:49623::::::::|h[Shadowmourne]|h|r',
+      },
     ]);
   });
 
@@ -36,7 +58,7 @@ describe('buildEntityCodes', () => {
 
     expect(codes).toHaveLength(3);
     expect(codes[2]).toEqual({
-      label: '游戏内代码',
+      labelKey: 'links.inGameCode',
       value: '|cffffd100|Hnpc:30641|h[辛达苟萨]|h|r',
     });
   });
@@ -46,9 +68,13 @@ describe('EntityLinks', () => {
   it('当点击链接时应弹出对话框展示各类代码，复制后显示已复制，Esc 应关闭', async () => {
     const writeText = stubClipboard();
 
-    render(
-      <EntityLinks type="item" id={49623} nameZh="影之哀伤" nameEn="Shadowmourne" quality={5} />,
-    );
+    renderLinks({
+      type: 'item',
+      id: 49623,
+      nameZh: '影之哀伤',
+      nameEn: 'Shadowmourne',
+      quality: 5,
+    });
 
     const wowhead = screen.getByRole('link', { name: 'Wowhead' });
     expect(wowhead.getAttribute('href')).toBe('https://www.wowhead.com/wotlk/item=49623');
@@ -90,7 +116,7 @@ describe('EntityLinks', () => {
   it('当 NPC 无英文名时 Wowhead 应指向 npc 页且对话框不出现英文代码', () => {
     stubClipboard();
 
-    render(<EntityLinks type="npc" id={30641} nameZh="辛达苟萨" />);
+    renderLinks({ type: 'npc', id: 30641, nameZh: '辛达苟萨' });
 
     expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
       'https://www.wowhead.com/wotlk/npc=30641',
@@ -106,7 +132,7 @@ describe('EntityLinks', () => {
   });
 
   it('当剪贴板不可用时应提示复制失败而不抛错', () => {
-    render(<EntityLinks type="item" id={49623} nameZh="影之哀伤" quality={5} />);
+    renderLinks({ type: 'item', id: 49623, nameZh: '影之哀伤', quality: 5 });
 
     fireEvent.click(screen.getByRole('button', { name: '链接' }));
     const dialog = screen.getByRole('dialog', { name: '链接与代码' });

@@ -1,14 +1,19 @@
 import {
-  INVENTORY_TYPE_NAMES_ZH,
+  ITEM_CLASS_NAMES_EN,
   ITEM_CLASS_NAMES_ZH,
   ITEM_QUALITIES,
+  ITEM_SUBCLASS_NAMES_EN,
   ITEM_SUBCLASS_NAMES_ZH,
   QUALITY_COLORS,
-  QUALITY_NAMES_ZH,
-  getItemSubclassNameZh,
+  getInventoryTypeName,
+  getItemSubclassName,
+  getQualityName,
   type ItemSide,
   type ItemSort,
+  type Locale,
 } from '@acore-wowdb/shared';
+
+import { type MessageKey, useLocale } from '../../../lib/i18n';
 
 export interface ItemFilterValues {
   readonly q: string;
@@ -30,31 +35,26 @@ export interface ItemFilterBarProps {
   readonly onReset: () => void;
 }
 
-const SORT_OPTIONS: readonly { value: ItemSort; label: string }[] = [
-  { value: '-ilvl', label: '物品等级（高→低）' },
-  { value: 'ilvl', label: '物品等级（低→高）' },
-  { value: '-quality', label: '品质（高→低）' },
-  { value: 'quality', label: '品质（低→高）' },
-  { value: '-requiredLevel', label: '需求等级（高→低）' },
-  { value: 'name', label: '名称（A→Z）' },
-  { value: 'id', label: 'ID（升序）' },
+const SORT_OPTIONS: readonly { value: ItemSort; labelKey: MessageKey }[] = [
+  { value: '-ilvl', labelKey: 'items.sort.ilvlDesc' },
+  { value: 'ilvl', labelKey: 'items.sort.ilvlAsc' },
+  { value: '-quality', labelKey: 'items.sort.qualityDesc' },
+  { value: 'quality', labelKey: 'items.sort.qualityAsc' },
+  { value: '-requiredLevel', labelKey: 'items.sort.reqLevelDesc' },
+  { value: 'name', labelKey: 'items.sort.nameAsc' },
+  { value: 'id', labelKey: 'items.sort.idAsc' },
 ];
-
-const CLASS_OPTIONS = Object.entries(ITEM_CLASS_NAMES_ZH).map(([key, label]) => ({
-  value: key,
-  label,
-}));
 
 /** 槽位 chips：20 长袍并入「胸部」（expandSlotFilter），23/24/26/27 为客户端废弃或弹药位不单列 */
 const SLOT_CHIP_VALUES = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 17, 21, 22, 14, 15, 25, 16, 28, 18, 19,
 ];
 
-const SIDE_OPTIONS: readonly { value: ItemSide | ''; label: string }[] = [
-  { value: '', label: '全部阵营' },
-  { value: 'alliance', label: '联盟' },
-  { value: 'horde', label: '部落' },
-  { value: 'both', label: '双方' },
+const SIDE_OPTIONS: readonly { value: ItemSide | ''; labelKey: MessageKey }[] = [
+  { value: '', labelKey: 'items.filter.sideAny' },
+  { value: 'alliance', labelKey: 'items.filter.sideAlliance' },
+  { value: 'horde', labelKey: 'items.filter.sideHorde' },
+  { value: 'both', labelKey: 'items.filter.sideBoth' },
 ];
 
 const INPUT_CLASS =
@@ -73,39 +73,54 @@ function toggleValue(list: readonly number[], value: number): number[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
 
+function buildClassOptions(locale: Locale): { value: string; label: string }[] {
+  const table = locale === 'en-US' ? ITEM_CLASS_NAMES_EN : ITEM_CLASS_NAMES_ZH;
+  return Object.entries(table).map(([key, label]) => ({ value: key, label }));
+}
+
+function buildSubclassOptions(
+  locale: Locale,
+  classNum: number,
+): { value: string; label: string }[] {
+  const table = locale === 'en-US' ? ITEM_SUBCLASS_NAMES_EN : ITEM_SUBCLASS_NAMES_ZH;
+  const subclassMap = table[classNum];
+  if (!subclassMap) return [];
+  return Object.keys(subclassMap).map((key) => ({
+    value: key,
+    label: getItemSubclassName(classNum, Number(key), locale) || subclassMap[Number(key)] || key,
+  }));
+}
+
+const LABEL_CLASS = 'flex flex-col gap-1 text-xs text-[#a39f93]';
+
 export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps) {
+  const { locale, t } = useLocale();
   const classNum = values.classValue !== '' ? Number(values.classValue) : undefined;
-  const subclassMap = classNum !== undefined ? ITEM_SUBCLASS_NAMES_ZH[classNum] : undefined;
-  const subclassOptions = subclassMap
-    ? Object.keys(subclassMap).map((key) => ({
-        value: key,
-        label: getItemSubclassNameZh(classNum as number, Number(key)) || subclassMap[Number(key)],
-      }))
-    : [];
+  const subclassOptions = classNum !== undefined ? buildSubclassOptions(locale, classNum) : [];
 
   return (
     <div className="space-y-3 rounded border border-[#2a2d33] bg-[#12151a] p-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="flex flex-col gap-1 text-xs text-[#a39f93]">
-          <span>关键词 / ID</span>
+        <label className={LABEL_CLASS}>
+          <span>{t('items.filter.keyword')}</span>
           <input
             type="search"
             value={values.q}
             onChange={(event) => onChange({ q: event.target.value })}
-            placeholder="物品中文/英文名或 ID"
+            placeholder={t('items.filter.keywordPlaceholder')}
             className={INPUT_CLASS}
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-xs text-[#a39f93]">
-          <span>大类</span>
+        <label className={LABEL_CLASS}>
+          <span>{t('items.filter.class')}</span>
           <select
             value={values.classValue}
             onChange={(event) => onChange({ classValue: event.target.value, subclassValue: '' })}
             className={INPUT_CLASS}
           >
-            <option value="">全部大类</option>
-            {CLASS_OPTIONS.map((opt) => (
+            <option value="">{t('items.filter.classAny')}</option>
+            {buildClassOptions(locale).map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
               </option>
@@ -113,15 +128,15 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-xs text-[#a39f93]">
-          <span>子类</span>
+        <label className={LABEL_CLASS}>
+          <span>{t('items.filter.subclass')}</span>
           <select
             value={values.subclassValue}
             disabled={subclassOptions.length === 0}
             onChange={(event) => onChange({ subclassValue: event.target.value })}
             className={`${INPUT_CLASS} disabled:opacity-50`}
           >
-            <option value="">全部子类</option>
+            <option value="">{t('items.filter.subclassAny')}</option>
             {subclassOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
@@ -130,8 +145,8 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-xs text-[#a39f93]">
-          <span>排序</span>
+        <label className={LABEL_CLASS}>
+          <span>{t('items.filter.sort')}</span>
           <select
             value={values.sort}
             onChange={(event) => onChange({ sort: event.target.value as ItemSort })}
@@ -139,7 +154,7 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
           >
             {SORT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
-                {opt.label}
+                {t(opt.labelKey)}
               </option>
             ))}
           </select>
@@ -147,7 +162,9 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 w-14 shrink-0 text-xs text-[#a39f93]">品质</span>
+        <span className="mr-1 w-14 shrink-0 text-xs text-[#a39f93]">
+          {t('items.filter.quality')}
+        </span>
         {ITEM_QUALITIES.map((quality) => {
           const active = values.qualityValues.includes(quality);
           return (
@@ -161,14 +178,14 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
               className={chipClass(active)}
               style={active ? { color: QUALITY_COLORS[quality] } : undefined}
             >
-              {QUALITY_NAMES_ZH[quality]}
+              {getQualityName(quality, locale)}
             </button>
           );
         })}
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 w-14 shrink-0 text-xs text-[#a39f93]">槽位</span>
+        <span className="mr-1 w-14 shrink-0 text-xs text-[#a39f93]">{t('items.filter.slot')}</span>
         {SLOT_CHIP_VALUES.map((slot) => {
           const active = values.slotValues.includes(slot);
           return (
@@ -179,7 +196,7 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
               onClick={() => onChange({ slotValues: toggleValue(values.slotValues, slot) })}
               className={chipClass(active)}
             >
-              {INVENTORY_TYPE_NAMES_ZH[slot] ?? String(slot)}
+              {getInventoryTypeName(slot, locale) || String(slot)}
             </button>
           );
         })}
@@ -187,8 +204,8 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="grid grid-cols-2 gap-2">
-          <label className="flex flex-col gap-1 text-xs text-[#a39f93]">
-            <span>最低装等</span>
+          <label className={LABEL_CLASS}>
+            <span>{t('items.filter.minIlvl')}</span>
             <input
               type="number"
               min={0}
@@ -199,8 +216,8 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
               className={INPUT_CLASS}
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-[#a39f93]">
-            <span>最高装等</span>
+          <label className={LABEL_CLASS}>
+            <span>{t('items.filter.maxIlvl')}</span>
             <input
               type="number"
               min={0}
@@ -214,8 +231,8 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          <label className="flex flex-col gap-1 text-xs text-[#a39f93]">
-            <span>最低需求等级</span>
+          <label className={LABEL_CLASS}>
+            <span>{t('items.filter.minReqLevel')}</span>
             <input
               type="number"
               min={0}
@@ -226,8 +243,8 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
               className={INPUT_CLASS}
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-[#a39f93]">
-            <span>最高需求等级</span>
+          <label className={LABEL_CLASS}>
+            <span>{t('items.filter.maxReqLevel')}</span>
             <input
               type="number"
               min={0}
@@ -241,7 +258,7 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
         </div>
 
         <div className="flex flex-col gap-1 text-xs text-[#a39f93]">
-          <span>阵营限制</span>
+          <span>{t('items.filter.side')}</span>
           <div className="flex flex-wrap gap-1.5">
             {SIDE_OPTIONS.map((opt) => (
               <button
@@ -251,7 +268,7 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
                 onClick={() => onChange({ sideValue: opt.value })}
                 className={chipClass(values.sideValue === opt.value)}
               >
-                {opt.label}
+                {t(opt.labelKey)}
               </button>
             ))}
           </div>
@@ -263,7 +280,7 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
             onClick={onReset}
             className="w-full cursor-pointer rounded border border-[#2a2d33] bg-[#1a1e25] px-3 py-1.5 text-sm text-[#e6e1d3] hover:border-[#ffd100] hover:text-[#ffd100]"
           >
-            重置筛选
+            {t('items.filter.reset')}
           </button>
         </div>
       </div>

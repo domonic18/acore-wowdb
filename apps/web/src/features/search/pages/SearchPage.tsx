@@ -3,37 +3,25 @@ import { Link, useSearchParams } from 'react-router';
 
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
+import { ENTITY_TYPE_LABEL_KEYS, useEntityName, useLocale } from '../../../lib/i18n';
 import { qualityColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { useSearch, useSearchOverview } from '../hooks';
 
 const PAGE_SIZE = 20;
 
-const ENTITY_TYPE_LABELS: Readonly<Record<string, string>> = {
-  item: '物品',
-  npc: 'NPC',
-  quest: '任务',
-  spell: '法术',
-  object: '物体',
-  achievement: '成就',
-  zone: '区域',
-  faction: '阵营',
-  item_set: '套装',
-  mount: '坐骑',
-  title: '头衔',
-  currency: '货币',
-};
-
 function parseType(raw: string | null): EntityType | undefined {
   return raw && (ENTITY_TYPES as readonly string[]).includes(raw) ? (raw as EntityType) : undefined;
 }
 
 function HitName({ hit }: { hit: SearchHit }) {
+  const name = useEntityName(hit.nameZh, hit.nameEn);
   if (hit.entityType === 'item') {
     return (
       <ItemLink
         id={hit.entityId}
         nameZh={hit.nameZh}
+        nameEn={hit.nameEn}
         quality={hit.quality}
         icon={hit.icon}
         showIcon
@@ -41,22 +29,25 @@ function HitName({ hit }: { hit: SearchHit }) {
     );
   }
   if (hit.entityType === 'npc') {
-    return <NpcLink id={hit.entityId} nameZh={hit.nameZh} icon={hit.icon} showIcon />;
+    return (
+      <NpcLink id={hit.entityId} nameZh={hit.nameZh} nameEn={hit.nameEn} icon={hit.icon} showIcon />
+    );
   }
-  return <span style={{ color: qualityColor(hit.quality) }}>{hit.nameZh}</span>;
+  return <span style={{ color: qualityColor(hit.quality) }}>{name.primary}</span>;
 }
 
 function HitTable({ hits, showType }: { hits: readonly SearchHit[]; showType: boolean }) {
+  const { t } = useLocale();
   return (
     <div className="overflow-x-auto rounded border border-[#2a2d33] bg-[#12151a]">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-[#2a2d33] bg-[#161920] text-left text-xs text-[#a39f93]">
-            <th className="px-3 py-2">名称</th>
-            <th className="px-3 py-2">分类</th>
-            {showType && <th className="px-3 py-2">类型</th>}
-            <th className="px-3 py-2 text-right">装等</th>
-            <th className="px-3 py-2 text-right">需求</th>
+            <th className="px-3 py-2">{t('search.col.name')}</th>
+            <th className="px-3 py-2">{t('search.col.subclass')}</th>
+            {showType && <th className="px-3 py-2">{t('search.col.type')}</th>}
+            <th className="px-3 py-2 text-right">{t('search.col.ilvl')}</th>
+            <th className="px-3 py-2 text-right">{t('search.col.reqLevel')}</th>
           </tr>
         </thead>
         <tbody>
@@ -71,7 +62,7 @@ function HitTable({ hits, showType }: { hits: readonly SearchHit[]; showType: bo
               <td className="px-3 py-2 text-[#a39f93]">{hit.subTextZh || '—'}</td>
               {showType && (
                 <td className="px-3 py-2 text-xs text-[#7d7a70]">
-                  {ENTITY_TYPE_LABELS[hit.entityType] ?? hit.entityType}
+                  {t(ENTITY_TYPE_LABEL_KEYS[hit.entityType])}
                 </td>
               )}
               <td className="px-3 py-2 text-right font-mono text-[#ffd100]">
@@ -96,6 +87,7 @@ const TAB_CLASS = ({ selected }: { selected: boolean }) =>
   }`;
 
 export function SearchPage() {
+  const { locale, t, tn } = useLocale();
   const [params, setParams] = useSearchParams();
   const keyword = params.get('q') ?? '';
   const trimmed = keyword.trim();
@@ -110,7 +102,7 @@ export function SearchPage() {
   const totalPages = search.data
     ? Math.max(1, Math.ceil(search.data.total / search.data.pageSize))
     : 1;
-  usePageTitle(trimmed ? `${trimmed} - 搜索` : '全站搜索');
+  usePageTitle(trimmed ? t('search.titleWithQuery', { q: trimmed }) : t('search.title'));
 
   function goToPage(nextPage: number) {
     const next = new URLSearchParams(params);
@@ -128,43 +120,43 @@ export function SearchPage() {
 
   const tabs = groups.map((group) => ({
     entityType: group.entityType,
-    label: `${ENTITY_TYPE_LABELS[group.entityType] ?? group.entityType} ${group.total.toLocaleString('zh-CN')}`,
+    label: `${t(ENTITY_TYPE_LABEL_KEYS[group.entityType])} ${group.total.toLocaleString(locale)}`,
   }));
 
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-bold text-[#ffd100]">全站搜索</h1>
+        <h1 className="text-xl font-bold text-[#ffd100]">{t('search.title')}</h1>
       </div>
 
       <input
         type="search"
-        aria-label="搜索关键词"
+        aria-label={t('search.keywordLabel')}
         value={keyword}
         onChange={(event) => {
           const next = event.target.value;
           setParams(next ? { q: next } : {}, { replace: true });
         }}
-        placeholder="输入物品 / NPC 中文名、英文名或 ID（如：影之哀伤、辛达苟斯、49623）"
+        placeholder={t('search.keywordPlaceholder')}
         className="w-full max-w-md rounded border border-[#2a2d33] bg-[#12151a] px-3 py-2 text-sm outline-none focus:border-[#ffd100]"
       />
 
-      {trimmed === '' && <p className="text-sm text-[#7d7a70]">请输入关键词开始搜索。</p>}
+      {trimmed === '' && <p className="text-sm text-[#7d7a70]">{t('search.prompt')}</p>}
 
       {trimmed !== '' && (overview.isPending || (type !== undefined && search.isPending)) && (
-        <p className="text-sm text-[#a39f93]">加载中…</p>
+        <p className="text-sm text-[#a39f93]">{t('common.loading')}</p>
       )}
 
       {(overview.isError || search.isError) && (
         <p className="rounded border border-[#5a2424] bg-[#241212] p-3 text-sm text-[#ff8a8a]">
-          搜索请求失败，请稍后重试。
+          {t('search.failed')}
         </p>
       )}
 
       {tabs.length > 0 && (
         <div
           role="tablist"
-          aria-label="结果类型"
+          aria-label={t('search.tabsLabel')}
           className="flex flex-wrap gap-1 border-b border-[#2a2d33]"
         >
           <Link
@@ -173,7 +165,7 @@ export function SearchPage() {
             to={typeUrl()}
             className={TAB_CLASS({ selected: type === undefined })}
           >
-            全部
+            {t('search.tabAll')}
           </Link>
           {tabs.map((tab) => (
             <Link
@@ -190,7 +182,7 @@ export function SearchPage() {
       )}
 
       {trimmed !== '' && overview.isSuccess && groups.length === 0 && (
-        <p className="text-sm text-[#a39f93]">未找到匹配结果。</p>
+        <p className="text-sm text-[#a39f93]">{t('search.empty')}</p>
       )}
 
       {type === undefined &&
@@ -198,9 +190,9 @@ export function SearchPage() {
           <section key={group.entityType} className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="text-base font-semibold text-[#e6e1d3]">
-                {ENTITY_TYPE_LABELS[group.entityType] ?? group.entityType}
+                {t(ENTITY_TYPE_LABEL_KEYS[group.entityType])}
                 <span className="ml-2 text-xs font-normal text-[#a39f93]">
-                  共 {group.total.toLocaleString('zh-CN')} 条
+                  {tn('search.groupTotal', group.total)}
                 </span>
               </h2>
               {group.total > group.items.length && (
@@ -208,7 +200,7 @@ export function SearchPage() {
                   to={typeUrl(group.entityType)}
                   className="text-xs text-[#a39f93] hover:text-[#ffd100]"
                 >
-                  更多结果 »
+                  {t('search.more')}
                 </Link>
               )}
             </div>
@@ -217,14 +209,17 @@ export function SearchPage() {
         ))}
 
       {type !== undefined && search.data && search.data.items.length === 0 && (
-        <p className="text-sm text-[#a39f93]">未找到匹配结果。</p>
+        <p className="text-sm text-[#a39f93]">{t('search.empty')}</p>
       )}
 
       {type !== undefined && search.data && search.data.items.length > 0 && (
         <>
           <p className="text-xs text-[#a39f93]">
-            共命中 {search.data.total.toLocaleString('zh-CN')} 条（第 {search.data.page} /{' '}
-            {totalPages} 页）
+            {t('search.hitTotal', {
+              count: search.data.total.toLocaleString(locale),
+              page: search.data.page,
+              pages: totalPages,
+            })}
           </p>
           <HitTable hits={search.data.items} showType={false} />
 
@@ -236,10 +231,10 @@ export function SearchPage() {
                 onClick={() => goToPage(page - 1)}
                 className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:opacity-40"
               >
-                上一页
+                {t('common.prevPage')}
               </button>
               <span className="text-xs text-[#a39f93]">
-                第 {search.data.page} / {totalPages} 页
+                {t('common.pageStatus', { page: search.data.page, pages: totalPages })}
               </span>
               <button
                 type="button"
@@ -247,7 +242,7 @@ export function SearchPage() {
                 onClick={() => goToPage(page + 1)}
                 className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:opacity-40"
               >
-                下一页
+                {t('common.nextPage')}
               </button>
             </div>
           )}

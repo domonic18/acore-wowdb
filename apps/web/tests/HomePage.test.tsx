@@ -4,13 +4,16 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HomePage } from '../src/features/home/pages/HomePage';
+import { LocaleProvider } from '../src/lib/i18n';
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <HomePage />
+        <LocaleProvider>
+          <HomePage />
+        </LocaleProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );

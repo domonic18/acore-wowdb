@@ -1,4 +1,11 @@
-import { CREATURE_RANK_NAMES_ZH, type NpcSort } from '@acore-wowdb/shared';
+import {
+  CREATURE_RANK_NAMES_EN,
+  CREATURE_RANK_NAMES_ZH,
+  type Locale,
+  type NpcSort,
+} from '@acore-wowdb/shared';
+
+import { type MessageKey, useLocale } from '../../../lib/i18n';
 
 export interface NpcFilterValues {
   readonly q: string;
@@ -15,48 +22,52 @@ export interface NpcFilterBarProps {
   readonly onReset: () => void;
 }
 
-const SORT_OPTIONS: readonly { value: NpcSort; label: string }[] = [
-  { value: '-level', label: '等级（高→低）' },
-  { value: 'level', label: '等级（低→高）' },
-  { value: 'name', label: '名称（A→Z）' },
-  { value: '-name', label: '名称（Z→A）' },
-  { value: 'id', label: 'ID（升序）' },
-  { value: '-id', label: 'ID（降序）' },
+const SORT_OPTIONS: readonly { value: NpcSort; labelKey: MessageKey }[] = [
+  { value: '-level', labelKey: 'npcs.sort.levelDesc' },
+  { value: 'level', labelKey: 'npcs.sort.levelAsc' },
+  { value: 'name', labelKey: 'npcs.sort.nameAsc' },
+  { value: '-name', labelKey: 'npcs.sort.nameDesc' },
+  { value: 'id', labelKey: 'npcs.sort.idAsc' },
+  { value: '-id', labelKey: 'npcs.sort.idDesc' },
 ];
 
 // 类型 / 家族的名称真相源在 DBC，待字典表接入后再提供下拉筛选
-const RANK_OPTIONS = Object.entries(CREATURE_RANK_NAMES_ZH).map(([key, label]) => ({
-  value: key,
-  label,
-}));
+function buildRankOptions(locale: Locale): { value: string; label: string }[] {
+  const table = locale === 'en-US' ? CREATURE_RANK_NAMES_EN : CREATURE_RANK_NAMES_ZH;
+  return Object.entries(table).map(([key, label]) => ({ value: key, label }));
+}
 
 const INPUT_CLASS =
   'rounded border border-[#2a2d33] bg-[#0b0d10] px-2.5 py-1.5 text-sm text-[#e6e1d3] outline-none focus:border-[#ffd100]';
 
+const LABEL_CLASS = 'flex flex-col gap-1 text-xs text-[#a39f93]';
+
 export function NpcFilterBar({ values, onChange, onReset }: NpcFilterBarProps) {
+  const { locale, t } = useLocale();
+
   return (
     <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="flex flex-col gap-1 text-xs text-[#a39f93]">
-          <span>关键词 / ID</span>
+        <label className={LABEL_CLASS}>
+          <span>{t('npcs.filter.keyword')}</span>
           <input
             type="search"
             value={values.q}
             onChange={(event) => onChange({ q: event.target.value })}
-            placeholder="NPC 中文/英文名或 ID"
+            placeholder={t('npcs.filter.keywordPlaceholder')}
             className={INPUT_CLASS}
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-xs text-[#a39f93]">
-          <span>精英类型</span>
+        <label className={LABEL_CLASS}>
+          <span>{t('npcs.filter.rank')}</span>
           <select
             value={values.rankValue}
             onChange={(event) => onChange({ rankValue: event.target.value })}
             className={INPUT_CLASS}
           >
-            <option value="">全部类型</option>
-            {RANK_OPTIONS.map((opt) => (
+            <option value="">{t('npcs.filter.rankAny')}</option>
+            {buildRankOptions(locale).map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
               </option>
@@ -65,8 +76,8 @@ export function NpcFilterBar({ values, onChange, onReset }: NpcFilterBarProps) {
         </label>
 
         <div className="grid grid-cols-2 gap-2">
-          <label className="flex flex-col gap-1 text-xs text-[#a39f93]">
-            <span>最低等级</span>
+          <label className={LABEL_CLASS}>
+            <span>{t('npcs.filter.minLevel')}</span>
             <input
               type="number"
               min={1}
@@ -77,8 +88,8 @@ export function NpcFilterBar({ values, onChange, onReset }: NpcFilterBarProps) {
               className={INPUT_CLASS}
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-[#a39f93]">
-            <span>最高等级</span>
+          <label className={LABEL_CLASS}>
+            <span>{t('npcs.filter.maxLevel')}</span>
             <input
               type="number"
               min={1}
@@ -91,8 +102,8 @@ export function NpcFilterBar({ values, onChange, onReset }: NpcFilterBarProps) {
           </label>
         </div>
 
-        <label className="flex flex-col gap-1 text-xs text-[#a39f93]">
-          <span>排序</span>
+        <label className={LABEL_CLASS}>
+          <span>{t('npcs.filter.sort')}</span>
           <select
             value={values.sort}
             onChange={(event) => onChange({ sort: event.target.value as NpcSort })}
@@ -100,7 +111,7 @@ export function NpcFilterBar({ values, onChange, onReset }: NpcFilterBarProps) {
           >
             {SORT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
-                {opt.label}
+                {t(opt.labelKey)}
               </option>
             ))}
           </select>
@@ -113,7 +124,7 @@ export function NpcFilterBar({ values, onChange, onReset }: NpcFilterBarProps) {
             onChange={(event) => onChange({ isBoss: event.target.checked })}
             className="accent-[#ffd100]"
           />
-          仅首领
+          {t('npcs.filter.bossOnly')}
         </label>
 
         <div className="flex items-end sm:col-span-2 lg:col-span-3">
@@ -122,7 +133,7 @@ export function NpcFilterBar({ values, onChange, onReset }: NpcFilterBarProps) {
             onClick={onReset}
             className="w-full cursor-pointer rounded border border-[#2a2d33] bg-[#1a1e25] px-3 py-1.5 text-sm text-[#e6e1d3] hover:border-[#ffd100] hover:text-[#ffd100]"
           >
-            重置筛选
+            {t('npcs.filter.reset')}
           </button>
         </div>
       </div>

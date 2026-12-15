@@ -1,6 +1,9 @@
 import { qualityColor } from '../lib/quality';
 import { useState } from 'react';
 
+import type { MessageKey } from '../lib/i18n';
+import { useLocale } from '../lib/i18n';
+
 export type EntityLinkType = 'item' | 'npc';
 
 export interface EntityLinksProps {
@@ -12,8 +15,9 @@ export interface EntityLinksProps {
   readonly className?: string;
 }
 
+/** 标签只带字典键，显示文案由调用方按当前语言翻译 */
 export interface EntityCode {
-  readonly label: string;
+  readonly labelKey: MessageKey;
   readonly value: string;
 }
 
@@ -43,12 +47,12 @@ function inGameCode(type: EntityLinkType, ref: EntityRef, name: string): string 
 export function buildEntityCodes(ref: EntityRef, origin: string): EntityCode[] {
   const pageUrl = `${origin}${DETAIL_PATHS[ref.type]}/${ref.id}`;
   const codes: EntityCode[] = [
-    { label: '页面 URL', value: pageUrl },
-    { label: 'BBCode', value: `[url=${pageUrl}]${ref.nameZh}[/url]` },
-    { label: '游戏内代码', value: inGameCode(ref.type, ref, ref.nameZh) },
+    { labelKey: 'links.pageUrl', value: pageUrl },
+    { labelKey: 'links.bbcode', value: `[url=${pageUrl}]${ref.nameZh}[/url]` },
+    { labelKey: 'links.inGameCode', value: inGameCode(ref.type, ref, ref.nameZh) },
   ];
   if (ref.nameEn) {
-    codes.push({ label: '游戏内代码（英文）', value: inGameCode(ref.type, ref, ref.nameEn) });
+    codes.push({ labelKey: 'links.inGameCodeEn', value: inGameCode(ref.type, ref, ref.nameEn) });
   }
   return codes;
 }
@@ -64,8 +68,9 @@ export function EntityLinks({
   quality = 1,
   className = '',
 }: EntityLinksProps) {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
-  const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<MessageKey | null>(null);
   const [copyFailed, setCopyFailed] = useState(false);
 
   const ref: EntityRef = { type, id, nameZh, nameEn, quality };
@@ -80,7 +85,7 @@ export function EntityLinks({
     }
     try {
       await navigator.clipboard.writeText(code.value);
-      setCopiedLabel(code.label);
+      setCopiedKey(code.labelKey);
     } catch {
       setCopyFailed(true);
     }
@@ -88,7 +93,7 @@ export function EntityLinks({
 
   const close = () => {
     setOpen(false);
-    setCopiedLabel(null);
+    setCopiedKey(null);
     setCopyFailed(false);
   };
 
@@ -105,7 +110,7 @@ export function EntityLinks({
         Wowhead
       </a>
       <button type="button" onClick={() => setOpen(true)} className={BUTTON_CLASS}>
-        链接
+        {t('links.button')}
       </button>
 
       {open && (
@@ -129,11 +134,11 @@ export function EntityLinks({
           >
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 id={titleId} className="text-sm font-bold text-[#ffd100]">
-                链接与代码
+                {t('links.dialogTitle')}
               </h2>
               <button
                 type="button"
-                aria-label="关闭"
+                aria-label={t('common.close')}
                 onClick={close}
                 className="cursor-pointer px-2 text-sm text-[#a39f93] hover:text-[#ffd100]"
               >
@@ -141,35 +146,41 @@ export function EntityLinks({
               </button>
             </div>
             <dl className="space-y-3">
-              {codes.map((code, idx) => (
-                <div key={code.label}>
-                  <dt className="text-xs text-[#7d7a70]">{code.label}</dt>
-                  <dd className="mt-1 flex gap-2">
-                    <input
-                      readOnly
-                      autoFocus={idx === 0}
-                      value={code.value}
-                      aria-label={code.label}
-                      onFocus={(e) => e.currentTarget.select()}
-                      className="min-w-0 flex-1 rounded border border-[#2a2d33] bg-[#0b0d10] px-2 py-1 font-mono text-xs text-[#e6e1d3]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void copy(code)}
-                      className={`${BUTTON_CLASS} shrink-0 ${
-                        copiedLabel === code.label ? 'border-[#2a6b1f] text-[#1eff00]' : ''
-                      }`}
-                    >
-                      {copyFailed ? '复制失败' : copiedLabel === code.label ? '已复制' : '复制'}
-                    </button>
-                  </dd>
-                </div>
-              ))}
+              {codes.map((code, idx) => {
+                const label = t(code.labelKey);
+                const copied = copiedKey === code.labelKey;
+                return (
+                  <div key={code.labelKey}>
+                    <dt className="text-xs text-[#7d7a70]">{label}</dt>
+                    <dd className="mt-1 flex gap-2">
+                      <input
+                        readOnly
+                        autoFocus={idx === 0}
+                        value={code.value}
+                        aria-label={label}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="min-w-0 flex-1 rounded border border-[#2a2d33] bg-[#0b0d10] px-2 py-1 font-mono text-xs text-[#e6e1d3]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void copy(code)}
+                        className={`${BUTTON_CLASS} shrink-0 ${
+                          copied ? 'border-[#2a6b1f] text-[#1eff00]' : ''
+                        }`}
+                      >
+                        {copyFailed
+                          ? t('common.copyFailed')
+                          : copied
+                            ? t('common.copied')
+                            : t('common.copy')}
+                      </button>
+                    </dd>
+                  </div>
+                );
+              })}
             </dl>
             {copyFailed && (
-              <p className="mt-3 text-xs text-[#ff8a8a]">
-                当前环境不允许访问剪贴板，请手动选中复制。
-              </p>
+              <p className="mt-3 text-xs text-[#ff8a8a]">{t('links.clipboardDenied')}</p>
             )}
           </div>
         </div>

@@ -3,9 +3,9 @@ import {
   formatDuration,
   formatMoney,
   formatPercent,
-  getCreatureRankNameZh,
-  getNpcFlagLabelsZh,
-  getUnitClassNameZh,
+  getCreatureRankName,
+  getNpcFlagLabels,
+  getUnitClassName,
   type NpcDrop,
   type NpcSpawn,
 } from '@acore-wowdb/shared';
@@ -19,6 +19,7 @@ import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
 import { ApiError } from '../../../lib/api';
+import { LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
 import { rankColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { useNpcDetail, useNpcDrops, useNpcSpawns } from '../hooks';
@@ -38,6 +39,7 @@ function Pager({
   readonly totalPages: number;
   readonly onChange: (next: number) => void;
 }) {
+  const { t } = useLocale();
   return (
     <div className="mt-3 flex items-center justify-between text-xs">
       <button
@@ -46,34 +48,33 @@ function Pager({
         onClick={() => onChange(Math.max(1, page - 1))}
         className="cursor-pointer rounded border border-[#2a2d33] px-2.5 py-1 hover:border-[#ffd100] disabled:opacity-40"
       >
-        上一页
+        {t('common.prevPage')}
       </button>
-      <span className="text-[#a39f93]">
-        第 {page} / {totalPages} 页
-      </span>
+      <span className="text-[#a39f93]">{t('common.pageStatus', { page, pages: totalPages })}</span>
       <button
         type="button"
         disabled={page >= totalPages}
         onClick={() => onChange(Math.min(totalPages, page + 1))}
         className="cursor-pointer rounded border border-[#2a2d33] px-2.5 py-1 hover:border-[#ffd100] disabled:opacity-40"
       >
-        下一页
+        {t('common.nextPage')}
       </button>
     </div>
   );
 }
 
 function DropsTable({ drops }: { readonly drops: readonly NpcDrop[] }) {
+  const { t } = useLocale();
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-[#2a2d33] text-left text-xs text-[#a39f93]">
-            <th className="py-2 pr-3">物品</th>
-            <th className="py-2 pr-3 text-right">等级</th>
-            <th className="py-2 pr-3 text-right">掉率</th>
-            <th className="py-2 pr-3 text-right">数量</th>
-            <th className="py-2 text-right">拾取模式</th>
+            <th className="py-2 pr-3">{t('npcs.detail.col.item')}</th>
+            <th className="py-2 pr-3 text-right">{t('npcs.detail.col.level')}</th>
+            <th className="py-2 pr-3 text-right">{t('npcs.detail.col.chance')}</th>
+            <th className="py-2 pr-3 text-right">{t('npcs.detail.col.count')}</th>
+            <th className="py-2 text-right">{t('npcs.detail.col.lootMode')}</th>
           </tr>
         </thead>
         <tbody>
@@ -89,7 +90,7 @@ function DropsTable({ drops }: { readonly drops: readonly NpcDrop[] }) {
                 />
                 {drop.isQuestRequired && (
                   <span className="ml-2 rounded border border-[#4a4d55] bg-[#1e2127] px-1.5 py-0.5 text-[11px] text-[#a39f93]">
-                    任务物品
+                    {t('npcs.detail.questItem')}
                   </span>
                 )}
               </td>
@@ -114,16 +115,17 @@ function DropsTable({ drops }: { readonly drops: readonly NpcDrop[] }) {
 }
 
 function SpawnsTable({ spawns }: { readonly spawns: readonly NpcSpawn[] }) {
+  const { locale, t } = useLocale();
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-[#2a2d33] text-left text-xs text-[#a39f93]">
-            <th className="py-2 pr-3">地图</th>
-            <th className="py-2 pr-3">区域</th>
-            <th className="py-2 pr-3">世界坐标</th>
-            <th className="py-2 pr-3">重生时间</th>
-            <th className="py-2 text-right">相位掩码</th>
+            <th className="py-2 pr-3">{t('npcs.detail.col.map')}</th>
+            <th className="py-2 pr-3">{t('npcs.detail.col.zone')}</th>
+            <th className="py-2 pr-3">{t('npcs.detail.col.coords')}</th>
+            <th className="py-2 pr-3">{t('npcs.detail.col.respawn')}</th>
+            <th className="py-2 text-right">{t('npcs.detail.col.phase')}</th>
           </tr>
         </thead>
         <tbody>
@@ -138,7 +140,7 @@ function SpawnsTable({ spawns }: { readonly spawns: readonly NpcSpawn[] }) {
                 {formatCoordinate(spawn.worldZ)}
               </td>
               <td className="py-2 pr-3 text-[#a39f93]">
-                {spawn.respawnSec !== null ? formatDuration(spawn.respawnSec * 1000) : '—'}
+                {spawn.respawnSec !== null ? formatDuration(spawn.respawnSec * 1000, locale) : '—'}
               </td>
               <td className="py-2 text-right font-mono text-[#a39f93]">{spawn.phaseMask}</td>
             </tr>
@@ -150,6 +152,7 @@ function SpawnsTable({ spawns }: { readonly spawns: readonly NpcSpawn[] }) {
 }
 
 export function NpcDetailPage() {
+  const { locale, t } = useLocale();
   const { id: rawId } = useParams();
   const id = rawId && /^[1-9]\d*$/.test(rawId) ? Number(rawId) : 0;
   const [dropPage, setDropPage] = useState(1);
@@ -159,21 +162,22 @@ export function NpcDetailPage() {
   const { data: tooltip } = useTooltip('npc', id, id > 0);
   const { data: drops, isPending: dropsPending } = useNpcDrops(id, dropPage, SUB_PAGE_SIZE);
   const { data: spawns, isPending: spawnsPending } = useNpcSpawns(id, spawnPage, SUB_PAGE_SIZE);
-  usePageTitle(npc ? `${npc.nameZh} - NPC` : 'NPC');
+  const name = useEntityName(npc?.nameZh ?? '', npc?.nameEn ?? '');
+  usePageTitle(npc ? t('npcs.detail.pageTitle', { name: name.primary }) : t('npcs.title'));
 
   if (id <= 0) {
     return (
       <section className="space-y-3">
-        <p className="text-sm text-[#ff8a8a]">无效的 NPC ID。</p>
+        <p className="text-sm text-[#ff8a8a]">{t('npcs.detail.invalidId')}</p>
         <Link to="/npcs" className="text-sm text-[#ffd100] hover:underline">
-          ← 返回 NPC 列表
+          {t('npcs.detail.back')}
         </Link>
       </section>
     );
   }
 
   if (isPending) {
-    return <p className="py-6 text-sm text-[#a39f93]">正在加载 NPC 详情…</p>;
+    return <p className="py-6 text-sm text-[#a39f93]">{t('npcs.detail.loading')}</p>;
   }
 
   if (isError || !npc) {
@@ -181,55 +185,73 @@ export function NpcDetailPage() {
     return (
       <section className="space-y-3">
         <p className="text-sm text-[#ff8a8a]">
-          {isNotFound ? `未找到 NPC #${id}。` : '加载 NPC 详情失败，请稍后重试。'}
+          {isNotFound ? t('npcs.detail.notFound', { id }) : t('npcs.detail.loadFailed')}
         </p>
         <Link to="/npcs" className="text-sm text-[#ffd100] hover:underline">
-          ← 返回 NPC 列表
+          {t('npcs.detail.back')}
         </Link>
       </section>
     );
   }
 
   const color = rankColor(npc.rankType);
-  const rankName = getCreatureRankNameZh(npc.rankType);
-  const flagLabels = getNpcFlagLabelsZh(npc.npcFlags);
+  const rankName = getCreatureRankName(npc.rankType, locale);
+  const flagLabels = getNpcFlagLabels(npc.npcFlags, locale);
   const isUnavailable = (npc.cuFlags & CU_FLAGS.UNAVAILABLE) !== 0;
   const isExcluded = (npc.cuFlags & CU_FLAGS.EXCLUDE_FOR_LISTVIEW) !== 0;
   const { detail } = npc;
+  const subName = locale === 'en-US' && npc.subNameEn !== '' ? npc.subNameEn : npc.subNameZh;
+  const seconds = (ms: number) => t('common.seconds', { sec: (ms / 1000).toFixed(2) });
 
   const facts: readonly (readonly [string, string])[] = [
-    ['NPC ID', `#${npc.id}`],
+    [t('npcs.detail.fact.id'), `#${npc.id}`],
     [
-      '等级',
+      t('npcs.detail.fact.level'),
       npc.minLevel === npc.maxLevel ? String(npc.maxLevel) : `${npc.minLevel} - ${npc.maxLevel}`,
     ],
-    ['精英类型', rankName || '—'],
-    ['类型', npc.typeNameZh || '—'],
-    ...(npc.familyNameZh ? ([['家族', npc.familyNameZh]] as const) : []),
-    ...(npc.factionId > 0 ? ([['阵营 ID', `#${npc.factionId}`]] as const) : []),
-    ...(npc.zoneId !== null ? ([['区域 ID', `#${npc.zoneId}`]] as const) : []),
-    ...(npc.displayId !== null ? ([['显示模型', `#${npc.displayId}`]] as const) : []),
-    ...(detail.unitClass > 0
-      ? ([['单位职业', getUnitClassNameZh(detail.unitClass) || `#${detail.unitClass}`]] as const)
+    [t('npcs.detail.fact.rank'), rankName || '—'],
+    [t('npcs.detail.fact.type'), npc.typeNameZh || '—'],
+    ...(npc.familyNameZh ? ([[t('npcs.detail.fact.family'), npc.familyNameZh]] as const) : []),
+    ...(npc.factionId > 0 ? ([[t('npcs.detail.fact.faction'), `#${npc.factionId}`]] as const) : []),
+    ...(npc.zoneId !== null ? ([[t('npcs.detail.fact.zone'), `#${npc.zoneId}`]] as const) : []),
+    ...(npc.displayId !== null
+      ? ([[t('npcs.detail.fact.display'), `#${npc.displayId}`]] as const)
       : []),
-    ...(flagLabels.length > 0 ? ([['职能', flagLabels.join('、')]] as const) : []),
+    ...(detail.unitClass > 0
+      ? ([
+          [
+            t('npcs.detail.fact.unitClass'),
+            getUnitClassName(detail.unitClass, locale) || `#${detail.unitClass}`,
+          ],
+        ] as const)
+      : []),
+    ...(flagLabels.length > 0
+      ? ([[t('npcs.detail.fact.flags'), flagLabels.join(LIST_SEPARATOR[locale])]] as const)
+      : []),
   ];
 
   const attributes: readonly (readonly [string, string])[] = [
-    ['生命倍数', String(detail.healthModifier)],
-    ...(detail.manaModifier > 0 ? ([['法力倍数', String(detail.manaModifier)]] as const) : []),
-    ['护甲倍数', String(detail.armorModifier)],
-    ['伤害倍数', String(detail.damageModifier)],
+    [t('npcs.detail.attr.health'), String(detail.healthModifier)],
+    ...(detail.manaModifier > 0
+      ? ([[t('npcs.detail.attr.mana'), String(detail.manaModifier)]] as const)
+      : []),
+    [t('npcs.detail.attr.armor'), String(detail.armorModifier)],
+    [t('npcs.detail.attr.damage'), String(detail.damageModifier)],
     ...(detail.baseAttackTime > 0
-      ? ([['攻击间隔', `${(detail.baseAttackTime / 1000).toFixed(2)} 秒`]] as const)
+      ? ([[t('npcs.detail.attr.attackTime'), seconds(detail.baseAttackTime)]] as const)
       : []),
     ...(detail.rangeAttackTime > 0
-      ? ([['远程攻击间隔', `${(detail.rangeAttackTime / 1000).toFixed(2)} 秒`]] as const)
+      ? ([[t('npcs.detail.attr.rangeAttackTime'), seconds(detail.rangeAttackTime)]] as const)
       : []),
-    ['行走速度', String(detail.speedWalk)],
-    ['奔跑速度', String(detail.speedRun)],
+    [t('npcs.detail.attr.walk'), String(detail.speedWalk)],
+    [t('npcs.detail.attr.run'), String(detail.speedRun)],
     ...(detail.maxGold > 0
-      ? ([['金钱掉落', `${formatMoney(detail.minGold)} - ${formatMoney(detail.maxGold)}`]] as const)
+      ? ([
+          [
+            t('npcs.detail.attr.money'),
+            `${formatMoney(detail.minGold, locale)} - ${formatMoney(detail.maxGold, locale)}`,
+          ],
+        ] as const)
       : []),
   ];
 
@@ -241,37 +263,37 @@ export function NpcDetailPage() {
     <section className="space-y-6">
       <div className="text-xs text-[#a39f93]">
         <Link to="/npcs" className="hover:text-[#ffd100]">
-          NPC 数据库
+          {t('npcs.dbTitle')}
         </Link>
         <span className="mx-2">/</span>
         <span>#{npc.id}</span>
       </div>
 
       <header className="flex flex-wrap items-start gap-4">
-        <ItemIcon icon={npc.icon} name={npc.nameZh} color={color} size="lg" />
+        <ItemIcon icon={npc.icon} name={name.primary} color={color} size="lg" />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold leading-tight" style={{ color }}>
-              {npc.nameZh}
+              {name.primary}
             </h1>
             {npc.isBoss && (
               <span className="rounded border border-[#664d1f] bg-[#2a2110] px-2 py-0.5 text-xs text-[#ffd100]">
-                首领
+                {t('common.boss')}
               </span>
             )}
             {isUnavailable && (
               <span className="rounded border border-[#4a4d55] bg-[#1e2127] px-2 py-0.5 text-xs text-[#a39f93]">
-                无刷新点 / 无掉落
+                {t('npcs.detail.noSpawns')}
               </span>
             )}
             {isExcluded && (
               <span className="rounded border border-[#4a4d55] bg-[#1e2127] px-2 py-0.5 text-xs text-[#a39f93]">
-                占位或内部项
+                {t('common.excluded')}
               </span>
             )}
           </div>
-          {npc.subNameZh && <p className="text-sm text-[#ffd100]">&lt;{npc.subNameZh}&gt;</p>}
-          {npc.nameEn && <p className="text-sm text-[#a39f93]">{npc.nameEn}</p>}
+          {subName && <p className="text-sm text-[#ffd100]">&lt;{subName}&gt;</p>}
+          {name.secondary !== '' && <p className="text-sm text-[#a39f93]">{name.secondary}</p>}
         </div>
         <EntityLinks
           type="npc"
@@ -285,20 +307,20 @@ export function NpcDetailPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
         <div>
           <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#a39f93]">
-            游戏内浮窗预览
+            {t('npcs.detail.tooltipPreview')}
           </h2>
           {tooltip ? (
             <TooltipCard payload={tooltip} />
           ) : (
             <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4 text-xs text-[#7d7a70]">
-              加载浮窗信息中…
+              {t('npcs.detail.tooltipLoading')}
             </div>
           )}
         </div>
 
         <div className="space-y-4">
           <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-            <h2 className="mb-3 text-sm font-bold text-[#ffd100]">基础信息</h2>
+            <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('npcs.detail.basicInfo')}</h2>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
               {facts.map(([label, value]) => (
                 <div key={label} className="flex flex-col">
@@ -310,7 +332,7 @@ export function NpcDetailPage() {
           </div>
 
           <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-            <h2 className="mb-3 text-sm font-bold text-[#ffd100]">战斗数值</h2>
+            <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('npcs.detail.combat')}</h2>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
               {attributes.map(([label, value]) => (
                 <div key={label} className="flex flex-col">
@@ -323,16 +345,21 @@ export function NpcDetailPage() {
 
           {hasVariants && (
             <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-              <h2 className="mb-3 text-sm font-bold text-[#ffd100]">难度变体</h2>
-              <p className="mb-2 text-xs text-[#7d7a70]">
-                掉落按各难度 entry 独立记录，不跨变体合并。
-              </p>
+              <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('npcs.detail.variants')}</h2>
+              <p className="mb-2 text-xs text-[#7d7a70]">{t('npcs.detail.variantsHint')}</p>
               <div className="flex flex-wrap gap-3">
                 {npc.baseCreatureId !== null && (
-                  <NpcLink id={npc.baseCreatureId} nameZh={`基础形态 #${npc.baseCreatureId}`} />
+                  <NpcLink
+                    id={npc.baseCreatureId}
+                    nameZh={t('npcs.detail.baseForm', { id: npc.baseCreatureId })}
+                  />
                 )}
                 {npc.difficultyIds.map((variantId) => (
-                  <NpcLink key={variantId} id={variantId} nameZh={`难度变体 #${variantId}`} />
+                  <NpcLink
+                    key={variantId}
+                    id={variantId}
+                    nameZh={t('npcs.detail.variant', { id: variantId })}
+                  />
                 ))}
               </div>
             </div>
@@ -342,12 +369,16 @@ export function NpcDetailPage() {
 
       <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
         <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#ffd100]">掉落</h2>
-          {drops && <span className="text-xs text-[#a39f93]">共 {drops.total} 条掉落记录</span>}
+          <h2 className="text-sm font-bold text-[#ffd100]">{t('npcs.detail.drops')}</h2>
+          {drops && (
+            <span className="text-xs text-[#a39f93]">
+              {t('npcs.detail.dropsTotal', { count: drops.total.toLocaleString(locale) })}
+            </span>
+          )}
         </div>
-        {dropsPending && <p className="text-sm text-[#a39f93]">正在加载掉落…</p>}
+        {dropsPending && <p className="text-sm text-[#a39f93]">{t('npcs.detail.dropsLoading')}</p>}
         {drops && drops.items.length === 0 && (
-          <p className="text-sm text-[#7d7a70]">暂无掉落记录。</p>
+          <p className="text-sm text-[#7d7a70]">{t('npcs.detail.dropsEmpty')}</p>
         )}
         {drops && drops.items.length > 0 && (
           <>
@@ -361,14 +392,18 @@ export function NpcDetailPage() {
 
       <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
         <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#ffd100]">刷新点</h2>
-          {spawns && <span className="text-xs text-[#a39f93]">共 {spawns.total} 个刷新点</span>}
+          <h2 className="text-sm font-bold text-[#ffd100]">{t('npcs.detail.spawns')}</h2>
+          {spawns && (
+            <span className="text-xs text-[#a39f93]">
+              {t('npcs.detail.spawnsTotal', { count: spawns.total.toLocaleString(locale) })}
+            </span>
+          )}
         </div>
-        {spawnsPending && <p className="text-sm text-[#a39f93]">正在加载刷新点…</p>}
+        {spawnsPending && (
+          <p className="text-sm text-[#a39f93]">{t('npcs.detail.spawnsLoading')}</p>
+        )}
         {spawns && spawns.items.length === 0 && (
-          <p className="text-sm text-[#7d7a70]">
-            暂无刷新点（地图名称与坐标投影将在后续迭代接入）。
-          </p>
+          <p className="text-sm text-[#7d7a70]">{t('npcs.detail.spawnsEmpty')}</p>
         )}
         {spawns && spawns.items.length > 0 && (
           <>

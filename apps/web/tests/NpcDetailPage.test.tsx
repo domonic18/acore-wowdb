@@ -4,15 +4,18 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { NpcDetailPage } from '../src/features/npcs/pages/NpcDetailPage';
+import { LocaleProvider } from '../src/lib/i18n';
 
 function renderDetail(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/npc/:id" element={<NpcDetailPage />} />
-        </Routes>
+        <LocaleProvider>
+          <Routes>
+            <Route path="/npc/:id" element={<NpcDetailPage />} />
+          </Routes>
+        </LocaleProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );

@@ -1,16 +1,16 @@
 import {
   ITEM_SIDES,
   ITEM_SORT_VALUES,
-  QUALITY_NAMES_ZH,
-  getItemClassNameZh,
-  getItemSubTextZh,
-  type ItemQuality,
+  getItemClassName,
+  getQualityName,
+  getItemSubText,
   type ItemSide,
   type ItemSort,
 } from '@acore-wowdb/shared';
 import { useSearchParams } from 'react-router';
 
 import { ItemLink } from '../../../components/tooltip/ItemLink';
+import { useLocale } from '../../../lib/i18n';
 import { qualityColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { ItemFilterBar, type ItemFilterValues } from '../components/ItemFilterBar';
@@ -45,7 +45,8 @@ function parseSide(raw: string | null): ItemSide | '' {
 }
 
 export function ItemListPage() {
-  usePageTitle('物品');
+  const { locale, t, tn } = useLocale();
+  usePageTitle(t('items.title'));
   const [params, setParams] = useSearchParams();
 
   const filterValues: ItemFilterValues = {
@@ -118,27 +119,27 @@ export function ItemListPage() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-bold text-[#ffd100]">物品数据库</h1>
+        <h1 className="text-xl font-bold text-[#ffd100]">{t('items.dbTitle')}</h1>
         {data && (
           <span className="text-xs text-[#a39f93]">
-            共 {data.total.toLocaleString('zh-CN')} 件物品（第 {data.page} / {totalPages} 页）
+            {tn('items.summary', data.total, { page: data.page, pages: totalPages })}
           </span>
         )}
       </div>
 
       <ItemFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
 
-      {isPending && <p className="py-6 text-sm text-[#a39f93]">正在加载物品列表…</p>}
+      {isPending && <p className="py-6 text-sm text-[#a39f93]">{t('items.loading')}</p>}
 
       {isError && (
         <p className="rounded border border-[#5a2424] bg-[#241212] p-3 text-sm text-[#ff8a8a]">
-          物品列表加载失败，请确认筛选条件或稍后重试。
+          {t('items.loadFailed')}
         </p>
       )}
 
       {data && data.items.length === 0 && (
         <p className="rounded border border-[#2a2d33] bg-[#12151a] p-6 text-center text-sm text-[#a39f93]">
-          没有符合条件的物品。
+          {t('items.empty')}
         </p>
       )}
 
@@ -148,20 +149,18 @@ export function ItemListPage() {
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-[#2a2d33] bg-[#161920] text-left text-xs text-[#a39f93]">
-                  <th className="px-3 py-2.5">名称</th>
-                  <th className="px-3 py-2.5">类型 / 槽位</th>
-                  <th className="px-3 py-2.5 text-right">装等</th>
-                  <th className="px-3 py-2.5 text-right">需求</th>
-                  <th className="px-3 py-2.5">品质</th>
+                  <th className="px-3 py-2.5">{t('items.col.name')}</th>
+                  <th className="px-3 py-2.5">{t('items.col.typeSlot')}</th>
+                  <th className="px-3 py-2.5 text-right">{t('items.col.ilvl')}</th>
+                  <th className="px-3 py-2.5 text-right">{t('items.col.reqLevel')}</th>
+                  <th className="px-3 py-2.5">{t('items.col.quality')}</th>
                 </tr>
               </thead>
               <tbody>
                 {data.items.map((item) => {
                   const subText =
-                    getItemSubTextZh(item.itemClass, item.itemSubclass, item.inventoryType) ||
-                    getItemClassNameZh(item.itemClass);
-                  const qualityLabel =
-                    QUALITY_NAMES_ZH[item.quality as ItemQuality] ?? String(item.quality);
+                    getItemSubText(item.itemClass, item.itemSubclass, item.inventoryType, locale) ||
+                    getItemClassName(item.itemClass, locale);
 
                   return (
                     <tr
@@ -172,6 +171,7 @@ export function ItemListPage() {
                         <ItemLink
                           id={item.id}
                           nameZh={item.nameZh}
+                          nameEn={item.nameEn}
                           quality={item.quality}
                           icon={item.icon}
                           showIcon
@@ -188,7 +188,7 @@ export function ItemListPage() {
                         className="px-3 py-2 text-xs"
                         style={{ color: qualityColor(item.quality) }}
                       >
-                        {qualityLabel}
+                        {getQualityName(item.quality, locale)}
                       </td>
                     </tr>
                   );
@@ -204,10 +204,10 @@ export function ItemListPage() {
               onClick={() => goToPage(page - 1)}
               className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              上一页
+              {t('common.prevPage')}
             </button>
             <span className="text-xs text-[#a39f93]">
-              第 {data.page} / {totalPages} 页
+              {t('common.pageStatus', { page: data.page, pages: totalPages })}
             </span>
             <button
               type="button"
@@ -215,7 +215,7 @@ export function ItemListPage() {
               onClick={() => goToPage(page + 1)}
               className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              下一页
+              {t('common.nextPage')}
             </button>
           </div>
         </>
