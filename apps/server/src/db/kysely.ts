@@ -23,6 +23,8 @@ export function getDb(): Kysely<Database> {
       maxIdle: 2,
       idleTimeout: 30000,
       decimalNumbers: true,
+      // DATETIME 无时区：统一按 UTC 解释，与 sync 写 UTC_TIMESTAMP(3) 对齐，不受容器时区影响
+      timezone: 'Z',
       // MySQL 8 默认 caching_sha2_password，内网/本地无 TLS 连接需允许拉取服务端公钥
       allowPublicKeyRetrieval: true,
     });

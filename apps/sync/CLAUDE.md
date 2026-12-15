@@ -62,7 +62,7 @@ tests/
 
 1. **源库只读**：`acore_world` 账号只有 `SELECT`，代码中禁止出现针对源库的 `INSERT/UPDATE/DELETE/DDL`。
 2. **切表必须走影子表且按实体 scope**：写入 `wowdb_*__next`，质量守卫通过后用**单条** `RENAME TABLE` 原子切换该实体的 scope 表（`ITEM_SCOPE_TABLES` / `NPC_SCOPE_TABLES`，最终收敛至 `CONTENT_TABLES` 全部 32 张）；`wowdb_sys_*` 三张控制表永不参与切表。失败只 drop 影子表并记 `failed`，绝不带病切表。
-3. **切换必须写 `wowdb_sys_sync_runs`**（`sync_version`、`target_env`、`status`、`dbc_fingerprint`、`stats_json`、`duration_ms`）并刷新 Redis 版本键；多实体逐实体各写一行。
+3. **切换必须写 `wowdb_sys_sync_runs`**（`sync_version`、`target_env`、`status`、`dbc_fingerprint`、`stats_json`、`duration_ms`）并刷新 Redis 版本键；多实体逐实体各写一行。`started_at` / `finished_at` 必须用 `UTC_TIMESTAMP(3)` 写入（`DATETIME` 无时区，`NOW()` 会随库端 session time_zone 漂移），连接池 `timezone: 'Z'`。
 4. **可见性软标记**：数据全量入库，噪音靠 `cu_flags` 屏蔽，禁止物理删除行。
 5. **共享表跨 scope 必须 carry-over**：`wowdb_search_index` 同属 item / npc scope，单独重建一个实体时另一个实体的检索行从线上表原样带入影子表并由守卫核对行数；新实体接入 `search_index` 时沿用 `loaders/search-carry-over.ts`，不得让任一管道清空他人行。
 6. **真相源在 DBC 的名称由同步器入库**（生物类型 / 家族中文名写 `detail_json`），不在 `packages/shared` 硬编码；`creature.IconName` 是 gossip 光标不是头像，NPC 头像只取 `CreatureDisplayInfo.PortraitTextureName` → `CreatureFamily.IconFile`。

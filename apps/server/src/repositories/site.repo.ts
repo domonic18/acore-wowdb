@@ -20,7 +20,7 @@ export async function findRecentSucceededRuns(
     .select(['sync_version', 'stats_json', 'finished_at'])
     .where('status', '=', 'succeeded')
     .where('target_env', '=', targetEnv)
-    .orderBy('finished_at', 'desc')
+    // 自增 id 即真实时间顺序；按 finished_at 排序会在 DATETIME 时区口径切换时被旧行压住
     .orderBy('id', 'desc')
     .limit(limit)
     .execute();

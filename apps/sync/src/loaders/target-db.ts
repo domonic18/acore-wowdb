@@ -42,6 +42,8 @@ export function createWowDb(config: MysqlConnConfig): WowDbClient {
     decimalNumbers: true,
     connectionLimit: 4,
     dateStrings: false,
+    // DATETIME 按 UTC 解释，与 sync-runs 写 UTC_TIMESTAMP(3) 对齐，不受运行机器时区影响
+    timezone: 'Z',
     // MySQL 8 默认 caching_sha2_password，内网/本地无 TLS 连接需允许拉取服务端公钥
     allowPublicKeyRetrieval: true,
   });

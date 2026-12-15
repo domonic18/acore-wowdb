@@ -36,10 +36,11 @@ export function buildSyncVersion(
 }
 
 export async function insertSyncRun(db: WowDbClient, input: StartSyncRunInput): Promise<number> {
+  // DATETIME 无时区：用 UTC_TIMESTAMP 而非 NOW()，否则落库值随库端 session time_zone 漂移
   const header = await db.execute(
     `INSERT INTO wowdb_sys_sync_runs
        (sync_version, target_env, status, source_world_anchor, dbc_fingerprint, started_at)
-     VALUES (?, ?, 'running', ?, ?, NOW(3))`,
+     VALUES (?, ?, 'running', ?, ?, UTC_TIMESTAMP(3))`,
     [
       input.syncVersion,
       input.targetEnv,
@@ -57,7 +58,7 @@ export async function finishSyncRun(
 ): Promise<void> {
   await db.execute(
     `UPDATE wowdb_sys_sync_runs
-        SET status = ?, stats_json = ?, duration_ms = ?, finished_at = NOW(3)
+        SET status = ?, stats_json = ?, duration_ms = ?, finished_at = UTC_TIMESTAMP(3)
       WHERE id = ?`,
     [
       input.status,

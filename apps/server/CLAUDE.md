@@ -57,7 +57,7 @@ tests/
 ### 架构强制项（违反视为事故级）
 
 1. **配置单一入口**：只有 `src/config/env.ts` 可读 `process.env`；其余模块一律 `import { env }`。
-2. **SQL 100% 经 Kysely 参数化**，禁止字符串拼接 SQL；连接池必须 `decimalNumbers: true`（与 `packages/db` 类型映射一致）、`connectionLimit: 5`。
+2. **SQL 100% 经 Kysely 参数化**，禁止字符串拼接 SQL；连接池必须 `decimalNumbers: true`（与 `packages/db` 类型映射一致）、`connectionLimit: 5`、`timezone: 'Z'`（`DATETIME` 无时区，一律按 UTC 解释；写入侧用 `UTC_TIMESTAMP(3)`，禁止 `NOW()`）。
 3. **连接惰性建立**：`getDb()` / `getRedis()` 首次调用才建连，保障 SCF 冷启动与 `/healthz` 亚毫秒返回。
 4. **`app.ts` 与 `server.ts` 严格分离**：测试只用 `createApp()`，绝不监听端口。
 5. **统一错误出口**：业务抛 `AppError`，兜底走 `errorHandler`；禁止把堆栈或连接串返回给客户端。
