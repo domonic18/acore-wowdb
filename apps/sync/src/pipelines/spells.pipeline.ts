@@ -124,6 +124,8 @@ const GLYPH_COLUMNS: readonly (keyof GlyphsTable)[] = [
 const SKILL_LINE_COLUMNS: readonly (keyof SkillLinesTable)[] = [
   'id',
   'category_id',
+  'category_name_zh',
+  'category_name_en',
   'name_zh',
   'name_en',
   'description_zh',

@@ -1,6 +1,7 @@
 import { ENTITY_TYPES, type EntityType, type SearchHit } from '@acore-wowdb/shared';
 import { Link, useSearchParams } from 'react-router';
 
+import { DictLink, isDictEntityType } from '../../../components/DictLink';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { ObjectLink } from '../../../components/tooltip/ObjectLink';
@@ -49,6 +50,18 @@ function HitName({ hit }: { hit: SearchHit }) {
   if (hit.entityType === 'spell' || hit.entityType === 'mount') {
     return (
       <SpellLink
+        id={hit.entityId}
+        nameZh={hit.nameZh}
+        nameEn={hit.nameEn}
+        icon={hit.icon}
+        showIcon
+      />
+    );
+  }
+  if (isDictEntityType(hit.entityType)) {
+    return (
+      <DictLink
+        type={hit.entityType}
         id={hit.entityId}
         nameZh={hit.nameZh}
         nameEn={hit.nameEn}

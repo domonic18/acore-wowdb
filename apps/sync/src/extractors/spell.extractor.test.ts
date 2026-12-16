@@ -6,6 +6,8 @@ import {
   GLYPH_PROPERTIES_LAYOUT,
   SKILL_LINE_ABILITY_FIELDS,
   SKILL_LINE_ABILITY_LAYOUT,
+  SKILL_LINE_CATEGORY_FIELDS,
+  SKILL_LINE_CATEGORY_LAYOUT,
   SKILL_LINE_FIELDS,
   SKILL_LINE_LAYOUT,
   SPELL_CAST_TIMES_LAYOUT,
@@ -164,6 +166,12 @@ const FILES: Readonly<Record<string, Buffer>> = {
       [SKILL_LINE_FIELDS.SPELL_ICON_ID]: 136245,
     }),
   ]),
+  SkillLineCategory: encodeWdbc([
+    sparseRow(SKILL_LINE_CATEGORY_LAYOUT, {
+      [SKILL_LINE_CATEGORY_FIELDS.ID]: 11,
+      [SKILL_LINE_CATEGORY_FIELDS.NAME_ZH_CN]: '专业',
+    }),
+  ]),
   SkillLineAbility: encodeWdbc([
     sparseRow(SKILL_LINE_ABILITY_LAYOUT, {
       [SKILL_LINE_ABILITY_FIELDS.ID]: 1,
@@ -223,6 +231,7 @@ const tables = parseSpellDbcTables(
   opened(SPELL_DIFFICULTY_LAYOUT),
   opened(SPELL_DESCRIPTION_VARIABLES_LAYOUT),
   opened(SKILL_LINE_LAYOUT),
+  opened(SKILL_LINE_CATEGORY_LAYOUT),
   opened(SKILL_LINE_ABILITY_LAYOUT),
   opened(GLYPH_PROPERTIES_LAYOUT),
   opened(TALENT_LAYOUT),
@@ -284,7 +293,14 @@ describe('parseSpellDbcTables', () => {
 
   it('当读取专业与雕文表时应保留配方难度阈值并跳过 SpellId 为 0 的雕文', () => {
     expect(tables.skillLines).toEqual([
-      { id: 197, categoryId: 11, nameZh: '裁缝', descriptionZh: '', iconId: 136245 },
+      {
+        id: 197,
+        categoryId: 11,
+        categoryNameZh: '专业',
+        nameZh: '裁缝',
+        descriptionZh: '',
+        iconId: 136245,
+      },
     ]);
     expect(tables.skillLineAbilities).toEqual([
       {
@@ -334,7 +350,7 @@ describe('parseSpellDbcTables', () => {
 });
 
 describe('extractSpellDbcTables', () => {
-  it('当打开 15 个 DBC 时应产出 49 位指纹并以 Spell 行数作为源库总数', async () => {
+  it('当打开 16 个 DBC 时应产出 49 位指纹并以 Spell 行数作为源库总数', async () => {
     const result = await extractSpellDbcTables(new InMemoryDbcSource(FILES));
     expect(result.totalSourceCount).toBe(2);
     expect(result.tables.spells).toHaveLength(2);

@@ -72,6 +72,7 @@ export type SpellItemSourceRecord = Omit<ItemSourcesTable, 'id'>;
 const NAME_MAX = 160;
 const RANK_MAX = 64;
 const ICON_MAX = 64;
+const CATEGORY_NAME_MAX = 64;
 const SUB_TEXT_MAX = 255;
 const GREETING_MAX = 255;
 const BACKGROUND_MAX = 64;
@@ -648,6 +649,8 @@ export function buildSpellRecords(
     skillLines.push({
       id: row.id,
       category_id: row.categoryId >= 0 ? row.categoryId : null,
+      category_name_zh: row.categoryNameZh.slice(0, CATEGORY_NAME_MAX),
+      category_name_en: '',
       name_zh: (row.nameZh || `技能 #${row.id}`).slice(0, NAME_MAX),
       name_en: '',
       description_zh: row.descriptionZh || null,

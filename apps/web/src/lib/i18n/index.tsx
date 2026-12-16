@@ -46,6 +46,8 @@ export const ENTITY_TYPE_LABEL_KEYS: Readonly<Record<EntityType, MessageKey>> = 
   mount: 'entityType.mount',
   title: 'entityType.title',
   currency: 'entityType.currency',
+  event: 'entityType.event',
+  skill: 'entityType.skill',
 };
 
 /** AoWoW 遗留口径：`?locale=4` 为简体中文、`?locale=0` 为英文；其余值忽略 */

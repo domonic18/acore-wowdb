@@ -269,6 +269,8 @@ describe('法术 / 坐骑 / 训练师 / 配方 REST + Tooltip 真实库与 Redis
         {
           id: 186,
           category_id: 11,
+          category_name_zh: '专业',
+          category_name_en: 'Professions',
           name_zh: '炼金术',
           name_en: 'Alchemy',
           description_zh: null,

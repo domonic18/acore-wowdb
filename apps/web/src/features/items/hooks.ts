@@ -8,6 +8,7 @@ import {
   fetchItemRecipes,
   fetchItemSpells,
   fetchItems,
+  fetchItemSetForItem,
   fetchItemSources,
   fetchItemVendors,
   fetchSameModelItems,
@@ -89,6 +90,15 @@ export function useItemRecipes(id: number) {
   return useQuery({
     queryKey: ['item-recipes', id],
     queryFn: () => fetchItemRecipes(id),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+}
+
+/** 「所属套装」区；物品无套装时接口返回 { itemSet: null } */
+export function useItemSetForItem(id: number) {
+  return useQuery({
+    queryKey: ['item-set-for-item', id],
+    queryFn: () => fetchItemSetForItem(id),
     enabled: Number.isInteger(id) && id > 0,
   });
 }

@@ -19,6 +19,18 @@ export interface QualityGateInput {
   readonly expectedQuests?: number | null;
   /** Spell.dbc 行数；抽样模式或本轮未重建法术时传 null */
   readonly expectedSpells?: number | null;
+  /** ItemSet.dbc 行数（扣除预期跳过的空套装 / 部件全缺套装）；抽样模式或本轮未重建时传 null */
+  readonly expectedItemSets?: number | null;
+  /** Achievement.dbc 行数；抽样模式或本轮未重建时传 null */
+  readonly expectedAchievements?: number | null;
+  /** Faction.dbc 行数；抽样模式或本轮未重建时传 null */
+  readonly expectedFactions?: number | null;
+  /** CharTitles.dbc 行数；抽样模式或本轮未重建时传 null */
+  readonly expectedTitles?: number | null;
+  /** CurrencyTypes.dbc 行数（扣除货币物品不在线上的行）；抽样模式或本轮未重建时传 null */
+  readonly expectedCurrencies?: number | null;
+  /** 源库 game_event 行数；抽样模式或本轮未重建时传 null */
+  readonly expectedEvents?: number | null;
   /** 抽样模式：附属表可能因法术子集而为空，空表降级为告警 */
   readonly limited?: boolean;
   /** 切换前各共享表中「本次不重建」归属的行数（表 → 归属 key → 行数），用于校验 carry-over 未丢失 */
@@ -72,13 +84,19 @@ export async function runQualityGate(
     table: string,
     label: string,
     expected: number | null,
-    nameColumn: 'name_zh' | 'title_zh' = 'name_zh',
+    nameColumn: 'name_zh' | 'title_zh' | 'name_male_zh' = 'name_zh',
+    /** 行实体依赖线上他方表（套装部件 / 货币物品）时，抽样模式下线上表可能只是子集，空表降级为告警 */
+    dependentOnLive = false,
   ): Promise<number> => {
     const shadow = shadowName(table);
     const rows = await count(`SELECT COUNT(*) AS cnt FROM \`${shadow}\``);
     const metricKey = table.replace('wowdb_', '');
     metrics[metricKey] = rows;
-    if (rows === 0) errors.push(`${table} 影子表为空`);
+    if (rows === 0) {
+      if (dependentOnLive && input.limited)
+        warnings.push(`${table} 影子表为空（抽样模式，仅告警）`);
+      else errors.push(`${table} 影子表为空`);
+    }
     if (expected !== null && rows < expected * 0.98) {
       errors.push(`${label}行数 ${rows} 低于源库 ${expected} 的 98%`);
     }
@@ -325,6 +343,95 @@ export async function runQualityGate(
     );
   }
 
+  let itemSetCount = 0;
+  if (includes('wowdb_item_sets')) {
+    itemSetCount = await checkEntityTable(
+      'wowdb_item_sets',
+      '套装',
+      input.expectedItemSets ?? null,
+      'name_zh',
+      true,
+    );
+  }
+
+  let achievementCount = 0;
+  if (includes('wowdb_achievements')) {
+    achievementCount = await checkEntityTable(
+      'wowdb_achievements',
+      '成就',
+      input.expectedAchievements ?? null,
+    );
+  }
+
+  if (includes('wowdb_achievement_categories')) {
+    await checkKeyedTable(
+      'wowdb_achievement_categories',
+      ['id'],
+      [
+        {
+          column: 'parent_id',
+          target: 'wowdb_achievement_categories',
+          targetColumn: 'id',
+          label: 'parent',
+        },
+      ],
+    );
+  }
+
+  if (includes('wowdb_achievement_criteria')) {
+    await checkKeyedTable(
+      'wowdb_achievement_criteria',
+      ['id'],
+      [
+        {
+          column: 'achievement_id',
+          target: 'wowdb_achievements',
+          targetColumn: 'id',
+          label: 'achievement',
+        },
+      ],
+    );
+  }
+
+  let factionCount = 0;
+  if (includes('wowdb_factions')) {
+    factionCount = await checkEntityTable('wowdb_factions', '阵营', input.expectedFactions ?? null);
+  }
+
+  let titleCount = 0;
+  if (includes('wowdb_titles')) {
+    titleCount = await checkEntityTable(
+      'wowdb_titles',
+      '头衔',
+      input.expectedTitles ?? null,
+      'name_male_zh',
+    );
+  }
+
+  let currencyCount = 0;
+  if (includes('wowdb_currencies')) {
+    currencyCount = await checkEntityTable(
+      'wowdb_currencies',
+      '货币',
+      input.expectedCurrencies ?? null,
+      'name_zh',
+      true,
+    );
+    const currencies = shadowName('wowdb_currencies');
+    const itemOrphans = await count(
+      `SELECT COUNT(*) AS cnt FROM \`${currencies}\` c LEFT JOIN ${ref('wowdb_items')} i ON i.id = c.item_id
+         WHERE i.id IS NULL`,
+    );
+    metrics.currency_orphans_item = itemOrphans;
+    if (itemOrphans > 0)
+      errors.push(`wowdb_currencies 有 ${itemOrphans} 行 item_id 未命中 wowdb_items`);
+  }
+
+  let eventCount = 0;
+  if (includes('wowdb_events')) {
+    eventCount = await checkEntityTable('wowdb_events', '事件', input.expectedEvents ?? null);
+  }
+
   if (includes('wowdb_spell_relations')) {
     const spellRelations = shadowName('wowdb_spell_relations');
     const relationCount = await count(`SELECT COUNT(*) AS cnt FROM \`${spellRelations}\``);
@@ -486,6 +593,12 @@ export async function runQualityGate(
       ['object', 'wowdb_objects', objectCount],
       ['quest', 'wowdb_quests', questCount],
       ['spell', 'wowdb_spells', spellCount],
+      ['item_set', 'wowdb_item_sets', itemSetCount],
+      ['achievement', 'wowdb_achievements', achievementCount],
+      ['faction', 'wowdb_factions', factionCount],
+      ['title', 'wowdb_titles', titleCount],
+      ['currency', 'wowdb_currencies', currencyCount],
+      ['event', 'wowdb_events', eventCount],
     ];
     for (const [entityType, entityTable, entityCount] of rebuiltEntities) {
       if (!includes(entityTable)) continue;
@@ -549,6 +662,31 @@ export async function runQualityGate(
            WHERE s.entity_type = 'mount' AND m.spell_id IS NULL`,
       );
       if (orphanIndex > 0) errors.push(`search_index 有 ${orphanIndex} 行 mount 悬空`);
+    }
+
+    // 专业检索行由字典管道按线上 wowdb_skill_lines 逐行生成（本轮重建专业表时不核对，行由下一轮字典管道刷新）
+    if (includes('wowdb_item_sets') && !includes('wowdb_skill_lines')) {
+      const skillLines = '`wowdb_skill_lines`';
+      const skillLineCount = await count(`SELECT COUNT(*) AS cnt FROM ${skillLines}`);
+      const searchSkills = await count(
+        `SELECT COUNT(*) AS cnt FROM \`${search}\` WHERE entity_type = 'skill'`,
+      );
+      metrics.search_index_skills = searchSkills;
+      if (searchSkills !== skillLineCount) {
+        errors.push(
+          `search_index skill 行数 ${searchSkills} 与 wowdb_skill_lines ${skillLineCount} 不一致`,
+        );
+      }
+      const missingIndex = await count(
+        `SELECT COUNT(*) AS cnt FROM ${skillLines} e LEFT JOIN \`${search}\` s
+           ON s.entity_type = 'skill' AND s.entity_id = e.id WHERE s.entity_id IS NULL`,
+      );
+      if (missingIndex > 0) errors.push(`有 ${missingIndex} 个专业缺少 search_index 行`);
+      const orphanIndex = await count(
+        `SELECT COUNT(*) AS cnt FROM \`${search}\` s LEFT JOIN ${skillLines} e ON e.id = s.entity_id
+           WHERE s.entity_type = 'skill' AND e.id IS NULL`,
+      );
+      if (orphanIndex > 0) errors.push(`search_index 有 ${orphanIndex} 行 skill 悬空`);
     }
   }
 

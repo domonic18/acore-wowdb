@@ -6,6 +6,8 @@ import {
   INVENTORY_TYPE_NAMES_ZH,
   ITEM_CLASS_NAMES_EN,
   ITEM_CLASS_NAMES_ZH,
+  ITEM_SET_TYPE_NAMES_EN,
+  ITEM_SET_TYPE_NAMES_ZH,
   ITEM_SUBCLASS_NAMES_EN,
   ITEM_SUBCLASS_NAMES_ZH,
   QUALITY_NAMES_EN,
@@ -16,6 +18,7 @@ import {
   STAT_TYPE_NAMES_EN,
   STAT_TYPE_NAMES_ZH,
   type ItemQuality,
+  type ItemSetType,
   type ItemSide,
 } from '../constants/game.js';
 
@@ -45,6 +48,10 @@ export function getQualityName(quality: number, locale: Locale): string {
 
 export function getItemClassName(itemClass: number, locale: Locale): string {
   return (locale === 'en-US' ? ITEM_CLASS_NAMES_EN : ITEM_CLASS_NAMES_ZH)[itemClass] ?? '';
+}
+
+export function getItemSetTypeName(setType: ItemSetType, locale: Locale): string {
+  return (locale === 'en-US' ? ITEM_SET_TYPE_NAMES_EN : ITEM_SET_TYPE_NAMES_ZH)[setType] ?? '';
 }
 
 export function getInventoryTypeName(inventoryType: number, locale: Locale): string {

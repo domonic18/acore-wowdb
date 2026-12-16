@@ -442,9 +442,17 @@ export const FACTION_LAYOUT: DbcLayout = {
 export const FACTION_FIELDS = {
   ID: 0,
   REPUTATION_LIST_ID: 1,
+  BASE_REP_RACE_MASK_1: 2,
+  BASE_REP_VALUE_1: 10,
+  REPUTATION_FLAGS_1: 14,
   PARENT_FACTION_ID: 18,
+  SPILLOVER_RATE_IN: 19,
+  SPILLOVER_RATE_OUT: 20,
+  SPILLOVER_MAX_RANK_IN: 21,
+  PARENT_FACTION_CAP: 22,
   /** locale index 4 = zhCN */
   NAME_ZH_CN: 27,
+  DESCRIPTION_ZH_CN: 44,
 } as const;
 
 /**
@@ -1369,4 +1377,327 @@ export const GLYPH_SLOT_LAYOUT: DbcLayout = {
 export const GLYPH_SLOT_FIELDS = {
   ID: 0,
   TYPE: 1,
+} as const;
+
+/** SkillLineCategory.dbc（3.3.5.12340）：技能线分类（职业 / 专业 / 坐骑 …），SkillLine.CategoryID 引用其 ID */
+export const SKILL_LINE_CATEGORY_LAYOUT: DbcLayout = {
+  name: 'SkillLineCategory',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/SkillLineCategory.dbd (BUILD 3.0.1.8391-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 19,
+  recordSize: 76,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    ...locstringFields('Name_lang'),
+    { name: 'SortIndex', type: 'uint32' },
+  ],
+};
+
+export const SKILL_LINE_CATEGORY_FIELDS = {
+  ID: 0,
+  /** locale index 4 = zhCN */
+  NAME_ZH_CN: 5,
+  SORT_INDEX: 18,
+} as const;
+
+/**
+ * ItemSet.dbc（3.3.5.12340）：物品套装——17 个部件物品 ID、8 组套装加成（法术 + 需求件数）、所需技能。
+ * 来源：WoWDBDefs definitions/ItemSet.dbd（BUILD 3.0.1.8391-3.3.5.12340），许可 CC BY-SA 4.0。
+ */
+export const ITEM_SET_LAYOUT: DbcLayout = {
+  name: 'ItemSet',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/ItemSet.dbd (BUILD 3.0.1.8391-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 53,
+  recordSize: 212,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    ...locstringFields('Name_lang'),
+    ...Array.from({ length: 17 }, (_, i) => ({ name: `ItemID_${i + 1}`, type: 'uint32' as const })),
+    ...Array.from({ length: 8 }, (_, i) => ({ name: `Bonus_${i + 1}`, type: 'uint32' as const })),
+    ...Array.from({ length: 8 }, (_, i) => ({
+      name: `BonusThreshold_${i + 1}`,
+      type: 'uint32' as const,
+    })),
+    { name: 'RequiredSkillID', type: 'uint32' },
+    { name: 'RequiredSkillLevel', type: 'uint32' },
+  ],
+};
+
+export const ITEM_SET_FIELDS = {
+  ID: 0,
+  /** locale index 4 = zhCN */
+  NAME_ZH_CN: 5,
+  ITEM_ID_1: 18,
+  ITEM_SLOTS: 17,
+  BONUS_1: 35,
+  BONUS_THRESHOLD_1: 43,
+  BONUS_SLOTS: 8,
+  REQUIRED_SKILL_ID: 51,
+  REQUIRED_SKILL_LEVEL: 52,
+} as const;
+
+/**
+ * Achievement.dbc（本服 zhCN 展开版 62 字段）。
+ * Faction：-1 双方 / 0 部落 / 1 联盟；Superceded 指向被本成就替代的旧成就（同一系列的前一版本）。
+ * IconID：SpellIcon.dbc 索引（实测 1,730 / 1,817 命中；未命中与 4 条 0 值的成就图标留空）。
+ * 来源：WoWDBDefs definitions/Achievement.dbd（BUILD 3.0.1.8303-3.3.5.12340），许可 CC BY-SA 4.0。
+ */
+export const ACHIEVEMENT_LAYOUT: DbcLayout = {
+  name: 'Achievement',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/Achievement.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 62,
+  recordSize: 248,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'Faction', type: 'int32' },
+    { name: 'MapID', type: 'int32' },
+    { name: 'Superceded', type: 'uint32' },
+    ...locstringFields('Description_lang'),
+    ...locstringFields('Title_lang'),
+    { name: 'Category', type: 'uint32' },
+    { name: 'Points', type: 'uint32' },
+    { name: 'UIOrder', type: 'uint32' },
+    { name: 'Flags', type: 'uint32' },
+    { name: 'IconID', type: 'uint32' },
+    ...locstringFields('Reward_lang'),
+    { name: 'MinimumCriteria', type: 'uint32' },
+    { name: 'SharesCriteria', type: 'uint32' },
+  ],
+};
+
+export const ACHIEVEMENT_FIELDS = {
+  ID: 0,
+  FACTION: 1,
+  MAP_ID: 2,
+  SUPERCEDED: 3,
+  /** locale index 4 = zhCN */
+  DESCRIPTION_ZH_CN: 8,
+  TITLE_ZH_CN: 25,
+  CATEGORY: 38,
+  POINTS: 39,
+  UI_ORDER: 40,
+  FLAGS: 41,
+  /** SpellIcon.dbc 索引 */
+  ICON_ID: 42,
+  REWARD_ZH_CN: 47,
+  MINIMUM_CRITERIA: 60,
+  SHARES_CRITERIA: 61,
+} as const;
+
+/** Achievement_Category.dbc（3.3.5.12340）：成就分类树，ParentID = -1 为根分类 */
+export const ACHIEVEMENT_CATEGORY_LAYOUT: DbcLayout = {
+  name: 'Achievement_Category',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/Achievement_Category.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 20,
+  recordSize: 80,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'ParentID', type: 'int32' },
+    ...locstringFields('Name_lang'),
+    { name: 'SortIndex', type: 'uint32' },
+  ],
+};
+
+export const ACHIEVEMENT_CATEGORY_FIELDS = {
+  ID: 0,
+  PARENT_ID: 1,
+  /** locale index 4 = zhCN */
+  NAME_ZH_CN: 6,
+  SORT_INDEX: 19,
+} as const;
+
+/**
+ * Achievement_Criteria.dbc（3.3.5.12340）：referredAchievement → Achievement.ID；Asset 按 Type 释义
+ * （击杀生物 ID / 拾取物品 ID / 施放法术 ID …）。`uiOrder` 为同一成就内从 1 起的显示序（按本服文件核对）。
+ * 来源：WoWDBDefs definitions/Achievement_Criteria.dbd（BUILD 3.0.1.8303-3.3.5.12340），许可 CC BY-SA 4.0。
+ */
+export const ACHIEVEMENT_CRITERIA_LAYOUT: DbcLayout = {
+  name: 'Achievement_Criteria',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/Achievement_Criteria.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 31,
+  recordSize: 124,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'referredAchievement', type: 'uint32' },
+    { name: 'Type', type: 'uint32' },
+    { name: 'Asset', type: 'uint32' },
+    { name: 'Quantity', type: 'uint32' },
+    { name: 'Unk1', type: 'uint32' },
+    { name: 'Unk2', type: 'uint32' },
+    { name: 'Unk3', type: 'uint32' },
+    { name: 'Unk4', type: 'uint32' },
+    ...locstringFields('Description_lang'),
+    { name: 'flags', type: 'uint32' },
+    { name: 'Unk5', type: 'uint32' },
+    { name: 'failAsset', type: 'uint32' },
+    { name: 'failCount', type: 'uint32' },
+    { name: 'uiOrder', type: 'uint32' },
+  ],
+};
+
+export const ACHIEVEMENT_CRITERIA_FIELDS = {
+  ID: 0,
+  REFERRED_ACHIEVEMENT: 1,
+  TYPE: 2,
+  ASSET: 3,
+  QUANTITY: 4,
+  /** locale index 4 = zhCN */
+  DESCRIPTION_ZH_CN: 13,
+  FLAGS: 26,
+  UI_ORDER: 30,
+} as const;
+
+/**
+ * CharTitles.dbc（3.3.5.12340）：称号的男 / 女名（`%s` 为玩家名占位）。
+ * conditionId 指向 Achievement_Reward.dbc（本服无该文件，不解析），maskId 为称号位序；二者只原值存入 source_json。
+ * 来源：WoWDBDefs definitions/CharTitles.dbd（BUILD 3.0.1.8303-3.3.5.12340），许可 CC BY-SA 4.0。
+ */
+export const CHAR_TITLES_LAYOUT: DbcLayout = {
+  name: 'CharTitles',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/CharTitles.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 37,
+  recordSize: 148,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'conditionId', type: 'uint32' },
+    ...locstringFields('MaleName_lang'),
+    ...locstringFields('FemaleName_lang'),
+    { name: 'maskId', type: 'uint32' },
+  ],
+};
+
+export const CHAR_TITLES_FIELDS = {
+  ID: 0,
+  CONDITION_ID: 1,
+  /** locale index 4 = zhCN */
+  MALE_NAME_ZH_CN: 6,
+  FEMALE_NAME_ZH_CN: 23,
+  MASK_ID: 36,
+} as const;
+
+/** CurrencyCategory.dbc（3.3.5.12340）：货币分类，CurrencyTypes.CategoryID 引用其 ID */
+export const CURRENCY_CATEGORY_LAYOUT: DbcLayout = {
+  name: 'CurrencyCategory',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/CurrencyCategory.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 19,
+  recordSize: 76,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'Unk1', type: 'uint32' },
+    ...locstringFields('Name_lang'),
+  ],
+};
+
+export const CURRENCY_CATEGORY_FIELDS = {
+  ID: 0,
+  /** locale index 4 = zhCN */
+  NAME_ZH_CN: 6,
+} as const;
+
+/** CurrencyTypes.dbc（3.3.5.12340）：货币 = ItemID 对应的物品，名称 / 图标取自线上物品；BitIndex 为货币栏位序 */
+export const CURRENCY_TYPES_LAYOUT: DbcLayout = {
+  name: 'CurrencyTypes',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/CurrencyTypes.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 4,
+  recordSize: 16,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'ItemID', type: 'uint32' },
+    { name: 'CategoryID', type: 'uint32' },
+    { name: 'BitIndex', type: 'uint32' },
+  ],
+};
+
+export const CURRENCY_TYPES_FIELDS = {
+  ID: 0,
+  ITEM_ID: 1,
+  CATEGORY_ID: 2,
+} as const;
+
+/**
+ * Holidays.dbc（3.3.5.12340）：节日日期与贴图；game_event.holiday 引用其 ID。
+ * HolidayNameID / HolidayDescriptionID 分别指向 HolidayNames / HolidayDescriptions 的 ID。
+ * 来源：WoWDBDefs definitions/Holidays.dbd（BUILD 3.0.1.8303-3.3.5.12340），许可 CC BY-SA 4.0。
+ */
+export const HOLIDAYS_LAYOUT: DbcLayout = {
+  name: 'Holidays',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/Holidays.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 55,
+  recordSize: 220,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    ...Array.from({ length: 10 }, (_, i) => ({
+      name: `Duration_${i + 1}`,
+      type: 'uint32' as const,
+    })),
+    ...Array.from({ length: 26 }, (_, i) => ({ name: `Date_${i + 1}`, type: 'uint32' as const })),
+    ...Array.from({ length: 3 }, (_, i) => ({
+      name: `TextureFilename_${i + 1}`,
+      type: 'string' as const,
+    })),
+    ...Array.from({ length: 9 }, (_, i) => ({ name: `Unk_${i + 1}`, type: 'uint32' as const })),
+    { name: 'HolidayNameID', type: 'uint32' },
+    { name: 'HolidayDescriptionID', type: 'uint32' },
+    { name: 'TextureFilename', type: 'string' },
+    ...Array.from({ length: 3 }, (_, i) => ({ name: `UnkTail_${i + 1}`, type: 'uint32' as const })),
+  ],
+};
+
+export const HOLIDAYS_FIELDS = {
+  ID: 0,
+  TEXTURE_FILENAME_1: 37,
+  HOLIDAY_NAME_ID: 49,
+  HOLIDAY_DESCRIPTION_ID: 50,
+  TEXTURE_FILENAME: 51,
+} as const;
+
+/** HolidayNames.dbc（3.3.5.12340）：节日名，Holidays.HolidayNameID 引用其 ID */
+export const HOLIDAY_NAMES_LAYOUT: DbcLayout = {
+  name: 'HolidayNames',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/HolidayNames.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 18,
+  recordSize: 72,
+  fields: [{ name: 'ID', type: 'uint32' }, ...locstringFields('Name_lang')],
+};
+
+export const HOLIDAY_NAMES_FIELDS = {
+  ID: 0,
+  /** locale index 4 = zhCN */
+  NAME_ZH_CN: 5,
+} as const;
+
+/** HolidayDescriptions.dbc（3.3.5.12340）：节日描述，Holidays.HolidayDescriptionID 引用其 ID */
+export const HOLIDAY_DESCRIPTIONS_LAYOUT: DbcLayout = {
+  name: 'HolidayDescriptions',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/HolidayDescriptions.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 18,
+  recordSize: 72,
+  fields: [{ name: 'ID', type: 'uint32' }, ...locstringFields('Description_lang')],
+};
+
+export const HOLIDAY_DESCRIPTIONS_FIELDS = {
+  ID: 0,
+  /** locale index 4 = zhCN */
+  DESCRIPTION_ZH_CN: 5,
 } as const;

@@ -1,3 +1,4 @@
+import type { SiteStats } from '@acore-wowdb/shared';
 import { describe, expect, it } from 'vitest';
 
 import type { SiteSyncRunRow } from '../repositories/site.repo.js';
@@ -9,6 +10,26 @@ function makeRow(
   stats: Record<string, unknown>,
 ): SiteSyncRunRow {
   return { syncVersion, stats, finishedAt: new Date(finishedAt) };
+}
+
+function statsOf(overrides: Partial<SiteStats>): SiteStats {
+  return {
+    items: null,
+    npcs: null,
+    zones: null,
+    objects: null,
+    quests: null,
+    spells: null,
+    mounts: null,
+    itemSets: null,
+    achievements: null,
+    factions: null,
+    skills: null,
+    events: null,
+    titles: null,
+    currencies: null,
+    ...overrides,
+  };
 }
 
 describe('mergeSiteData', () => {
@@ -25,15 +46,7 @@ describe('mergeSiteData', () => {
     ).toEqual({
       dataUpdatedAt: '2026-12-15T08:02:00.000Z',
       dataVersion: 'v-items',
-      stats: {
-        items: 46321,
-        npcs: 30171,
-        zones: null,
-        objects: null,
-        quests: null,
-        spells: null,
-        mounts: null,
-      },
+      stats: statsOf({ items: 46321, npcs: 30171 }),
     });
   });
 
@@ -49,15 +62,7 @@ describe('mergeSiteData', () => {
     ).toEqual({
       dataUpdatedAt: '2026-12-15T08:04:00.000Z',
       dataVersion: 'v-objects',
-      stats: {
-        items: 46321,
-        npcs: 30171,
-        zones: 2307,
-        objects: 21583,
-        quests: 9470,
-        spells: null,
-        mounts: null,
-      },
+      stats: statsOf({ items: 46321, npcs: 30171, zones: 2307, objects: 21583, quests: 9470 }),
     });
   });
 
@@ -70,15 +75,38 @@ describe('mergeSiteData', () => {
     ).toEqual({
       dataUpdatedAt: '2026-12-15T08:05:00.000Z',
       dataVersion: 'v-spells',
-      stats: {
+      stats: statsOf({ items: 46321, spells: 50067, mounts: 450 }),
+    });
+  });
+
+  it('当字典同步行也在时应合并套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币计数', () => {
+    expect(
+      mergeSiteData([
+        makeRow('v-items', '2026-12-15T08:06:00.000Z', { items: 46321 }),
+        makeRow('v-dict', '2026-12-15T08:05:30.000Z', {
+          item_sets: 475,
+          achievements: 1817,
+          factions: 401,
+          skill_lines: 150,
+          events: 181,
+          titles: 145,
+          currencies: 27,
+          search_index: 21986,
+        }),
+      ]),
+    ).toEqual({
+      dataUpdatedAt: '2026-12-15T08:06:00.000Z',
+      dataVersion: 'v-items',
+      stats: statsOf({
         items: 46321,
-        npcs: null,
-        zones: null,
-        objects: null,
-        quests: null,
-        spells: 50067,
-        mounts: 450,
-      },
+        itemSets: 475,
+        achievements: 1817,
+        factions: 401,
+        skills: 150,
+        events: 181,
+        titles: 145,
+        currencies: 27,
+      }),
     });
   });
 
@@ -92,15 +120,7 @@ describe('mergeSiteData', () => {
     ).toEqual({
       dataUpdatedAt: '2026-12-15T08:01:40.000Z',
       dataVersion: 'v-npcs',
-      stats: {
-        items: 46321,
-        npcs: 30171,
-        zones: null,
-        objects: null,
-        quests: null,
-        spells: null,
-        mounts: null,
-      },
+      stats: statsOf({ items: 46321, npcs: 30171 }),
     });
   });
 
@@ -123,15 +143,7 @@ describe('mergeSiteData', () => {
     ).toEqual({
       dataUpdatedAt: '2026-12-15T08:02:00.000Z',
       dataVersion: 'v-items',
-      stats: {
-        items: null,
-        npcs: null,
-        zones: null,
-        objects: null,
-        quests: null,
-        spells: null,
-        mounts: null,
-      },
+      stats: statsOf({}),
     });
   });
 });

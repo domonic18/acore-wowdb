@@ -7,6 +7,8 @@ import {
   GLYPH_PROPERTIES_LAYOUT,
   SKILL_LINE_ABILITY_FIELDS,
   SKILL_LINE_ABILITY_LAYOUT,
+  SKILL_LINE_CATEGORY_FIELDS,
+  SKILL_LINE_CATEGORY_LAYOUT,
   SKILL_LINE_FIELDS,
   SKILL_LINE_LAYOUT,
   SPELL_CAST_TIMES_FIELDS,
@@ -127,6 +129,8 @@ export interface SpellRow {
 export interface SkillLineRow {
   readonly id: number;
   readonly categoryId: number;
+  /** SkillLineCategory.dbc 的 zhCN 分类名（职业 / 专业 / 坐骑 …），未命中为空串 */
+  readonly categoryNameZh: string;
   readonly nameZh: string;
   readonly descriptionZh: string;
   readonly iconId: number;
@@ -321,6 +325,7 @@ export function parseSpellDbcTables(
   difficulties: OpenedDbc,
   descriptionVariables: OpenedDbc,
   skillLines: OpenedDbc,
+  skillLineCategories: OpenedDbc,
   skillLineAbilities: OpenedDbc,
   glyphProperties: OpenedDbc,
   talents: OpenedDbc,
@@ -430,11 +435,27 @@ export function parseSpellDbcTables(
     }
   }
 
+  const skillCategoryNames = new Map<number, string>();
+  for (let row = 0; row < skillLineCategories.table.rowCount; row++) {
+    const name = skillLineCategories.table
+      .string(row, SKILL_LINE_CATEGORY_FIELDS.NAME_ZH_CN)
+      .trim();
+    if (name) {
+      skillCategoryNames.set(
+        skillLineCategories.table.uint32(row, SKILL_LINE_CATEGORY_FIELDS.ID),
+        name,
+      );
+    }
+  }
+
   const skillLineRows: SkillLineRow[] = [];
   for (let row = 0; row < skillLines.table.rowCount; row++) {
+    // CategoryID = -1 表示无分类（种族骑术等），必须按有符号读取供构建器判空
+    const categoryId = skillLines.table.int32(row, SKILL_LINE_FIELDS.CATEGORY_ID);
     skillLineRows.push({
       id: skillLines.table.uint32(row, SKILL_LINE_FIELDS.ID),
-      categoryId: skillLines.table.int32(row, SKILL_LINE_FIELDS.CATEGORY_ID),
+      categoryId,
+      categoryNameZh: skillCategoryNames.get(categoryId) ?? '',
       nameZh: skillLines.table.string(row, SKILL_LINE_FIELDS.DISPLAY_NAME_ZH_CN).trim(),
       descriptionZh: skillLines.table.string(row, SKILL_LINE_FIELDS.DESCRIPTION_ZH_CN).trim(),
       iconId: skillLines.table.uint32(row, SKILL_LINE_FIELDS.SPELL_ICON_ID),
@@ -559,6 +580,7 @@ export async function extractSpellDbcTables(dbcSource: DbcSource): Promise<{
     difficulties,
     descriptionVariables,
     skillLines,
+    skillLineCategories,
     skillLineAbilities,
     glyphProperties,
     talents,
@@ -575,13 +597,14 @@ export async function extractSpellDbcTables(dbcSource: DbcSource): Promise<{
     dbcSource.open(SPELL_DIFFICULTY_LAYOUT),
     dbcSource.open(SPELL_DESCRIPTION_VARIABLES_LAYOUT),
     dbcSource.open(SKILL_LINE_LAYOUT),
+    dbcSource.open(SKILL_LINE_CATEGORY_LAYOUT),
     dbcSource.open(SKILL_LINE_ABILITY_LAYOUT),
     dbcSource.open(GLYPH_PROPERTIES_LAYOUT),
     dbcSource.open(TALENT_LAYOUT),
     dbcSource.open(TALENT_TAB_LAYOUT),
   ]);
 
-  // 指纹列宽 64：Spell 全量指纹 + 其余 14 个文件各自前 8 位再整体哈希
+  // 指纹列宽 64：Spell 全量指纹 + 其余 15 个文件各自前 8 位再整体哈希
   const miscFingerprint = createHash('sha256')
     .update(
       [
@@ -595,6 +618,7 @@ export async function extractSpellDbcTables(dbcSource: DbcSource): Promise<{
         difficulties,
         descriptionVariables,
         skillLines,
+        skillLineCategories,
         skillLineAbilities,
         glyphProperties,
         talents,
@@ -619,6 +643,7 @@ export async function extractSpellDbcTables(dbcSource: DbcSource): Promise<{
       difficulties,
       descriptionVariables,
       skillLines,
+      skillLineCategories,
       skillLineAbilities,
       glyphProperties,
       talents,

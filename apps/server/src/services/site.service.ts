@@ -21,7 +21,8 @@ function pickCount(stats: Record<string, unknown>, key: string): number | null {
 }
 
 /**
- * stats_json 没有实体维度：各管道各写一行（items 行含 items，npcs 行含 creatures，zones / objects / quests 行含同名键），
+ * stats_json 没有实体维度：各管道各写一行（items 行含 items，npcs 行含 creatures，zones / objects / quests 行含同名键，
+ * spells 行含 spells / mounts，dict 行含 item_sets / achievements / factions / skill_lines / events / titles / currencies），
  * 按时间倒序各取最近一行；limited=true 是限量冒烟，不能当全量数据展示。
  */
 export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null {
@@ -34,6 +35,13 @@ export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null 
   let quests: number | null = null;
   let spells: number | null = null;
   let mounts: number | null = null;
+  let itemSets: number | null = null;
+  let achievements: number | null = null;
+  let factions: number | null = null;
+  let skills: number | null = null;
+  let events: number | null = null;
+  let titles: number | null = null;
+  let currencies: number | null = null;
 
   for (const row of rows) {
     if (row.stats.limited === true) continue;
@@ -48,6 +56,13 @@ export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null 
     if (quests === null) quests = pickCount(row.stats, 'quests');
     if (spells === null) spells = pickCount(row.stats, 'spells');
     if (mounts === null) mounts = pickCount(row.stats, 'mounts');
+    if (itemSets === null) itemSets = pickCount(row.stats, 'item_sets');
+    if (achievements === null) achievements = pickCount(row.stats, 'achievements');
+    if (factions === null) factions = pickCount(row.stats, 'factions');
+    if (skills === null) skills = pickCount(row.stats, 'skill_lines');
+    if (events === null) events = pickCount(row.stats, 'events');
+    if (titles === null) titles = pickCount(row.stats, 'titles');
+    if (currencies === null) currencies = pickCount(row.stats, 'currencies');
     if (
       items !== null &&
       npcs !== null &&
@@ -55,7 +70,14 @@ export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null 
       objects !== null &&
       quests !== null &&
       spells !== null &&
-      mounts !== null
+      mounts !== null &&
+      itemSets !== null &&
+      achievements !== null &&
+      factions !== null &&
+      skills !== null &&
+      events !== null &&
+      titles !== null &&
+      currencies !== null
     ) {
       break;
     }
@@ -65,7 +87,22 @@ export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null 
   return {
     dataUpdatedAt,
     dataVersion,
-    stats: { items, npcs, zones, objects, quests, spells, mounts },
+    stats: {
+      items,
+      npcs,
+      zones,
+      objects,
+      quests,
+      spells,
+      mounts,
+      itemSets,
+      achievements,
+      factions,
+      skills,
+      events,
+      titles,
+      currencies,
+    },
   };
 }
 
@@ -77,6 +114,13 @@ const EMPTY_STATS: SiteStats = {
   quests: null,
   spells: null,
   mounts: null,
+  itemSets: null,
+  achievements: null,
+  factions: null,
+  skills: null,
+  events: null,
+  titles: null,
+  currencies: null,
 };
 
 /** 与同步器 resolveTargetEnv 同口径：development 归入 staging（target_env ENUM 无 development） */

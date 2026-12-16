@@ -118,3 +118,152 @@ export async function extractLiveCreatures(
   }
   return creatures;
 }
+
+/** 套装部件 / 货币物品：线上物品的展示明细（列表与详情直接物化进 items_json） */
+export interface LiveItemDetail {
+  readonly id: number;
+  readonly nameZh: string;
+  readonly nameEn: string;
+  readonly icon: string;
+  readonly quality: number;
+  readonly itemLevel: number;
+  readonly requiredLevel: number;
+  readonly inventoryType: number;
+  readonly classMask: number;
+  readonly descriptionZh: string | null;
+}
+
+interface LiveItemDetailRow extends RowDataPacket {
+  id: number;
+  name_zh: string;
+  name_en: string;
+  icon: string;
+  quality: number;
+  item_level: number;
+  required_level: number;
+  inventory_type: number;
+  allowable_class_mask: number;
+  description_zh: string | null;
+}
+
+/** 套装加成法术：线上法术的名称 / 图标 / 解析后描述 */
+export interface LiveSpellRef {
+  readonly id: number;
+  readonly nameZh: string;
+  readonly nameEn: string;
+  readonly icon: string;
+  readonly descriptionZh: string | null;
+}
+
+interface LiveSpellRow extends RowDataPacket {
+  id: number;
+  name_zh: string;
+  name_en: string;
+  icon: string;
+  description_parsed_zh: string | null;
+}
+
+export interface LiveSkillLineRef {
+  readonly id: number;
+  readonly categoryId: number | null;
+  readonly categoryNameZh: string;
+  readonly nameZh: string;
+  readonly nameEn: string;
+  readonly icon: string;
+}
+
+interface LiveSkillLineRow extends RowDataPacket {
+  id: number;
+  category_id: number | null;
+  category_name_zh: string;
+  name_zh: string;
+  name_en: string;
+  icon: string;
+}
+
+const ID_CHUNK_SIZE = 500;
+
+/** 按 ID 集合分块 `IN (...)` 查询（参数化），单块不超过 500 个占位符 */
+async function queryByIds<T extends { id: number }>(
+  wowDb: WowDbClient,
+  selectSql: string,
+  ids: Iterable<number>,
+): Promise<T[]> {
+  const unique = [...new Set(ids)];
+  const rows: T[] = [];
+  for (let offset = 0; offset < unique.length; offset += ID_CHUNK_SIZE) {
+    const chunk = unique.slice(offset, offset + ID_CHUNK_SIZE);
+    const part = await wowDb.query<T>(
+      `${selectSql} WHERE id IN (${chunk.map(() => '?').join(',')})`,
+      chunk,
+    );
+    rows.push(...part);
+  }
+  return rows;
+}
+
+export async function extractLiveItemDetails(
+  wowDb: WowDbClient,
+  ids: Iterable<number>,
+): Promise<Map<number, LiveItemDetail>> {
+  const rows = await queryByIds<LiveItemDetailRow>(
+    wowDb,
+    `SELECT id, name_zh, name_en, icon, quality, item_level, required_level, inventory_type,
+            allowable_class_mask, description_zh
+       FROM wowdb_items`,
+    ids,
+  );
+  const items = new Map<number, LiveItemDetail>();
+  for (const row of rows) {
+    items.set(Number(row.id), {
+      id: Number(row.id),
+      nameZh: row.name_zh,
+      nameEn: row.name_en,
+      icon: row.icon,
+      quality: Number(row.quality),
+      itemLevel: Number(row.item_level),
+      requiredLevel: Number(row.required_level),
+      inventoryType: Number(row.inventory_type),
+      classMask: Number(row.allowable_class_mask),
+      descriptionZh: row.description_zh,
+    });
+  }
+  return items;
+}
+
+export async function extractLiveSpellRefs(
+  wowDb: WowDbClient,
+  ids: Iterable<number>,
+): Promise<Map<number, LiveSpellRef>> {
+  const rows = await queryByIds<LiveSpellRow>(
+    wowDb,
+    'SELECT id, name_zh, name_en, icon, description_parsed_zh FROM wowdb_spells',
+    ids,
+  );
+  const spells = new Map<number, LiveSpellRef>();
+  for (const row of rows) {
+    spells.set(Number(row.id), {
+      id: Number(row.id),
+      nameZh: row.name_zh,
+      nameEn: row.name_en,
+      icon: row.icon,
+      descriptionZh: row.description_parsed_zh,
+    });
+  }
+  return spells;
+}
+
+/** 专业行由法术管道维护，字典管道只读出来写 skill 检索行 */
+export async function extractLiveSkillLines(wowDb: WowDbClient): Promise<LiveSkillLineRef[]> {
+  const rows = await wowDb.query<LiveSkillLineRow>(
+    'SELECT id, category_id, category_name_zh, name_zh, name_en, icon FROM wowdb_skill_lines ORDER BY id ASC',
+  );
+  return rows.map((row) => ({
+    id: Number(row.id),
+    categoryId: row.category_id === null ? null : Number(row.category_id),
+    categoryNameZh: row.category_name_zh,
+    nameZh: row.name_zh,
+    nameEn: row.name_en,
+    icon: row.icon,
+  }));
+}

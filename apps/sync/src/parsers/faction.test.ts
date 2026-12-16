@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { FactionTemplateEntry } from './faction.js';
-import { resolveCreatureFaction } from './faction.js';
+import { resolveCreatureFaction, resolveFactionSide } from './faction.js';
 
 function template(
   id: number,
@@ -133,5 +133,21 @@ describe('resolveCreatureFaction', () => {
     expect(resolveCreatureFaction(500, templates).alliance).toBe('friendly');
     expect(resolveCreatureFaction(501, templates).alliance).toBe('friendly');
     expect(resolveCreatureFaction(502, templates).horde).toBe('hostile');
+  });
+});
+
+describe('resolveFactionSide', () => {
+  // 真实 Faction.dbc 样本：铁炉堡 47 / 幽暗城 68 / 奥尔多 932 / 库雷尼 978 / 血帆海盗 87 / 黑锋骑士团 1098 / 藏宝海湾 21
+  it.each([
+    ['联盟主城：联盟 3100、部落 -42000', 1, [1097, 690, 4, 0], [3100, -42000, 4000, 0]],
+    ['部落主城：部落 3100、联盟 -42000', 2, [162, 1101, 16, 512], [500, -42000, 4000, 3100]],
+    ['通用槽位全员 0 被德莱尼 / 血精灵特化覆盖', 1, [255, 1024, 512, 0], [0, 3500, -3500, 0]],
+    ['库雷尼：联盟冷淡可修、部落敌对', 1, [1101, 690, 0, 0], [-1200, -42000, 0, 0]],
+    ['血帆海盗：全员敌对', 3, [1791, 0, 0, 0], [-6500, 0, 0, 0]],
+    ['藏宝海湾：全员 500', 3, [1791, 0, 0, 0], [500, 0, 0, 0]],
+    ['黑锋骑士团：无种族槽位', 3, [0, 0, 0, 0], [3200, 0, 0, 0]],
+    ['部落先遣军：部落 0、联盟 -42000', 2, [690, 1101, 0, 0], [0, -42000, 0, 0]],
+  ])('当 %s 时应归 %i', (_label, expected, raceMasks, baseRepValues) => {
+    expect(resolveFactionSide(raceMasks, baseRepValues)).toBe(expected);
   });
 });

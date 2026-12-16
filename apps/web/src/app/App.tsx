@@ -1,6 +1,20 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router';
 
+import { AchievementDetailPage } from '../features/dicts/pages/AchievementDetailPage';
+import { AchievementListPage } from '../features/dicts/pages/AchievementListPage';
+import { CurrencyDetailPage } from '../features/dicts/pages/CurrencyDetailPage';
+import { CurrencyListPage } from '../features/dicts/pages/CurrencyListPage';
+import { EventDetailPage } from '../features/dicts/pages/EventDetailPage';
+import { EventListPage } from '../features/dicts/pages/EventListPage';
+import { FactionDetailPage } from '../features/dicts/pages/FactionDetailPage';
+import { FactionListPage } from '../features/dicts/pages/FactionListPage';
+import { ItemSetDetailPage } from '../features/dicts/pages/ItemSetDetailPage';
+import { ItemSetListPage } from '../features/dicts/pages/ItemSetListPage';
+import { SkillDetailPage } from '../features/dicts/pages/SkillDetailPage';
+import { SkillListPage } from '../features/dicts/pages/SkillListPage';
+import { TitleDetailPage } from '../features/dicts/pages/TitleDetailPage';
+import { TitleListPage } from '../features/dicts/pages/TitleListPage';
 import { HomePage } from '../features/home/pages/HomePage';
 import { ItemDetailPage } from '../features/items/pages/ItemDetailPage';
 import { ItemListPage } from '../features/items/pages/ItemListPage';
@@ -30,6 +44,8 @@ export function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/items" element={<ItemListPage />} />
               <Route path="/item/:id" element={<ItemDetailPage />} />
+              <Route path="/item-sets" element={<ItemSetListPage />} />
+              <Route path="/item-set/:id" element={<ItemSetDetailPage />} />
               <Route path="/npcs" element={<NpcListPage />} />
               <Route path="/npc/:id" element={<NpcDetailPage />} />
               <Route path="/zones" element={<ZoneListPage />} />
@@ -41,6 +57,18 @@ export function App() {
               <Route path="/spells" element={<SpellListPage />} />
               <Route path="/spell/:id" element={<SpellDetailPage />} />
               <Route path="/mounts" element={<MountListPage />} />
+              <Route path="/skills" element={<SkillListPage />} />
+              <Route path="/skill/:id" element={<SkillDetailPage />} />
+              <Route path="/factions" element={<FactionListPage />} />
+              <Route path="/faction/:id" element={<FactionDetailPage />} />
+              <Route path="/achievements" element={<AchievementListPage />} />
+              <Route path="/achievement/:id" element={<AchievementDetailPage />} />
+              <Route path="/events" element={<EventListPage />} />
+              <Route path="/event/:id" element={<EventDetailPage />} />
+              <Route path="/titles" element={<TitleListPage />} />
+              <Route path="/title/:id" element={<TitleDetailPage />} />
+              <Route path="/currencies" element={<CurrencyListPage />} />
+              <Route path="/currency/:id" element={<CurrencyDetailPage />} />
               <Route path="/search" element={<SearchPage />} />
             </Routes>
           </AppShell>

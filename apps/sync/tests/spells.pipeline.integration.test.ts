@@ -73,7 +73,7 @@ describe('spells 管道真实库集成测试', () => {
   // 本用例不改写他方共享行（carry-over 核对），真实 DBC 经 FileDbcSource 读取（Spell.dbc 234 字段不适合迷你编码）
   it('当执行法术同步时应组装法术域十二张表、保留他方共享行并原子切表', async () => {
     const migrateResult = await migrateWowDb(wowDb);
-    expect(migrateResult.tableCount).toBe(35);
+    expect(migrateResult.tableCount).toBe(36);
 
     const before = await readSharedCounts(wowDb);
     expect(before.get('search:item') ?? 0).toBeGreaterThan(0);

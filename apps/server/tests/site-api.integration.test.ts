@@ -14,6 +14,7 @@ const TEST_SYNC_VERSIONS = [
   'site-test-objects',
   'site-test-quests',
   'site-test-spells',
+  'site-test-dict',
   'site-test-failed',
   'site-test-limited',
   'site-test-production',
@@ -63,6 +64,21 @@ const SEEDS: readonly SyncRunSeed[] = [
     status: 'succeeded',
     stats: { spells: 50067, mounts: 450, trainers: 6417, recipes: 2450 },
     finishedAt: '2999-01-01T00:01:50.000Z',
+  },
+  {
+    sync_version: 'site-test-dict',
+    target_env: 'staging',
+    status: 'succeeded',
+    stats: {
+      item_sets: 475,
+      achievements: 1817,
+      factions: 401,
+      skill_lines: 150,
+      events: 181,
+      titles: 145,
+      currencies: 27,
+    },
+    finishedAt: '2999-01-01T00:01:55.000Z',
   },
   {
     sync_version: 'site-test-items',
@@ -166,6 +182,13 @@ describe('GET /api/v1/site 真实库与 Redis 集成测试', () => {
         quests: 9470,
         spells: 50067,
         mounts: 450,
+        itemSets: 475,
+        achievements: 1817,
+        factions: 401,
+        skills: 150,
+        events: 181,
+        titles: 145,
+        currencies: 27,
       },
     });
   });

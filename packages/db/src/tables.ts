@@ -1,11 +1,11 @@
 import type { Database } from './schema.js';
 
 /**
- * 参与原子 RENAME TABLE 切换的 32 张业务表（权威清单）。
+ * 参与原子 RENAME TABLE 切换的 33 张业务表（权威清单）。
  * 同步器建影子表、切换与质量守卫都必须以本清单为准，杜绝漏表或误覆盖控制表。
  */
 export const CONTENT_TABLES = [
-  // A. 核心实体宽表（14）
+  // A. 核心实体宽表（15）
   'wowdb_items',
   'wowdb_creatures',
   'wowdb_quests',
@@ -13,6 +13,7 @@ export const CONTENT_TABLES = [
   'wowdb_objects',
   'wowdb_achievements',
   'wowdb_achievement_criteria',
+  'wowdb_achievement_categories',
   'wowdb_zones',
   'wowdb_factions',
   'wowdb_item_sets',

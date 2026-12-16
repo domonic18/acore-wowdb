@@ -62,6 +62,8 @@ export const ENTITY_TYPES = [
   'mount',
   'title',
   'currency',
+  'event',
+  'skill',
 ] as const;
 export type EntityType = (typeof ENTITY_TYPES)[number];
 
@@ -79,7 +81,35 @@ export const ENTITY_PATH_SEGMENTS = {
   mount: 'mount',
   title: 'title',
   currency: 'currency',
+  event: 'event',
+  skill: 'skill',
 } as const satisfies Record<EntityType, string>;
+
+/**
+ * 套装分类（wowdb_item_sets.set_type），由同步器按优先级推导：
+ * 专业（RequiredSkill>0）→ PvP（名称含角斗士 / 军衔）→ 节日 → 团队套装（≥5 件且最高装等 ≥ 76，T2 起）
+ * → 副本套装（≥3 件）→ 其他。
+ */
+export const ITEM_SET_TYPES = ['tier', 'pvp', 'dungeon', 'profession', 'event', 'other'] as const;
+export type ItemSetType = (typeof ITEM_SET_TYPES)[number];
+
+export const ITEM_SET_TYPE_NAMES_ZH: Readonly<Record<ItemSetType, string>> = {
+  tier: '团队套装',
+  pvp: 'PvP 套装',
+  dungeon: '副本套装',
+  profession: '专业套装',
+  event: '节日套装',
+  other: '其他套装',
+};
+
+export const ITEM_SET_TYPE_NAMES_EN: Readonly<Record<ItemSetType, string>> = {
+  tier: 'Raid Set',
+  pvp: 'PvP Set',
+  dungeon: 'Dungeon Set',
+  profession: 'Profession Set',
+  event: 'Holiday Set',
+  other: 'Other Set',
+};
 
 // ------------------------------------------------------------
 // 物品静态中文名（3.3.5a ItemClass / ItemSubClass / InventoryType）

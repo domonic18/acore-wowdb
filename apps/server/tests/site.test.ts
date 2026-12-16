@@ -37,6 +37,13 @@ describe('GET /api/v1/site', () => {
         quests: null,
         spells: null,
         mounts: null,
+        itemSets: null,
+        achievements: null,
+        factions: null,
+        skills: null,
+        events: null,
+        titles: null,
+        currencies: null,
       },
     });
   });

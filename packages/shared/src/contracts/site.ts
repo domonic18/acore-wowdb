@@ -11,6 +11,13 @@ export const siteStatsSchema = z.object({
   quests: nonNegative.nullable(),
   spells: nonNegative.nullable(),
   mounts: nonNegative.nullable(),
+  itemSets: nonNegative.nullable(),
+  achievements: nonNegative.nullable(),
+  factions: nonNegative.nullable(),
+  skills: nonNegative.nullable(),
+  events: nonNegative.nullable(),
+  titles: nonNegative.nullable(),
+  currencies: nonNegative.nullable(),
 });
 export type SiteStats = z.infer<typeof siteStatsSchema>;
 

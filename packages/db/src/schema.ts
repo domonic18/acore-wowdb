@@ -1,7 +1,7 @@
 import type { Generated } from 'kysely';
 
 /**
- * 派生库 35 张表的 Kysely 强类型定义（32 张 wowdb_* 业务表 + 3 张 wowdb_sys_* 控制表）。
+ * 派生库 36 张表的 Kysely 强类型定义（33 张 wowdb_* 业务表 + 3 张 wowdb_sys_* 控制表）。
  * 与 migrations/*.sql 一一对应；字段命名严格 snake_case，主键统一 id（天然法术标识用 spell_id）。
  *
  * 类型映射约定（连接池须开启 `decimalNumbers: true`）：
@@ -167,6 +167,14 @@ export interface AchievementCriteriaTable {
   order_index: number;
 }
 
+export interface AchievementCategoriesTable {
+  id: number;
+  parent_id: number | null;
+  name_zh: string;
+  name_en: string;
+  ui_order: number;
+}
+
 export interface ZonesTable {
   id: number;
   map_id: number;
@@ -234,6 +242,8 @@ export interface CurrenciesTable {
   id: number;
   item_id: number;
   category_id: number | null;
+  category_name_zh: string;
+  category_name_en: string;
   name_zh: string;
   name_en: string;
   icon: string;
@@ -288,6 +298,8 @@ export interface GlyphsTable {
 export interface SkillLinesTable {
   id: number;
   category_id: number | null;
+  category_name_zh: string;
+  category_name_en: string;
   name_zh: string;
   name_en: string;
   description_zh: string | null;
@@ -510,7 +522,9 @@ export interface SearchIndexTable {
     | 'item_set'
     | 'mount'
     | 'title'
-    | 'currency';
+    | 'currency'
+    | 'event'
+    | 'skill';
   entity_id: number;
   name_zh: string;
   name_en: string;
@@ -577,6 +591,7 @@ export interface Database {
   wowdb_objects: ObjectsTable;
   wowdb_achievements: AchievementsTable;
   wowdb_achievement_criteria: AchievementCriteriaTable;
+  wowdb_achievement_categories: AchievementCategoriesTable;
   wowdb_zones: ZonesTable;
   wowdb_factions: FactionsTable;
   wowdb_item_sets: ItemSetsTable;

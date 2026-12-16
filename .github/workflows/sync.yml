@@ -77,7 +77,8 @@ jobs:
             pnpm --filter @acore-wowdb/sync start -- migrate
             # 固定口径：npcs → zones（等级区间读同轮生物）→ objects / vendors / quests（根区域读同轮区域，写 item_sources）
             #           → spells（坐骑 / 配方只留线上已有物品与生物，写 craft 来源）→ items 最后叠加 source_mask
-            pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items --target ${{ inputs.target }}
+            #           → dict（套装部件 / 货币物品 / 加成法术 / 专业检索行只物化线上已有实体，读同轮 items 与 spells）
+            pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items,dict --target ${{ inputs.target }}
           fi
 
       # 图标资产管线（MPQ/BLP → WebP → COS）落地后再恢复 sync_assets 输入与 `assets upload` 步骤

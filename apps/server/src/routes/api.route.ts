@@ -1,5 +1,6 @@
 import { Router, type IRouter } from 'express';
 
+import { dictRouter } from './dict.route.js';
 import { itemsRouter } from './items.route.js';
 import { mountsRouter } from './mounts.route.js';
 import { npcsRouter } from './npcs.route.js';
@@ -21,5 +22,6 @@ apiRouter.use(objectsRouter);
 apiRouter.use(questsRouter);
 apiRouter.use(spellsRouter);
 apiRouter.use(mountsRouter);
+apiRouter.use(dictRouter);
 apiRouter.use(searchRouter);
 apiRouter.use(tooltipRouter);

@@ -213,6 +213,45 @@ describe('SearchPage', () => {
     expect(screen.getByRole('tab', { name: /坐骑 1/ })).toBeTruthy();
   });
 
+  it('当命中的是字典实体时应直达成就 / 套装 / 事件详情页', async () => {
+    const dictHit = (entityType: string, entityId: number, nameZh: string, icon = '') => ({
+      entityType,
+      entityId,
+      nameZh,
+      nameEn: '',
+      subTextZh: '',
+      icon,
+      quality: -1,
+      itemLevel: 0,
+      reqLevel: 0,
+    });
+    stubFetch(
+      {
+        groups: [
+          {
+            entityType: 'achievement',
+            total: 1,
+            items: [dictHit('achievement', 1288, '天灾克星', 'achievement_boss_kelthuzad_01')],
+          },
+          { entityType: 'item_set', total: 1, items: [dictHit('item_set', 831, '圣光使徒战甲')] },
+          { entityType: 'event', total: 1, items: [dictHit('event', 1, '春节')] },
+        ],
+      },
+      { total: 0, page: 1, pageSize: 20, items: [] },
+    );
+
+    renderPage('/search?q=春节');
+
+    expect((await screen.findByRole('link', { name: /天灾克星/ })).getAttribute('href')).toBe(
+      '/achievement/1288',
+    );
+    expect(screen.getByRole('link', { name: /圣光使徒战甲/ }).getAttribute('href')).toBe(
+      '/item-set/831',
+    );
+    expect(screen.getByRole('link', { name: /春节/ }).getAttribute('href')).toBe('/event/1');
+    expect(screen.getByRole('tab', { name: /成就 1/ })).toBeTruthy();
+  });
+
   it('接口失败时给出明确错误提示，而不是空白页', async () => {
     stubFetch({}, {}, false);
 

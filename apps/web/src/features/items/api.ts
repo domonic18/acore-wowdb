@@ -1,5 +1,6 @@
 import type {
   ItemContainedIn,
+  ItemSetForItem,
   ItemQuests,
   ItemRecipes,
   ItemDetail,
@@ -42,6 +43,10 @@ export function fetchItemDetail(id: number): Promise<ItemDetail> {
 
 export function fetchSameModelItems(id: number): Promise<ItemSummary[]> {
   return apiGet<{ items: ItemSummary[] }>(`/items/${id}/same-model`).then((result) => result.items);
+}
+
+export function fetchItemSetForItem(id: number): Promise<ItemSetForItem> {
+  return apiGet<ItemSetForItem>(`/items/${id}/item-set`);
 }
 
 export function fetchDisenchantDrops(id: number): Promise<NpcDrop[]> {

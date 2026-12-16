@@ -28,6 +28,7 @@ function renderShell(entry: string) {
               <Route path="/quests" element={<LocationProbe />} />
               <Route path="/spells" element={<LocationProbe />} />
               <Route path="/mounts" element={<LocationProbe />} />
+              <Route path="/currencies" element={<LocationProbe />} />
             </Routes>
           </AppShell>
         </LocaleProvider>
@@ -151,6 +152,24 @@ describe('AppShell', () => {
       'textContent',
       '/spells?category=0',
     );
+  });
+
+  it('当点击「更多」按钮时应展开事件 / 头衔 / 货币入口且没有「全部」项', async () => {
+    stubFetch(SITE_META);
+
+    renderShell('/');
+
+    expect(screen.getByRole('link', { name: '套装' }).getAttribute('href')).toBe('/item-sets');
+    // 「更多」没有一级页面：标签本身是展开按钮，不是链接
+    expect(screen.queryByRole('link', { name: '更多' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '更多子菜单' }));
+    expect(screen.queryByRole('menuitem', { name: '全部更多' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: '事件' }).getAttribute('href')).toBe('/events');
+    expect(screen.getByRole('menuitem', { name: '头衔' }).getAttribute('href')).toBe('/titles');
+    expect(screen.getByRole('menuitem', { name: '货币' }).getAttribute('href')).toBe('/currencies');
+    fireEvent.click(screen.getByRole('menuitem', { name: '货币' }));
+
+    expect(await screen.findByTestId('location')).toHaveProperty('textContent', '/currencies');
   });
 
   it('当按 Esc 时应收起已展开的子菜单', () => {

@@ -45,6 +45,13 @@ const SITE_META = {
     quests: 9470,
     spells: 50067,
     mounts: 514,
+    itemSets: 509,
+    achievements: 1817,
+    factions: 401,
+    skills: 150,
+    events: 77,
+    titles: 145,
+    currencies: 27,
   },
 };
 
@@ -74,18 +81,27 @@ describe('HomePage', () => {
     expect(screen.getByRole('link', { name: /任务/ }).getAttribute('href')).toBe('/quests');
     expect(screen.getByRole('link', { name: /法术/ }).getAttribute('href')).toBe('/spells');
     expect(screen.getByRole('link', { name: /坐骑/ }).getAttribute('href')).toBe('/mounts');
+    expect(screen.getByRole('link', { name: /套装/ }).getAttribute('href')).toBe('/item-sets');
+    expect(screen.getByRole('link', { name: /成就/ }).getAttribute('href')).toBe('/achievements');
+    expect(screen.getByRole('link', { name: /阵营/ }).getAttribute('href')).toBe('/factions');
+    expect(screen.getByRole('link', { name: /专业/ }).getAttribute('href')).toBe('/skills');
+    expect(screen.getByRole('link', { name: /事件/ }).getAttribute('href')).toBe('/events');
+    expect(screen.getByRole('link', { name: /头衔/ }).getAttribute('href')).toBe('/titles');
+    expect(screen.getByRole('link', { name: /货币/ }).getAttribute('href')).toBe('/currencies');
+    expect(screen.getByText('509 条')).toBeTruthy();
+    expect(screen.getByText('1,817 条')).toBeTruthy();
+    expect(screen.getByText('27 条')).toBeTruthy();
     expect(urls[0]).toContain('/api/v1/site');
   });
 
-  it('当分区尚未上线时应灰显为待上线且不可点击', async () => {
+  it('当所有资料库分区均已上线时应没有灰显的待上线入口', async () => {
     stubFetch(SITE_META);
 
     renderPage();
 
     await screen.findByText('46,321 条');
-    expect(screen.getAllByText('待上线')).toHaveLength(1);
-    expect(screen.getByRole('link', { name: /任务/ }).getAttribute('href')).toBe('/quests');
-    expect(screen.queryByRole('link', { name: /套装/ })).toBeNull();
+    expect(screen.queryByText('待上线')).toBeNull();
+    expect(screen.queryByText('Coming soon')).toBeNull();
   });
 
   it('当站点元信息接口失败时仍应渲染搜索框与分区入口且不显示内部迭代状态', async () => {

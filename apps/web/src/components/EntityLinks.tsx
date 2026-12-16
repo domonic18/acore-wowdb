@@ -3,8 +3,10 @@ import { useState } from 'react';
 
 import type { MessageKey } from '../lib/i18n';
 import { useLocale } from '../lib/i18n';
+import { DICT_DETAIL_PATHS, type DictEntityType } from './DictLink';
 
-export type EntityLinkType = 'item' | 'npc' | 'object' | 'zone' | 'quest' | 'spell';
+export type EntityLinkType =
+  'item' | 'npc' | 'object' | 'zone' | 'quest' | 'spell' | DictEntityType;
 
 export interface EntityLinksProps {
   readonly type: EntityLinkType;
@@ -40,12 +42,30 @@ const DETAIL_PATHS: Readonly<Record<EntityLinkType, string>> = {
   zone: '/zone',
   quest: '/quest',
   spell: '/spell',
+  ...DICT_DETAIL_PATHS,
+};
+
+/** Wowhead 的查询参数名（套装是 itemset=，与站内路径 /item-set 不同） */
+const WOWHEAD_KEYS: Readonly<Record<EntityLinkType, string>> = {
+  item: 'item',
+  npc: 'npc',
+  object: 'object',
+  zone: 'zone',
+  quest: 'quest',
+  spell: 'spell',
+  item_set: 'itemset',
+  achievement: 'achievement',
+  faction: 'faction',
+  skill: 'skill',
+  event: 'event',
+  title: 'title',
+  currency: 'currency',
 };
 
 /** NPC / 任务 / 法术链接无品质色，按客户端默认的黄色名字（|cffffd100）生成 */
 const YELLOW_LINK_COLOR = 'ffd100';
 
-/** 可生成游戏内超链接代码的类型；物体 / 区域的 |H 链接依赖刷新点 GUID 或无客户端链接，不生成 */
+/** 可生成游戏内超链接代码的类型；物体 / 区域 / 字典实体的 |H 链接依赖刷新点 GUID 或玩家 GUID，不生成 */
 const IN_GAME_CODE_TYPES: Readonly<Record<EntityLinkType, boolean>> = {
   item: true,
   npc: true,
@@ -53,6 +73,13 @@ const IN_GAME_CODE_TYPES: Readonly<Record<EntityLinkType, boolean>> = {
   zone: false,
   quest: true,
   spell: true,
+  item_set: false,
+  achievement: false,
+  faction: false,
+  skill: false,
+  event: false,
+  title: false,
+  currency: false,
 };
 
 function inGameCode(type: EntityLinkType, ref: EntityRef, name: string): string {
@@ -127,7 +154,7 @@ export function EntityLinks({
   return (
     <div className={`flex flex-wrap items-center gap-2 ${className}`}>
       <a
-        href={`https://www.wowhead.com/wotlk/${DETAIL_PATHS[type].slice(1)}=${id}`}
+        href={`https://www.wowhead.com/wotlk/${WOWHEAD_KEYS[type]}=${id}`}
         target="_blank"
         rel="noopener noreferrer"
         className={BUTTON_CLASS}

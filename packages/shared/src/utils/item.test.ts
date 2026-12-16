@@ -6,6 +6,7 @@ import {
   getBondingName,
   getItemClassName,
   getItemSide,
+  getItemSetTypeName,
   getItemSubclassName,
   getItemSubText,
   getInventoryTypeName,
@@ -57,6 +58,18 @@ describe('getItemClassName', () => {
   ])('当 item_class=%i 时应返回「%s」/「%s」', (itemClass, expectedZh, expectedEn) => {
     expect(getItemClassName(itemClass, 'zh-CN')).toBe(expectedZh);
     expect(getItemClassName(itemClass, 'en-US')).toBe(expectedEn);
+  });
+});
+
+describe('getItemSetTypeName', () => {
+  it.each([
+    ['tier', '团队套装', 'Raid Set'],
+    ['pvp', 'PvP 套装', 'PvP Set'],
+    ['profession', '专业套装', 'Profession Set'],
+    ['other', '其他套装', 'Other Set'],
+  ] as const)('当 set_type=%s 时应返回「%s」/「%s」', (setType, expectedZh, expectedEn) => {
+    expect(getItemSetTypeName(setType, 'zh-CN')).toBe(expectedZh);
+    expect(getItemSetTypeName(setType, 'en-US')).toBe(expectedEn);
   });
 });
 

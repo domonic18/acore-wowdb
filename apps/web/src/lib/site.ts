@@ -4,8 +4,10 @@ import {
   GAMEOBJECT_TYPE_NAMES_EN,
   GAMEOBJECT_TYPE_NAMES_ZH,
   getSpellCategoryName,
+  getItemSetTypeName,
   ITEM_CLASS_NAMES_EN,
   ITEM_CLASS_NAMES_ZH,
+  ITEM_SET_TYPES,
   SPELL_CATEGORY_TYPES,
   ZONE_TYPE_NAMES_EN,
   ZONE_TYPE_NAMES_ZH,
@@ -40,7 +42,7 @@ export interface NavChild {
 export interface NavEntry {
   readonly key: string;
   readonly label: LocaleText;
-  /** 一级路由；省略表示分区尚未上线（灰显） */
+  /** 一级路由；省略表示分区尚未上线（灰显）；带 children 而无 to 时标签本身是展开按钮 */
   readonly to?: string;
   /** 子菜单：有则一级旁出现展开按钮，悬停 / 点击均展开 */
   readonly children?: readonly NavChild[];
@@ -104,7 +106,17 @@ const spellCategoryLink = (
   to: `/spells?category=${category}`,
 });
 
-/** 顶栏导航，顺序即展示顺序；未上线分区待对应阶段点亮 */
+/** 事件 / 头衔 / 货币三级页面收进「更多」下拉，不各占一个顶栏位 */
+const MORE_NAV_CHILDREN: readonly (readonly [zh: string, en: string, to: string])[] = [
+  ['事件', 'Events', '/events'],
+  ['头衔', 'Titles', '/titles'],
+  ['货币', 'Currencies', '/currencies'],
+];
+
+const moreNavChildren = (locale: Locale): NavChild[] =>
+  MORE_NAV_CHILDREN.map(([zh, en, to]) => ({ label: locale === 'en-US' ? en : zh, to }));
+
+/** 顶栏导航，顺序即展示顺序；「更多」没有一级页面，标签本身即展开按钮 */
 export function getNavEntries(locale: Locale): readonly NavEntry[] {
   return [
     {
@@ -114,6 +126,15 @@ export function getNavEntries(locale: Locale): readonly NavEntry[] {
       children: [2, 4, 1, 0, 16, 7, 6, 11, 9, 3, 15, 10, 12, 13].map((itemClass) =>
         itemClassLink(locale, itemClass),
       ),
+    },
+    {
+      key: 'item-sets',
+      label: { 'zh-CN': '套装', 'en-US': 'Item Sets' },
+      to: '/item-sets',
+      children: ITEM_SET_TYPES.map((setType) => ({
+        label: getItemSetTypeName(setType, locale),
+        to: `/item-sets?setType=${setType}`,
+      })),
     },
     {
       key: 'npcs',
@@ -151,10 +172,30 @@ export function getNavEntries(locale: Locale): readonly NavEntry[] {
       children: SPELL_CATEGORY_TYPES.map((category) => spellCategoryLink(category, locale)),
     },
     {
+      key: 'skills',
+      label: { 'zh-CN': '专业', 'en-US': 'Professions' },
+      to: '/skills',
+    },
+    {
+      key: 'factions',
+      label: { 'zh-CN': '阵营', 'en-US': 'Factions' },
+      to: '/factions',
+    },
+    {
+      key: 'achievements',
+      label: { 'zh-CN': '成就', 'en-US': 'Achievements' },
+      to: '/achievements',
+    },
+    {
       key: 'mounts',
       label: { 'zh-CN': '坐骑', 'en-US': 'Mounts' },
       to: '/mounts',
+    },
+    {
+      key: 'more',
+      label: { 'zh-CN': '更多', 'en-US': 'More' },
       align: 'right',
+      children: moreNavChildren(locale),
     },
   ];
 }
@@ -166,7 +207,21 @@ export interface SiteSection {
   /** 未上线分区没有路由，首页灰显为「待上线」 */
   readonly to?: string;
   /** 对应 /api/v1/site 的 stats 键；未上线分区没有计数 */
-  readonly statKey?: 'items' | 'npcs' | 'zones' | 'objects' | 'quests' | 'spells' | 'mounts';
+  readonly statKey?:
+    | 'items'
+    | 'npcs'
+    | 'zones'
+    | 'objects'
+    | 'quests'
+    | 'spells'
+    | 'mounts'
+    | 'itemSets'
+    | 'achievements'
+    | 'factions'
+    | 'skills'
+    | 'events'
+    | 'titles'
+    | 'currencies';
 }
 
 /** 首页资料库分区入口，顺序即展示顺序 */
@@ -230,9 +285,53 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
     statKey: 'mounts',
   },
   {
-    key: 'sets',
+    key: 'item-sets',
     label: { 'zh-CN': '套装', 'en-US': 'Item Sets' },
     description: { 'zh-CN': '套装效果与部件', 'en-US': 'Set bonuses and pieces' },
+    to: '/item-sets',
+    statKey: 'itemSets',
+  },
+  {
+    key: 'achievements',
+    label: { 'zh-CN': '成就', 'en-US': 'Achievements' },
+    description: { 'zh-CN': '分类树、标准与奖励', 'en-US': 'Categories, criteria and rewards' },
+    to: '/achievements',
+    statKey: 'achievements',
+  },
+  {
+    key: 'factions',
+    label: { 'zh-CN': '阵营', 'en-US': 'Factions' },
+    description: { 'zh-CN': '声望阵营与初始声望', 'en-US': 'Reputation factions and base rep' },
+    to: '/factions',
+    statKey: 'factions',
+  },
+  {
+    key: 'skills',
+    label: { 'zh-CN': '专业', 'en-US': 'Professions' },
+    description: { 'zh-CN': '专业技能与武器技能', 'en-US': 'Professions and weapon skills' },
+    to: '/skills',
+    statKey: 'skills',
+  },
+  {
+    key: 'events',
+    label: { 'zh-CN': '事件', 'en-US': 'Events' },
+    description: { 'zh-CN': '节日与世界事件排期', 'en-US': 'Holiday and world event schedules' },
+    to: '/events',
+    statKey: 'events',
+  },
+  {
+    key: 'titles',
+    label: { 'zh-CN': '头衔', 'en-US': 'Titles' },
+    description: { 'zh-CN': '称号与获得条件', 'en-US': 'Titles and how to earn them' },
+    to: '/titles',
+    statKey: 'titles',
+  },
+  {
+    key: 'currencies',
+    label: { 'zh-CN': '货币', 'en-US': 'Currencies' },
+    description: { 'zh-CN': '徽记、点数与代币', 'en-US': 'Emblems, points and tokens' },
+    to: '/currencies',
+    statKey: 'currencies',
   },
 ];
 

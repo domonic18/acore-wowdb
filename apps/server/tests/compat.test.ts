@@ -25,6 +25,13 @@ describe('AoWoW 兼容重定向', () => {
     { param: 'zone', id: '1519', prefix: '/zone' },
     { param: 'quest', id: '2744', prefix: '/quest' },
     { param: 'spell', id: '116', prefix: '/spell' },
+    { param: 'itemset', id: '831', prefix: '/item-set' },
+    { param: 'achievement', id: '456', prefix: '/achievement' },
+    { param: 'faction', id: '72', prefix: '/faction' },
+    { param: 'skill', id: '186', prefix: '/skill' },
+    { param: 'event', id: '1', prefix: '/event' },
+    { param: 'title', id: '1', prefix: '/title' },
+    { param: 'currency', id: '42', prefix: '/currency' },
   ])('当 ?$param= 为正整数时应 301 到语义化路径', async ({ param, id, prefix }) => {
     const response = await request(appWithoutSpa()).get(`/?${param}=${id}`);
 
@@ -80,6 +87,14 @@ describe('AoWoW 兼容重定向', () => {
     { query: { quests: '2' }, location: '/quests' },
     { query: { spells: '' }, location: '/spells' },
     { query: { spells: '4' }, location: '/spells' },
+    { query: { itemsets: '' }, location: '/item-sets' },
+    { query: { itemsets: '2' }, location: '/item-sets' },
+    { query: { achievements: '' }, location: '/achievements' },
+    { query: { factions: '' }, location: '/factions' },
+    { query: { skills: '' }, location: '/skills' },
+    { query: { events: '' }, location: '/events' },
+    { query: { titles: '' }, location: '/titles' },
+    { query: { currencies: '' }, location: '/currencies' },
   ])('当列表参数为 $query 时应 301 到 $location', async ({ query, location }) => {
     const response = await request(appWithoutSpa()).get('/').query(query);
 

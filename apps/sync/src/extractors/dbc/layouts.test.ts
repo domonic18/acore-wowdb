@@ -1,14 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ACHIEVEMENT_CATEGORY_FIELDS,
+  ACHIEVEMENT_CATEGORY_LAYOUT,
+  ACHIEVEMENT_CRITERIA_FIELDS,
+  ACHIEVEMENT_CRITERIA_LAYOUT,
+  ACHIEVEMENT_FIELDS,
+  ACHIEVEMENT_LAYOUT,
   AREA_TABLE_FIELDS,
   AREA_TABLE_LAYOUT,
+  CHAR_TITLES_FIELDS,
+  CHAR_TITLES_LAYOUT,
   CREATURE_DISPLAY_INFO_FIELDS,
   CREATURE_DISPLAY_INFO_LAYOUT,
   CREATURE_FAMILY_FIELDS,
   CREATURE_FAMILY_LAYOUT,
   CREATURE_TYPE_FIELDS,
   CREATURE_TYPE_LAYOUT,
+  CURRENCY_CATEGORY_FIELDS,
+  CURRENCY_CATEGORY_LAYOUT,
+  CURRENCY_TYPES_FIELDS,
+  CURRENCY_TYPES_LAYOUT,
   DUNGEON_MAP_FIELDS,
   DUNGEON_MAP_LAYOUT,
   FACTION_FIELDS,
@@ -19,10 +31,18 @@ import {
   GLYPH_PROPERTIES_LAYOUT,
   GLYPH_SLOT_FIELDS,
   GLYPH_SLOT_LAYOUT,
+  HOLIDAY_DESCRIPTIONS_FIELDS,
+  HOLIDAY_DESCRIPTIONS_LAYOUT,
+  HOLIDAY_NAMES_FIELDS,
+  HOLIDAY_NAMES_LAYOUT,
+  HOLIDAYS_FIELDS,
+  HOLIDAYS_LAYOUT,
   ITEM_DISPLAY_INFO_FIELDS,
   ITEM_DISPLAY_INFO_LAYOUT,
   ITEM_EXTENDED_COST_FIELDS,
   ITEM_EXTENDED_COST_LAYOUT,
+  ITEM_SET_FIELDS,
+  ITEM_SET_LAYOUT,
   LOCK_FIELDS,
   LOCK_LAYOUT,
   LOCK_TYPE_FIELDS,
@@ -39,6 +59,8 @@ import {
   QUEST_XP_LAYOUT,
   SKILL_LINE_ABILITY_FIELDS,
   SKILL_LINE_ABILITY_LAYOUT,
+  SKILL_LINE_CATEGORY_FIELDS,
+  SKILL_LINE_CATEGORY_LAYOUT,
   SKILL_LINE_FIELDS,
   SKILL_LINE_LAYOUT,
   SPELL_CAST_TIMES_FIELDS,
@@ -316,8 +338,15 @@ describe('世界 / 阵营 / 锁 / 扩展代价 DBC 布局', () => {
       FACTION_FIELDS,
       [
         ['ReputationListID', 'REPUTATION_LIST_ID', 1],
+        ['BaseRepRaceMask_1', 'BASE_REP_RACE_MASK_1', 2],
+        ['BaseRepValue_1', 'BASE_REP_VALUE_1', 10],
+        ['ReputationFlags_1', 'REPUTATION_FLAGS_1', 14],
         ['ParentFactionID', 'PARENT_FACTION_ID', 18],
+        ['SpilloverRateIn', 'SPILLOVER_RATE_IN', 19],
+        ['SpilloverMaxRankIn', 'SPILLOVER_MAX_RANK_IN', 21],
+        ['ParentFactionCap', 'PARENT_FACTION_CAP', 22],
         ['Name_lang_5', 'NAME_ZH_CN', 27],
+        ['Description_lang_5', 'DESCRIPTION_ZH_CN', 44],
       ],
     ],
     [
@@ -391,6 +420,7 @@ const SPELL_LAYOUTS: readonly LayoutCase[] = [
   ['SpellDifficulty', SPELL_DIFFICULTY_LAYOUT, 5, 20],
   ['SpellDescriptionVariables', SPELL_DESCRIPTION_VARIABLES_LAYOUT, 2, 8],
   ['SkillLine', SKILL_LINE_LAYOUT, 56, 224],
+  ['SkillLineCategory', SKILL_LINE_CATEGORY_LAYOUT, 19, 76],
   ['SkillLineAbility', SKILL_LINE_ABILITY_LAYOUT, 14, 56],
   ['GlyphProperties', GLYPH_PROPERTIES_LAYOUT, 4, 16],
   ['GlyphSlot', GLYPH_SLOT_LAYOUT, 3, 12],
@@ -546,6 +576,15 @@ describe('法术 / 专业 DBC 布局', () => {
       ],
     ],
     [
+      'SkillLineCategory',
+      SKILL_LINE_CATEGORY_LAYOUT,
+      SKILL_LINE_CATEGORY_FIELDS,
+      [
+        ['Name_lang_5', 'NAME_ZH_CN', 5],
+        ['SortIndex', 'SORT_INDEX', 18],
+      ],
+    ],
+    [
       'SkillLineAbility',
       SKILL_LINE_ABILITY_LAYOUT,
       SKILL_LINE_ABILITY_FIELDS,
@@ -618,5 +657,163 @@ describe('法术 / 专业 DBC 布局', () => {
   it('当检查 Talent 等级列时应 9 个连续且紧随前置列', () => {
     expect(getFieldIndex(TALENT_LAYOUT, 'SpellRank_9')).toBe(TALENT_FIELDS.SPELL_RANK_1 + 8);
     expect(getFieldIndex(TALENT_LAYOUT, 'PrereqTalent_1')).toBe(TALENT_FIELDS.SPELL_RANK_1 + 9);
+  });
+});
+
+const DICT_LAYOUTS: readonly LayoutCase[] = [
+  ['ItemSet', ITEM_SET_LAYOUT, 53, 212],
+  ['Achievement', ACHIEVEMENT_LAYOUT, 62, 248],
+  ['Achievement_Category', ACHIEVEMENT_CATEGORY_LAYOUT, 20, 80],
+  ['Achievement_Criteria', ACHIEVEMENT_CRITERIA_LAYOUT, 31, 124],
+  ['CharTitles', CHAR_TITLES_LAYOUT, 37, 148],
+  ['CurrencyCategory', CURRENCY_CATEGORY_LAYOUT, 19, 76],
+  ['CurrencyTypes', CURRENCY_TYPES_LAYOUT, 4, 16],
+  ['Holidays', HOLIDAYS_LAYOUT, 55, 220],
+  ['HolidayNames', HOLIDAY_NAMES_LAYOUT, 18, 72],
+  ['HolidayDescriptions', HOLIDAY_DESCRIPTIONS_LAYOUT, 18, 72],
+];
+
+describe('字典 DBC 布局（套装 / 成就 / 头衔 / 货币 / 节日）', () => {
+  it.each(DICT_LAYOUTS)(
+    '当核对 %s 结构时应与本服 DBC 文件头一致且字段名唯一',
+    (_name, layout, fieldCount, recordSize) => {
+      expect(layout.fieldCount).toBe(fieldCount);
+      expect(layout.recordSize).toBe(recordSize);
+      expect(layout.fields).toHaveLength(fieldCount);
+      const names = layout.fields.map((field) => field.name);
+      expect(new Set(names).size).toBe(names.length);
+      expect(layout.recordSize).toBe(fieldCount * 4);
+    },
+  );
+
+  // locstring 第 5 项 = zhCN
+  const FIELD_CASES: readonly FieldCase[] = [
+    [
+      'ItemSet',
+      ITEM_SET_LAYOUT,
+      ITEM_SET_FIELDS,
+      [
+        ['Name_lang_5', 'NAME_ZH_CN', 5],
+        ['ItemID_1', 'ITEM_ID_1', 18],
+        ['Bonus_1', 'BONUS_1', 35],
+        ['BonusThreshold_1', 'BONUS_THRESHOLD_1', 43],
+        ['RequiredSkillID', 'REQUIRED_SKILL_ID', 51],
+        ['RequiredSkillLevel', 'REQUIRED_SKILL_LEVEL', 52],
+      ],
+    ],
+    [
+      'Achievement',
+      ACHIEVEMENT_LAYOUT,
+      ACHIEVEMENT_FIELDS,
+      [
+        ['Faction', 'FACTION', 1],
+        ['Superceded', 'SUPERCEDED', 3],
+        ['Description_lang_5', 'DESCRIPTION_ZH_CN', 8],
+        ['Title_lang_5', 'TITLE_ZH_CN', 25],
+        ['Category', 'CATEGORY', 38],
+        ['Points', 'POINTS', 39],
+        ['UIOrder', 'UI_ORDER', 40],
+        ['Flags', 'FLAGS', 41],
+        ['IconID', 'ICON_ID', 42],
+        ['Reward_lang_5', 'REWARD_ZH_CN', 47],
+        ['MinimumCriteria', 'MINIMUM_CRITERIA', 60],
+        ['SharesCriteria', 'SHARES_CRITERIA', 61],
+      ],
+    ],
+    [
+      'Achievement_Category',
+      ACHIEVEMENT_CATEGORY_LAYOUT,
+      ACHIEVEMENT_CATEGORY_FIELDS,
+      [
+        ['ParentID', 'PARENT_ID', 1],
+        ['Name_lang_5', 'NAME_ZH_CN', 6],
+        ['SortIndex', 'SORT_INDEX', 19],
+      ],
+    ],
+    [
+      'Achievement_Criteria',
+      ACHIEVEMENT_CRITERIA_LAYOUT,
+      ACHIEVEMENT_CRITERIA_FIELDS,
+      [
+        ['referredAchievement', 'REFERRED_ACHIEVEMENT', 1],
+        ['Type', 'TYPE', 2],
+        ['Asset', 'ASSET', 3],
+        ['Quantity', 'QUANTITY', 4],
+        ['Description_lang_5', 'DESCRIPTION_ZH_CN', 13],
+        ['flags', 'FLAGS', 26],
+        ['uiOrder', 'UI_ORDER', 30],
+      ],
+    ],
+    [
+      'CharTitles',
+      CHAR_TITLES_LAYOUT,
+      CHAR_TITLES_FIELDS,
+      [
+        ['conditionId', 'CONDITION_ID', 1],
+        ['MaleName_lang_5', 'MALE_NAME_ZH_CN', 6],
+        ['FemaleName_lang_5', 'FEMALE_NAME_ZH_CN', 23],
+        ['maskId', 'MASK_ID', 36],
+      ],
+    ],
+    [
+      'CurrencyCategory',
+      CURRENCY_CATEGORY_LAYOUT,
+      CURRENCY_CATEGORY_FIELDS,
+      [['Name_lang_5', 'NAME_ZH_CN', 6]],
+    ],
+    [
+      'CurrencyTypes',
+      CURRENCY_TYPES_LAYOUT,
+      CURRENCY_TYPES_FIELDS,
+      [
+        ['ItemID', 'ITEM_ID', 1],
+        ['CategoryID', 'CATEGORY_ID', 2],
+      ],
+    ],
+    [
+      'Holidays',
+      HOLIDAYS_LAYOUT,
+      HOLIDAYS_FIELDS,
+      [
+        ['TextureFilename_1', 'TEXTURE_FILENAME_1', 37],
+        ['HolidayNameID', 'HOLIDAY_NAME_ID', 49],
+        ['HolidayDescriptionID', 'HOLIDAY_DESCRIPTION_ID', 50],
+        ['TextureFilename', 'TEXTURE_FILENAME', 51],
+      ],
+    ],
+    [
+      'HolidayNames',
+      HOLIDAY_NAMES_LAYOUT,
+      HOLIDAY_NAMES_FIELDS,
+      [['Name_lang_5', 'NAME_ZH_CN', 5]],
+    ],
+    [
+      'HolidayDescriptions',
+      HOLIDAY_DESCRIPTIONS_LAYOUT,
+      HOLIDAY_DESCRIPTIONS_FIELDS,
+      [['Description_lang_5', 'DESCRIPTION_ZH_CN', 5]],
+    ],
+  ];
+
+  it.each(FIELD_CASES)(
+    '当查询 %s 字段索引时预计算常量应与 getFieldIndex 一致',
+    (_name, layout, fields, cases) => {
+      for (const [fieldName, key, expected] of cases) {
+        expect(getFieldIndex(layout, fieldName)).toBe(expected);
+        expect(fields[key]).toBe(expected);
+      }
+    },
+  );
+
+  it('当检查 ItemSet 部件与加成列时应各自连续排列', () => {
+    expect(getFieldIndex(ITEM_SET_LAYOUT, 'ItemID_17')).toBe(ITEM_SET_FIELDS.ITEM_ID_1 + 16);
+    expect(getFieldIndex(ITEM_SET_LAYOUT, 'BonusThreshold_8')).toBe(
+      ITEM_SET_FIELDS.BONUS_THRESHOLD_1 + 7,
+    );
+  });
+
+  it('当检查 Holidays 贴图列时应为字符串且名称 / 描述 ID 相邻', () => {
+    expect(HOLIDAYS_LAYOUT.fields[HOLIDAYS_FIELDS.TEXTURE_FILENAME]?.type).toBe('string');
+    expect(HOLIDAYS_FIELDS.HOLIDAY_DESCRIPTION_ID).toBe(HOLIDAYS_FIELDS.HOLIDAY_NAME_ID + 1);
   });
 });

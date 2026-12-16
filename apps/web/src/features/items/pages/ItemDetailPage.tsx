@@ -19,9 +19,11 @@ import {
 import { type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
+import { DictLink } from '../../../components/DictLink';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { ItemQuestsPanel } from '../../../components/EntityQuests';
 import { ItemIcon } from '../../../components/ItemIcon';
+import { ItemSetBonusList } from '../../../components/ItemSetBonusList';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { ObjectLink } from '../../../components/tooltip/ObjectLink';
@@ -42,6 +44,7 @@ import {
   useItemDisenchantDrops,
   useItemQuests,
   useItemRecipes,
+  useItemSetForItem,
   useItemSpells,
   useItemSources,
   useItemVendors,
@@ -301,6 +304,7 @@ export function ItemDetailPage() {
   const { data: quests, isPending: questsPending } = useItemQuests(id);
   const { data: itemSpells } = useItemSpells(id);
   const { data: itemRecipes } = useItemRecipes(id);
+  const { data: itemSetForItem } = useItemSetForItem(id);
   const name = useEntityName(item?.nameZh ?? '', item?.nameEn ?? '');
   usePageTitle(item ? t('items.detail.pageTitle', { name: name.primary }) : t('items.title'));
 
@@ -341,7 +345,8 @@ export function ItemDetailPage() {
   const isUnavailable = (item.cuFlags & CU_FLAGS.UNAVAILABLE) !== 0;
   const isExcluded = (item.cuFlags & CU_FLAGS.EXCLUDE_FOR_LISTVIEW) !== 0;
 
-  const facts: readonly (readonly [string, string])[] = [
+  const itemSet = itemSetForItem?.itemSet ?? null;
+  const facts: readonly (readonly [string, ReactNode])[] = [
     [t('items.detail.fact.id'), `#${item.id}`],
     [t('items.detail.fact.quality'), getQualityName(item.quality, locale)],
     [t('items.detail.fact.ilvl'), String(item.itemLevel)],
@@ -374,9 +379,22 @@ export function ItemDetailPage() {
     ...(item.detail.buyPrice > 0
       ? ([[t('items.detail.fact.buyPrice'), formatMoney(item.detail.buyPrice, locale)]] as const)
       : []),
-    ...(item.itemSetId !== null
-      ? ([[t('items.detail.fact.itemSet'), `#${item.itemSetId}`]] as const)
-      : []),
+    ...(itemSet
+      ? ([
+          [
+            t('items.detail.fact.itemSet'),
+            <DictLink
+              key="set"
+              type="item_set"
+              id={itemSet.id}
+              nameZh={itemSet.nameZh}
+              nameEn={itemSet.nameEn}
+            />,
+          ],
+        ] as const)
+      : item.itemSetId !== null
+        ? ([[t('items.detail.fact.itemSet'), `#${item.itemSetId}`]] as const)
+        : []),
   ];
 
   const sourceTotalPages = sources ? Math.max(1, Math.ceil(sources.total / sources.pageSize)) : 1;
@@ -474,6 +492,36 @@ export function ItemDetailPage() {
           )}
         </div>
       </div>
+
+      {itemSet && (
+        <div className={SECTION_CLASS}>
+          <SectionHeader
+            title={t('items.detail.itemSet')}
+            aside={
+              <Link to={`/item-set/${itemSet.id}`} className="text-[#ffd100] hover:underline">
+                {t('items.detail.itemSetView')}
+              </Link>
+            }
+          />
+          <p className="flex flex-wrap items-baseline gap-3 text-sm">
+            <DictLink
+              type="item_set"
+              id={itemSet.id}
+              nameZh={itemSet.nameZh}
+              nameEn={itemSet.nameEn}
+            />
+            <span className="text-xs text-[#7d7a70]">
+              {t('dicts.itemSets.pieceCount', { count: itemSet.pieceCount })}
+            </span>
+          </p>
+          {itemSet.bonuses.length > 0 && (
+            <div className="mt-3">
+              <h3 className={SUBHEAD_CLASS}>{t('items.detail.itemSetBonuses')}</h3>
+              <ItemSetBonusList bonuses={itemSet.bonuses} />
+            </div>
+          )}
+        </div>
+      )}
 
       <div className={SECTION_CLASS}>
         <SectionHeader

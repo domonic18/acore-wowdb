@@ -149,7 +149,7 @@ describe('quests 管道真实库集成测试', () => {
   // 作为关系外键过滤与任务奖励来源「线上实体」判定的输入；区域 / 物体可能来自上一轮用例，期望值按线上状态推导。
   it('当执行任务同步时应按源库组装宽表、关系与来源，保留他方共享行并原子切表', async () => {
     const migrateResult = await migrateWowDb(wowDb);
-    expect(migrateResult.tableCount).toBe(35);
+    expect(migrateResult.tableCount).toBe(36);
 
     const before = await readSharedCounts(wowDb);
     expect(before.get('search:item') ?? 0).toBeGreaterThan(0);

@@ -136,6 +136,21 @@ describe('buildEntityCodes', () => {
       },
     ]);
   });
+
+  it('当为套装时应生成 /item-set 页面 URL 且不生成游戏内代码', () => {
+    expect(
+      buildEntityCodes(
+        { type: 'item_set', id: 831, nameZh: '救赎套装', nameEn: '', quality: -1 },
+        'https://db.example.com',
+      ),
+    ).toEqual([
+      { labelKey: 'links.pageUrl', value: 'https://db.example.com/item-set/831' },
+      {
+        labelKey: 'links.bbcode',
+        value: '[url=https://db.example.com/item-set/831]救赎套装[/url]',
+      },
+    ]);
+  });
 });
 
 describe('EntityLinks', () => {
@@ -227,6 +242,22 @@ describe('EntityLinks', () => {
 
     expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
       'https://www.wowhead.com/wotlk/zone=1519',
+    );
+  });
+
+  it('当为套装时 Wowhead 应指向 itemset= 页（与站内 /item-set 路径不同）', () => {
+    renderLinks({ type: 'item_set', id: 831, nameZh: '救赎套装' });
+
+    expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
+      'https://www.wowhead.com/wotlk/itemset=831',
+    );
+  });
+
+  it('当为成就时 Wowhead 应指向 achievement= 页', () => {
+    renderLinks({ type: 'achievement', id: 456, nameZh: '为了部落' });
+
+    expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
+      'https://www.wowhead.com/wotlk/achievement=456',
     );
   });
 

@@ -2,6 +2,40 @@ import { describe, expect, it } from 'vitest';
 
 import { siteMetaSchema } from './site.js';
 
+const ALL_NULL_STATS = {
+  items: null,
+  npcs: null,
+  zones: null,
+  objects: null,
+  quests: null,
+  spells: null,
+  mounts: null,
+  itemSets: null,
+  achievements: null,
+  factions: null,
+  skills: null,
+  events: null,
+  titles: null,
+  currencies: null,
+};
+
+const FULL_STATS = {
+  items: 46321,
+  npcs: 30171,
+  zones: 2307,
+  objects: 21583,
+  quests: 9470,
+  spells: 50067,
+  mounts: 514,
+  itemSets: 509,
+  achievements: 1817,
+  factions: 401,
+  skills: 150,
+  events: 181,
+  titles: 145,
+  currencies: 27,
+};
+
 describe('siteMetaSchema', () => {
   it('当同步数据齐全时应解析出完整元信息', () => {
     expect(
@@ -11,15 +45,7 @@ describe('siteMetaSchema', () => {
         buildTime: '2026-12-15T08:00:00Z',
         dataUpdatedAt: '2026-12-15T08:01:40Z',
         dataVersion: '20261215T080000Z-1ebfc0e',
-        stats: {
-          items: 46321,
-          npcs: 30171,
-          zones: 2307,
-          objects: 21583,
-          quests: 9470,
-          spells: 50067,
-          mounts: 514,
-        },
+        stats: FULL_STATS,
       }),
     ).toEqual({
       version: '0.1.0.123',
@@ -27,15 +53,7 @@ describe('siteMetaSchema', () => {
       buildTime: '2026-12-15T08:00:00Z',
       dataUpdatedAt: '2026-12-15T08:01:40Z',
       dataVersion: '20261215T080000Z-1ebfc0e',
-      stats: {
-        items: 46321,
-        npcs: 30171,
-        zones: 2307,
-        objects: 21583,
-        quests: 9470,
-        spells: 50067,
-        mounts: 514,
-      },
+      stats: FULL_STATS,
     });
   });
 
@@ -47,26 +65,48 @@ describe('siteMetaSchema', () => {
         buildTime: '',
         dataUpdatedAt: null,
         dataVersion: null,
-        stats: {
-          items: null,
-          npcs: null,
-          zones: null,
-          objects: null,
-          quests: null,
-          spells: null,
-          mounts: null,
-        },
+        stats: ALL_NULL_STATS,
       }).stats,
-    ).toEqual({
-      items: null,
-      npcs: null,
-      zones: null,
-      objects: null,
-      quests: null,
-      spells: null,
-      mounts: null,
-    });
+    ).toEqual(ALL_NULL_STATS);
   });
+
+  it.each(['items', 'zones', 'quests', 'spells', 'mounts', 'itemSets', 'achievements', 'factions'])(
+    '当 stats 缺少 %s 计数时应校验失败',
+    (missing) => {
+      const stats = Object.fromEntries(
+        Object.entries(ALL_NULL_STATS).filter(([key]) => key !== missing),
+      );
+      expect(() =>
+        siteMetaSchema.parse({
+          version: '1',
+          buildSha: 'x',
+          buildTime: '',
+          dataUpdatedAt: null,
+          dataVersion: null,
+          stats,
+        }),
+      ).toThrow();
+    },
+  );
+
+  it.each(['skills', 'events', 'titles', 'currencies'])(
+    '当 stats 缺少字典类 %s 计数时应校验失败',
+    (missing) => {
+      const stats = Object.fromEntries(
+        Object.entries(ALL_NULL_STATS).filter(([key]) => key !== missing),
+      );
+      expect(() =>
+        siteMetaSchema.parse({
+          version: '1',
+          buildSha: 'x',
+          buildTime: '',
+          dataUpdatedAt: null,
+          dataVersion: null,
+          stats,
+        }),
+      ).toThrow();
+    },
+  );
 
   it.each([
     [
@@ -77,64 +117,12 @@ describe('siteMetaSchema', () => {
         buildTime: '',
         dataUpdatedAt: null,
         dataVersion: null,
-        stats: {
-          items: null,
-          npcs: null,
-          zones: null,
-          objects: null,
-          quests: null,
-          spells: null,
-          mounts: null,
-        },
+        stats: ALL_NULL_STATS,
       },
     ],
     [
       '缺少 stats',
       { version: '1', buildSha: 'x', buildTime: '', dataUpdatedAt: null, dataVersion: null },
-    ],
-    [
-      'stats 缺少区域计数',
-      {
-        version: '1',
-        buildSha: 'x',
-        buildTime: '',
-        dataUpdatedAt: null,
-        dataVersion: null,
-        stats: { items: null, npcs: null, objects: null, quests: null, spells: null, mounts: null },
-      },
-    ],
-    [
-      'stats 缺少任务计数',
-      {
-        version: '1',
-        buildSha: 'x',
-        buildTime: '',
-        dataUpdatedAt: null,
-        dataVersion: null,
-        stats: { items: null, npcs: null, zones: null, objects: null, spells: null, mounts: null },
-      },
-    ],
-    [
-      'stats 缺少法术计数',
-      {
-        version: '1',
-        buildSha: 'x',
-        buildTime: '',
-        dataUpdatedAt: null,
-        dataVersion: null,
-        stats: { items: null, npcs: null, zones: null, objects: null, quests: null, mounts: null },
-      },
-    ],
-    [
-      'stats 缺少坐骑计数',
-      {
-        version: '1',
-        buildSha: 'x',
-        buildTime: '',
-        dataUpdatedAt: null,
-        dataVersion: null,
-        stats: { items: null, npcs: null, zones: null, objects: null, quests: null, spells: null },
-      },
     ],
     [
       '行数为负数',
@@ -144,15 +132,7 @@ describe('siteMetaSchema', () => {
         buildTime: '',
         dataUpdatedAt: null,
         dataVersion: null,
-        stats: {
-          items: -1,
-          npcs: 1,
-          zones: 0,
-          objects: 0,
-          quests: 0,
-          spells: 0,
-          mounts: 0,
-        },
+        stats: { ...ALL_NULL_STATS, items: -1 },
       },
     ],
   ])('当 %s 时应校验失败', (_case, input) => {

@@ -9,6 +9,7 @@ import { parseTarget, resolveRedisKeyPrefix, resolveTargetEnv } from './loaders/
 import { createWowDb } from './loaders/target-db.js';
 import { VERSION_KEY_SUFFIX } from './loaders/version-key.js';
 import { logger } from './logger.js';
+import { runDictSync } from './pipelines/dict.pipeline.js';
 import { runItemsSync, runMigrate } from './pipelines/items.pipeline.js';
 import { runNpcsSync } from './pipelines/npcs.pipeline.js';
 import { runObjectsSync } from './pipelines/objects.pipeline.js';
@@ -26,15 +27,16 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 
 用法：
   wowdb-sync migrate                                   按序应用 packages/db/migrations/*.sql（幂等）
-  wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests,spells] [--limit N] [--target staging|production]
+  wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests,spells,dict] [--limit N] [--target staging|production]
                                                        全量同步：影子表 → 质量守卫 → 原子切表 → 刷新版本
   wowdb-sync verify [--target staging|production]      只读校验派生库 / sync_runs / Redis 版本一致性
   wowdb-sync help                                      显示本帮助
 
 --entities 按给定顺序逐实体执行，各自独立影子表 / 守卫 / 切表 / sync_run / 版本键；
 未重建的 entity_type 检索行与其他归属的共享表行由 carry-over 保留，单独跑一方不会清空另一方。
-全量口径固定 npcs,zones,objects,vendors,quests,spells,items：区域等级区间读同轮生物，任务根区域读同轮区域，
-法术读同轮生物与物品写 craft 来源，物体 / 商人 / 任务 / 法术写 item_sources，物品的 source_mask 由 items 管道最后叠加各来源，因此 items 必须排在最后。
+全量口径固定 npcs,zones,objects,vendors,quests,spells,items,dict：区域等级区间读同轮生物，任务根区域读同轮区域，
+法术读同轮生物与物品写 craft 来源，物体 / 商人 / 任务 / 法术写 item_sources，物品的 source_mask 由 items 管道最后叠加各来源，
+字典（套装 / 成就 / 阵营 / 头衔 / 货币 / 事件）读同轮物品 / 法术 / 专业并只物化线上已有实体，因此 items 与 dict 都排在最后。
 
 --target 显式给出时，Redis 版本键前缀固定为 wowdb:<target>:（与该环境服务端 REDIS_KEY_PREFIX 对齐）；
 省略时 target 由 APP_ENV 推导、前缀取 REDIS_KEY_PREFIX（本地开发默认 wowdb:dev:）。
@@ -50,6 +52,7 @@ const SUPPORTED_ENTITIES = [
   'vendors',
   'quests',
   'spells',
+  'dict',
 ] as const;
 type SyncEntity = (typeof SUPPORTED_ENTITIES)[number];
 
@@ -179,6 +182,9 @@ async function cmdFull(args: readonly string[]): Promise<void> {
           break;
         case 'spells':
           result = await runSpellsSync(worldDb, wowDb, dbcSource, syncOptions, logger);
+          break;
+        case 'dict':
+          result = await runDictSync(worldDb, wowDb, dbcSource, syncOptions, logger);
           break;
       }
       console.log(
@@ -454,6 +460,57 @@ async function cmdVerify(args: readonly string[]): Promise<void> {
         Number(spellCounts?.relations ?? 0) > 0 &&
         Number(spellCounts?.craft_sources ?? 0) > 0,
       detail: `trainers=${spellCounts?.trainers} recipes=${spellCounts?.recipes} relations=${spellCounts?.relations} craft_sources=${spellCounts?.craft_sources}`,
+    });
+
+    const [dictCounts] = await wowDb.query<{
+      item_sets: number;
+      search_item_sets: number;
+      achievements: number;
+      search_achievements: number;
+      factions: number;
+      search_factions: number;
+      titles: number;
+      currencies: number;
+      events: number;
+      skill_lines: number;
+      search_skills: number;
+      achievement_criteria: number;
+    }>(
+      `SELECT
+         (SELECT COUNT(*) FROM wowdb_item_sets) AS item_sets,
+         (SELECT COUNT(*) FROM wowdb_search_index WHERE entity_type = 'item_set') AS search_item_sets,
+         (SELECT COUNT(*) FROM wowdb_achievements) AS achievements,
+         (SELECT COUNT(*) FROM wowdb_search_index WHERE entity_type = 'achievement') AS search_achievements,
+         (SELECT COUNT(*) FROM wowdb_factions) AS factions,
+         (SELECT COUNT(*) FROM wowdb_search_index WHERE entity_type = 'faction') AS search_factions,
+         (SELECT COUNT(*) FROM wowdb_titles) AS titles,
+         (SELECT COUNT(*) FROM wowdb_currencies) AS currencies,
+         (SELECT COUNT(*) FROM wowdb_events) AS events,
+         (SELECT COUNT(*) FROM wowdb_skill_lines) AS skill_lines,
+         (SELECT COUNT(*) FROM wowdb_search_index WHERE entity_type = 'skill') AS search_skills,
+         (SELECT COUNT(*) FROM wowdb_achievement_criteria) AS achievement_criteria`,
+    );
+    checks.push({
+      name: 'search_index 套装 / 成就 / 阵营 / 专业行数 == 对应字典表',
+      ok:
+        Number(dictCounts?.item_sets) === Number(dictCounts?.search_item_sets) &&
+        Number(dictCounts?.achievements) === Number(dictCounts?.search_achievements) &&
+        Number(dictCounts?.factions) === Number(dictCounts?.search_factions) &&
+        Number(dictCounts?.skill_lines) === Number(dictCounts?.search_skills),
+      detail: `item_sets=${dictCounts?.item_sets} search=${dictCounts?.search_item_sets} achievements=${dictCounts?.achievements} search=${dictCounts?.search_achievements} factions=${dictCounts?.factions} search=${dictCounts?.search_factions} skill_lines=${dictCounts?.skill_lines} search=${dictCounts?.search_skills}`,
+    });
+
+    const [gameEventCount] = await worldDb.query<{ cnt: number }>(
+      'SELECT COUNT(*) AS cnt FROM game_event',
+    );
+    checks.push({
+      name: '字典表（头衔 / 货币 / 事件 / 成就标准）非空且 wowdb_events ≥ 源库 game_event × 98%',
+      ok:
+        Number(dictCounts?.titles ?? 0) > 0 &&
+        Number(dictCounts?.currencies ?? 0) > 0 &&
+        Number(dictCounts?.achievement_criteria ?? 0) > 0 &&
+        Number(dictCounts?.events ?? 0) >= Number(gameEventCount?.cnt ?? 0) * 0.98,
+      detail: `titles=${dictCounts?.titles} currencies=${dictCounts?.currencies} events=${dictCounts?.events} source_events=${gameEventCount?.cnt} criteria=${dictCounts?.achievement_criteria}`,
     });
 
     if (env.REDIS_URL && run) {

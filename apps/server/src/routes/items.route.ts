@@ -2,6 +2,7 @@ import { itemListQuerySchema, paginationQuerySchema } from '@acore-wowdb/shared'
 import { Router, type IRouter } from 'express';
 import { z } from 'zod';
 
+import * as dictService from '../services/dict.service.js';
 import * as itemService from '../services/item.service.js';
 import * as questService from '../services/quest.service.js';
 import * as spellService from '../services/spell.service.js';
@@ -36,6 +37,11 @@ itemsRouter.get('/items/:id/same-model', async (req, res) => {
   const id = positiveIdSchema.parse(req.params.id);
   const items = await itemService.getSameModelItems(id);
   res.json({ items });
+});
+
+itemsRouter.get('/items/:id/item-set', async (req, res) => {
+  const id = positiveIdSchema.parse(req.params.id);
+  res.json(await dictService.getItemSetForItem(id));
 });
 
 itemsRouter.get('/items/:id/disenchant', async (req, res) => {

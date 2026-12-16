@@ -497,6 +497,85 @@ describe('ItemDetailPage', () => {
     expect(screen.getByText('产出 #999 ×2')).toBeTruthy();
   });
 
+  it('当物品属于套装时应渲染所属套装区与加成列表', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        const href = String(url);
+        if (href.includes('/api/v1/items/45362/item-set')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              itemSet: {
+                id: 831,
+                nameZh: '圣光使徒战甲',
+                nameEn: 'Lightbringer Battlegear',
+                classMask: 2,
+                setType: 'tier',
+                minItemLevel: 200,
+                maxItemLevel: 219,
+                pieceCount: 5,
+                requiredSkillId: 0,
+                requiredSkillRank: 0,
+                pieces: [],
+                bonuses: [
+                  {
+                    threshold: 2,
+                    spellId: 67914,
+                    spellNameZh: '套装加成：圣光闪现',
+                    spellNameEn: '',
+                    spellIcon: 'spell_holy_flashheal',
+                    spellDescriptionZh: '使你的圣光闪现法术恢复的生命值提高5%。',
+                  },
+                ],
+              },
+            }),
+          };
+        }
+        if (href.endsWith('/api/v1/items/45362')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              ...SAMPLE_DETAIL,
+              id: 45362,
+              nameZh: '圣光使徒头盔',
+              nameEn: 'Lightbringer Faceguard',
+              itemSetId: 831,
+            }),
+          };
+        }
+        if (href.includes('/api/v1/items/45362/sources')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ total: 0, page: 1, pageSize: 20, items: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      }),
+    );
+
+    renderDetail('/item/45362');
+
+    expect(await screen.findByRole('heading', { name: '所属套装' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '查看套装 »' }).getAttribute('href')).toBe(
+      '/item-set/831',
+    );
+    // 基础信息里的套装事实 + 套装区名称，两处都链接到套装详情
+    const setLinks = screen.getAllByRole('link', { name: /圣光使徒战甲/ });
+    expect(setLinks).toHaveLength(2);
+    for (const link of setLinks) expect(link.getAttribute('href')).toBe('/item-set/831');
+    expect(screen.getByText('5 件')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '套装效果' })).toBeTruthy();
+    expect(screen.getByText('（2）件')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /套装加成：圣光闪现/ }).getAttribute('href')).toBe(
+      '/spell/67914',
+    );
+    expect(screen.getByText('使你的圣光闪现法术恢复的生命值提高5%。')).toBeTruthy();
+  });
+
   it('当物品不存在返回 404 时应展示未找到提示', async () => {
     vi.stubGlobal(
       'fetch',

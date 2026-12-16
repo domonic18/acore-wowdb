@@ -8,10 +8,15 @@ import {
   CREATURE_RANK_NAMES_ZH,
   DAMAGE_TYPE_NAMES_EN,
   DAMAGE_TYPE_NAMES_ZH,
+  ENTITY_PATH_SEGMENTS,
+  ENTITY_TYPES,
   INVENTORY_TYPE_NAMES_EN,
   INVENTORY_TYPE_NAMES_ZH,
   ITEM_CLASS_NAMES_EN,
   ITEM_CLASS_NAMES_ZH,
+  ITEM_SET_TYPE_NAMES_EN,
+  ITEM_SET_TYPE_NAMES_ZH,
+  ITEM_SET_TYPES,
   ITEM_SUBCLASS_NAMES_EN,
   ITEM_SUBCLASS_NAMES_ZH,
   NPC_FLAG_LABELS_EN,
@@ -26,6 +31,23 @@ import {
   UNIT_CLASS_NAMES_EN,
   UNIT_CLASS_NAMES_ZH,
 } from './game.js';
+
+describe('实体类型与路由段', () => {
+  it('当遍历实体类型时每个都应有非空路由段且互不重复', () => {
+    const segments = ENTITY_TYPES.map((type) => ENTITY_PATH_SEGMENTS[type]);
+    expect(segments.every((segment) => segment.length > 0)).toBe(true);
+    expect(new Set(segments).size).toBe(ENTITY_TYPES.length);
+  });
+});
+
+describe('套装分类名表', () => {
+  it('当遍历套装分类时每个都应有非空中英文名', () => {
+    for (const type of ITEM_SET_TYPES) {
+      expect(ITEM_SET_TYPE_NAMES_ZH[type]).toBeTruthy();
+      expect(ITEM_SET_TYPE_NAMES_EN[type]).toBeTruthy();
+    }
+  });
+});
 
 describe('SOURCE_MASK', () => {
   it('当遍历来源类型时第 i 位应与 SOURCE_TYPES[i] 一一对应', () => {

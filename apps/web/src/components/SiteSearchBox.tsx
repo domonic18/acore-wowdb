@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { useSuggest } from '../features/search/hooks';
 import { ENTITY_TYPE_LABEL_KEYS, useEntityName, useLocale } from '../lib/i18n';
 import { qualityColor } from '../lib/quality';
+import { dictDetailPathOf } from './DictLink';
 import { ItemIcon } from './ItemIcon';
 
 const SIZE_CLASSES = {
@@ -25,7 +26,7 @@ const LIVE_DETAIL_PATHS: Readonly<Partial<Record<EntityType, string>>> = {
 };
 
 export function searchHitPath(hit: SearchHit): string {
-  const prefix = LIVE_DETAIL_PATHS[hit.entityType];
+  const prefix = LIVE_DETAIL_PATHS[hit.entityType] ?? dictDetailPathOf(hit.entityType);
   if (prefix !== undefined) return `${prefix}/${hit.entityId}`;
   return `/search?${new URLSearchParams({ q: hit.nameZh })}`;
 }

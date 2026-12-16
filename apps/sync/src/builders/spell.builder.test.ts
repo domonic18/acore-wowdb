@@ -132,9 +132,23 @@ const ICONS = new Map([
 ]);
 
 const SKILL_LINES: readonly SkillLineRow[] = [
-  { id: 237, categoryId: 7, nameZh: '法师', descriptionZh: '', iconId: 301 },
-  { id: 197, categoryId: 11, nameZh: '裁缝', descriptionZh: '裁缝专业', iconId: 302 },
-  { id: 999, categoryId: -1, nameZh: '', descriptionZh: '', iconId: 0 },
+  {
+    id: 237,
+    categoryId: 7,
+    categoryNameZh: '职业',
+    nameZh: '法师',
+    descriptionZh: '',
+    iconId: 301,
+  },
+  {
+    id: 197,
+    categoryId: 11,
+    categoryNameZh: '专业',
+    nameZh: '裁缝',
+    descriptionZh: '裁缝专业',
+    iconId: 302,
+  },
+  { id: 999, categoryId: -1, categoryNameZh: '', nameZh: '', descriptionZh: '', iconId: 0 },
 ];
 
 const ABILITIES: readonly SkillLineAbilityRow[] = [
@@ -600,10 +614,19 @@ describe('buildSpellRecords · 训练师 / 配方 / 雕文 / 字典', () => {
     expect(result.skillLines).toContainEqual({
       id: 999,
       category_id: null,
+      category_name_zh: '',
+      category_name_en: '',
       name_zh: '技能 #999',
       name_en: '',
       description_zh: null,
       icon: '',
+    });
+    expect(result.skillLines.find((row) => row.id === 197)).toMatchObject({
+      id: 197,
+      category_id: 11,
+      category_name_zh: '专业',
+      category_name_en: '',
+      name_zh: '裁缝',
     });
     expect(result.talentTabs).toContainEqual({
       id: 42,

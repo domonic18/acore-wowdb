@@ -18,6 +18,20 @@ export interface PaginatedResult<T> {
   items: T[];
 }
 
+/** 字典列表页侧栏的分类聚合行（专业 / 货币按分类分组计数）；未归类的行归到 id=0 */
+export const categoryCountSchema = z.object({
+  id: z.number().int().min(0),
+  nameZh: z.string().default(''),
+  nameEn: z.string().default(''),
+  count: z.number().int().min(0),
+});
+export type CategoryCount = z.infer<typeof categoryCountSchema>;
+
+export const categoryCountListSchema = z.object({
+  categories: z.array(categoryCountSchema),
+});
+export type CategoryCountList = z.infer<typeof categoryCountListSchema>;
+
 /** 列表筛选的整型入参：空串视为未传（URL Query 分享残留 `&type=&` 不得被强转成 0） */
 export const optionalInt = (min: number, max: number) =>
   z.preprocess(

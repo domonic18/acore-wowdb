@@ -4,7 +4,7 @@ import type { CarryOverOwners } from './carry-over.js';
 
 /**
  * 本轮（M1a-1 物品闭环）参与影子表与原子切换的表。
- * 其余业务表保持空表不切，后续每接入一类实体就把对应表加入本清单，渐进收敛到 32 张。
+ * 其余业务表保持空表不切，后续每接入一类实体就把对应表加入本清单，渐进收敛到 33 张。
  */
 export const ITEM_SCOPE_TABLES = [
   'wowdb_items',
@@ -125,6 +125,36 @@ export const SPELL_CARRY_OVER_OWNERS: CarryOverOwners = {
 };
 
 export type SpellScopeTable = (typeof SPELL_SCOPE_TABLES)[number];
+
+/**
+ * 字典闭环（阶段 5）：套装 / 成就（含分类 / 标准）/ 阵营 / 头衔 / 货币 / 事件 + 检索行。
+ * 共享 wowdb_search_index（achievement / item_set / faction / title / currency / event / skill），必须携带他方行 carry-over。
+ */
+export const DICT_SCOPE_TABLES = [
+  'wowdb_item_sets',
+  'wowdb_achievements',
+  'wowdb_achievement_categories',
+  'wowdb_achievement_criteria',
+  'wowdb_factions',
+  'wowdb_titles',
+  'wowdb_currencies',
+  'wowdb_events',
+  'wowdb_search_index',
+] as const satisfies readonly ContentTable[];
+
+export const DICT_CARRY_OVER_OWNERS: CarryOverOwners = {
+  wowdb_search_index: [
+    ['achievement'],
+    ['item_set'],
+    ['faction'],
+    ['title'],
+    ['currency'],
+    ['event'],
+    ['skill'],
+  ],
+};
+
+export type DictScopeTable = (typeof DICT_SCOPE_TABLES)[number];
 
 export function shadowName(table: string): string {
   return `${table}__next`;

@@ -1,4 +1,4 @@
--- acore-wowdb 业务表 DDL（32 张，参与原子 RENAME TABLE 切换）
+-- acore-wowdb 业务表 DDL（32 张，参与原子 RENAME TABLE 切换；另 wowdb_achievement_categories 由 008_dicts.sql 增量创建，业务表合计 33 张）
 -- 命名与字段规范见 docs/arch/02-数据库与同步架构设计.md §2：
 --   表前缀 wowdb_<复数蛇形>；主键统一 id（天然法术标识用 spell_id，ID 重叠的合并 DBC 用联合自然主键）；
 --   外键统一 <单数实体名>_id；字段全小写 snake_case；键列强制 NOT NULL；索引命名 uk_/idx_/ft_
@@ -254,13 +254,15 @@ CREATE TABLE wowdb_titles (
 -- item_id 唯一键列强制 NOT NULL：无对应物品的货币以 0 占位
 -- （若源 CurrencyTypes.dbc 出现多个 item_id=0，M1a 同步器需降级为普通索引）
 CREATE TABLE wowdb_currencies (
-  id             SMALLINT UNSIGNED NOT NULL,
-  item_id        INT UNSIGNED NOT NULL DEFAULT 0,
-  category_id    SMALLINT UNSIGNED NULL,
-  name_zh        VARCHAR(160) NOT NULL,
-  name_en        VARCHAR(160) NOT NULL DEFAULT '',
-  icon           VARCHAR(64) NOT NULL DEFAULT '',
-  description_zh TEXT NULL,
+  id                SMALLINT UNSIGNED NOT NULL,
+  item_id           INT UNSIGNED NOT NULL DEFAULT 0,
+  category_id       SMALLINT UNSIGNED NULL,
+  category_name_zh  VARCHAR(64) NOT NULL DEFAULT '',
+  category_name_en  VARCHAR(64) NOT NULL DEFAULT '',
+  name_zh           VARCHAR(160) NOT NULL,
+  name_en           VARCHAR(160) NOT NULL DEFAULT '',
+  icon              VARCHAR(64) NOT NULL DEFAULT '',
+  description_zh    TEXT NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uk_item (item_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -318,12 +320,14 @@ CREATE TABLE wowdb_glyphs (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE wowdb_skill_lines (
-  id             SMALLINT UNSIGNED NOT NULL,
-  category_id    SMALLINT UNSIGNED NULL,
-  name_zh        VARCHAR(160) NOT NULL,
-  name_en        VARCHAR(160) NOT NULL DEFAULT '',
-  description_zh TEXT NULL,
-  icon           VARCHAR(64) NOT NULL DEFAULT '',
+  id                SMALLINT UNSIGNED NOT NULL,
+  category_id       SMALLINT UNSIGNED NULL,
+  category_name_zh  VARCHAR(64) NOT NULL DEFAULT '',
+  category_name_en  VARCHAR(64) NOT NULL DEFAULT '',
+  name_zh           VARCHAR(160) NOT NULL,
+  name_en           VARCHAR(160) NOT NULL DEFAULT '',
+  description_zh    TEXT NULL,
+  icon              VARCHAR(64) NOT NULL DEFAULT '',
   PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -518,7 +522,7 @@ CREATE TABLE wowdb_spell_relations (
 
 CREATE TABLE wowdb_search_index (
   entity_type ENUM('item','npc','quest','spell','object','achievement',
-                   'zone','faction','item_set','mount','title','currency') NOT NULL,
+                   'zone','faction','item_set','mount','title','currency','event','skill') NOT NULL,
   entity_id   INT UNSIGNED NOT NULL,
   name_zh     VARCHAR(160) NOT NULL,
   name_en     VARCHAR(160) NOT NULL DEFAULT '',

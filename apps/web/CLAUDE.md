@@ -20,22 +20,24 @@ pnpm --filter @acore-wowdb/web test       # vitest run
 
 ```
 src/
-├── app/            # App（Router：/、/items、/item/:id、/npcs、/npc/:id、/zones、/zone/:id、/objects、/object/:id、/quests、/quest/:id、/spells、/spell/:id、/mounts、/search + QueryClientProvider）、AppShell（顶栏导航 + ?embed=1 Layout）、SiteFooter（版权 + 版本 / 构建 / 数据更新时间）、theme.css
-├── components/     # 跨页公共组件：SiteLogo、SiteSearchBox（顶栏 / 首页，200ms 防抖联想下拉，↑↓/Enter/Esc）、NavMenu（一级链接 + ▾ 子菜单，open = hovered || pinned）、LocaleMenu（语言菜单）、
+├── app/            # App（Router：/、/items、/item/:id、/npcs、/npc/:id、/zones、/zone/:id、/objects、/object/:id、/quests、/quest/:id、/spells、/spell/:id、/mounts、/search、/item-sets、/item-set/:id、/achievements、/achievement/:id、/factions、/faction/:id、/skills、/skill/:id、/events、/event/:id、/titles、/title/:id、/currencies、/currency/:id + QueryClientProvider）、AppShell（顶栏导航 + ?embed=1 Layout）、SiteFooter（版权 + 版本 / 构建 / 数据更新时间）、theme.css
+├── components/     # 跨页公共组件：SiteLogo、SiteSearchBox（顶栏 / 首页，200ms 防抖联想下拉，↑↓/Enter/Esc）、NavMenu（一级链接 + ▾ 子菜单，open = hovered || pinned；没有一级页面的「更多」整项是展开按钮）、LocaleMenu（语言菜单）、
+│                   #   DictLink（套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币的站内链接，无浮窗；`isDictEntityType` / `dictDetailPathOf` 供搜索命中直达）、ItemSetBonusList（套装加成：阈值 + 法术链接 + 描述，套装详情与物品详情共用）、
 │                   #   EntityLinks（Wowhead 外链 + 「链接」对话框：页面 URL / BBCode / 游戏内代码 + 复制）、ItemIcon、Pager、ZoneLink（区域链接，无浮窗）、
 │                   #   DropsTable / SpawnsTable（掉落 / 刷新点表，NPC 与物体共用）、VendorCells（VendorPrice / VendorStock / VendorRestock）、
 │                   #   EntityQuests（EntityQuestsPanel：NPC / 物体「任务」区；ItemQuestsPanel：物品任务区）、tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink,NpcLink,ObjectLink,QuestLink,SpellLink}
 ├── features/       # 业务域自治（每个域 api / hooks / components / pages）：home/、site/（站点元信息）、items/、npcs/、zones/（区域列表 + 详情：子区域 / 生物 / 物体）、
 │                   #   objects/（物体列表 + 详情：刷新点 / 掉落）、quests/（任务列表 + 详情：系列 / 目标 / 任务文本 / 奖励 / 发布者）、
-│                   #   spells/（法术列表 + 详情：基础信息 / 施法数据 / 效果 / 材料 / 关联 / 浮窗预览）、mounts/（坐骑列表）、search/（联想 + 按类型分 tab 的结果页）
+│                   #   spells/（法术列表 + 详情：基础信息 / 施法数据 / 效果 / 材料 / 关联 / 浮窗预览）、mounts/（坐骑列表）、search/（联想 + 按类型分 tab 的结果页）、
+│                   #   dicts/（七类字典：套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币的列表 + 详情——api / hooks / url-params（查询串解析）/ list-url-state（筛选只住 URL）/ item-set-utils / rep-rank / components（DictDetailFrame 骨架 + 三态 gate、DictListLayout、DictFilterBar、CategorySidebar 成就树 / 平铺分类、CategoryRef）/ pages）
 ├── lib/            # env（VITE_*）、api（唯一 HTTP 出口；数组参数序列化为 CSV）、i18n/（index：LocaleProvider + useLocale + t / tn；messages.zh-CN 基准字典 + messages.en-US 同键字典）、site（站名 / 导航菜单 NAV_ENTRIES / 版权 / 分区入口等品牌常量，均为 LocaleText，经 getNavEntries(locale) 取值）、use-debounced-value、use-page-title（document.title）、quality（品质色 qualityColor / 精英类型色 rankColor / 法术学派色 schoolColor）
 ├── main.tsx        # 入口
 └── vite-env.d.ts
 public/             # favicon.svg（单一图案来源，SiteLogo 与 <link rel="icon"> 共用）
-tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage / ZoneListPage / ZoneDetailPage / ObjectListPage / ObjectDetailPage / QuestListPage / QuestDetailPage / SpellListPage / SpellDetailPage / MountListPage / SiteSearchBox / EntityLinks / i18n，RTL + jsdom；渲染一律包 MemoryRouter + LocaleProvider）
+tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage / ZoneListPage / ZoneDetailPage / ObjectListPage / ObjectDetailPage / QuestListPage / QuestDetailPage / SpellListPage / SpellDetailPage / MountListPage / DictsPages / SiteSearchBox / EntityLinks / i18n，RTL + jsdom；渲染一律包 MemoryRouter + LocaleProvider）
 ```
 
-**实体链接约定**：跨页跳转一律用 `components/tooltip/` 的 `ItemLink` / `NpcLink` / `ObjectLink` / `QuestLink` / `SpellLink`（自带悬浮 Tooltip + 按品质 / 精英类型 / 学派着色）或 `components/ZoneLink`（区域无浮窗），业务页不得手写 `<Link to="/item/…">`；`NpcLink` 的 `rankType` 缺省 0（白），检索表命中行没有该字段时用缺省即可。区域名 DTO 同时带 `nameZh / nameEn`（`nameEn` 可能空），一律经 `ZoneLink` 内的 `useEntityName` 展示，不要在页面里拼接语言分支。
+**实体链接约定**：跨页跳转一律用 `components/tooltip/` 的 `ItemLink` / `NpcLink` / `ObjectLink` / `QuestLink` / `SpellLink`（自带悬浮 Tooltip + 按品质 / 精英类型 / 学派着色）或 `components/ZoneLink`（区域无浮窗），业务页不得手写 `<Link to="/item/…">`；套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币一律用 `components/DictLink`（`type` 取 `DictEntityType`，套装的键是 `'item_set'`——与 `@acore-wowdb/shared` 的 `EntityType` 一致，路由却是 `/item-set/:id`）；`NpcLink` 的 `rankType` 缺省 0（白），检索表命中行没有该字段时用缺省即可。区域名 DTO 同时带 `nameZh / nameEn`（`nameEn` 可能空），一律经 `ZoneLink` 内的 `useEntityName` 展示，不要在页面里拼接语言分支。
 
 **依赖方向（强制）**：
 - `features/A` 禁止 import `features/B` 内部文件；跨域复用必须下沉到 `components/` 或 `lib/`。
@@ -43,9 +45,11 @@ tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / 
 - 禁止导入 `@acore-wowdb/db`、`apps/server`、`apps/sync` 及任何 `node:*` 模块（ESLint 静态阻断）。
 - 仅可依赖 `@acore-wowdb/shared`（契约与常量）。
 
-**顶栏下拉（`NavMenu`）**：一级文字始终是链接（点击即跳转），旁边的 ▾ 按钮负责展开；`open = hovered || pinned`——悬停与点击分开记状态，点击只做 pin 切换，否则鼠标用户悬停展开后再点 ▾ 反而会收起。Esc / 焦点移出 / 点击菜单项均解除 pin。
+**顶栏下拉（`NavMenu`）**：一级文字始终是链接（点击即跳转），旁边的 ▾ 按钮负责展开；`open = hovered || pinned`——悬停与点击分开记状态，点击只做 pin 切换，否则鼠标用户悬停展开后再点 ▾ 反而会收起。Esc / 焦点移出 / 点击菜单项均解除 pin。没有 `to` 的条目（「更多」）整项是 `<button aria-haspopup="menu">`，下拉里没有「全部 X」项。
 
 **详情页外链小件（`EntityLinks`）**：Wowhead 外链固定 `https://www.wowhead.com/wotlk/<type>=<id>`（`target=_blank` + `rel="noopener noreferrer"`）；「链接」对话框内容由纯函数 `buildEntityCodes(ref, origin)` 生成（页面 URL / BBCode / 游戏内代码，物品按品质着色、任务用 `|Hquest:{id}:{level}|h`（`level` 缺省 0）、法术用 `|cffffd100|Hspell:{id}|h`、`nameEn` 非空时附英文代码），格式改动必须先改 `tests/EntityLinks.test.tsx` 的黄金断言。
+
+**字典页（`features/dicts`）**：列表筛选只住 URL 查询串（`useListUrlState`：改筛选一律回第 1 页，与默认值相同的参数不进 URL；解析用 `url-params` 的 `parseBoundedInt` / `parseOptionalEnum`，非法值回落而不是透传接口）；详情页先过 `useDictDetailGate`（无效 ID → 不发请求；404 → 未找到；其余 → 加载失败），ID 经 `detailIdParam` 只认正整数。分类侧栏是按钮不是链接（选中态 `aria-pressed`），成就树按 `parentId` 缩进、专业 / 货币按 `CategoryCount` 平铺（`id=0` 显示「未分类」）。物品详情的「所属套装」区读 `/items/:id/item-set`（hook 放在 `features/items`，`features/dicts` 不得被其它域反向引用），加成列表复用 `components/ItemSetBonusList`。
 
 **中英文（`lib/i18n`）**：`LocaleProvider` 位于 `BrowserRouter` 内，初始语言 = `?locale=`（AoWoW 口径 `4`=zh-CN / `0`=en-US，挂载后 replace 清理该参数）→ localStorage `wowdb:locale` → 默认 zh-CN，并同步 `<html lang>`；文案一律 `t('section.key', params)`，复数 `tn(key, count, params)`（`.one` / `.other` 成对）；实体名经 `useEntityName(nameZh, nameEn)`（当前语言主名 + 另一语言副名，`nameEn` 为空时英文界面回落中文名）；品牌 / 导航 / 分区等不入字典的短文案以 `LocaleText`（`{ zh, en }`）留在 `lib/site.ts`；静态标签双语表在 `@acore-wowdb/shared`（`*_NAMES_ZH` / `*_NAMES_EN`，取值函数带必填 `locale`）。Tooltip 与 `/embed/power.js` 在 enUS DBC 回填 `name_en` 前保持中文。
 
