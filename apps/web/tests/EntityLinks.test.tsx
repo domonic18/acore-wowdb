@@ -105,6 +105,23 @@ describe('buildEntityCodes', () => {
     ]);
   });
 
+  it('当法术带英文名时应生成黄色游戏内代码及英文代码', () => {
+    expect(
+      buildEntityCodes(
+        { type: 'spell', id: 133, nameZh: '火球术', nameEn: 'Fireball', quality: 1 },
+        'https://db.example.com',
+      ),
+    ).toEqual([
+      { labelKey: 'links.pageUrl', value: 'https://db.example.com/spell/133' },
+      {
+        labelKey: 'links.bbcode',
+        value: '[url=https://db.example.com/spell/133]火球术[/url]',
+      },
+      { labelKey: 'links.inGameCode', value: '|cffffd100|Hspell:133|h[火球术]|h|r' },
+      { labelKey: 'links.inGameCodeEn', value: '|cffffd100|Hspell:133|h[Fireball]|h|r' },
+    ]);
+  });
+
   it('当区域无英文名时应只生成页面 URL 与 BBCode', () => {
     expect(
       buildEntityCodes(
@@ -225,6 +242,22 @@ describe('EntityLinks', () => {
     expect(within(dialog).getByLabelText('游戏内代码')).toHaveProperty(
       'value',
       '|cffffd100|Hquest:2744:40|h[消失的行动]|h|r',
+    );
+    expect(within(dialog).queryByLabelText('游戏内代码（英文）')).toBeNull();
+  });
+
+  it('当法术时 Wowhead 应指向 spell 页且对话框带法术代码', () => {
+    renderLinks({ type: 'spell', id: 133, nameZh: '火球术' });
+
+    expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
+      'https://www.wowhead.com/wotlk/spell=133',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '链接' }));
+
+    const dialog = screen.getByRole('dialog', { name: '链接与代码' });
+    expect(within(dialog).getByLabelText('游戏内代码')).toHaveProperty(
+      'value',
+      '|cffffd100|Hspell:133|h[火球术]|h|r',
     );
     expect(within(dialog).queryByLabelText('游戏内代码（英文）')).toBeNull();
   });

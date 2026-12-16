@@ -100,6 +100,32 @@ export const QUEST_CARRY_OVER_OWNERS: CarryOverOwners = {
   wowdb_item_sources: [['quest', 'quest']],
 };
 
+/**
+ * 法术闭环（阶段 4）：法术字典 + 坐骑 / 训练师 / 配方 / 材料 / 雕文 / 专业 / 天赋 + 关系 + 配方来源 + 检索行。
+ * 共享 wowdb_search_index（spell / mount）与 wowdb_item_sources（craft），必须携带他方行 carry-over。
+ */
+export const SPELL_SCOPE_TABLES = [
+  'wowdb_spells',
+  'wowdb_mounts',
+  'wowdb_trainers',
+  'wowdb_recipes',
+  'wowdb_recipe_reagents',
+  'wowdb_glyphs',
+  'wowdb_skill_lines',
+  'wowdb_talents',
+  'wowdb_talent_tabs',
+  'wowdb_spell_relations',
+  'wowdb_item_sources',
+  'wowdb_search_index',
+] as const satisfies readonly ContentTable[];
+
+export const SPELL_CARRY_OVER_OWNERS: CarryOverOwners = {
+  wowdb_search_index: [['spell'], ['mount']],
+  wowdb_item_sources: [['craft', 'spell']],
+};
+
+export type SpellScopeTable = (typeof SPELL_SCOPE_TABLES)[number];
+
 export function shadowName(table: string): string {
   return `${table}__next`;
 }

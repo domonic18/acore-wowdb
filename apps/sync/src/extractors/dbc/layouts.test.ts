@@ -15,6 +15,10 @@ import {
   FACTION_LAYOUT,
   FACTION_TEMPLATE_FIELDS,
   FACTION_TEMPLATE_LAYOUT,
+  GLYPH_PROPERTIES_FIELDS,
+  GLYPH_PROPERTIES_LAYOUT,
+  GLYPH_SLOT_FIELDS,
+  GLYPH_SLOT_LAYOUT,
   ITEM_DISPLAY_INFO_FIELDS,
   ITEM_DISPLAY_INFO_LAYOUT,
   ITEM_EXTENDED_COST_FIELDS,
@@ -33,6 +37,34 @@ import {
   QUEST_SORT_LAYOUT,
   QUEST_XP_FIELDS,
   QUEST_XP_LAYOUT,
+  SKILL_LINE_ABILITY_FIELDS,
+  SKILL_LINE_ABILITY_LAYOUT,
+  SKILL_LINE_FIELDS,
+  SKILL_LINE_LAYOUT,
+  SPELL_CAST_TIMES_FIELDS,
+  SPELL_CAST_TIMES_LAYOUT,
+  SPELL_DESCRIPTION_VARIABLES_FIELDS,
+  SPELL_DESCRIPTION_VARIABLES_LAYOUT,
+  SPELL_DIFFICULTY_FIELDS,
+  SPELL_DIFFICULTY_LAYOUT,
+  SPELL_DISPEL_TYPE_FIELDS,
+  SPELL_DISPEL_TYPE_LAYOUT,
+  SPELL_DURATION_FIELDS,
+  SPELL_DURATION_LAYOUT,
+  SPELL_FIELDS,
+  SPELL_ICON_FIELDS,
+  SPELL_ICON_LAYOUT,
+  SPELL_LAYOUT,
+  SPELL_MECHANIC_FIELDS,
+  SPELL_MECHANIC_LAYOUT,
+  SPELL_RADIUS_FIELDS,
+  SPELL_RADIUS_LAYOUT,
+  SPELL_RANGE_FIELDS,
+  SPELL_RANGE_LAYOUT,
+  TALENT_FIELDS,
+  TALENT_LAYOUT,
+  TALENT_TAB_FIELDS,
+  TALENT_TAB_LAYOUT,
   WORLD_MAP_AREA_FIELDS,
   WORLD_MAP_AREA_LAYOUT,
   type DbcLayout,
@@ -344,5 +376,247 @@ describe('世界 / 阵营 / 锁 / 扩展代价 DBC 布局', () => {
   it('当遍历锁的 8 组打开方式时 Action_1 应紧随 8 个 Skill 之后', () => {
     expect(getFieldIndex(LOCK_LAYOUT, 'Action_1')).toBe(25);
     expect(getFieldIndex(LOCK_LAYOUT, 'Skill_8')).toBe(24);
+  });
+});
+
+const SPELL_LAYOUTS: readonly LayoutCase[] = [
+  ['Spell', SPELL_LAYOUT, 234, 936],
+  ['SpellIcon', SPELL_ICON_LAYOUT, 2, 8],
+  ['SpellCastTimes', SPELL_CAST_TIMES_LAYOUT, 4, 16],
+  ['SpellDuration', SPELL_DURATION_LAYOUT, 4, 16],
+  ['SpellRadius', SPELL_RADIUS_LAYOUT, 4, 16],
+  ['SpellRange', SPELL_RANGE_LAYOUT, 40, 160],
+  ['SpellMechanic', SPELL_MECHANIC_LAYOUT, 18, 72],
+  ['SpellDispelType', SPELL_DISPEL_TYPE_LAYOUT, 21, 84],
+  ['SpellDifficulty', SPELL_DIFFICULTY_LAYOUT, 5, 20],
+  ['SpellDescriptionVariables', SPELL_DESCRIPTION_VARIABLES_LAYOUT, 2, 8],
+  ['SkillLine', SKILL_LINE_LAYOUT, 56, 224],
+  ['SkillLineAbility', SKILL_LINE_ABILITY_LAYOUT, 14, 56],
+  ['GlyphProperties', GLYPH_PROPERTIES_LAYOUT, 4, 16],
+  ['GlyphSlot', GLYPH_SLOT_LAYOUT, 3, 12],
+  ['Talent', TALENT_LAYOUT, 23, 92],
+  ['TalentTab', TALENT_TAB_LAYOUT, 24, 96],
+];
+
+describe('法术 / 专业 DBC 布局', () => {
+  it.each(SPELL_LAYOUTS)(
+    '当核对 %s 结构时应与本服 DBC 文件头一致且字段名唯一',
+    (_name, layout, fieldCount, recordSize) => {
+      expect(layout.fieldCount).toBe(fieldCount);
+      expect(layout.recordSize).toBe(recordSize);
+      expect(layout.fields).toHaveLength(fieldCount);
+      const names = layout.fields.map((field) => field.name);
+      expect(new Set(names).size).toBe(names.length);
+      expect(layout.recordSize).toBe(fieldCount * 4);
+    },
+  );
+
+  const FIELD_CASES: readonly FieldCase[] = [
+    [
+      'Spell',
+      SPELL_LAYOUT,
+      SPELL_FIELDS,
+      [
+        ['ID', 'ID', 0],
+        ['DispelType', 'DISPEL_TYPE', 2],
+        ['CastingTimeIndex', 'CASTING_TIME_INDEX', 28],
+        ['DurationIndex', 'DURATION_INDEX', 40],
+        ['PowerType', 'POWER_TYPE', 41],
+        ['ManaCost', 'MANA_COST', 42],
+        ['RangeIndex', 'RANGE_INDEX', 46],
+        ['Reagent_1', 'REAGENT_1', 52],
+        ['ReagentCount_1', 'REAGENT_COUNT_1', 60],
+        ['Effect_1', 'EFFECT_1', 71],
+        ['EffectDieSides_1', 'EFFECT_DIE_SIDES_1', 74],
+        ['EffectBasePoints_1', 'EFFECT_BASE_POINTS_1', 80],
+        ['EffectAura_1', 'EFFECT_AURA_1', 95],
+        ['EffectItemType_1', 'EFFECT_ITEM_TYPE_1', 107],
+        ['EffectMiscValue_1', 'EFFECT_MISC_VALUE_1', 110],
+        ['EffectTriggerSpell_1', 'EFFECT_TRIGGER_SPELL_1', 116],
+        ['EffectPointsPerCombo_1', 'EFFECT_POINTS_PER_COMBO_1', 119],
+        ['EffectBonusCoefficient_1', 'EFFECT_BONUS_COEFFICIENT_1', 229],
+        ['EffectAmplitude_1', 'EFFECT_AMPLITUDE_1', 101],
+        ['ProcChance', 'PROC_CHANCE', 35],
+        ['ProcCharges', 'PROC_CHARGES', 36],
+        ['SpellLevel', 'SPELL_LEVEL', 39],
+        ['SpellIconID', 'SPELL_ICON_ID', 133],
+        ['Name_lang_5', 'NAME_ZH_CN', 140],
+        ['NameSubtext_lang_5', 'NAME_SUBTEXT_ZH_CN', 157],
+        ['Description_lang_5', 'DESCRIPTION_ZH_CN', 174],
+        ['AuraDescription_lang_5', 'AURA_DESCRIPTION_ZH_CN', 191],
+        ['ManaCostPct', 'MANA_COST_PCT', 204],
+        ['StartRecoveryCategory', 'START_RECOVERY_CATEGORY', 205],
+        ['StartRecoveryTime', 'START_RECOVERY_TIME', 206],
+        ['MaxTargetLevel', 'MAX_TARGET_LEVEL', 207],
+        ['MaxTargets', 'MAX_TARGETS', 212],
+        ['SchoolMask', 'SCHOOL_MASK', 225],
+        ['DescriptionVariablesID', 'DESCRIPTION_VARIABLES_ID', 232],
+        ['Difficulty', 'DIFFICULTY', 233],
+      ],
+    ],
+    [
+      'SpellIcon',
+      SPELL_ICON_LAYOUT,
+      SPELL_ICON_FIELDS,
+      [['TextureFilename', 'TEXTURE_FILENAME', 1]],
+    ],
+    [
+      'SpellCastTimes',
+      SPELL_CAST_TIMES_LAYOUT,
+      SPELL_CAST_TIMES_FIELDS,
+      [
+        ['Base', 'BASE', 1],
+        ['PerLevel', 'PER_LEVEL', 2],
+        ['Min', 'MIN', 3],
+      ],
+    ],
+    [
+      'SpellDuration',
+      SPELL_DURATION_LAYOUT,
+      SPELL_DURATION_FIELDS,
+      [
+        ['Duration', 'DURATION', 1],
+        ['DurationPerLevel', 'DURATION_PER_LEVEL', 2],
+        ['MaxDuration', 'MAX_DURATION', 3],
+      ],
+    ],
+    [
+      'SpellRadius',
+      SPELL_RADIUS_LAYOUT,
+      SPELL_RADIUS_FIELDS,
+      [
+        ['Radius', 'RADIUS', 1],
+        ['RadiusMax', 'RADIUS_MAX', 3],
+      ],
+    ],
+    [
+      'SpellRange',
+      SPELL_RANGE_LAYOUT,
+      SPELL_RANGE_FIELDS,
+      [
+        ['RangeMin_1', 'RANGE_MIN_1', 1],
+        ['RangeMin_2', 'RANGE_MIN_2', 2],
+        ['RangeMax_1', 'RANGE_MAX_1', 3],
+        ['RangeMax_2', 'RANGE_MAX_2', 4],
+        ['Flags', 'FLAGS', 5],
+        ['DisplayName_lang_5', 'DISPLAY_NAME_ZH_CN', 10],
+        ['DisplayNameShort_lang_5', 'DISPLAY_NAME_SHORT_ZH_CN', 27],
+      ],
+    ],
+    [
+      'SpellMechanic',
+      SPELL_MECHANIC_LAYOUT,
+      SPELL_MECHANIC_FIELDS,
+      [['Name_lang_5', 'NAME_ZH_CN', 5]],
+    ],
+    [
+      'SpellDispelType',
+      SPELL_DISPEL_TYPE_LAYOUT,
+      SPELL_DISPEL_TYPE_FIELDS,
+      [
+        ['Name_lang_5', 'NAME_ZH_CN', 5],
+        ['Mask', 'MASK', 18],
+        ['ImmunityPossible', 'IMMUNITY_POSSIBLE', 19],
+        ['InternalName', 'INTERNAL_NAME', 20],
+      ],
+    ],
+    [
+      'SpellDifficulty',
+      SPELL_DIFFICULTY_LAYOUT,
+      SPELL_DIFFICULTY_FIELDS,
+      [['DifficultySpellID_1', 'DIFFICULTY_SPELL_ID_1', 1]],
+    ],
+    [
+      'SpellDescriptionVariables',
+      SPELL_DESCRIPTION_VARIABLES_LAYOUT,
+      SPELL_DESCRIPTION_VARIABLES_FIELDS,
+      [['Variables', 'VARIABLES', 1]],
+    ],
+    [
+      'SkillLine',
+      SKILL_LINE_LAYOUT,
+      SKILL_LINE_FIELDS,
+      [
+        ['CategoryID', 'CATEGORY_ID', 1],
+        ['DisplayName_lang_5', 'DISPLAY_NAME_ZH_CN', 7],
+        ['Description_lang_5', 'DESCRIPTION_ZH_CN', 24],
+        ['SpellIconID', 'SPELL_ICON_ID', 37],
+        ['AlternateVerb_lang_5', 'ALTERNATE_VERB_ZH_CN', 42],
+        ['CanLink', 'CAN_LINK', 55],
+      ],
+    ],
+    [
+      'SkillLineAbility',
+      SKILL_LINE_ABILITY_LAYOUT,
+      SKILL_LINE_ABILITY_FIELDS,
+      [
+        ['SkillLine', 'SKILL_LINE', 1],
+        ['Spell', 'SPELL', 2],
+        ['MinSkillLineRank', 'MIN_SKILL_LINE_RANK', 7],
+        ['AcquireMethod', 'ACQUIRE_METHOD', 9],
+        ['TrivialSkillLineRankHigh', 'TRIVIAL_SKILL_LINE_RANK_HIGH', 10],
+        ['TrivialSkillLineRankLow', 'TRIVIAL_SKILL_LINE_RANK_LOW', 11],
+        ['CharacterPoints_1', 'CHARACTER_POINTS_1', 12],
+      ],
+    ],
+    [
+      'GlyphProperties',
+      GLYPH_PROPERTIES_LAYOUT,
+      GLYPH_PROPERTIES_FIELDS,
+      [
+        ['SpellID', 'SPELL_ID', 1],
+        ['GlyphSlotFlags', 'GLYPH_SLOT_FLAGS', 2],
+        ['SpellIconID', 'SPELL_ICON_ID', 3],
+      ],
+    ],
+    ['GlyphSlot', GLYPH_SLOT_LAYOUT, GLYPH_SLOT_FIELDS, [['Type', 'TYPE', 1]]],
+    [
+      'Talent',
+      TALENT_LAYOUT,
+      TALENT_FIELDS,
+      [
+        ['TabID', 'TAB_ID', 1],
+        ['TierID', 'TIER_ID', 2],
+        ['ColumnIndex', 'COLUMN_INDEX', 3],
+        ['SpellRank_1', 'SPELL_RANK_1', 4],
+        ['Flags', 'FLAGS', 19],
+      ],
+    ],
+    [
+      'TalentTab',
+      TALENT_TAB_LAYOUT,
+      TALENT_TAB_FIELDS,
+      [
+        ['Name_lang_5', 'NAME_ZH_CN', 5],
+        ['SpellIconID', 'SPELL_ICON_ID', 18],
+        ['ClassMask', 'CLASS_MASK', 20],
+      ],
+    ],
+  ];
+
+  it.each(FIELD_CASES)(
+    '当查询 %s 字段索引时预计算常量应与 getFieldIndex 一致',
+    (_name, layout, fields, cases) => {
+      for (const [fieldName, key, expected] of cases) {
+        expect(getFieldIndex(layout, fieldName)).toBe(expected);
+        expect(fields[key]).toBe(expected);
+      }
+    },
+  );
+
+  it('当检查 Spell 三组效果列时应各自连续排列', () => {
+    expect(getFieldIndex(SPELL_LAYOUT, 'Effect_3')).toBe(SPELL_FIELDS.EFFECT_1 + 2);
+    expect(getFieldIndex(SPELL_LAYOUT, 'EffectBasePoints_3')).toBe(
+      SPELL_FIELDS.EFFECT_BASE_POINTS_1 + 2,
+    );
+    expect(getFieldIndex(SPELL_LAYOUT, 'EffectMiscValue_3')).toBe(
+      SPELL_FIELDS.EFFECT_MISC_VALUE_1 + 2,
+    );
+    expect(getFieldIndex(SPELL_LAYOUT, 'ReagentCount_8')).toBe(SPELL_FIELDS.REAGENT_COUNT_1 + 7);
+  });
+
+  it('当检查 Talent 等级列时应 9 个连续且紧随前置列', () => {
+    expect(getFieldIndex(TALENT_LAYOUT, 'SpellRank_9')).toBe(TALENT_FIELDS.SPELL_RANK_1 + 8);
+    expect(getFieldIndex(TALENT_LAYOUT, 'PrereqTalent_1')).toBe(TALENT_FIELDS.SPELL_RANK_1 + 9);
   });
 });

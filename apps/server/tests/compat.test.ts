@@ -24,6 +24,7 @@ describe('AoWoW 兼容重定向', () => {
     { param: 'object', id: '1731', prefix: '/object' },
     { param: 'zone', id: '1519', prefix: '/zone' },
     { param: 'quest', id: '2744', prefix: '/quest' },
+    { param: 'spell', id: '116', prefix: '/spell' },
   ])('当 ?$param= 为正整数时应 301 到语义化路径', async ({ param, id, prefix }) => {
     const response = await request(appWithoutSpa()).get(`/?${param}=${id}`);
 
@@ -77,6 +78,8 @@ describe('AoWoW 兼容重定向', () => {
     { query: { zones: 'abc' }, location: '/zones' },
     { query: { quests: '' }, location: '/quests' },
     { query: { quests: '2' }, location: '/quests' },
+    { query: { spells: '' }, location: '/spells' },
+    { query: { spells: '4' }, location: '/spells' },
   ])('当列表参数为 $query 时应 301 到 $location', async ({ query, location }) => {
     const response = await request(appWithoutSpa()).get('/').query(query);
 

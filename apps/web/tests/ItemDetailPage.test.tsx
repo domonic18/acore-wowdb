@@ -178,6 +178,9 @@ describe('ItemDetailPage', () => {
     // 商人 / 容器接口无数据时不渲染对应区块
     expect(screen.queryByRole('heading', { name: '出售于' })).toBeNull();
     expect(screen.queryByRole('heading', { name: '包含于' })).toBeNull();
+    // 法术 / 配方接口无数据时不渲染对应区块
+    expect(screen.queryByRole('heading', { name: '法术' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '配方' })).toBeNull();
   });
 
   it('当物品有出售商人与容器来源时应渲染出售于与包含于区块', async () => {
@@ -363,6 +366,135 @@ describe('ItemDetailPage', () => {
     expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
       'https://www.wowhead.com/wotlk/item=49623',
     );
+  });
+
+  it('当物品关联法术与配方时应渲染施放 / 教会法术与制作配方区块', async () => {
+    const SPELL_REF = {
+      id: 1001,
+      nameZh: '火焰强化',
+      nameEn: 'Fire Empowerment',
+      rankZh: '',
+      icon: 'spell_fire_flamebolt',
+      categoryType: 3,
+      schoolMask: 4,
+      spellLevel: 60,
+    };
+    const RECIPE_REF = {
+      id: 2001,
+      nameZh: '锻造：影之哀伤',
+      nameEn: 'Smithing: Shadowmourne',
+      rankZh: '',
+      icon: 'inv_axe_113',
+      categoryType: 3,
+      schoolMask: 1,
+      spellLevel: 80,
+      skillLineId: 164,
+      skillLineNameZh: '锻造',
+      skillLineNameEn: 'Blacksmithing',
+      reqSkillValue: 400,
+      productItemId: 49623,
+      productCount: 1,
+      orangeLevel: 400,
+      yellowLevel: 415,
+      greenLevel: 430,
+      grayLevel: 445,
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        const href = String(url);
+        if (href.endsWith('/api/v1/items/49623')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              ...SAMPLE_DETAIL,
+              id: 49623,
+              nameZh: '影之哀伤',
+              nameEn: 'Shadowmourne',
+            }),
+          };
+        }
+        if (href.includes('/api/v1/items/49623/spells')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              casts: [{ trigger: 0, spell: SPELL_REF }],
+              teaches: [{ ...SPELL_REF, id: 1002, nameZh: '寒冰护体', nameEn: 'Ice Barrier' }],
+            }),
+          };
+        }
+        if (href.includes('/api/v1/items/49623/recipes')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              craftedBy: [
+                {
+                  ...RECIPE_REF,
+                  reagents: [
+                    {
+                      itemId: 12345,
+                      nameZh: '源质锭',
+                      nameEn: 'Elementium Bar',
+                      icon: 'inv_ingot_07',
+                      quality: 4,
+                      count: 4,
+                    },
+                  ],
+                },
+              ],
+              reagentFor: [
+                {
+                  ...RECIPE_REF,
+                  id: 2002,
+                  nameZh: '锻造：暗影碎片',
+                  nameEn: 'Smithing: Shadow Shard',
+                  productItemId: 999,
+                  productCount: 2,
+                },
+              ],
+            }),
+          };
+        }
+        if (href.includes('/api/v1/items/49623/sources')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ total: 0, page: 1, pageSize: 20, items: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      }),
+    );
+
+    renderDetail('/item/49623');
+
+    expect(await screen.findByRole('heading', { name: '法术' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '施放法术' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /火焰强化/ }).getAttribute('href')).toBe('/spell/1001');
+    expect(screen.getByText('触发方式')).toBeTruthy();
+    expect(screen.getByText('使用')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '教会法术' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /寒冰护体/ }).getAttribute('href')).toBe('/spell/1002');
+
+    expect(screen.getByRole('heading', { name: '配方' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '可制作该物品' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /锻造：影之哀伤/ }).getAttribute('href')).toBe(
+      '/spell/2001',
+    );
+    expect(screen.getAllByText('锻造（400）')).toHaveLength(2);
+    expect(screen.getByText('橙 400 · 黄 415 · 绿 430 · 灰 445')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '材料' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /源质锭/ }).getAttribute('href')).toBe('/item/12345');
+    expect(screen.getByText('×4')).toBeTruthy();
+
+    expect(screen.getByRole('heading', { name: '使用该物品的配方' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /锻造：暗影碎片/ }).getAttribute('href')).toBe(
+      '/spell/2002',
+    );
+    expect(screen.getByText('产出 #999 ×2')).toBeTruthy();
   });
 
   it('当物品不存在返回 404 时应展示未找到提示', async () => {

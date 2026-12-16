@@ -113,6 +113,8 @@ export interface SpellsTable {
   icon: string;
   category_type: number;
   school_mask: number;
+  mechanic: number;
+  dispel_type: number;
   spell_level: number;
   class_mask: number;
   skill_line_id: number;
@@ -441,11 +443,15 @@ export interface VendorsTable {
 export interface TrainersTable {
   id: Generated<number>;
   creature_id: number;
+  trainer_type: number;
+  requirement: number;
   spell_id: number;
   spell_cost: number;
   req_skill_id: number;
   req_skill_value: number;
   req_level: number;
+  req_abilities_json: Json;
+  greeting_zh: string;
 }
 
 export interface RecipesTable {
@@ -467,10 +473,22 @@ export interface RecipeReagentsTable {
   reagent_count: number;
 }
 
+export type SpellRelationType =
+  | 'item_trigger'
+  | 'npc_cast'
+  | 'glyph'
+  | 'talent'
+  /** item_template 法术槽 spelltrigger = 6：spell_id = 被教会法术，ref_id = 物品 */
+  | 'item_teach'
+  /** 效果 TriggerSpell：spell_id = 触发方，ref_id = 被触发法术 */
+  | 'trigger'
+  /** 效果 LearnSpell / LearnPetSpell：spell_id = 教学法术，ref_id = 被教会法术 */
+  | 'teach';
+
 export interface SpellRelationsTable {
   id: Generated<number>;
   spell_id: number;
-  relation_type: 'item_trigger' | 'npc_cast' | 'glyph' | 'talent';
+  relation_type: SpellRelationType;
   ref_id: number;
   extra_json: Json;
 }

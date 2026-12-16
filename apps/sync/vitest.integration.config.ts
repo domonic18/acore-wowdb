@@ -1,8 +1,8 @@
 import { defineConfig } from 'vitest/config';
 import { BaseSequencer } from 'vitest/node';
 
-/** 管道间有数据依赖：区域等级区间读同轮 NPC 刷新的刷新点，物品用例先建好共享检索行 */
-const PIPELINE_ORDER = ['items', 'npcs', 'quests', 'zones-objects-vendors'];
+/** 管道间有数据依赖：区域等级区间读同轮 NPC 刷新的刷新点，物品用例先建好共享检索行，法术读线上物品 / 生物 */
+const PIPELINE_ORDER = ['items', 'npcs', 'quests', 'zones-objects-vendors', 'spells'];
 
 class PipelineSequencer extends BaseSequencer {
   override async sort(files: Parameters<BaseSequencer['sort']>[0]) {

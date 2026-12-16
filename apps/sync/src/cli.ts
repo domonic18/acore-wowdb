@@ -2,6 +2,7 @@ import { Redis } from 'ioredis';
 
 import { env } from './config/env.js';
 import { FileDbcSource } from './extractors/dbc/dbc-source.js';
+import { SPELL_LAYOUT } from './extractors/dbc/layouts.js';
 import { createWorldDb } from './extractors/world-db.js';
 import type { TargetEnv } from './loaders/sync-runs.js';
 import { parseTarget, resolveRedisKeyPrefix, resolveTargetEnv } from './loaders/target.js';
@@ -12,6 +13,7 @@ import { runItemsSync, runMigrate } from './pipelines/items.pipeline.js';
 import { runNpcsSync } from './pipelines/npcs.pipeline.js';
 import { runObjectsSync } from './pipelines/objects.pipeline.js';
 import { runQuestsSync } from './pipelines/quests.pipeline.js';
+import { runSpellsSync } from './pipelines/spells.pipeline.js';
 import { runVendorsSync } from './pipelines/vendors.pipeline.js';
 import { runZonesSync } from './pipelines/zones.pipeline.js';
 
@@ -24,15 +26,15 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 
 用法：
   wowdb-sync migrate                                   按序应用 packages/db/migrations/*.sql（幂等）
-  wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests] [--limit N] [--target staging|production]
+  wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests,spells] [--limit N] [--target staging|production]
                                                        全量同步：影子表 → 质量守卫 → 原子切表 → 刷新版本
   wowdb-sync verify [--target staging|production]      只读校验派生库 / sync_runs / Redis 版本一致性
   wowdb-sync help                                      显示本帮助
 
 --entities 按给定顺序逐实体执行，各自独立影子表 / 守卫 / 切表 / sync_run / 版本键；
 未重建的 entity_type 检索行与其他归属的共享表行由 carry-over 保留，单独跑一方不会清空另一方。
-全量口径固定 npcs,zones,objects,vendors,quests,items：区域等级区间读同轮生物，任务根区域读同轮区域，
-物体 / 商人 / 任务写 item_sources，物品的 source_mask 由 items 管道最后叠加各来源，因此 items 必须排在最后。
+全量口径固定 npcs,zones,objects,vendors,quests,spells,items：区域等级区间读同轮生物，任务根区域读同轮区域，
+法术读同轮生物与物品写 craft 来源，物体 / 商人 / 任务 / 法术写 item_sources，物品的 source_mask 由 items 管道最后叠加各来源，因此 items 必须排在最后。
 
 --target 显式给出时，Redis 版本键前缀固定为 wowdb:<target>:（与该环境服务端 REDIS_KEY_PREFIX 对齐）；
 省略时 target 由 APP_ENV 推导、前缀取 REDIS_KEY_PREFIX（本地开发默认 wowdb:dev:）。
@@ -40,7 +42,15 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_MYSQL_* / REDIS_URL / DBC_DIR）。
 `;
 
-const SUPPORTED_ENTITIES = ['items', 'npcs', 'zones', 'objects', 'vendors', 'quests'] as const;
+const SUPPORTED_ENTITIES = [
+  'items',
+  'npcs',
+  'zones',
+  'objects',
+  'vendors',
+  'quests',
+  'spells',
+] as const;
 type SyncEntity = (typeof SUPPORTED_ENTITIES)[number];
 
 interface CliOptions {
@@ -166,6 +176,9 @@ async function cmdFull(args: readonly string[]): Promise<void> {
           break;
         case 'quests':
           result = await runQuestsSync(worldDb, wowDb, dbcSource, syncOptions, logger);
+          break;
+        case 'spells':
+          result = await runSpellsSync(worldDb, wowDb, dbcSource, syncOptions, logger);
           break;
       }
       console.log(
@@ -394,6 +407,53 @@ async function cmdVerify(args: readonly string[]): Promise<void> {
         Number(worldCounts?.quest_relations ?? 0) > 0 &&
         Number(worldCounts?.quest_sources ?? 0) > 0,
       detail: `relations=${worldCounts?.quest_relations} quest_sources=${worldCounts?.quest_sources}`,
+    });
+
+    const [spellCounts] = await wowDb.query<{
+      spells: number;
+      search_spells: number;
+      mounts: number;
+      search_mounts: number;
+      trainers: number;
+      recipes: number;
+      relations: number;
+      craft_sources: number;
+    }>(
+      `SELECT
+         (SELECT COUNT(*) FROM wowdb_spells) AS spells,
+         (SELECT COUNT(*) FROM wowdb_search_index WHERE entity_type = 'spell') AS search_spells,
+         (SELECT COUNT(*) FROM wowdb_mounts) AS mounts,
+         (SELECT COUNT(*) FROM wowdb_search_index WHERE entity_type = 'mount') AS search_mounts,
+         (SELECT COUNT(*) FROM wowdb_trainers) AS trainers,
+         (SELECT COUNT(*) FROM wowdb_recipes) AS recipes,
+         (SELECT COUNT(*) FROM wowdb_spell_relations) AS relations,
+         (SELECT COUNT(*) FROM wowdb_item_sources WHERE source_type = 'craft') AS craft_sources`,
+    );
+    checks.push({
+      name: 'search_index 法术 / 坐骑行数 == wowdb_spells / wowdb_mounts',
+      ok:
+        Number(spellCounts?.spells) === Number(spellCounts?.search_spells) &&
+        Number(spellCounts?.mounts) === Number(spellCounts?.search_mounts),
+      detail: `spells=${spellCounts?.spells} search=${spellCounts?.search_spells} mounts=${spellCounts?.mounts} search=${spellCounts?.search_mounts}`,
+    });
+
+    const spellDbc = await new FileDbcSource(env.DBC_DIR).open(SPELL_LAYOUT);
+    const sourceSpells = spellDbc.table.rowCount;
+    const spellRatio = sourceSpells > 0 ? Number(spellCounts?.spells ?? 0) / sourceSpells : 0;
+    checks.push({
+      name: 'wowdb_spells ≥ Spell.dbc × 98%',
+      ok: spellRatio >= 0.98,
+      detail: `wowdb=${spellCounts?.spells} source=${sourceSpells} ratio=${spellRatio.toFixed(4)}`,
+    });
+
+    checks.push({
+      name: '法术附属表（训练师 / 配方 / 关系 / craft 来源）非空',
+      ok:
+        Number(spellCounts?.trainers ?? 0) > 0 &&
+        Number(spellCounts?.recipes ?? 0) > 0 &&
+        Number(spellCounts?.relations ?? 0) > 0 &&
+        Number(spellCounts?.craft_sources ?? 0) > 0,
+      detail: `trainers=${spellCounts?.trainers} recipes=${spellCounts?.recipes} relations=${spellCounts?.relations} craft_sources=${spellCounts?.craft_sources}`,
     });
 
     if (env.REDIS_URL && run) {

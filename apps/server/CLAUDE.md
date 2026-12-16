@@ -26,9 +26,9 @@ src/
 ├── db/            # kysely.ts（mysql2 连接池，惰性建连）、redis.ts
 ├── errors/        # AppError 体系（code → HTTP 状态码 / JSON-RPC 错误码唯一映射）
 ├── middleware/    # request-id、pino-http 日志、error-handler（后续：rate-limit）
-├── repositories/  # Kysely 参数化查询与 DTO 映射（item / npc / loot / search / tooltip / site / zone / object / vendor / quest）+ 就近单测
-├── services/      # 领域服务 + 版本化 Redis 缓存 + 动态 Tooltip 拼装（LRU ≤500，含 quest 分支）+ 站点元信息（site，数据侧失败静默降级）+ 搜索联想 / 总览（search）+ 区域 / 物体（zone / object）+ 商人读路径（`/npcs/:id/sells`、`/items/:id/vendors|contained-in` 分别挂 npc / item service）+ 任务（quest：列表 / 分类 / 详情与实体反链 `/items|npcs|objects/:id/quests`）+ 就近单测
-├── routes/        # Express 薄路由：/healthz、/api/v1/{site,items,npcs,zones,objects,quests,search,tooltip}、compat（AoWoW 兼容重定向，挂载在静态 SPA 之前）
+├── repositories/  # Kysely 参数化查询与 DTO 映射（item / npc / loot / search / tooltip / site / zone / object / vendor / quest / spell）+ 就近单测
+├── services/      # 领域服务 + 版本化 Redis 缓存 + 动态 Tooltip 拼装（LRU ≤500，含 quest 分支）+ 站点元信息（site，数据侧失败静默降级）+ 搜索联想 / 总览（search）+ 区域 / 物体（zone / object）+ 商人读路径（`/npcs/:id/sells`、`/items/:id/vendors|contained-in` 分别挂 npc / item service）+ 任务（quest：列表 / 分类 / 详情与实体反链 `/items|npcs|objects/:id/quests`）+ 法术（spell：列表 / 详情 / 关联 / 坐骑列表 / 训练师法术 / 物品法术槽 / 配方）+ 就近单测
+├── routes/        # Express 薄路由：/healthz、/api/v1/{site,items,npcs,zones,objects,quests,spells,mounts,search,tooltip}、compat（AoWoW 兼容重定向，挂载在静态 SPA 之前）
 ├── cli/           # MCP 令牌生命周期 CLI（create/list/rotate/revoke/stats，M1a 后续）
 ├── app.ts         # Express 组装工厂（不 listen，含 Helmet CSP 与静态 SPA 托管）
 └── server.ts      # 进程入口：listen + SIGTERM 优雅退出
@@ -36,7 +36,7 @@ tests/
 ├── fixtures/      # Tooltip 载荷黄金样本（tooltip-payload-cases.json）
 ├── healthz.test.ts           # 无 DB 轻量端点测试
 ├── site.test.ts              # 站点元信息降级路径（vi.mock 掉 DB / Redis，仍返回构建三元组）
-├── compat.test.ts            # AoWoW 兼容重定向：/?item= /?npc= /?object= /?zone= /?quest= /?items= /?npcs= /?objects= /?zones= /?quests= /?search= → 301/302 与 Location，非法参数放行到 SPA
+├── compat.test.ts            # AoWoW 兼容重定向：/?item= /?npc= /?object= /?zone= /?quest= /?spell= /?items= /?npcs= /?objects= /?zones= /?quests= /?spells= /?search= → 301/302 与 Location，非法参数放行到 SPA
 └── *.integration.test.ts     # 真实 acore_wowdb_test + Redis 集成测试（独立 vitest.integration.config.ts；文件串行，共用同一测试库与 Redis 前缀；各文件 beforeAll 自行清库并 seed 所需实体——重建实体表时必须连带清空 `wowdb_search_index` / `wowdb_spawns`，否则会给全站搜索断言与 sync 集成测试的质量守卫留下悬空行）
 ```
 
@@ -64,8 +64,8 @@ tests/
 5. **统一错误出口**：业务抛 `AppError`，兜底走 `errorHandler`；禁止把堆栈或连接串返回给客户端。
 6. **日志只用 pino**（`console` 在 `src/**` 被 ESLint 拦截，仅 `src/cli/**` 例外）；令牌、Cookie、连接串永不落日志。
 7. **SCF 运行期约束**：无状态、不写本地磁盘（`/tmp` 除外）、`SIGTERM` 排空后退出；MCP 审计落盘必须带超时保护。
-8. **跨实体读表不另建副本**：掉落 / 来源类数据一律读对应同步管道产出的表——NPC 掉落 `/npcs/:id/drops` 用 `loot.repo.findLootDrops(lootType, sourceId, pagination)` 读 `wowdb_loot_index` join `wowdb_items`（`loot_type='creature'`，`source_id` = creature entry）；分解产物 `/items/:id/disenchant` 用 `loot_type='disenchant'`（`source_id` = `item_template.DisenchantID`）；物体掉落 `/objects/:id/loot` 用 `loot_type='gameobject'`；包含于 `/items/:id/contained-in` 用 `loot_type='item'`（`source_id` = 容器物品）；商人 `/npcs/:id/sells` 与 `/items/:id/vendors` 读 `wowdb_vendors ⋈ wowdb_item_extended_costs`。区域生物 / 物体子列表按 `wowdb_spawns.zone_id` 聚合（`findZoneWithDescendantIds` 含最多 3 层子区域）。任务系列 / 目标 / 奖励 / 发布者读 `wowdb_quests` + `wowdb_quest_relations`（`relation_type` 语义见 `apps/sync/CLAUDE.md` §4.12），实体反链 `/items|npcs|objects/:id/quests` 读 `wowdb_quest_relations` join `wowdb_quests`；任务列表同样过滤 `CU_FLAGS.EXCLUDE_FOR_LISTVIEW`，详情额外返回 `excluded`（前端据此打「内部 / 不可接」徽章）。NPC / 法术等管道不重建 loot_index。`detail_json` 入领域层前必须经 `@acore-wowdb/shared` 对应 Schema parse；列表默认过滤 `CU_FLAGS.EXCLUDE_FOR_LISTVIEW`，`UNAVAILABLE` 仍可直达详情。区域名 DTO 一律同时带 `zoneNameZh / zoneNameEn`（left join `wowdb_zones`），由 Web 侧 `useEntityName` 决定展示语言。
-9. **AoWoW 兼容重定向只认根路径 GET/HEAD**（`routes/compat.route.ts`，挂载在静态 SPA 之前）：参数非法（非正整数、物品大类超出 0–16、重复参数）时 `next()` 放行到 SPA，不做猜测性跳转；`embed` / `locale` 透传；新实体上线时在 `ENTITY_ROUTES` / `LIST_ROUTES` 追加（已覆盖 item / npc / object / zone / quest 与 items / npcs / objects / zones / quests），禁止在 SPA 侧用前端路由模拟重定向。
+8. **跨实体读表不另建副本**：掉落 / 来源类数据一律读对应同步管道产出的表——NPC 掉落 `/npcs/:id/drops` 用 `loot.repo.findLootDrops(lootType, sourceId, pagination)` 读 `wowdb_loot_index` join `wowdb_items`（`loot_type='creature'`，`source_id` = creature entry）；分解产物 `/items/:id/disenchant` 用 `loot_type='disenchant'`（`source_id` = `item_template.DisenchantID`）；物体掉落 `/objects/:id/loot` 用 `loot_type='gameobject'`；包含于 `/items/:id/contained-in` 用 `loot_type='item'`（`source_id` = 容器物品）；商人 `/npcs/:id/sells` 与 `/items/:id/vendors` 读 `wowdb_vendors ⋈ wowdb_item_extended_costs`。区域生物 / 物体子列表按 `wowdb_spawns.zone_id` 聚合（`findZoneWithDescendantIds` 含最多 3 层子区域）。任务系列 / 目标 / 奖励 / 发布者读 `wowdb_quests` + `wowdb_quest_relations`（`relation_type` 语义见 `apps/sync/CLAUDE.md` §4.12），实体反链 `/items|npcs|objects/:id/quests` 读 `wowdb_quest_relations` join `wowdb_quests`；任务列表同样过滤 `CU_FLAGS.EXCLUDE_FOR_LISTVIEW`，详情额外返回 `excluded`（前端据此打「内部 / 不可接」徽章）。法术域：`/spells/:id` 读 `wowdb_spells`（`detail_json` 经 `spellDetailJsonSchema` parse，效果 / 材料联表补名），`/spells/:id/related` 读 `wowdb_spell_relations`（`item_trigger / item_teach / teach / trigger` 正向，`teach / trigger` 反向，`npc_cast` 读 NPC，`talent` 读 `wowdb_talents ⋈ wowdb_talent_tabs`）并聚合 `wowdb_trainers ⋈ wowdb_creatures`；`/npcs/:id/trains` 读 `wowdb_trainers`（`trainer_type / requirement / greeting_zh` 取首行）；`/items/:id/recipes` 读 `wowdb_recipes` + `wowdb_recipe_reagents`，`/items/:id/spells` 读 `wowdb_spell_relations`（`item_trigger / item_teach`）；`/mounts` = `wowdb_mounts ⋈ wowdb_items ⋈ wowdb_creatures`（side 由缰绳物品 `allowable_race_mask` 推导）；法术 / 坐骑列表默认过滤 `EXCLUDE_FOR_LISTVIEW`。NPC / 法术等管道不重建 loot_index。`detail_json` 入领域层前必须经 `@acore-wowdb/shared` 对应 Schema parse；列表默认过滤 `CU_FLAGS.EXCLUDE_FOR_LISTVIEW`，`UNAVAILABLE` 仍可直达详情。区域名 DTO 一律同时带 `zoneNameZh / zoneNameEn`（left join `wowdb_zones`），由 Web 侧 `useEntityName` 决定展示语言。
+9. **AoWoW 兼容重定向只认根路径 GET/HEAD**（`routes/compat.route.ts`，挂载在静态 SPA 之前）：参数非法（非正整数、物品大类超出 0–16、重复参数）时 `next()` 放行到 SPA，不做猜测性跳转；`embed` / `locale` 透传；新实体上线时在 `ENTITY_ROUTES` / `LIST_ROUTES` 追加（已覆盖 item / npc / object / zone / quest / spell 与 items / npcs / objects / zones / quests / spells），禁止在 SPA 侧用前端路由模拟重定向。
 
 ## 5. 测试规范
 

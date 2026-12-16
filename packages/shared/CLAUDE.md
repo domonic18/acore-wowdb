@@ -20,8 +20,8 @@ pnpm --filter @acore-wowdb/shared test       # vitest run
 ```
 src/
 ├── constants/   # 3.3.5a 位掩码、品质色、精英类型名/色、单位职业、NPC 职能位标签、实体类型等跨端常量（game.ts）；locale.ts（Locale / LOCALES / LocaleText）
-├── contracts/   # Zod Schema + z.infer DTO（REST / Tooltip / MCP 共用）：item / creature / search / tooltip / common
-├── utils/       # 纯函数（货币、时长、百分比格式化；物品 / NPC 静态名取值——均带必填 locale 参数）
+├── contracts/   # Zod Schema + z.infer DTO（REST / Tooltip / MCP 共用）：item / creature / zone / object / quest / spell / site / search / tooltip / common
+├── utils/       # 纯函数（货币、时长、百分比格式化；物品 / NPC / 法术静态名取值与施法 / 消耗 / 距离文案（spell.ts）、任务文本占位符渲染（quest-text.ts）——均带必填 locale 参数）
 └── index.ts     # 唯一对外出口（export *）
 ```
 

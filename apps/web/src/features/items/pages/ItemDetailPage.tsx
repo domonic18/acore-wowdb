@@ -5,10 +5,15 @@ import {
   getBondingName,
   getInventoryTypeName,
   getItemClassName,
+  getItemSpellTriggerName,
   getItemSubText,
   getQualityName,
   getStatTypeName,
+  type ItemRecipes,
   type ItemSource,
+  type ItemSpells,
+  type Locale,
+  type RecipeRef,
   type SourceType,
 } from '@acore-wowdb/shared';
 import { type ReactNode, useState } from 'react';
@@ -21,6 +26,7 @@ import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { ObjectLink } from '../../../components/tooltip/ObjectLink';
 import { QuestLink } from '../../../components/tooltip/QuestLink';
+import { SpellLink } from '../../../components/tooltip/SpellLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
 import { Pager } from '../../../components/Pager';
@@ -35,6 +41,8 @@ import {
   useItemDetail,
   useItemDisenchantDrops,
   useItemQuests,
+  useItemRecipes,
+  useItemSpells,
   useItemSources,
   useItemVendors,
   useSameModelItems,
@@ -55,6 +63,15 @@ const SOURCE_LABEL_KEYS: Readonly<Partial<Record<SourceType, MessageKey>>> = {
 };
 
 const SECTION_CLASS = 'rounded border border-[#2a2d33] bg-[#12151a] p-4';
+const SUBHEAD_CLASS = 'mb-1.5 text-xs font-bold tracking-wider text-[#a39f93] uppercase';
+
+function recipeSkillName(recipe: RecipeRef, locale: Locale): string {
+  const localized =
+    locale === 'en-US'
+      ? recipe.skillLineNameEn || recipe.skillLineNameZh
+      : recipe.skillLineNameZh || recipe.skillLineNameEn;
+  return localized !== '' ? localized : recipe.skillLineId > 0 ? `#${recipe.skillLineId}` : '';
+}
 
 function SectionHeader({ title, aside }: { readonly title: string; readonly aside?: ReactNode }) {
   return (
@@ -84,6 +101,181 @@ function SourceRef({ src }: { readonly src: ItemSource }) {
   return <span className="text-[#e6e1d3]">{label}</span>;
 }
 
+function ItemSpellsSection({ spells }: { readonly spells: ItemSpells }) {
+  const { locale, t } = useLocale();
+  if (spells.casts.length === 0 && spells.teaches.length === 0) return null;
+  return (
+    <div className={SECTION_CLASS}>
+      <SectionHeader title={t('items.detail.spells')} />
+      <div className="space-y-3">
+        {spells.casts.length > 0 && (
+          <div>
+            <h3 className={SUBHEAD_CLASS}>{t('items.spells.casts')}</h3>
+            <ul className="flex flex-col gap-1.5 text-sm">
+              {spells.casts.map((entry, idx) => (
+                <li
+                  key={`${entry.trigger}-${entry.spell?.id ?? 0}-${idx}`}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  {entry.spell !== null ? (
+                    <SpellLink
+                      id={entry.spell.id}
+                      nameZh={entry.spell.nameZh}
+                      nameEn={entry.spell.nameEn}
+                      rankZh={entry.spell.rankZh}
+                      schoolMask={entry.spell.schoolMask}
+                      icon={entry.spell.icon}
+                      showIcon
+                    />
+                  ) : (
+                    <span className="font-mono text-xs text-[#7d7a70]">—</span>
+                  )}
+                  <span className="text-xs text-[#7d7a70]">{t('items.spells.trigger')}</span>
+                  <span className="rounded border border-[#4a4d55] bg-[#1e2127] px-1.5 py-0.5 text-[10px] text-[#a39f93]">
+                    {getItemSpellTriggerName(entry.trigger, locale) || `#${entry.trigger}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {spells.teaches.length > 0 && (
+          <div>
+            <h3 className={SUBHEAD_CLASS}>{t('items.spells.teaches')}</h3>
+            <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+              {spells.teaches.map((spell) => (
+                <li key={spell.id}>
+                  <SpellLink
+                    id={spell.id}
+                    nameZh={spell.nameZh}
+                    nameEn={spell.nameEn}
+                    rankZh={spell.rankZh}
+                    schoolMask={spell.schoolMask}
+                    icon={spell.icon}
+                    showIcon
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ItemRecipesSection({ recipes }: { readonly recipes: ItemRecipes }) {
+  const { locale, t } = useLocale();
+  if (recipes.craftedBy.length === 0 && recipes.reagentFor.length === 0) return null;
+  return (
+    <div className={SECTION_CLASS}>
+      <SectionHeader title={t('items.detail.recipes')} />
+      <div className="space-y-3">
+        {recipes.craftedBy.length > 0 && (
+          <div>
+            <h3 className={SUBHEAD_CLASS}>{t('items.recipes.craftedBy')}</h3>
+            <ul className="flex flex-col gap-2">
+              {recipes.craftedBy.map((recipe) => {
+                const skillName = recipeSkillName(recipe, locale);
+                return (
+                  <li key={recipe.id} className="rounded border border-[#2a2d33] bg-[#0b0d10] p-3">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                      <SpellLink
+                        id={recipe.id}
+                        nameZh={recipe.nameZh}
+                        nameEn={recipe.nameEn}
+                        rankZh={recipe.rankZh}
+                        schoolMask={recipe.schoolMask}
+                        icon={recipe.icon}
+                        showIcon
+                      />
+                      {skillName !== '' && (
+                        <span className="text-xs text-[#a39f93]">
+                          {t('items.recipes.skillValue', {
+                            name: skillName,
+                            value: recipe.reqSkillValue,
+                          })}
+                        </span>
+                      )}
+                      <span className="text-xs text-[#7d7a70]">
+                        {t('items.recipes.thresholdLine', {
+                          orange: recipe.orangeLevel,
+                          yellow: recipe.yellowLevel,
+                          green: recipe.greenLevel,
+                          gray: recipe.grayLevel,
+                        })}
+                      </span>
+                    </div>
+                    {recipe.reagents.length > 0 && (
+                      <div className="mt-2">
+                        <h4 className={SUBHEAD_CLASS}>{t('items.recipes.reagents')}</h4>
+                        <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+                          {recipe.reagents.map((reagent) => (
+                            <li key={reagent.itemId} className="flex items-center gap-1">
+                              <ItemLink
+                                id={reagent.itemId}
+                                nameZh={reagent.nameZh}
+                                nameEn={reagent.nameEn}
+                                quality={reagent.quality}
+                                icon={reagent.icon}
+                                showIcon
+                              />
+                              {reagent.count > 1 && (
+                                <span className="font-mono text-xs text-[#a39f93]">
+                                  ×{reagent.count}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+        {recipes.reagentFor.length > 0 && (
+          <div>
+            <h3 className={SUBHEAD_CLASS}>{t('items.recipes.reagentFor')}</h3>
+            <ul className="flex flex-col gap-1.5 text-sm">
+              {recipes.reagentFor.map((recipe) => {
+                const skillName = recipeSkillName(recipe, locale);
+                return (
+                  <li key={recipe.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <SpellLink
+                      id={recipe.id}
+                      nameZh={recipe.nameZh}
+                      nameEn={recipe.nameEn}
+                      rankZh={recipe.rankZh}
+                      schoolMask={recipe.schoolMask}
+                      icon={recipe.icon}
+                      showIcon
+                    />
+                    {skillName !== '' && (
+                      <span className="text-xs text-[#a39f93]">
+                        {t('items.recipes.skillValue', {
+                          name: skillName,
+                          value: recipe.reqSkillValue,
+                        })}
+                      </span>
+                    )}
+                    <span className="text-xs text-[#7d7a70]">
+                      {t('items.recipes.product')} #{recipe.productItemId}
+                      {recipe.productCount > 1 ? ` ×${recipe.productCount}` : ''}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function ItemDetailPage() {
   const { locale, t, tn } = useLocale();
   const { id: rawId } = useParams();
@@ -107,6 +299,8 @@ export function ItemDetailPage() {
   const { data: vendors } = useItemVendors(id, vendorPage, SUB_PAGE_SIZE);
   const { data: containedIn } = useItemContainedIn(id, containedPage, SUB_PAGE_SIZE);
   const { data: quests, isPending: questsPending } = useItemQuests(id);
+  const { data: itemSpells } = useItemSpells(id);
+  const { data: itemRecipes } = useItemRecipes(id);
   const name = useEntityName(item?.nameZh ?? '', item?.nameEn ?? '');
   usePageTitle(item ? t('items.detail.pageTitle', { name: name.primary }) : t('items.title'));
 
@@ -486,6 +680,10 @@ export function ItemDetailPage() {
       )}
 
       <ItemQuestsPanel quests={quests} pending={questsPending} />
+
+      {itemSpells && <ItemSpellsSection spells={itemSpells} />}
+
+      {itemRecipes && <ItemRecipesSection recipes={itemRecipes} />}
 
       {item.detail.disenchantId > 0 && (
         <div className={SECTION_CLASS}>

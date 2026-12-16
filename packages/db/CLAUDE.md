@@ -25,7 +25,9 @@ migrations/
 ├── 002_sys_tables.sql       # 3 张控制表（独立持久维护，绝不切表）
 ├── 003_creature_icon.sql    # M1a-2 增量：仅 ALTER TABLE wowdb_creatures ADD COLUMN icon / display_id
 ├── 004_search_index_name_en.sql  # 阶段 1a 增量：仅 ADD INDEX idx_name_en（联想按英文名前缀匹配；影子表 CREATE … LIKE 自动复制）
-└── 005_creature_side.sql    # 阶段 2 增量：仅 ALTER TABLE wowdb_creatures ADD COLUMN side（0 中立 / 1 联盟 / 2 部落 / 3 双方，由 faction_template 推导）
+├── 005_creature_side.sql    # 阶段 2 增量：仅 ALTER TABLE wowdb_creatures ADD COLUMN side（0 中立 / 1 联盟 / 2 部落 / 3 双方，由 faction_template 推导）
+├── 006_quests.sql           # 阶段 3 增量：wowdb_quests.zone_id 根区域列 + wowdb_quest_relations.relation_type 末尾追加 7 项
+└── 007_spells.sql           # 阶段 4 增量：wowdb_spells.mechanic / dispel_type、wowdb_trainers.trainer_type / requirement / req_abilities_json / greeting_zh、wowdb_spell_relations.relation_type 末尾追加 item_teach / trigger / teach
 src/
 ├── schema.ts   # 35 个 Kysely 表接口 + Database 聚合类型
 ├── tables.ts   # CONTENT_TABLES / SYS_TABLES / 影子表名等权威清单

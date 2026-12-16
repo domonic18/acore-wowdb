@@ -26,6 +26,8 @@ function renderShell(entry: string) {
               <Route path="/zones" element={<LocationProbe />} />
               <Route path="/objects" element={<LocationProbe />} />
               <Route path="/quests" element={<LocationProbe />} />
+              <Route path="/spells" element={<LocationProbe />} />
+              <Route path="/mounts" element={<LocationProbe />} />
             </Routes>
           </AppShell>
         </LocaleProvider>
@@ -46,7 +48,15 @@ const SITE_META = {
   buildTime: '2026-12-15T12:30:00Z',
   dataUpdatedAt: '2026-12-15T12:31:40Z',
   dataVersion: '20261215T120000Z-1ebfc0e',
-  stats: { items: 46321, npcs: 30171, zones: 2307, objects: 21583, quests: 9470 },
+  stats: {
+    items: 46321,
+    npcs: 30171,
+    zones: 2307,
+    objects: 21583,
+    quests: 9470,
+    spells: 50067,
+    mounts: 514,
+  },
 };
 
 afterEach(() => {
@@ -120,6 +130,29 @@ describe('AppShell', () => {
     );
   });
 
+  it('当点击法术子菜单时应按分类跳转到法术列表且坐骑是一级链接', async () => {
+    stubFetch(SITE_META);
+
+    renderShell('/');
+
+    expect(screen.getByRole('link', { name: '法术' }).getAttribute('href')).toBe('/spells');
+    expect(screen.getByRole('link', { name: '坐骑' }).getAttribute('href')).toBe('/mounts');
+
+    fireEvent.click(screen.getByRole('button', { name: '法术子菜单' }));
+    expect(screen.getByRole('menuitem', { name: '其他' }).getAttribute('href')).toBe(
+      '/spells?category=0',
+    );
+    expect(screen.getByRole('menuitem', { name: '坐骑' }).getAttribute('href')).toBe(
+      '/spells?category=8',
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: '其他' }));
+
+    expect(await screen.findByTestId('location')).toHaveProperty(
+      'textContent',
+      '/spells?category=0',
+    );
+  });
+
   it('当按 Esc 时应收起已展开的子菜单', () => {
     stubFetch(SITE_META);
 
@@ -187,6 +220,8 @@ describe('AppShell', () => {
     expect(screen.getByRole('link', { name: 'NPCs' }).getAttribute('href')).toBe('/npcs');
     expect(screen.getByRole('link', { name: 'Zones' }).getAttribute('href')).toBe('/zones');
     expect(screen.getByRole('link', { name: 'Objects' }).getAttribute('href')).toBe('/objects');
+    expect(screen.getByRole('link', { name: 'Spells' }).getAttribute('href')).toBe('/spells');
+    expect(screen.getByRole('link', { name: 'Mounts' }).getAttribute('href')).toBe('/mounts');
     expect(screen.queryByRole('searchbox', { name: 'Site search' })).toBeTruthy();
 
     const trigger = screen.getByRole('button', { name: 'Items submenu' });

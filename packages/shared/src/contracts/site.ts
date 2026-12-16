@@ -9,6 +9,8 @@ export const siteStatsSchema = z.object({
   zones: nonNegative.nullable(),
   objects: nonNegative.nullable(),
   quests: nonNegative.nullable(),
+  spells: nonNegative.nullable(),
+  mounts: nonNegative.nullable(),
 });
 export type SiteStats = z.infer<typeof siteStatsSchema>;
 

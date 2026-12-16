@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { MessageKey } from '../lib/i18n';
 import { useLocale } from '../lib/i18n';
 
-export type EntityLinkType = 'item' | 'npc' | 'object' | 'zone' | 'quest';
+export type EntityLinkType = 'item' | 'npc' | 'object' | 'zone' | 'quest' | 'spell';
 
 export interface EntityLinksProps {
   readonly type: EntityLinkType;
@@ -39,9 +39,10 @@ const DETAIL_PATHS: Readonly<Record<EntityLinkType, string>> = {
   object: '/object',
   zone: '/zone',
   quest: '/quest',
+  spell: '/spell',
 };
 
-/** NPC / 任务链接无品质色，按客户端默认的黄色名字（|cffffd100）生成 */
+/** NPC / 任务 / 法术链接无品质色，按客户端默认的黄色名字（|cffffd100）生成 */
 const YELLOW_LINK_COLOR = 'ffd100';
 
 /** 可生成游戏内超链接代码的类型；物体 / 区域的 |H 链接依赖刷新点 GUID 或无客户端链接，不生成 */
@@ -51,6 +52,7 @@ const IN_GAME_CODE_TYPES: Readonly<Record<EntityLinkType, boolean>> = {
   object: false,
   zone: false,
   quest: true,
+  spell: true,
 };
 
 function inGameCode(type: EntityLinkType, ref: EntityRef, name: string): string {
@@ -58,6 +60,7 @@ function inGameCode(type: EntityLinkType, ref: EntityRef, name: string): string 
   let body: string;
   if (type === 'item') body = `item:${ref.id}::::::::`;
   else if (type === 'quest') body = `quest:${ref.id}:${ref.level ?? 0}`;
+  else if (type === 'spell') body = `spell:${ref.id}`;
   else body = `npc:${ref.id}`;
   return `|cff${color}|H${body}|h[${name}]|h|r`;
 }

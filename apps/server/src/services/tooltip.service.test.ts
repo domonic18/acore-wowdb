@@ -4,11 +4,13 @@ import { fileURLToPath } from 'node:url';
 
 import {
   questDetailJsonSchema,
+  spellDetailJsonSchema,
   tooltipPayloadSchema,
   type ItemDetail,
   type NpcDetail,
   type ObjectDetail,
   type QuestDetail,
+  type SpellDetail,
   type TooltipLine,
 } from '@acore-wowdb/shared';
 import { describe, expect, it } from 'vitest';
@@ -20,6 +22,7 @@ import {
   buildNpcTooltipPayload,
   buildObjectTooltipPayload,
   buildQuestTooltipPayload,
+  buildSpellTooltipPayload,
   parseTooltipBatchKeys,
   type TooltipDynamicParams,
 } from './tooltip.service.js';
@@ -384,6 +387,108 @@ describe('buildQuestTooltipPayload', () => {
       { text: '需要等级 35', color: '#9d9d9d' },
       { text: `${'杀'.repeat(160)}…`, color: '#ffffff' },
     ]);
+  });
+});
+
+function makeSpell(overrides: Partial<SpellDetail> = {}): SpellDetail {
+  const detail = spellDetailJsonSchema.parse({
+    powerType: 0,
+    powerCost: 30,
+    range: { minHostile: 0, maxHostile: 30, maxFriend: 30, flags: 0, nameZh: '中距离' },
+  });
+  return {
+    id: 116,
+    nameZh: '寒冰箭',
+    nameEn: 'Frostbolt',
+    rankZh: '等级 1',
+    icon: 'spell_frost_frostbolt02',
+    categoryType: 1,
+    schoolMask: 16,
+    mechanic: 0,
+    dispelType: 0,
+    spellLevel: 4,
+    classMask: 128,
+    skillLineId: 3,
+    castTimeMs: 1500,
+    cooldownMs: 0,
+    durationMs: 0,
+    isMount: false,
+    trainingCost: null,
+    cuFlags: 0,
+    descriptionRawZh: '造成 $s1 点冰霜伤害。',
+    descriptionParsedZh: '造成 20 点冰霜伤害。',
+    auraParsedZh: '',
+    detail,
+    effects: [],
+    reagents: [],
+    ...overrides,
+  };
+}
+
+describe('buildSpellTooltipPayload', () => {
+  it('当法术带等级、施法时间、法力消耗、距离与描述时应按顺序输出各行并生成站内 URL', () => {
+    const payload = buildSpellTooltipPayload(makeSpell(), 'https://db.example.com/');
+
+    expect(() => tooltipPayloadSchema.parse(payload)).not.toThrow();
+    expect(payload).toMatchObject({
+      key: 'spell:116',
+      entityType: 'spell',
+      quality: -1,
+      nameZh: '寒冰箭',
+      nameEn: 'Frostbolt',
+      icon: 'spell_frost_frostbolt02',
+      url: 'https://db.example.com/spell/116',
+    });
+    expect(payload.lines).toEqual([
+      { text: '等级 1', color: '#ffd100' },
+      { text: '1.5 秒施法时间', color: '#ffffff' },
+      { text: '30法力值', color: '#ffffff' },
+      { text: '30 码 (中距离)', color: '#ffffff' },
+      { text: '造成 20 点冰霜伤害。', color: '#ffffff' },
+    ]);
+  });
+
+  it('当法术引导且无距离、隐藏冷却时应输出需引导并跳过距离与冷却行且追加金色光环文本', () => {
+    const base = makeSpell();
+    const detail = {
+      ...base.detail,
+      channeled: true,
+      hidesCooldown: true,
+      range: null,
+    };
+    const payload = buildSpellTooltipPayload(
+      makeSpell({
+        rankZh: '',
+        castTimeMs: 0,
+        cooldownMs: 60000,
+        descriptionParsedZh: '',
+        auraParsedZh: '每 2 秒恢复 10 点法力值。',
+        detail,
+        effects: [],
+      }),
+      'https://db.example.com/',
+    );
+
+    expect(() => tooltipPayloadSchema.parse(payload)).not.toThrow();
+    expect(payload.lines).toEqual([
+      { text: '需引导', color: '#ffffff' },
+      { text: '30法力值', color: '#ffffff' },
+      { text: '每 2 秒恢复 10 点法力值。', color: '#ffd100' },
+    ]);
+  });
+
+  it('当法术有冷却且未隐藏时应输出冷却行', () => {
+    const payload = buildSpellTooltipPayload(
+      makeSpell({
+        castTimeMs: 0,
+        cooldownMs: 60000,
+        descriptionParsedZh: '',
+        detail: { ...makeSpell().detail, range: null },
+      }),
+      'https://db.example.com/',
+    );
+
+    expect(payload.lines).toContainEqual({ text: '1 分钟冷却时间', color: '#ffffff' });
   });
 });
 

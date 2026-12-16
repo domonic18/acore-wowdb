@@ -5,6 +5,7 @@ import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { ObjectLink } from '../../../components/tooltip/ObjectLink';
 import { QuestLink } from '../../../components/tooltip/QuestLink';
+import { SpellLink } from '../../../components/tooltip/SpellLink';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { ENTITY_TYPE_LABEL_KEYS, useEntityName, useLocale } from '../../../lib/i18n';
 import { qualityColor } from '../../../lib/quality';
@@ -44,6 +45,17 @@ function HitName({ hit }: { hit: SearchHit }) {
   }
   if (hit.entityType === 'zone') {
     return <ZoneLink id={hit.entityId} nameZh={hit.nameZh} nameEn={hit.nameEn} />;
+  }
+  if (hit.entityType === 'spell' || hit.entityType === 'mount') {
+    return (
+      <SpellLink
+        id={hit.entityId}
+        nameZh={hit.nameZh}
+        nameEn={hit.nameEn}
+        icon={hit.icon}
+        showIcon
+      />
+    );
   }
   return <span style={{ color: qualityColor(hit.quality) }}>{name.primary}</span>;
 }

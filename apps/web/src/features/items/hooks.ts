@@ -5,6 +5,8 @@ import {
   fetchItemContainedIn,
   fetchItemDetail,
   fetchItemQuests,
+  fetchItemRecipes,
+  fetchItemSpells,
   fetchItems,
   fetchItemSources,
   fetchItemVendors,
@@ -71,6 +73,22 @@ export function useItemQuests(id: number) {
   return useQuery({
     queryKey: ['item-quests', id],
     queryFn: () => fetchItemQuests(id),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+}
+
+export function useItemSpells(id: number) {
+  return useQuery({
+    queryKey: ['item-spells', id],
+    queryFn: () => fetchItemSpells(id),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+}
+
+export function useItemRecipes(id: number) {
+  return useQuery({
+    queryKey: ['item-recipes', id],
+    queryFn: () => fetchItemRecipes(id),
     enabled: Number.isInteger(id) && id > 0,
   });
 }

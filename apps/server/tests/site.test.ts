@@ -29,7 +29,15 @@ describe('GET /api/v1/site', () => {
       buildTime: '1970-01-01T00:00:00Z',
       dataUpdatedAt: null,
       dataVersion: null,
-      stats: { items: null, npcs: null, zones: null, objects: null, quests: null },
+      stats: {
+        items: null,
+        npcs: null,
+        zones: null,
+        objects: null,
+        quests: null,
+        spells: null,
+        mounts: null,
+      },
     });
   });
 });

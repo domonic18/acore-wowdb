@@ -239,7 +239,8 @@ describe('NpcDetailPage', () => {
           href.includes('/tooltip') ||
           href.includes('/drops') ||
           href.includes('/spawns') ||
-          href.includes('/quests')
+          href.includes('/quests') ||
+          href.includes('/trains')
         ) {
           return notFound();
         }
@@ -314,6 +315,75 @@ describe('NpcDetailPage', () => {
     expect(screen.getByText('×1')).toBeTruthy();
     expect(screen.getByRole('link', { name: '#1' }).getAttribute('href')).toBe('/item/1');
     expect(screen.getByText('5')).toBeTruthy();
+  });
+
+  it('当 NPC 为训练师时应在现有区块间渲染训练法术表', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        const href = String(url);
+        if (href.includes('/api/v1/npcs/30641/trains')) {
+          return jsonResponse({
+            trainerType: 0,
+            requirement: 1,
+            greetingZh: '训练师问候',
+            spells: [
+              {
+                id: 133,
+                nameZh: '火球术',
+                nameEn: 'Fireball',
+                rankZh: '等级 1',
+                icon: 'spell_fire_flamebolt',
+                categoryType: 1,
+                schoolMask: 4,
+                spellLevel: 1,
+                skillLineId: 0,
+                cost: 12345,
+                reqSkillId: 0,
+                reqSkillValue: 0,
+                reqLevel: 0,
+                reqAbilities: [],
+              },
+              {
+                id: 116,
+                nameZh: '寒冰箭',
+                nameEn: 'Frostbolt',
+                rankZh: '',
+                icon: 'spell_frost_frostbolt02',
+                categoryType: 1,
+                schoolMask: 16,
+                spellLevel: 4,
+                skillLineId: 0,
+                cost: 0,
+                reqSkillId: 171,
+                reqSkillValue: 50,
+                reqLevel: 10,
+                reqAbilities: [133, 168],
+              },
+            ],
+          });
+        }
+        if (href.endsWith('/api/v1/npcs/30641')) {
+          return jsonResponse(SAMPLE_DETAIL);
+        }
+        return notFound();
+      }),
+    );
+
+    renderDetail('/npc/30641');
+
+    expect(await screen.findByRole('heading', { name: /训练/ })).toBeTruthy();
+    expect(screen.getByText('职业训练师')).toBeTruthy();
+    expect(screen.getByText('训练师问候')).toBeTruthy();
+    expect(screen.getByText('共 2 个法术')).toBeTruthy();
+
+    expect(screen.getByRole('link', { name: /火球术/ }).getAttribute('href')).toBe('/spell/133');
+    expect(screen.getByText('1金23银45铜')).toBeTruthy();
+    expect(screen.getByText('10')).toBeTruthy();
+    expect(screen.getByText('#171 (50)')).toBeTruthy();
+    expect(screen.getAllByText('#133')).toHaveLength(1);
+    expect(screen.getByText('#133, #168')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /寒冰箭/ }).getAttribute('href')).toBe('/spell/116');
   });
 
   it('当 NPC 不存在返回 404 时应展示未找到提示', async () => {

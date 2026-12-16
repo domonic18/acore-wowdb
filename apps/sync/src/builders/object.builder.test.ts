@@ -226,10 +226,13 @@ function makeLoot(): ObjectLootExtractionResult {
 }
 
 const liveItems = new Map([
-  [2770, { id: 2770, nameZh: '铜矿石', nameEn: 'Copper Ore', itemLevel: 5 }],
-  [2772, { id: 2772, nameZh: '破旧的锁甲', nameEn: 'Worn Mail', itemLevel: 1 }],
-  [2773, { id: 2773, nameZh: '新鲜的大鱼', nameEn: 'Raw Fish', itemLevel: 1 }],
-  [5040, { id: 5040, nameZh: '铁质锁盒', nameEn: 'Iron Bound Lockbox', itemLevel: 20 }],
+  [2770, { id: 2770, nameZh: '铜矿石', nameEn: 'Copper Ore', itemLevel: 5, sourceMask: 0 }],
+  [2772, { id: 2772, nameZh: '破旧的锁甲', nameEn: 'Worn Mail', itemLevel: 1, sourceMask: 0 }],
+  [2773, { id: 2773, nameZh: '新鲜的大鱼', nameEn: 'Raw Fish', itemLevel: 1, sourceMask: 0 }],
+  [
+    5040,
+    { id: 5040, nameZh: '铁质锁盒', nameEn: 'Iron Bound Lockbox', itemLevel: 20, sourceMask: 0 },
+  ],
 ]);
 const liveZones = new Map([[12, { id: 12, nameZh: '艾尔文森林', nameEn: 'Elwynn Forest' }]]);
 

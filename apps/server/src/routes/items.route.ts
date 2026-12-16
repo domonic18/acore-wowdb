@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import * as itemService from '../services/item.service.js';
 import * as questService from '../services/quest.service.js';
+import * as spellService from '../services/spell.service.js';
 
 const positiveIdSchema = z
   .string()
@@ -60,4 +61,14 @@ itemsRouter.get('/items/:id/contained-in', async (req, res) => {
 itemsRouter.get('/items/:id/quests', async (req, res) => {
   const id = positiveIdSchema.parse(req.params.id);
   res.json(await questService.getItemQuests(id));
+});
+
+itemsRouter.get('/items/:id/recipes', async (req, res) => {
+  const id = positiveIdSchema.parse(req.params.id);
+  res.json(await spellService.getItemRecipes(id));
+});
+
+itemsRouter.get('/items/:id/spells', async (req, res) => {
+  const id = positiveIdSchema.parse(req.params.id);
+  res.json(await spellService.getItemSpells(id));
 });

@@ -19,6 +19,9 @@ const LIVE_DETAIL_PATHS: Readonly<Partial<Record<EntityType, string>>> = {
   object: '/object',
   zone: '/zone',
   quest: '/quest',
+  // 坐骑检索行的 entity_id 就是坐骑法术 ID，直达法术页
+  spell: '/spell',
+  mount: '/spell',
 };
 
 export function searchHitPath(hit: SearchHit): string {

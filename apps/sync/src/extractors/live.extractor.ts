@@ -11,6 +11,8 @@ export interface LiveItemRef {
   readonly nameZh: string;
   readonly nameEn: string;
   readonly itemLevel: number;
+  /** 物品当前线上 source_mask：坐骑来源沿用缰绳物品已算好的获取途径 */
+  readonly sourceMask: number;
 }
 
 export interface LiveZoneRef {
@@ -36,6 +38,7 @@ interface LiveItemRow extends RowDataPacket {
   name_zh: string;
   name_en: string;
   item_level: number;
+  source_mask: number;
 }
 
 interface LiveZoneRow extends RowDataPacket {
@@ -58,7 +61,7 @@ interface LiveCreatureRow extends RowDataPacket {
 
 export async function extractLiveItems(wowDb: WowDbClient): Promise<Map<number, LiveItemRef>> {
   const rows = await wowDb.query<LiveItemRow>(
-    'SELECT id, name_zh, name_en, item_level FROM wowdb_items',
+    'SELECT id, name_zh, name_en, item_level, source_mask FROM wowdb_items',
   );
   const items = new Map<number, LiveItemRef>();
   for (const row of rows) {
@@ -67,6 +70,7 @@ export async function extractLiveItems(wowDb: WowDbClient): Promise<Map<number, 
       nameZh: row.name_zh,
       nameEn: row.name_en,
       itemLevel: Number(row.item_level),
+      sourceMask: Number(row.source_mask),
     });
   }
   return items;

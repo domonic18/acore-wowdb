@@ -17,6 +17,10 @@ export interface QualityGateInput {
   readonly expectedVendors?: number | null;
   /** 源库 quest_template 行数；抽样模式或本轮未重建任务时传 null */
   readonly expectedQuests?: number | null;
+  /** Spell.dbc 行数；抽样模式或本轮未重建法术时传 null */
+  readonly expectedSpells?: number | null;
+  /** 抽样模式：附属表可能因法术子集而为空，空表降级为告警 */
+  readonly limited?: boolean;
   /** 切换前各共享表中「本次不重建」归属的行数（表 → 归属 key → 行数），用于校验 carry-over 未丢失 */
   readonly carryOverCounts?: CarryOverCounts;
 }
@@ -92,6 +96,50 @@ export async function runQualityGate(
     );
     metrics[`${metricKey}_duplicate_ids`] = duplicateIds;
     if (duplicateIds > 0) errors.push(`${table} 主键重复 ${duplicateIds} 个`);
+    return rows;
+  };
+
+  /** 空表在抽样模式下只告警：法术子集可能不含配方 / 雕文 / 天赋等附属实体 */
+  const requireNonEmpty = (table: string, rows: number): void => {
+    if (rows > 0) return;
+    const message = `${table} 影子表为空`;
+    if (input.limited) warnings.push(`${message}（抽样模式，仅告警）`);
+    else errors.push(message);
+  };
+
+  /** 附属表通用检查：非空、唯一键冲突、可空外键悬空 */
+  const checkKeyedTable = async (
+    table: string,
+    keyColumns: readonly string[],
+    foreignKeys: readonly {
+      readonly column: string;
+      readonly target: string;
+      readonly targetColumn: string;
+      readonly label: string;
+    }[],
+  ): Promise<number> => {
+    const shadow = shadowName(table);
+    const rows = await count(`SELECT COUNT(*) AS cnt FROM \`${shadow}\``);
+    const metricKey = table.replace('wowdb_', '');
+    metrics[metricKey] = rows;
+    requireNonEmpty(table, rows);
+    const group = keyColumns.join(', ');
+    const dupKeys = await count(
+      `SELECT COUNT(*) AS cnt FROM (SELECT ${group} FROM \`${shadow}\` GROUP BY ${group} HAVING COUNT(*) > 1) d`,
+    );
+    metrics[`${metricKey}_duplicate_keys`] = dupKeys;
+    if (dupKeys > 0) errors.push(`${table} 唯一键冲突 ${dupKeys} 组`);
+    for (const fk of foreignKeys) {
+      const orphans = await count(
+        `SELECT COUNT(*) AS cnt FROM \`${shadow}\` t
+           LEFT JOIN ${ref(fk.target)} e ON e.${fk.targetColumn} = t.${fk.column}
+         WHERE t.${fk.column} IS NOT NULL AND e.${fk.targetColumn} IS NULL`,
+      );
+      metrics[`${metricKey}_orphans_${fk.label}`] = orphans;
+      if (orphans > 0) {
+        errors.push(`${table} 有 ${orphans} 行 ${fk.column} 未命中 ${fk.target}`);
+      }
+    }
     return rows;
   };
 
@@ -182,6 +230,134 @@ export async function runQualityGate(
       metrics[`quest_relation_orphans_${label}`] = orphans;
       if (orphans > 0) {
         errors.push(`wowdb_quest_relations 有 ${orphans} 行 ref_id 未命中 ${targetTable}`);
+      }
+    }
+  }
+
+  let spellCount = 0;
+  if (includes('wowdb_spells')) {
+    spellCount = await checkEntityTable('wowdb_spells', '法术', input.expectedSpells ?? null);
+    const spells = shadowName('wowdb_spells');
+    const iconRate = await rate(
+      `SELECT COUNT(*) AS cnt, SUM(icon <> '') AS hits FROM \`${spells}\``,
+    );
+    metrics.spell_icon_rate = Number(iconRate.toFixed(6));
+    if (iconRate < 0.5) {
+      warnings.push(`法术图标覆盖率仅 ${(iconRate * 100).toFixed(1)}%（图标资产管线为后续迭代）`);
+    }
+  }
+
+  let mountCount = 0;
+  if (includes('wowdb_mounts')) {
+    mountCount = await checkKeyedTable(
+      'wowdb_mounts',
+      ['spell_id'],
+      [
+        { column: 'spell_id', target: 'wowdb_spells', targetColumn: 'id', label: 'spell' },
+        { column: 'item_id', target: 'wowdb_items', targetColumn: 'id', label: 'item' },
+        { column: 'creature_id', target: 'wowdb_creatures', targetColumn: 'id', label: 'creature' },
+      ],
+    );
+  }
+
+  if (includes('wowdb_trainers')) {
+    await checkKeyedTable(
+      'wowdb_trainers',
+      ['creature_id', 'spell_id'],
+      [
+        { column: 'creature_id', target: 'wowdb_creatures', targetColumn: 'id', label: 'creature' },
+        { column: 'spell_id', target: 'wowdb_spells', targetColumn: 'id', label: 'spell' },
+      ],
+    );
+  }
+
+  if (includes('wowdb_recipes')) {
+    await checkKeyedTable(
+      'wowdb_recipes',
+      ['spell_id'],
+      [
+        { column: 'spell_id', target: 'wowdb_spells', targetColumn: 'id', label: 'spell' },
+        { column: 'product_item_id', target: 'wowdb_items', targetColumn: 'id', label: 'item' },
+      ],
+    );
+  }
+
+  if (includes('wowdb_recipe_reagents')) {
+    await checkKeyedTable(
+      'wowdb_recipe_reagents',
+      ['reagent_item_id', 'recipe_spell_id'],
+      [
+        {
+          column: 'recipe_spell_id',
+          target: 'wowdb_recipes',
+          targetColumn: 'spell_id',
+          label: 'recipe',
+        },
+        { column: 'reagent_item_id', target: 'wowdb_items', targetColumn: 'id', label: 'item' },
+      ],
+    );
+  }
+
+  if (includes('wowdb_glyphs')) {
+    await checkKeyedTable(
+      'wowdb_glyphs',
+      ['id'],
+      [
+        { column: 'spell_id', target: 'wowdb_spells', targetColumn: 'id', label: 'spell' },
+        { column: 'item_id', target: 'wowdb_items', targetColumn: 'id', label: 'item' },
+      ],
+    );
+  }
+
+  if (includes('wowdb_skill_lines')) {
+    await checkKeyedTable('wowdb_skill_lines', ['id'], []);
+  }
+
+  if (includes('wowdb_talent_tabs')) {
+    await checkKeyedTable('wowdb_talent_tabs', ['id'], []);
+  }
+
+  if (includes('wowdb_talents')) {
+    await checkKeyedTable(
+      'wowdb_talents',
+      ['id'],
+      [{ column: 'tab_id', target: 'wowdb_talent_tabs', targetColumn: 'id', label: 'tab' }],
+    );
+  }
+
+  if (includes('wowdb_spell_relations')) {
+    const spellRelations = shadowName('wowdb_spell_relations');
+    const relationCount = await count(`SELECT COUNT(*) AS cnt FROM \`${spellRelations}\``);
+    metrics.spell_relations = relationCount;
+    requireNonEmpty('wowdb_spell_relations', relationCount);
+    const dupKeys = await count(
+      `SELECT COUNT(*) AS cnt FROM (SELECT spell_id, relation_type, ref_id FROM \`${spellRelations}\`
+         GROUP BY spell_id, relation_type, ref_id HAVING COUNT(*) > 1) d`,
+    );
+    if (dupKeys > 0) errors.push(`wowdb_spell_relations 唯一键冲突 ${dupKeys} 组`);
+    const spellOrphans = await count(
+      `SELECT COUNT(*) AS cnt FROM \`${spellRelations}\` r LEFT JOIN ${ref('wowdb_spells')} s ON s.id = r.spell_id
+         WHERE s.id IS NULL`,
+    );
+    if (spellOrphans > 0) {
+      errors.push(`wowdb_spell_relations 有 ${spellOrphans} 行 spell_id 未命中 wowdb_spells`);
+    }
+    // ref_id 的指向随关系类型变化：触发 / 教会指向法术，天赋指向天赋行，雕文指向雕文行，物品槽指向物品，NPC 施法指向生物
+    const refTargets: ReadonlyArray<[string, string, string, string]> = [
+      ["'trigger','teach'", 'wowdb_spells', 'id', 'spell'],
+      ["'talent'", 'wowdb_talents', 'id', 'talent'],
+      ["'glyph'", 'wowdb_glyphs', 'id', 'glyph'],
+      ["'item_trigger','item_teach'", 'wowdb_items', 'id', 'item'],
+      ["'npc_cast'", 'wowdb_creatures', 'id', 'creature'],
+    ];
+    for (const [types, targetTable, targetColumn, label] of refTargets) {
+      const orphans = await count(
+        `SELECT COUNT(*) AS cnt FROM \`${spellRelations}\` r LEFT JOIN ${ref(targetTable)} t ON t.${targetColumn} = r.ref_id
+           WHERE r.relation_type IN (${types}) AND t.${targetColumn} IS NULL`,
+      );
+      metrics[`spell_relation_orphans_${label}`] = orphans;
+      if (orphans > 0) {
+        errors.push(`wowdb_spell_relations 有 ${orphans} 行 ref_id 未命中 ${targetTable}`);
       }
     }
   }
@@ -309,6 +485,7 @@ export async function runQualityGate(
       ['npc', 'wowdb_creatures', creatureCount],
       ['object', 'wowdb_objects', objectCount],
       ['quest', 'wowdb_quests', questCount],
+      ['spell', 'wowdb_spells', spellCount],
     ];
     for (const [entityType, entityTable, entityCount] of rebuiltEntities) {
       if (!includes(entityTable)) continue;
@@ -350,6 +527,28 @@ export async function runQualityGate(
            WHERE s.entity_type = 'zone' AND z.id IS NULL`,
       );
       if (orphanIndex > 0) errors.push(`search_index 有 ${orphanIndex} 行 zone 悬空`);
+    }
+
+    // 坐骑检索行以 spell_id 为键，与 wowdb_mounts 主键对齐（不能用通用的 e.id 循环）
+    if (includes('wowdb_mounts')) {
+      const mounts = shadowName('wowdb_mounts');
+      const searchMounts = await count(
+        `SELECT COUNT(*) AS cnt FROM \`${search}\` WHERE entity_type = 'mount'`,
+      );
+      metrics.search_index_mounts = searchMounts;
+      if (searchMounts !== mountCount) {
+        errors.push(`search_index mount 行数 ${searchMounts} 与 wowdb_mounts ${mountCount} 不一致`);
+      }
+      const missingIndex = await count(
+        `SELECT COUNT(*) AS cnt FROM \`${mounts}\` m LEFT JOIN \`${search}\` s
+           ON s.entity_type = 'mount' AND s.entity_id = m.spell_id WHERE s.entity_id IS NULL`,
+      );
+      if (missingIndex > 0) errors.push(`有 ${missingIndex} 个坐骑缺少 search_index 行`);
+      const orphanIndex = await count(
+        `SELECT COUNT(*) AS cnt FROM \`${search}\` s LEFT JOIN \`${mounts}\` m ON m.spell_id = s.entity_id
+           WHERE s.entity_type = 'mount' AND m.spell_id IS NULL`,
+      );
+      if (orphanIndex > 0) errors.push(`search_index 有 ${orphanIndex} 行 mount 悬空`);
     }
   }
 

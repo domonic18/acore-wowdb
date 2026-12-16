@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import * as npcService from '../services/npc.service.js';
 import * as questService from '../services/quest.service.js';
+import * as spellService from '../services/spell.service.js';
 
 const positiveIdSchema = z
   .string()
@@ -48,4 +49,9 @@ npcsRouter.get('/npcs/:id/sells', async (req, res) => {
 npcsRouter.get('/npcs/:id/quests', async (req, res) => {
   const id = positiveIdSchema.parse(req.params.id);
   res.json(await questService.getNpcQuests(id));
+});
+
+npcsRouter.get('/npcs/:id/trains', async (req, res) => {
+  const id = positiveIdSchema.parse(req.params.id);
+  res.json(await spellService.getNpcTrains(id));
 });

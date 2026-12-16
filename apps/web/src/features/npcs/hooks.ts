@@ -7,6 +7,7 @@ import {
   fetchNpcs,
   fetchNpcSells,
   fetchNpcSpawns,
+  fetchNpcTrains,
   type NpcListParams,
 } from './api';
 
@@ -54,6 +55,14 @@ export function useNpcQuests(id: number) {
   return useQuery({
     queryKey: ['npc-quests', id],
     queryFn: () => fetchNpcQuests(id),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+}
+
+export function useNpcTrains(id: number) {
+  return useQuery({
+    queryKey: ['npc-trains', id],
+    queryFn: () => fetchNpcTrains(id),
     enabled: Number.isInteger(id) && id > 0,
   });
 }

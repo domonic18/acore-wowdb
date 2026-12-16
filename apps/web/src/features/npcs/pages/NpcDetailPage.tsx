@@ -17,6 +17,7 @@ import { EntityQuestsPanel } from '../../../components/EntityQuests';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
+import { SpellLink } from '../../../components/tooltip/SpellLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
 import { Pager } from '../../../components/Pager';
@@ -27,9 +28,23 @@ import { ApiError } from '../../../lib/api';
 import { type MessageKey, LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
 import { rankColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
-import { useNpcDetail, useNpcDrops, useNpcQuests, useNpcSells, useNpcSpawns } from '../hooks';
+import {
+  useNpcDetail,
+  useNpcDrops,
+  useNpcQuests,
+  useNpcSells,
+  useNpcSpawns,
+  useNpcTrains,
+} from '../hooks';
 
 const SUB_PAGE_SIZE = 20;
+
+const TRAINER_TYPE_KEYS: readonly MessageKey[] = [
+  'npcs.detail.trainerType.0',
+  'npcs.detail.trainerType.1',
+  'npcs.detail.trainerType.2',
+  'npcs.detail.trainerType.3',
+];
 
 type Fact = readonly [labelKey: MessageKey, value: ReactNode];
 
@@ -71,6 +86,7 @@ export function NpcDetailPage() {
   const { data: drops, isPending: dropsPending } = useNpcDrops(id, dropPage, SUB_PAGE_SIZE);
   const { data: spawns, isPending: spawnsPending } = useNpcSpawns(id, spawnPage, SUB_PAGE_SIZE);
   const { data: quests, isPending: questsPending } = useNpcQuests(id);
+  const { data: trains } = useNpcTrains(id);
   const isVendor = npc !== undefined && (npc.npcFlags & NPC_VENDOR_MASK) !== 0;
   const { data: sells, isPending: sellsPending } = useNpcSells(
     id,
@@ -386,6 +402,74 @@ export function NpcDetailPage() {
       )}
 
       <EntityQuestsPanel quests={quests} pending={questsPending} />
+
+      {trains && trains.spells.length > 0 && (
+        <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-[#ffd100]">
+              {t('npcs.detail.trains')}
+              {trains.trainerType !== null && (
+                <span className="rounded border border-[#4a4d55] bg-[#1e2127] px-1.5 py-0.5 text-[10px] font-normal text-[#a39f93]">
+                  {t(TRAINER_TYPE_KEYS[trains.trainerType] as MessageKey)}
+                </span>
+              )}
+            </h2>
+            <span className="text-xs text-[#a39f93]">
+              {tn('npcs.detail.trainsTotal', trains.spells.length)}
+            </span>
+          </div>
+          {trains.greetingZh !== '' && (
+            <p className="mb-3 text-sm text-[#e6e1d3]">{trains.greetingZh}</p>
+          )}
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-[#2a2d33] text-left text-xs text-[#a39f93]">
+                  <th className="py-2 pr-3">{t('npcs.detail.trainsCol.spell')}</th>
+                  <th className="py-2 pr-3 text-right">{t('npcs.detail.trainsCol.cost')}</th>
+                  <th className="py-2 pr-3 text-right">{t('npcs.detail.trainsCol.reqLevel')}</th>
+                  <th className="py-2 pr-3">{t('npcs.detail.trainsCol.reqSkill')}</th>
+                  <th className="py-2 text-right">{t('npcs.detail.trainsCol.reqAbilities')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {trains.spells.map((spell) => (
+                  <tr key={spell.id} className="border-b border-[#1b1e23] last:border-b-0">
+                    <td className="py-2 pr-3">
+                      <SpellLink
+                        id={spell.id}
+                        nameZh={spell.nameZh}
+                        nameEn={spell.nameEn}
+                        rankZh={spell.rankZh}
+                        schoolMask={spell.schoolMask}
+                        icon={spell.icon}
+                        showIcon
+                      />
+                      <span className="ml-2 font-mono text-xs text-[#7d7a70]">#{spell.id}</span>
+                    </td>
+                    <td className="py-2 pr-3 text-right font-mono text-[#ffd100]">
+                      {spell.cost > 0 ? formatMoney(spell.cost, locale) : '—'}
+                    </td>
+                    <td className="py-2 pr-3 text-right font-mono text-[#a39f93]">
+                      {spell.reqLevel > 0 ? spell.reqLevel : '—'}
+                    </td>
+                    <td className="py-2 pr-3 text-xs text-[#a39f93]">
+                      {spell.reqSkillId > 0
+                        ? `#${spell.reqSkillId}${spell.reqSkillValue > 0 ? ` (${spell.reqSkillValue})` : ''}`
+                        : '—'}
+                    </td>
+                    <td className="py-2 text-right font-mono text-xs text-[#a39f93]">
+                      {spell.reqAbilities.length > 0
+                        ? spell.reqAbilities.map((abilityId) => `#${abilityId}`).join(', ')
+                        : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
         <div className="mb-3 flex items-baseline justify-between gap-2">

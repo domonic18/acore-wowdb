@@ -7,6 +7,10 @@ import {
   REACTION_NAMES_ZH,
   buildEntityUrl,
   formatMoney,
+  formatSpellCastTime,
+  formatSpellPowerCost,
+  formatSpellRange,
+  formatSpellTime,
   getBondingName,
   getCreatureRankName,
   getGameObjectTypeName,
@@ -20,6 +24,7 @@ import {
   type ObjectDetail,
   type QuestDetail,
   type Reaction,
+  type SpellDetail,
   type TooltipBatchSummary,
   type TooltipEntityType,
   type TooltipLine,
@@ -34,6 +39,7 @@ import { getItemDetail } from './item.service.js';
 import { getNpcDetail } from './npc.service.js';
 import { getObjectDetail } from './object.service.js';
 import { getQuestDetail } from './quest.service.js';
+import { getSpellDetail } from './spell.service.js';
 
 export const TOOLTIP_BATCH_MAX_KEYS = 50;
 export const TOOLTIP_DYNAMIC_LRU_LIMIT = 500;
@@ -451,14 +457,112 @@ export function buildQuestTooltipPayload(
   };
 }
 
+/** 纯函数：从法术详情拼装 Tooltip 载荷（施法 / 消耗 / 距离 / 冷却 / 描述 / 光环）；quality 恒为 -1 */
+export function buildSpellTooltipPayload(
+  spell: SpellDetail,
+  publicBaseUrl: string,
+): TooltipPayload {
+  const lines: TooltipLine[] = [];
+  const { detail } = spell;
+
+  if (spell.rankZh) {
+    lines.push({ text: spell.rankZh, color: COLOR_GOLD });
+  }
+
+  const castTime = formatSpellCastTime(
+    {
+      castTimeMs: spell.castTimeMs,
+      channeled: detail.channeled,
+      replacesAutoHit: detail.replacesAutoHit,
+      requiresAmmo: detail.requiresAmmo,
+      powerType: detail.powerType,
+      powerCost: detail.powerCost,
+    },
+    LOCALE,
+  );
+  if (castTime) {
+    lines.push({ text: castTime, color: COLOR_WHITE });
+  }
+
+  const powerCost = formatSpellPowerCost(
+    {
+      powerType: detail.powerType,
+      powerCost: detail.powerCost,
+      powerCostPct: detail.powerCostPct,
+      powerPerSecond: detail.powerPerSecond,
+      powerCostPerLevel: detail.powerCostPerLevel,
+    },
+    LOCALE,
+  );
+  if (powerCost) {
+    lines.push({ text: powerCost, color: COLOR_WHITE });
+  }
+
+  if (detail.range) {
+    const rangeText = formatSpellRange(
+      {
+        minHostile: detail.range.minHostile,
+        maxHostile: detail.range.maxHostile,
+        maxFriend: detail.range.maxFriend,
+        flags: detail.range.flags,
+        name: detail.range.nameZh,
+        hidden: detail.hidesRange,
+        replacesAutoHit: detail.replacesAutoHit,
+      },
+      LOCALE,
+    );
+    if (rangeText) {
+      lines.push({ text: rangeText, color: COLOR_WHITE });
+    }
+  }
+
+  if (!detail.hidesCooldown && spell.cooldownMs > 0) {
+    lines.push({
+      text: formatSpellTime(spell.cooldownMs, 'cooldown', LOCALE),
+      color: COLOR_WHITE,
+    });
+  }
+
+  if (spell.descriptionParsedZh) {
+    lines.push({ text: spell.descriptionParsedZh, color: COLOR_WHITE });
+  }
+  if (spell.auraParsedZh) {
+    lines.push({ text: spell.auraParsedZh, color: COLOR_GOLD });
+  }
+
+  return {
+    key: `spell:${spell.id}`,
+    entityType: 'spell',
+    id: spell.id,
+    nameZh: spell.nameZh,
+    nameEn: spell.nameEn,
+    quality: -1,
+    icon: spell.icon,
+    lines,
+    url: buildEntityUrl(publicBaseUrl, ENTITY_PATH_SEGMENTS.spell, spell.id),
+  };
+}
+
 export async function getTooltip(
   entityType: TooltipEntityType,
   id: number,
   params?: TooltipDynamicParams,
 ): Promise<TooltipPayload> {
-  // NPC / 物体 / 任务没有附魔 / 宝石 / 套装概念，动态参数无意义，恒走版本化 Redis 缓存
-  if (entityType === 'npc' || entityType === 'object' || entityType === 'quest') {
-    const label = entityType === 'npc' ? 'NPC' : entityType === 'object' ? '物体' : '任务';
+  // NPC / 物体 / 任务 / 法术没有附魔 / 宝石 / 套装概念，动态参数无意义，恒走版本化 Redis 缓存
+  if (
+    entityType === 'npc' ||
+    entityType === 'object' ||
+    entityType === 'quest' ||
+    entityType === 'spell'
+  ) {
+    const label =
+      entityType === 'npc'
+        ? 'NPC'
+        : entityType === 'object'
+          ? '物体'
+          : entityType === 'quest'
+            ? '任务'
+            : '法术';
     const cached = await getOrSetCached(`tooltip:${entityType}:${id}`, async () => {
       if (entityType === 'npc') {
         const npc = await getNpcDetail(id);
@@ -468,8 +572,12 @@ export async function getTooltip(
         const object = await getObjectDetail(id);
         return buildObjectTooltipPayload(object, env.PUBLIC_BASE_URL);
       }
-      const quest = await getQuestDetail(id);
-      return buildQuestTooltipPayload(quest, env.PUBLIC_BASE_URL);
+      if (entityType === 'quest') {
+        const quest = await getQuestDetail(id);
+        return buildQuestTooltipPayload(quest, env.PUBLIC_BASE_URL);
+      }
+      const spell = await getSpellDetail(id);
+      return buildSpellTooltipPayload(spell, env.PUBLIC_BASE_URL);
     });
     if (!cached) {
       throw AppError.notFound(`${label} ${id} 不存在`);

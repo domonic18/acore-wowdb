@@ -3,8 +3,10 @@ import {
   CREATURE_RANK_NAMES_ZH,
   GAMEOBJECT_TYPE_NAMES_EN,
   GAMEOBJECT_TYPE_NAMES_ZH,
+  getSpellCategoryName,
   ITEM_CLASS_NAMES_EN,
   ITEM_CLASS_NAMES_ZH,
+  SPELL_CATEGORY_TYPES,
   ZONE_TYPE_NAMES_EN,
   ZONE_TYPE_NAMES_ZH,
   ZONE_TYPES,
@@ -94,6 +96,14 @@ const questNavChildren = (locale: Locale): NavChild[] =>
     to: `/quests?${query}`,
   }));
 
+const spellCategoryLink = (
+  category: (typeof SPELL_CATEGORY_TYPES)[number],
+  locale: Locale,
+): NavChild => ({
+  label: getSpellCategoryName(category, locale) || String(category),
+  to: `/spells?category=${category}`,
+});
+
 /** 顶栏导航，顺序即展示顺序；未上线分区待对应阶段点亮 */
 export function getNavEntries(locale: Locale): readonly NavEntry[] {
   return [
@@ -133,6 +143,19 @@ export function getNavEntries(locale: Locale): readonly NavEntry[] {
       align: 'right',
       children: questNavChildren(locale),
     },
+    {
+      key: 'spells',
+      label: { 'zh-CN': '法术', 'en-US': 'Spells' },
+      to: '/spells',
+      align: 'right',
+      children: SPELL_CATEGORY_TYPES.map((category) => spellCategoryLink(category, locale)),
+    },
+    {
+      key: 'mounts',
+      label: { 'zh-CN': '坐骑', 'en-US': 'Mounts' },
+      to: '/mounts',
+      align: 'right',
+    },
   ];
 }
 
@@ -143,7 +166,7 @@ export interface SiteSection {
   /** 未上线分区没有路由，首页灰显为「待上线」 */
   readonly to?: string;
   /** 对应 /api/v1/site 的 stats 键；未上线分区没有计数 */
-  readonly statKey?: 'items' | 'npcs' | 'zones' | 'objects' | 'quests';
+  readonly statKey?: 'items' | 'npcs' | 'zones' | 'objects' | 'quests' | 'spells' | 'mounts';
 }
 
 /** 首页资料库分区入口，顺序即展示顺序 */
@@ -196,11 +219,15 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
     key: 'spells',
     label: { 'zh-CN': '法术', 'en-US': 'Spells' },
     description: { 'zh-CN': '技能、天赋与增益', 'en-US': 'Abilities, talents and buffs' },
+    to: '/spells',
+    statKey: 'spells',
   },
   {
     key: 'mounts',
     label: { 'zh-CN': '坐骑', 'en-US': 'Mounts' },
     description: { 'zh-CN': '坐骑与获取方式', 'en-US': 'Mounts and how to obtain them' },
+    to: '/mounts',
+    statKey: 'mounts',
   },
   {
     key: 'sets',

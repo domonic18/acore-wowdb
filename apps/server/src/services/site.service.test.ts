@@ -25,7 +25,15 @@ describe('mergeSiteData', () => {
     ).toEqual({
       dataUpdatedAt: '2026-12-15T08:02:00.000Z',
       dataVersion: 'v-items',
-      stats: { items: 46321, npcs: 30171, zones: null, objects: null, quests: null },
+      stats: {
+        items: 46321,
+        npcs: 30171,
+        zones: null,
+        objects: null,
+        quests: null,
+        spells: null,
+        mounts: null,
+      },
     });
   });
 
@@ -41,7 +49,36 @@ describe('mergeSiteData', () => {
     ).toEqual({
       dataUpdatedAt: '2026-12-15T08:04:00.000Z',
       dataVersion: 'v-objects',
-      stats: { items: 46321, npcs: 30171, zones: 2307, objects: 21583, quests: 9470 },
+      stats: {
+        items: 46321,
+        npcs: 30171,
+        zones: 2307,
+        objects: 21583,
+        quests: 9470,
+        spells: null,
+        mounts: null,
+      },
+    });
+  });
+
+  it('当法术同步行也在时应合并法术与坐骑计数', () => {
+    expect(
+      mergeSiteData([
+        makeRow('v-spells', '2026-12-15T08:05:00.000Z', { spells: 50067, mounts: 450 }),
+        makeRow('v-items', '2026-12-15T08:02:00.000Z', { items: 46321 }),
+      ]),
+    ).toEqual({
+      dataUpdatedAt: '2026-12-15T08:05:00.000Z',
+      dataVersion: 'v-spells',
+      stats: {
+        items: 46321,
+        npcs: null,
+        zones: null,
+        objects: null,
+        quests: null,
+        spells: 50067,
+        mounts: 450,
+      },
     });
   });
 
@@ -55,7 +92,15 @@ describe('mergeSiteData', () => {
     ).toEqual({
       dataUpdatedAt: '2026-12-15T08:01:40.000Z',
       dataVersion: 'v-npcs',
-      stats: { items: 46321, npcs: 30171, zones: null, objects: null, quests: null },
+      stats: {
+        items: 46321,
+        npcs: 30171,
+        zones: null,
+        objects: null,
+        quests: null,
+        spells: null,
+        mounts: null,
+      },
     });
   });
 
@@ -78,7 +123,15 @@ describe('mergeSiteData', () => {
     ).toEqual({
       dataUpdatedAt: '2026-12-15T08:02:00.000Z',
       dataVersion: 'v-items',
-      stats: { items: null, npcs: null, zones: null, objects: null, quests: null },
+      stats: {
+        items: null,
+        npcs: null,
+        zones: null,
+        objects: null,
+        quests: null,
+        spells: null,
+        mounts: null,
+      },
     });
   });
 });

@@ -32,6 +32,8 @@ export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null 
   let zones: number | null = null;
   let objects: number | null = null;
   let quests: number | null = null;
+  let spells: number | null = null;
+  let mounts: number | null = null;
 
   for (const row of rows) {
     if (row.stats.limited === true) continue;
@@ -44,13 +46,27 @@ export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null 
     if (zones === null) zones = pickCount(row.stats, 'zones');
     if (objects === null) objects = pickCount(row.stats, 'objects');
     if (quests === null) quests = pickCount(row.stats, 'quests');
-    if (items !== null && npcs !== null && zones !== null && objects !== null && quests !== null) {
+    if (spells === null) spells = pickCount(row.stats, 'spells');
+    if (mounts === null) mounts = pickCount(row.stats, 'mounts');
+    if (
+      items !== null &&
+      npcs !== null &&
+      zones !== null &&
+      objects !== null &&
+      quests !== null &&
+      spells !== null &&
+      mounts !== null
+    ) {
       break;
     }
   }
 
   if (dataUpdatedAt === null) return null;
-  return { dataUpdatedAt, dataVersion, stats: { items, npcs, zones, objects, quests } };
+  return {
+    dataUpdatedAt,
+    dataVersion,
+    stats: { items, npcs, zones, objects, quests, spells, mounts },
+  };
 }
 
 const EMPTY_STATS: SiteStats = {
@@ -59,6 +75,8 @@ const EMPTY_STATS: SiteStats = {
   zones: null,
   objects: null,
   quests: null,
+  spells: null,
+  mounts: null,
 };
 
 /** 与同步器 resolveTargetEnv 同口径：development 归入 staging（target_env ENUM 无 development） */

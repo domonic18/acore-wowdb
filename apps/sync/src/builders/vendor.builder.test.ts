@@ -17,8 +17,8 @@ function vendor(overrides: Partial<Parameters<typeof buildVendorRecords>[0][numb
 }
 
 const liveItems = new Map([
-  [2770, { id: 2770, nameZh: '铜矿石', nameEn: 'Copper Ore', itemLevel: 5 }],
-  [15196, { id: 15196, nameZh: '荣誉药剂', nameEn: 'Honor Potion', itemLevel: 70 }],
+  [2770, { id: 2770, nameZh: '铜矿石', nameEn: 'Copper Ore', itemLevel: 5, sourceMask: 0 }],
+  [15196, { id: 15196, nameZh: '荣誉药剂', nameEn: 'Honor Potion', itemLevel: 70, sourceMask: 0 }],
 ]);
 const liveCreatures = new Map([
   [5108, { id: 5108, nameZh: '雷娜·弗林特哈默', nameEn: 'Raena Flinthammer', maxLevel: 35 }],

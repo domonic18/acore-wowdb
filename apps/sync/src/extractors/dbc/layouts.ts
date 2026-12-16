@@ -621,3 +621,752 @@ export const QUEST_INFO_FIELDS = {
   /** locale index 4 = zhCN */
   INFO_NAME_ZH_CN: 5,
 } as const;
+
+/**
+ * Spell.dbc（3.3.5.12340）列序；234 字段，locstring 为 16 个 locale 列 + 1 个 mask 列。
+ * 仅 zhCN（locale 第 5 列）有值，法术英文名与英文描述在本服 DBC 中为空。
+ * 来源：WoWDBDefs definitions/Spell.dbd（BUILD 3.0.1.8303-3.3.5.12340），许可 CC BY-SA 4.0。
+ */
+export const SPELL_LAYOUT: DbcLayout = {
+  name: 'Spell',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/Spell.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 234,
+  recordSize: 936,
+  fields: [
+    { name: 'ID', type: 'int32' },
+    { name: 'Category', type: 'int32' },
+    { name: 'DispelType', type: 'int32' },
+    { name: 'Mechanic', type: 'int32' },
+    { name: 'Attributes', type: 'int32' },
+    { name: 'AttributesEx', type: 'int32' },
+    { name: 'AttributesExB', type: 'int32' },
+    { name: 'AttributesExC', type: 'int32' },
+    { name: 'AttributesExD', type: 'int32' },
+    { name: 'AttributesExE', type: 'int32' },
+    { name: 'AttributesExF', type: 'int32' },
+    { name: 'AttributesExG', type: 'int32' },
+    { name: 'ShapeshiftMask_1', type: 'int32' },
+    { name: 'ShapeshiftMask_2', type: 'int32' },
+    { name: 'ShapeshiftExclude_1', type: 'int32' },
+    { name: 'ShapeshiftExclude_2', type: 'int32' },
+    { name: 'Targets', type: 'int32' },
+    { name: 'TargetCreatureType', type: 'int32' },
+    { name: 'RequiresSpellFocus', type: 'int32' },
+    { name: 'FacingCasterFlags', type: 'int32' },
+    { name: 'CasterAuraState', type: 'int32' },
+    { name: 'TargetAuraState', type: 'int32' },
+    { name: 'ExcludeCasterAuraState', type: 'int32' },
+    { name: 'ExcludeTargetAuraState', type: 'int32' },
+    { name: 'CasterAuraSpell', type: 'int32' },
+    { name: 'TargetAuraSpell', type: 'int32' },
+    { name: 'ExcludeCasterAuraSpell', type: 'int32' },
+    { name: 'ExcludeTargetAuraSpell', type: 'int32' },
+    { name: 'CastingTimeIndex', type: 'int32' },
+    { name: 'RecoveryTime', type: 'int32' },
+    { name: 'CategoryRecoveryTime', type: 'int32' },
+    { name: 'InterruptFlags', type: 'int32' },
+    { name: 'AuraInterruptFlags', type: 'int32' },
+    { name: 'ChannelInterruptFlags', type: 'int32' },
+    { name: 'ProcTypeMask', type: 'int32' },
+    { name: 'ProcChance', type: 'int32' },
+    { name: 'ProcCharges', type: 'int32' },
+    { name: 'MaxLevel', type: 'int32' },
+    { name: 'BaseLevel', type: 'int32' },
+    { name: 'SpellLevel', type: 'int32' },
+    { name: 'DurationIndex', type: 'int32' },
+    { name: 'PowerType', type: 'int32' },
+    { name: 'ManaCost', type: 'int32' },
+    { name: 'ManaCostPerLevel', type: 'int32' },
+    { name: 'ManaPerSecond', type: 'int32' },
+    { name: 'ManaPerSecondPerLevel', type: 'int32' },
+    { name: 'RangeIndex', type: 'int32' },
+    { name: 'Speed', type: 'float' },
+    { name: 'ModalNextSpell', type: 'int32' },
+    { name: 'CumulativeAura', type: 'int32' },
+    { name: 'Totem_1', type: 'int32' },
+    { name: 'Totem_2', type: 'int32' },
+    { name: 'Reagent_1', type: 'int32' },
+    { name: 'Reagent_2', type: 'int32' },
+    { name: 'Reagent_3', type: 'int32' },
+    { name: 'Reagent_4', type: 'int32' },
+    { name: 'Reagent_5', type: 'int32' },
+    { name: 'Reagent_6', type: 'int32' },
+    { name: 'Reagent_7', type: 'int32' },
+    { name: 'Reagent_8', type: 'int32' },
+    { name: 'ReagentCount_1', type: 'int32' },
+    { name: 'ReagentCount_2', type: 'int32' },
+    { name: 'ReagentCount_3', type: 'int32' },
+    { name: 'ReagentCount_4', type: 'int32' },
+    { name: 'ReagentCount_5', type: 'int32' },
+    { name: 'ReagentCount_6', type: 'int32' },
+    { name: 'ReagentCount_7', type: 'int32' },
+    { name: 'ReagentCount_8', type: 'int32' },
+    { name: 'EquippedItemClass', type: 'int32' },
+    { name: 'EquippedItemSubclass', type: 'int32' },
+    { name: 'EquippedItemInvTypes', type: 'int32' },
+    { name: 'Effect_1', type: 'int32' },
+    { name: 'Effect_2', type: 'int32' },
+    { name: 'Effect_3', type: 'int32' },
+    { name: 'EffectDieSides_1', type: 'int32' },
+    { name: 'EffectDieSides_2', type: 'int32' },
+    { name: 'EffectDieSides_3', type: 'int32' },
+    { name: 'EffectRealPointsPerLevel_1', type: 'float' },
+    { name: 'EffectRealPointsPerLevel_2', type: 'float' },
+    { name: 'EffectRealPointsPerLevel_3', type: 'float' },
+    { name: 'EffectBasePoints_1', type: 'int32' },
+    { name: 'EffectBasePoints_2', type: 'int32' },
+    { name: 'EffectBasePoints_3', type: 'int32' },
+    { name: 'EffectMechanic_1', type: 'int32' },
+    { name: 'EffectMechanic_2', type: 'int32' },
+    { name: 'EffectMechanic_3', type: 'int32' },
+    { name: 'ImplicitTargetA_1', type: 'int32' },
+    { name: 'ImplicitTargetA_2', type: 'int32' },
+    { name: 'ImplicitTargetA_3', type: 'int32' },
+    { name: 'ImplicitTargetB_1', type: 'int32' },
+    { name: 'ImplicitTargetB_2', type: 'int32' },
+    { name: 'ImplicitTargetB_3', type: 'int32' },
+    { name: 'EffectRadiusIndex_1', type: 'int32' },
+    { name: 'EffectRadiusIndex_2', type: 'int32' },
+    { name: 'EffectRadiusIndex_3', type: 'int32' },
+    { name: 'EffectAura_1', type: 'int32' },
+    { name: 'EffectAura_2', type: 'int32' },
+    { name: 'EffectAura_3', type: 'int32' },
+    { name: 'EffectAuraPeriod_1', type: 'int32' },
+    { name: 'EffectAuraPeriod_2', type: 'int32' },
+    { name: 'EffectAuraPeriod_3', type: 'int32' },
+    { name: 'EffectAmplitude_1', type: 'float' },
+    { name: 'EffectAmplitude_2', type: 'float' },
+    { name: 'EffectAmplitude_3', type: 'float' },
+    { name: 'EffectChainTargets_1', type: 'int32' },
+    { name: 'EffectChainTargets_2', type: 'int32' },
+    { name: 'EffectChainTargets_3', type: 'int32' },
+    { name: 'EffectItemType_1', type: 'int32' },
+    { name: 'EffectItemType_2', type: 'int32' },
+    { name: 'EffectItemType_3', type: 'int32' },
+    { name: 'EffectMiscValue_1', type: 'int32' },
+    { name: 'EffectMiscValue_2', type: 'int32' },
+    { name: 'EffectMiscValue_3', type: 'int32' },
+    { name: 'EffectMiscValueB_1', type: 'int32' },
+    { name: 'EffectMiscValueB_2', type: 'int32' },
+    { name: 'EffectMiscValueB_3', type: 'int32' },
+    { name: 'EffectTriggerSpell_1', type: 'int32' },
+    { name: 'EffectTriggerSpell_2', type: 'int32' },
+    { name: 'EffectTriggerSpell_3', type: 'int32' },
+    { name: 'EffectPointsPerCombo_1', type: 'float' },
+    { name: 'EffectPointsPerCombo_2', type: 'float' },
+    { name: 'EffectPointsPerCombo_3', type: 'float' },
+    { name: 'EffectSpellClassMaskA_1', type: 'int32' },
+    { name: 'EffectSpellClassMaskA_2', type: 'int32' },
+    { name: 'EffectSpellClassMaskA_3', type: 'int32' },
+    { name: 'EffectSpellClassMaskB_1', type: 'int32' },
+    { name: 'EffectSpellClassMaskB_2', type: 'int32' },
+    { name: 'EffectSpellClassMaskB_3', type: 'int32' },
+    { name: 'EffectSpellClassMaskC_1', type: 'int32' },
+    { name: 'EffectSpellClassMaskC_2', type: 'int32' },
+    { name: 'EffectSpellClassMaskC_3', type: 'int32' },
+    { name: 'SpellVisualID_1', type: 'int32' },
+    { name: 'SpellVisualID_2', type: 'int32' },
+    { name: 'SpellIconID', type: 'int32' },
+    { name: 'ActiveIconID', type: 'int32' },
+    { name: 'SpellPriority', type: 'int32' },
+    { name: 'Name_lang_1', type: 'string' },
+    { name: 'Name_lang_2', type: 'string' },
+    { name: 'Name_lang_3', type: 'string' },
+    { name: 'Name_lang_4', type: 'string' },
+    { name: 'Name_lang_5', type: 'string' },
+    { name: 'Name_lang_6', type: 'string' },
+    { name: 'Name_lang_7', type: 'string' },
+    { name: 'Name_lang_8', type: 'string' },
+    { name: 'Name_lang_9', type: 'string' },
+    { name: 'Name_lang_10', type: 'string' },
+    { name: 'Name_lang_11', type: 'string' },
+    { name: 'Name_lang_12', type: 'string' },
+    { name: 'Name_lang_13', type: 'string' },
+    { name: 'Name_lang_14', type: 'string' },
+    { name: 'Name_lang_15', type: 'string' },
+    { name: 'Name_lang_16', type: 'string' },
+    { name: 'Name_lang_mask', type: 'uint32' },
+    { name: 'NameSubtext_lang_1', type: 'string' },
+    { name: 'NameSubtext_lang_2', type: 'string' },
+    { name: 'NameSubtext_lang_3', type: 'string' },
+    { name: 'NameSubtext_lang_4', type: 'string' },
+    { name: 'NameSubtext_lang_5', type: 'string' },
+    { name: 'NameSubtext_lang_6', type: 'string' },
+    { name: 'NameSubtext_lang_7', type: 'string' },
+    { name: 'NameSubtext_lang_8', type: 'string' },
+    { name: 'NameSubtext_lang_9', type: 'string' },
+    { name: 'NameSubtext_lang_10', type: 'string' },
+    { name: 'NameSubtext_lang_11', type: 'string' },
+    { name: 'NameSubtext_lang_12', type: 'string' },
+    { name: 'NameSubtext_lang_13', type: 'string' },
+    { name: 'NameSubtext_lang_14', type: 'string' },
+    { name: 'NameSubtext_lang_15', type: 'string' },
+    { name: 'NameSubtext_lang_16', type: 'string' },
+    { name: 'NameSubtext_lang_mask', type: 'uint32' },
+    { name: 'Description_lang_1', type: 'string' },
+    { name: 'Description_lang_2', type: 'string' },
+    { name: 'Description_lang_3', type: 'string' },
+    { name: 'Description_lang_4', type: 'string' },
+    { name: 'Description_lang_5', type: 'string' },
+    { name: 'Description_lang_6', type: 'string' },
+    { name: 'Description_lang_7', type: 'string' },
+    { name: 'Description_lang_8', type: 'string' },
+    { name: 'Description_lang_9', type: 'string' },
+    { name: 'Description_lang_10', type: 'string' },
+    { name: 'Description_lang_11', type: 'string' },
+    { name: 'Description_lang_12', type: 'string' },
+    { name: 'Description_lang_13', type: 'string' },
+    { name: 'Description_lang_14', type: 'string' },
+    { name: 'Description_lang_15', type: 'string' },
+    { name: 'Description_lang_16', type: 'string' },
+    { name: 'Description_lang_mask', type: 'uint32' },
+    { name: 'AuraDescription_lang_1', type: 'string' },
+    { name: 'AuraDescription_lang_2', type: 'string' },
+    { name: 'AuraDescription_lang_3', type: 'string' },
+    { name: 'AuraDescription_lang_4', type: 'string' },
+    { name: 'AuraDescription_lang_5', type: 'string' },
+    { name: 'AuraDescription_lang_6', type: 'string' },
+    { name: 'AuraDescription_lang_7', type: 'string' },
+    { name: 'AuraDescription_lang_8', type: 'string' },
+    { name: 'AuraDescription_lang_9', type: 'string' },
+    { name: 'AuraDescription_lang_10', type: 'string' },
+    { name: 'AuraDescription_lang_11', type: 'string' },
+    { name: 'AuraDescription_lang_12', type: 'string' },
+    { name: 'AuraDescription_lang_13', type: 'string' },
+    { name: 'AuraDescription_lang_14', type: 'string' },
+    { name: 'AuraDescription_lang_15', type: 'string' },
+    { name: 'AuraDescription_lang_16', type: 'string' },
+    { name: 'AuraDescription_lang_mask', type: 'uint32' },
+    { name: 'ManaCostPct', type: 'int32' },
+    { name: 'StartRecoveryCategory', type: 'int32' },
+    { name: 'StartRecoveryTime', type: 'int32' },
+    { name: 'MaxTargetLevel', type: 'int32' },
+    { name: 'SpellClassSet', type: 'int32' },
+    { name: 'SpellClassMask_1', type: 'int32' },
+    { name: 'SpellClassMask_2', type: 'int32' },
+    { name: 'SpellClassMask_3', type: 'int32' },
+    { name: 'MaxTargets', type: 'int32' },
+    { name: 'DefenseType', type: 'int32' },
+    { name: 'PreventionType', type: 'int32' },
+    { name: 'StanceBarOrder', type: 'int32' },
+    { name: 'EffectChainAmplitude_1', type: 'float' },
+    { name: 'EffectChainAmplitude_2', type: 'float' },
+    { name: 'EffectChainAmplitude_3', type: 'float' },
+    { name: 'MinFactionID', type: 'int32' },
+    { name: 'MinReputation', type: 'int32' },
+    { name: 'RequiredAuraVision', type: 'int32' },
+    { name: 'RequiredTotemCategoryID_1', type: 'int32' },
+    { name: 'RequiredTotemCategoryID_2', type: 'int32' },
+    { name: 'RequiredAreasID', type: 'int32' },
+    { name: 'SchoolMask', type: 'int32' },
+    { name: 'RuneCostID', type: 'int32' },
+    { name: 'SpellMissileID', type: 'int32' },
+    { name: 'PowerDisplayID', type: 'int32' },
+    { name: 'EffectBonusCoefficient_1', type: 'float' },
+    { name: 'EffectBonusCoefficient_2', type: 'float' },
+    { name: 'EffectBonusCoefficient_3', type: 'float' },
+    { name: 'DescriptionVariablesID', type: 'int32' },
+    { name: 'Difficulty', type: 'int32' },
+  ],
+};
+
+export const SPELL_FIELDS = {
+  ID: 0,
+  CATEGORY: 1,
+  DISPEL_TYPE: 2,
+  MECHANIC: 3,
+  ATTRIBUTES: 4,
+  ATTRIBUTES_EX: 5,
+  ATTRIBUTES_EX_B: 6,
+  ATTRIBUTES_EX_C: 7,
+  ATTRIBUTES_EX_D: 8,
+  ATTRIBUTES_EX_E: 9,
+  ATTRIBUTES_EX_F: 10,
+  ATTRIBUTES_EX_G: 11,
+  CASTING_TIME_INDEX: 28,
+  RECOVERY_TIME: 29,
+  CATEGORY_RECOVERY_TIME: 30,
+  PROC_TYPE_MASK: 34,
+  PROC_CHANCE: 35,
+  PROC_CHARGES: 36,
+  MAX_LEVEL: 37,
+  BASE_LEVEL: 38,
+  SPELL_LEVEL: 39,
+  DURATION_INDEX: 40,
+  POWER_TYPE: 41,
+  MANA_COST: 42,
+  MANA_COST_PER_LEVEL: 43,
+  MANA_PER_SECOND: 44,
+  MANA_PER_SECOND_PER_LEVEL: 45,
+  RANGE_INDEX: 46,
+  SPEED: 47,
+  /** 可叠加层数（`$u`） */
+  STACK_AMOUNT: 49,
+  /** 施法工具（图腾 / 魔杖等），0 无 */
+  TOTEM_1: 50,
+  TOTEM_2: 51,
+  REAGENT_1: 52,
+  REAGENT_COUNT_1: 60,
+  EQUIPPED_ITEM_CLASS: 68,
+  EQUIPPED_ITEM_SUBCLASS: 69,
+  EQUIPPED_ITEM_INV_TYPES: 70,
+  EFFECT_1: 71,
+  EFFECT_DIE_SIDES_1: 74,
+  EFFECT_REAL_POINTS_PER_LEVEL_1: 77,
+  EFFECT_BASE_POINTS_1: 80,
+  EFFECT_MECHANIC_1: 83,
+  IMPLICIT_TARGET_A_1: 86,
+  IMPLICIT_TARGET_B_1: 89,
+  EFFECT_RADIUS_INDEX_1: 92,
+  EFFECT_AURA_1: 95,
+  EFFECT_AURA_PERIOD_1: 98,
+  EFFECT_AMPLITUDE_1: 101,
+  EFFECT_CHAIN_TARGETS_1: 104,
+  EFFECT_ITEM_TYPE_1: 107,
+  EFFECT_MISC_VALUE_1: 110,
+  EFFECT_MISC_VALUE_B_1: 113,
+  EFFECT_TRIGGER_SPELL_1: 116,
+  EFFECT_POINTS_PER_COMBO_1: 119,
+  SPELL_ICON_ID: 133,
+  ACTIVE_ICON_ID: 134,
+  /** locale index 4 = zhCN */
+  NAME_ZH_CN: 140,
+  NAME_SUBTEXT_ZH_CN: 157,
+  DESCRIPTION_ZH_CN: 174,
+  AURA_DESCRIPTION_ZH_CN: 191,
+  MANA_COST_PCT: 204,
+  START_RECOVERY_CATEGORY: 205,
+  START_RECOVERY_TIME: 206,
+  MAX_TARGET_LEVEL: 207,
+  SPELL_CLASS_SET: 208,
+  MAX_TARGETS: 212,
+  DEFENSE_TYPE: 213,
+  PREVENTION_TYPE: 214,
+  REQUIRED_AREAS_ID: 224,
+  SCHOOL_MASK: 225,
+  RUNE_COST_ID: 226,
+  SPELL_MISSILE_ID: 227,
+  POWER_DISPLAY_ID: 228,
+  EFFECT_BONUS_COEFFICIENT_1: 229,
+  DESCRIPTION_VARIABLES_ID: 232,
+  DIFFICULTY: 233,
+} as const;
+
+/** SpellIcon.dbc（3.3.5.12340）：图标 ID → `Interface\Icons\<Name>` 贴图路径 */
+export const SPELL_ICON_LAYOUT: DbcLayout = {
+  name: 'SpellIcon',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/SpellIcon.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 2,
+  recordSize: 8,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'TextureFilename', type: 'string' },
+  ],
+};
+
+export const SPELL_ICON_FIELDS = {
+  ID: 0,
+  TEXTURE_FILENAME: 1,
+} as const;
+
+/** SpellCastTimes.dbc（3.3.5.12340）：Base 为毫秒，PerLevel 为每级增量，Min 为下限 */
+export const SPELL_CAST_TIMES_LAYOUT: DbcLayout = {
+  name: 'SpellCastTimes',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/SpellCastTimes.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 4,
+  recordSize: 16,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'Base', type: 'int32' },
+    { name: 'PerLevel', type: 'int32' },
+    { name: 'Min', type: 'int32' },
+  ],
+};
+
+export const SPELL_CAST_TIMES_FIELDS = {
+  ID: 0,
+  BASE: 1,
+  PER_LEVEL: 2,
+  MIN: 3,
+} as const;
+
+/**
+ * SpellDuration.dbc（3.3.5.12340）：Duration / DurationPerLevel / MaxDuration 均为毫秒。
+ * DurationPerLevel > 0 的行按 MaxDuration 封顶（Duration 列可能是 3 亿级的占位值）。
+ */
+export const SPELL_DURATION_LAYOUT: DbcLayout = {
+  name: 'SpellDuration',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/SpellDuration.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 4,
+  recordSize: 16,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'Duration', type: 'int32' },
+    { name: 'DurationPerLevel', type: 'int32' },
+    { name: 'MaxDuration', type: 'int32' },
+  ],
+};
+
+export const SPELL_DURATION_FIELDS = {
+  ID: 0,
+  DURATION: 1,
+  DURATION_PER_LEVEL: 2,
+  MAX_DURATION: 3,
+} as const;
+
+/** SpellRadius.dbc（3.3.5.12340）：半径（码），RadiusPerLevel > 0 时以 RadiusMax 封顶 */
+export const SPELL_RADIUS_LAYOUT: DbcLayout = {
+  name: 'SpellRadius',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/SpellRadius.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 4,
+  recordSize: 16,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'Radius', type: 'float' },
+    { name: 'RadiusPerLevel', type: 'float' },
+    { name: 'RadiusMax', type: 'float' },
+  ],
+};
+
+export const SPELL_RADIUS_FIELDS = {
+  ID: 0,
+  RADIUS: 1,
+  RADIUS_PER_LEVEL: 2,
+  RADIUS_MAX: 3,
+} as const;
+
+/**
+ * SpellRange.dbc（3.3.5.12340）：RangeMin / RangeMax 各 2 列（_1 为施法者→目标，_2 为目标→施法者）。
+ * 来源：WoWDBDefs definitions/SpellRange.dbd（BUILD 3.0.1.8303-3.3.5.12340），许可 CC BY-SA 4.0。
+ */
+export const SPELL_RANGE_LAYOUT: DbcLayout = {
+  name: 'SpellRange',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/SpellRange.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 40,
+  recordSize: 160,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'RangeMin_1', type: 'float' },
+    { name: 'RangeMin_2', type: 'float' },
+    { name: 'RangeMax_1', type: 'float' },
+    { name: 'RangeMax_2', type: 'float' },
+    { name: 'Flags', type: 'uint32' },
+    ...locstringFields('DisplayName_lang'),
+    ...locstringFields('DisplayNameShort_lang'),
+  ],
+};
+
+export const SPELL_RANGE_FIELDS = {
+  ID: 0,
+  RANGE_MIN_1: 1,
+  RANGE_MIN_2: 2,
+  RANGE_MAX_1: 3,
+  RANGE_MAX_2: 4,
+  FLAGS: 5,
+  /** locale index 4 = zhCN */
+  DISPLAY_NAME_ZH_CN: 10,
+  DISPLAY_NAME_SHORT_ZH_CN: 27,
+} as const;
+
+/** SpellMechanic.dbc（3.3.5.12340）：机制名（魅惑 / 昏迷 / 定身 …） */
+export const SPELL_MECHANIC_LAYOUT: DbcLayout = {
+  name: 'SpellMechanic',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/SpellMechanic.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 18,
+  recordSize: 72,
+  fields: [{ name: 'ID', type: 'uint32' }, ...locstringFields('Name_lang')],
+};
+
+export const SPELL_MECHANIC_FIELDS = {
+  ID: 0,
+  /** locale index 4 = zhCN */
+  NAME_ZH_CN: 5,
+} as const;
+
+/**
+ * SpellDispelType.dbc（3.3.5.12340）：驱散类型名 + 末三列 Mask / ImmunityPossible / InternalName。
+ * InternalName 为英文（Magic / Curse / Disease / Poison），本服唯一带英文名的法术类 DBC。
+ */
+export const SPELL_DISPEL_TYPE_LAYOUT: DbcLayout = {
+  name: 'SpellDispelType',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/SpellDispelType.dbd (BUILD 3.0.1.8303-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 21,
+  recordSize: 84,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    ...locstringFields('Name_lang'),
+    { name: 'Mask', type: 'uint32' },
+    { name: 'ImmunityPossible', type: 'uint32' },
+    { name: 'InternalName', type: 'string' },
+  ],
+};
+
+export const SPELL_DISPEL_TYPE_FIELDS = {
+  ID: 0,
+  /** locale index 4 = zhCN */
+  NAME_ZH_CN: 5,
+  MASK: 18,
+  IMMUNITY_POSSIBLE: 19,
+  INTERNAL_NAME: 20,
+} as const;
+
+/** SpellDifficulty.dbc（3.3.5.12340）：法术 → 普通 / 英雄 / 25 人 / 25 人英雄 四档变体法术 ID */
+export const SPELL_DIFFICULTY_LAYOUT: DbcLayout = {
+  name: 'SpellDifficulty',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/SpellDifficulty.dbd (BUILD 3.3.0.10958-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 5,
+  recordSize: 20,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    ...Array.from({ length: 4 }, (_, i) => ({
+      name: `DifficultySpellID_${i + 1}`,
+      type: 'uint32' as const,
+    })),
+  ],
+};
+
+export const SPELL_DIFFICULTY_FIELDS = {
+  ID: 0,
+  DIFFICULTY_SPELL_ID_1: 1,
+} as const;
+
+/** SpellDescriptionVariables.dbc（3.3.5.12340）：`$<name>=...` 文本变量表，供描述里的 `$<name>` 引用 */
+export const SPELL_DESCRIPTION_VARIABLES_LAYOUT: DbcLayout = {
+  name: 'SpellDescriptionVariables',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/SpellDescriptionVariables.dbd (BUILD 3.2.0.10192-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 2,
+  recordSize: 8,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'Variables', type: 'string' },
+  ],
+};
+
+export const SPELL_DESCRIPTION_VARIABLES_FIELDS = {
+  ID: 0,
+  VARIABLES: 1,
+} as const;
+
+/**
+ * SkillLine.dbc（3.3.5.12340）：专业 / 辅助技能 / 武器技能等技能线。
+ * CategoryID：6 武器 / 7 职业 / 9 辅助技能 / 11 专业。
+ * 来源：WoWDBDefs definitions/SkillLine.dbd（BUILD 3.0.1.8391-3.3.5.12340），许可 CC BY-SA 4.0。
+ */
+export const SKILL_LINE_LAYOUT: DbcLayout = {
+  name: 'SkillLine',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/SkillLine.dbd (BUILD 3.0.1.8391-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 56,
+  recordSize: 224,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'CategoryID', type: 'uint32' },
+    { name: 'SkillCostsID', type: 'uint32' },
+    ...locstringFields('DisplayName_lang'),
+    ...locstringFields('Description_lang'),
+    { name: 'SpellIconID', type: 'uint32' },
+    ...locstringFields('AlternateVerb_lang'),
+    { name: 'CanLink', type: 'uint32' },
+  ],
+};
+
+export const SKILL_LINE_FIELDS = {
+  ID: 0,
+  CATEGORY_ID: 1,
+  /** locale index 4 = zhCN */
+  DISPLAY_NAME_ZH_CN: 7,
+  DESCRIPTION_ZH_CN: 24,
+  SPELL_ICON_ID: 37,
+  ALTERNATE_VERB_ZH_CN: 42,
+  CAN_LINK: 55,
+} as const;
+
+/**
+ * SkillLineAbility.dbc（3.3.5.12340）：技能线 ↔ 法术关系，含学习等级与制造配方的黄 / 绿 / 灰阈值。
+ * AcquireMethod：0 无 / 1 训练师 / 2 自动 / 3 技能书（`item_template` 触发法术）。
+ */
+export const SKILL_LINE_ABILITY_LAYOUT: DbcLayout = {
+  name: 'SkillLineAbility',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/SkillLineAbility.dbd (BUILD 3.0.1.8788-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 14,
+  recordSize: 56,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'SkillLine', type: 'uint32' },
+    { name: 'Spell', type: 'uint32' },
+    { name: 'RaceMask', type: 'uint32' },
+    { name: 'ClassMask', type: 'uint32' },
+    { name: 'ExcludeRace', type: 'uint32' },
+    { name: 'ExcludeClass', type: 'uint32' },
+    { name: 'MinSkillLineRank', type: 'uint32' },
+    { name: 'SupercededBySpell', type: 'uint32' },
+    { name: 'AcquireMethod', type: 'uint32' },
+    { name: 'TrivialSkillLineRankHigh', type: 'uint32' },
+    { name: 'TrivialSkillLineRankLow', type: 'uint32' },
+    { name: 'CharacterPoints_1', type: 'uint32' },
+    { name: 'CharacterPoints_2', type: 'uint32' },
+  ],
+};
+
+export const SKILL_LINE_ABILITY_FIELDS = {
+  ID: 0,
+  SKILL_LINE: 1,
+  SPELL: 2,
+  RACE_MASK: 3,
+  CLASS_MASK: 4,
+  EXCLUDE_RACE: 5,
+  EXCLUDE_CLASS: 6,
+  MIN_SKILL_LINE_RANK: 7,
+  SUPERCEDED_BY_SPELL: 8,
+  ACQUIRE_METHOD: 9,
+  TRIVIAL_SKILL_LINE_RANK_HIGH: 10,
+  TRIVIAL_SKILL_LINE_RANK_LOW: 11,
+  CHARACTER_POINTS_1: 12,
+} as const;
+
+/** GlyphProperties.dbc（3.3.5.12340）：雕文 → 法术 + 插槽掩码 + 图标 */
+export const GLYPH_PROPERTIES_LAYOUT: DbcLayout = {
+  name: 'GlyphProperties',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/GlyphProperties.dbd (BUILD 3.0.1.8622-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 4,
+  recordSize: 16,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'SpellID', type: 'uint32' },
+    { name: 'GlyphSlotFlags', type: 'uint32' },
+    { name: 'SpellIconID', type: 'uint32' },
+  ],
+};
+
+export const GLYPH_PROPERTIES_FIELDS = {
+  ID: 0,
+  SPELL_ID: 1,
+  GLYPH_SLOT_FLAGS: 2,
+  SPELL_ICON_ID: 3,
+} as const;
+
+/**
+ * Talent.dbc（3.3.5.12340）列序。
+ * 来源：WoWDBDefs definitions/Talent.dbd（BUILD 3.0.1.8622-3.3.5.12340），许可 CC BY-SA 4.0。
+ */
+export const TALENT_LAYOUT: DbcLayout = {
+  name: 'Talent',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/Talent.dbd (BUILD 3.0.1.8622-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 23,
+  recordSize: 92,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'TabID', type: 'uint32' },
+    { name: 'TierID', type: 'uint32' },
+    { name: 'ColumnIndex', type: 'uint32' },
+    ...Array.from({ length: 9 }, (_, i) => ({
+      name: `SpellRank_${i + 1}`,
+      type: 'uint32' as const,
+    })),
+    ...Array.from({ length: 3 }, (_, i) => ({
+      name: `PrereqTalent_${i + 1}`,
+      type: 'uint32' as const,
+    })),
+    ...Array.from({ length: 3 }, (_, i) => ({
+      name: `PrereqRank_${i + 1}`,
+      type: 'uint32' as const,
+    })),
+    { name: 'Flags', type: 'uint32' },
+    { name: 'RequiredSpellID', type: 'uint32' },
+    { name: 'CategoryMask_1', type: 'uint32' },
+    { name: 'CategoryMask_2', type: 'uint32' },
+  ],
+};
+
+export const TALENT_FIELDS = {
+  ID: 0,
+  TAB_ID: 1,
+  TIER_ID: 2,
+  COLUMN_INDEX: 3,
+  SPELL_RANK_1: 4,
+  PREREQ_TALENT_1: 13,
+  PREREQ_RANK_1: 16,
+  FLAGS: 19,
+} as const;
+
+/**
+ * TalentTab.dbc（3.3.5.12340）列序。
+ * 来源：WoWDBDefs definitions/TalentTab.dbd（BUILD 3.0.1.8622-3.3.5.12340），许可 CC BY-SA 4.0。
+ */
+export const TALENT_TAB_LAYOUT: DbcLayout = {
+  name: 'TalentTab',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/TalentTab.dbd (BUILD 3.0.1.8622-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 24,
+  recordSize: 96,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    ...locstringFields('Name_lang'),
+    { name: 'SpellIconID', type: 'uint32' },
+    { name: 'RaceMask', type: 'uint32' },
+    { name: 'ClassMask', type: 'uint32' },
+    { name: 'CategoryEnumID', type: 'uint32' },
+    { name: 'OrderIndex', type: 'uint32' },
+    { name: 'BackgroundFile', type: 'string' },
+  ],
+};
+
+export const TALENT_TAB_FIELDS = {
+  ID: 0,
+  NAME_ZH_CN: 5,
+  SPELL_ICON_ID: 18,
+  CLASS_MASK: 20,
+  ORDER_INDEX: 22,
+  BACKGROUND_FILE: 23,
+} as const;
+
+/**
+ * GlyphSlot.dbc（3.3.5.12340）列序；TypeFlags 与 GlyphProperties.GlyphSlotFlags 匹配（0 大型 / 1 小型）。
+ * 来源：WoWDBDefs definitions/GlyphSlot.dbd（BUILD 3.0.1.8770-3.3.5.12340），许可 CC BY-SA 4.0。
+ */
+export const GLYPH_SLOT_LAYOUT: DbcLayout = {
+  name: 'GlyphSlot',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/GlyphSlot.dbd (BUILD 3.0.1.8770-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 3,
+  recordSize: 12,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'Type', type: 'uint32' },
+    { name: 'Tooltip', type: 'string' },
+  ],
+};
+
+export const GLYPH_SLOT_FIELDS = {
+  ID: 0,
+  TYPE: 1,
+} as const;

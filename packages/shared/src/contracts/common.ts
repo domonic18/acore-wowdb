@@ -33,6 +33,25 @@ export const optionalBoolean = z.preprocess((value) => {
   return value;
 }, z.boolean().optional());
 
+/** chips 多选入参：`quality=4,5` 或重复参数 `quality=4&quality=5`；去重，空串 / 全空视为未传 */
+export const optionalIntCsv = (min: number, max: number, maxItems: number) =>
+  z.preprocess(
+    (value) => {
+      if (value === undefined || value === '') return undefined;
+      const parts = Array.isArray(value) ? value : String(value).split(',');
+      const nums = [
+        ...new Set(
+          parts
+            .map((part) => String(part).trim())
+            .filter((part) => /^\d+$/.test(part))
+            .map(Number),
+        ),
+      ];
+      return nums.length === 0 ? undefined : nums;
+    },
+    z.array(z.number().int().min(min).max(max)).min(1).max(maxItems).optional(),
+  );
+
 /** 生成站内详情页绝对 URL */
 export function buildEntityUrl(baseUrl: string, segment: string, id: number): string {
   return `${baseUrl.replace(/\/+$/, '')}/${segment}/${id}`;

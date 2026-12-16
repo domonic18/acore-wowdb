@@ -6,6 +6,7 @@ import type {
   NpcSell,
   NpcSpawn,
   NpcSummary,
+  NpcTrains,
   PaginatedResult,
   PaginationQuery,
 } from '@acore-wowdb/shared';
@@ -66,4 +67,8 @@ export function fetchNpcSells(
 
 export function fetchNpcQuests(id: number): Promise<EntityQuests> {
   return apiGet<EntityQuests>(`/npcs/${id}/quests`);
+}
+
+export function fetchNpcTrains(id: number): Promise<NpcTrains> {
+  return apiGet<NpcTrains>(`/npcs/${id}/trains`);
 }

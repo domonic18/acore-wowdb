@@ -1,9 +1,11 @@
 import type {
   ItemContainedIn,
   ItemQuests,
+  ItemRecipes,
   ItemDetail,
   ItemListQuery,
   ItemSource,
+  ItemSpells,
   ItemSummary,
   ItemVendor,
   NpcDrop,
@@ -78,4 +80,12 @@ export function fetchItemContainedIn(
 
 export function fetchItemQuests(id: number): Promise<ItemQuests> {
   return apiGet<ItemQuests>(`/items/${id}/quests`);
+}
+
+export function fetchItemSpells(id: number): Promise<ItemSpells> {
+  return apiGet<ItemSpells>(`/items/${id}/spells`);
+}
+
+export function fetchItemRecipes(id: number): Promise<ItemRecipes> {
+  return apiGet<ItemRecipes>(`/items/${id}/recipes`);
 }

@@ -54,6 +54,30 @@ const ZONE_HIT = {
   reqLevel: 0,
 };
 
+const SPELL_HIT = {
+  entityType: 'spell',
+  entityId: 133,
+  nameZh: '火球术',
+  nameEn: 'Fireball',
+  subTextZh: '火焰',
+  icon: 'spell_fire_flamebolt',
+  quality: -1,
+  itemLevel: 0,
+  reqLevel: 1,
+};
+
+const MOUNT_HIT = {
+  entityType: 'mount',
+  entityId: 17481,
+  nameZh: '无敌',
+  nameEn: 'Invincible',
+  subTextZh: '飞行',
+  icon: 'ability_mount_undeadhorse',
+  quality: -1,
+  itemLevel: 0,
+  reqLevel: 0,
+};
+
 function renderPage(entry: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -167,6 +191,26 @@ describe('SearchPage', () => {
 
     expect(await screen.findByRole('heading', { name: /物品/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: '全部' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('当命中的是法术与坐骑时应渲染法术 tab 并直达法术详情页', async () => {
+    stubFetch(
+      {
+        groups: [
+          { entityType: 'spell', total: 1, items: [SPELL_HIT] },
+          { entityType: 'mount', total: 1, items: [MOUNT_HIT] },
+        ],
+      },
+      { total: 0, page: 1, pageSize: 20, items: [] },
+    );
+
+    renderPage('/search?q=火球术');
+
+    expect(await screen.findByRole('link', { name: /火球术/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /火球术/ }).getAttribute('href')).toBe('/spell/133');
+    expect(screen.getByRole('link', { name: /无敌/ }).getAttribute('href')).toBe('/spell/17481');
+    expect(screen.getByRole('tab', { name: /法术 1/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /坐骑 1/ })).toBeTruthy();
   });
 
   it('接口失败时给出明确错误提示，而不是空白页', async () => {

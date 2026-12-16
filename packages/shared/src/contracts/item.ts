@@ -1,33 +1,7 @@
 import { z } from 'zod';
 
 import { ITEM_SIDES, SOURCE_TYPES } from '../constants/game.js';
-import { paginationQuerySchema } from './common.js';
-
-/** 列表筛选的整型入参：空串视为未传（URL Query 分享残留 `&class=&` 不得被强转成 0） */
-const optionalInt = (min: number, max: number) =>
-  z.preprocess(
-    (value) => (value === '' ? undefined : value),
-    z.coerce.number().int().min(min).max(max).optional(),
-  );
-
-/** chips 多选入参：`quality=4,5` 或重复参数 `quality=4&quality=5`；去重，空串 / 全空视为未传 */
-const optionalIntCsv = (min: number, max: number, maxItems: number) =>
-  z.preprocess(
-    (value) => {
-      if (value === undefined || value === '') return undefined;
-      const parts = Array.isArray(value) ? value : String(value).split(',');
-      const nums = [
-        ...new Set(
-          parts
-            .map((part) => String(part).trim())
-            .filter((part) => /^\d+$/.test(part))
-            .map(Number),
-        ),
-      ];
-      return nums.length === 0 ? undefined : nums;
-    },
-    z.array(z.number().int().min(min).max(max)).min(1).max(maxItems).optional(),
-  );
+import { optionalInt, optionalIntCsv, paginationQuerySchema } from './common.js';
 
 /** `-` 前缀表示降序 */
 export const ITEM_SORT_VALUES = [
