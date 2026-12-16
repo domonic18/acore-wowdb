@@ -127,6 +127,17 @@ jobs:
           COS_PREFIX: ${{ vars.COS_PREFIX }}
           DBC_DIR: ${{ vars.DBC_DIR }}
           MPQ_DIR: ${{ vars.MPQ_DIR }}
+          # env.ts 在模块加载时统一 parse：assets 子命令不读库，但需满足 schema 的必填校验
+          ACORE_WORLD_MYSQL_HOST: ${{ secrets.ACORE_WORLD_MYSQL_HOST }}
+          ACORE_WORLD_MYSQL_PORT: ${{ secrets.ACORE_WORLD_MYSQL_PORT }}
+          ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
+          ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
+          ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
+          WOWDB_MYSQL_HOST: ${{ secrets.WOWDB_MYSQL_HOST }}
+          WOWDB_MYSQL_PORT: ${{ secrets.WOWDB_MYSQL_PORT }}
+          WOWDB_MYSQL_USER: ${{ secrets.WOWDB_MYSQL_USER }}
+          WOWDB_MYSQL_PASSWORD: ${{ secrets.WOWDB_MYSQL_PASSWORD }}
+          WOWDB_MYSQL_DATABASE: ${{ secrets.WOWDB_MYSQL_DATABASE }}
         run: pnpm --filter @acore-wowdb/sync start -- assets sounds upload
 
       - name: Summary / 输出同步摘要
