@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { MessageKey } from '../lib/i18n';
 import { useLocale } from '../lib/i18n';
 
-export type EntityLinkType = 'item' | 'npc' | 'object' | 'zone';
+export type EntityLinkType = 'item' | 'npc' | 'object' | 'zone' | 'quest';
 
 export interface EntityLinksProps {
   readonly type: EntityLinkType;
@@ -12,6 +12,8 @@ export interface EntityLinksProps {
   readonly nameZh: string;
   readonly nameEn?: string;
   readonly quality?: number;
+  /** 任务等级：任务的游戏内链接 `|Hquest:{id}:{level}|h` 需要带上 */
+  readonly level?: number;
   readonly className?: string;
 }
 
@@ -27,6 +29,8 @@ interface EntityRef {
   readonly nameZh: string;
   readonly nameEn: string;
   readonly quality: number;
+  /** 仅任务链接需要（`|Hquest:{id}:{level}|h`），其余类型可省略 */
+  readonly level?: number;
 }
 
 const DETAIL_PATHS: Readonly<Record<EntityLinkType, string>> = {
@@ -34,10 +38,11 @@ const DETAIL_PATHS: Readonly<Record<EntityLinkType, string>> = {
   npc: '/npc',
   object: '/object',
   zone: '/zone',
+  quest: '/quest',
 };
 
-/** NPC 链接无品质色，按客户端默认的黄色名字（|cffffd100）生成 */
-const NPC_LINK_COLOR = 'ffd100';
+/** NPC / 任务链接无品质色，按客户端默认的黄色名字（|cffffd100）生成 */
+const YELLOW_LINK_COLOR = 'ffd100';
 
 /** 可生成游戏内超链接代码的类型；物体 / 区域的 |H 链接依赖刷新点 GUID 或无客户端链接，不生成 */
 const IN_GAME_CODE_TYPES: Readonly<Record<EntityLinkType, boolean>> = {
@@ -45,11 +50,15 @@ const IN_GAME_CODE_TYPES: Readonly<Record<EntityLinkType, boolean>> = {
   npc: true,
   object: false,
   zone: false,
+  quest: true,
 };
 
 function inGameCode(type: EntityLinkType, ref: EntityRef, name: string): string {
-  const color = type === 'item' ? qualityColor(ref.quality).slice(1) : NPC_LINK_COLOR;
-  const body = type === 'item' ? `item:${ref.id}::::::::` : `npc:${ref.id}`;
+  const color = type === 'item' ? qualityColor(ref.quality).slice(1) : YELLOW_LINK_COLOR;
+  let body: string;
+  if (type === 'item') body = `item:${ref.id}::::::::`;
+  else if (type === 'quest') body = `quest:${ref.id}:${ref.level ?? 0}`;
+  else body = `npc:${ref.id}`;
   return `|cff${color}|H${body}|h[${name}]|h|r`;
 }
 
@@ -78,6 +87,7 @@ export function EntityLinks({
   nameZh,
   nameEn = '',
   quality = 1,
+  level = 0,
   className = '',
 }: EntityLinksProps) {
   const { t } = useLocale();
@@ -85,7 +95,7 @@ export function EntityLinks({
   const [copiedKey, setCopiedKey] = useState<MessageKey | null>(null);
   const [copyFailed, setCopyFailed] = useState(false);
 
-  const ref: EntityRef = { type, id, nameZh, nameEn, quality };
+  const ref: EntityRef = { type, id, nameZh, nameEn, quality, level };
   const codes = open ? buildEntityCodes(ref, window.location.origin) : [];
 
   const copy = async (code: EntityCode) => {

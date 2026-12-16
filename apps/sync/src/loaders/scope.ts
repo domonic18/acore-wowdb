@@ -87,6 +87,19 @@ export const VENDOR_CARRY_OVER_OWNERS: CarryOverOwners = {
   wowdb_item_sources: [['vendor', 'creature']],
 };
 
+/** 任务闭环（阶段 3）：任务字典 + 关系 + 任务奖励来源 + 检索行 */
+export const QUEST_SCOPE_TABLES = [
+  'wowdb_quests',
+  'wowdb_quest_relations',
+  'wowdb_item_sources',
+  'wowdb_search_index',
+] as const satisfies readonly ContentTable[];
+
+export const QUEST_CARRY_OVER_OWNERS: CarryOverOwners = {
+  wowdb_search_index: [['quest']],
+  wowdb_item_sources: [['quest', 'quest']],
+};
+
 export function shadowName(table: string): string {
   return `${table}__next`;
 }

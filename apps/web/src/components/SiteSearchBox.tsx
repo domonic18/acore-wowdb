@@ -18,6 +18,7 @@ const LIVE_DETAIL_PATHS: Readonly<Partial<Record<EntityType, string>>> = {
   npc: '/npc',
   object: '/object',
   zone: '/zone',
+  quest: '/quest',
 };
 
 export function searchHitPath(hit: SearchHit): string {

@@ -11,6 +11,7 @@ import { logger } from './logger.js';
 import { runItemsSync, runMigrate } from './pipelines/items.pipeline.js';
 import { runNpcsSync } from './pipelines/npcs.pipeline.js';
 import { runObjectsSync } from './pipelines/objects.pipeline.js';
+import { runQuestsSync } from './pipelines/quests.pipeline.js';
 import { runVendorsSync } from './pipelines/vendors.pipeline.js';
 import { runZonesSync } from './pipelines/zones.pipeline.js';
 
@@ -23,15 +24,15 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 
 用法：
   wowdb-sync migrate                                   按序应用 packages/db/migrations/*.sql（幂等）
-  wowdb-sync full [--entities items,npcs,zones,objects,vendors] [--limit N] [--target staging|production]
+  wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests] [--limit N] [--target staging|production]
                                                        全量同步：影子表 → 质量守卫 → 原子切表 → 刷新版本
   wowdb-sync verify [--target staging|production]      只读校验派生库 / sync_runs / Redis 版本一致性
   wowdb-sync help                                      显示本帮助
 
 --entities 按给定顺序逐实体执行，各自独立影子表 / 守卫 / 切表 / sync_run / 版本键；
 未重建的 entity_type 检索行与其他归属的共享表行由 carry-over 保留，单独跑一方不会清空另一方。
-全量口径固定 npcs,zones,objects,vendors,items：物品的 source_mask 由 items 管道最后叠加各来源，
-因此 items 必须排在写入 item_sources 的其他管道之后。
+全量口径固定 npcs,zones,objects,vendors,quests,items：区域等级区间读同轮生物，任务根区域读同轮区域，
+物体 / 商人 / 任务写 item_sources，物品的 source_mask 由 items 管道最后叠加各来源，因此 items 必须排在最后。
 
 --target 显式给出时，Redis 版本键前缀固定为 wowdb:<target>:（与该环境服务端 REDIS_KEY_PREFIX 对齐）；
 省略时 target 由 APP_ENV 推导、前缀取 REDIS_KEY_PREFIX（本地开发默认 wowdb:dev:）。
@@ -39,7 +40,7 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_MYSQL_* / REDIS_URL / DBC_DIR）。
 `;
 
-const SUPPORTED_ENTITIES = ['items', 'npcs', 'zones', 'objects', 'vendors'] as const;
+const SUPPORTED_ENTITIES = ['items', 'npcs', 'zones', 'objects', 'vendors', 'quests'] as const;
 type SyncEntity = (typeof SUPPORTED_ENTITIES)[number];
 
 interface CliOptions {
@@ -162,6 +163,9 @@ async function cmdFull(args: readonly string[]): Promise<void> {
           break;
         case 'vendors':
           result = await runVendorsSync(worldDb, wowDb, dbcSource, vendorOptions, logger);
+          break;
+        case 'quests':
+          result = await runQuestsSync(worldDb, wowDb, dbcSource, syncOptions, logger);
           break;
       }
       console.log(
@@ -296,6 +300,10 @@ async function cmdVerify(args: readonly string[]): Promise<void> {
       vendor_sources: number;
       side_alliance: number;
       side_horde: number;
+      quests: number;
+      search_quests: number;
+      quest_relations: number;
+      quest_sources: number;
     }>(
       `SELECT
          (SELECT COUNT(*) FROM wowdb_zones) AS zones,
@@ -307,7 +315,11 @@ async function cmdVerify(args: readonly string[]): Promise<void> {
          (SELECT COUNT(*) FROM wowdb_vendors) AS vendors,
          (SELECT COUNT(*) FROM wowdb_item_sources WHERE source_type = 'vendor') AS vendor_sources,
          (SELECT COUNT(*) FROM wowdb_creatures WHERE side = 1) AS side_alliance,
-         (SELECT COUNT(*) FROM wowdb_creatures WHERE side = 2) AS side_horde`,
+         (SELECT COUNT(*) FROM wowdb_creatures WHERE side = 2) AS side_horde,
+         (SELECT COUNT(*) FROM wowdb_quests) AS quests,
+         (SELECT COUNT(*) FROM wowdb_search_index WHERE entity_type = 'quest') AS search_quests,
+         (SELECT COUNT(*) FROM wowdb_quest_relations) AS quest_relations,
+         (SELECT COUNT(*) FROM wowdb_item_sources WHERE source_type = 'quest') AS quest_sources`,
     );
     checks.push({
       name: 'search_index 区域 / 物体行数 == wowdb_zones / wowdb_objects',
@@ -317,10 +329,15 @@ async function cmdVerify(args: readonly string[]): Promise<void> {
       detail: `zones=${worldCounts?.zones} search=${worldCounts?.search_zones} objects=${worldCounts?.objects} search=${worldCounts?.search_objects}`,
     });
 
-    const [sourceCounts] = await worldDb.query<{ objects: number; vendors: number }>(
+    const [sourceCounts] = await worldDb.query<{
+      objects: number;
+      vendors: number;
+      quests: number;
+    }>(
       `SELECT
          (SELECT COUNT(*) FROM gameobject_template) AS objects,
-         (SELECT COUNT(*) FROM npc_vendor) AS vendors`,
+         (SELECT COUNT(*) FROM npc_vendor) AS vendors,
+         (SELECT COUNT(*) FROM quest_template) AS quests`,
     );
     const objectRatio =
       Number(sourceCounts?.objects ?? 0) > 0
@@ -353,6 +370,30 @@ async function cmdVerify(args: readonly string[]): Promise<void> {
         Number(worldCounts?.object_spawns ?? 0) > 0 &&
         Number(worldCounts?.gameobject_loot ?? 0) > 0,
       detail: `object_spawns=${worldCounts?.object_spawns} gameobject_loot=${worldCounts?.gameobject_loot}`,
+    });
+
+    checks.push({
+      name: 'search_index 任务行数 == wowdb_quests',
+      ok: Number(worldCounts?.quests) === Number(worldCounts?.search_quests),
+      detail: `quests=${worldCounts?.quests} search=${worldCounts?.search_quests} relations=${worldCounts?.quest_relations} quest_sources=${worldCounts?.quest_sources}`,
+    });
+
+    const questRatio =
+      Number(sourceCounts?.quests ?? 0) > 0
+        ? Number(worldCounts?.quests ?? 0) / Number(sourceCounts?.quests ?? 0)
+        : 0;
+    checks.push({
+      name: 'wowdb_quests ≥ 源库 quest_template × 98%',
+      ok: questRatio >= 0.98,
+      detail: `wowdb=${worldCounts?.quests} source=${sourceCounts?.quests} ratio=${questRatio.toFixed(4)}`,
+    });
+
+    checks.push({
+      name: 'wowdb_quest_relations 与 quest 来源行非空',
+      ok:
+        Number(worldCounts?.quest_relations ?? 0) > 0 &&
+        Number(worldCounts?.quest_sources ?? 0) > 0,
+      detail: `relations=${worldCounts?.quest_relations} quest_sources=${worldCounts?.quest_sources}`,
     });
 
     if (env.REDIS_URL && run) {

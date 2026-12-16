@@ -3,6 +3,7 @@ import { Router, type IRouter } from 'express';
 import { z } from 'zod';
 
 import * as npcService from '../services/npc.service.js';
+import * as questService from '../services/quest.service.js';
 
 const positiveIdSchema = z
   .string()
@@ -42,4 +43,9 @@ npcsRouter.get('/npcs/:id/sells', async (req, res) => {
   const pagination = paginationQuerySchema.parse(req.query);
   const sells = await npcService.getNpcSells(id, pagination);
   res.json(sells);
+});
+
+npcsRouter.get('/npcs/:id/quests', async (req, res) => {
+  const id = positiveIdSchema.parse(req.params.id);
+  res.json(await questService.getNpcQuests(id));
 });

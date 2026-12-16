@@ -176,9 +176,12 @@ describe('ZoneDetailPage', () => {
         (_, element) =>
           element !== null &&
           element.tagName === 'P' &&
-          element.textContent === '团队副本·冰冠堡垒',
+          element.textContent === '团队副本·冰冠堡垒·本区域任务',
       ),
     ).toBeTruthy();
+    expect(screen.getByRole('link', { name: '本区域任务' }).getAttribute('href')).toBe(
+      '/quests?zoneId=4812',
+    );
 
     // 子区域
     expect(screen.getByText('共 2 个子区域')).toBeTruthy();

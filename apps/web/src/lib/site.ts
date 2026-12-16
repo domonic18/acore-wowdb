@@ -76,6 +76,24 @@ const objectTypeLink = (objectType: number, locale: Locale): NavChild => ({
   to: `/objects?type=${objectType}`,
 });
 
+/** 任务子菜单：阵营 + 等级段（对标 nfuwow 任务顶栏） */
+const QUEST_NAV_CHILDREN: readonly (readonly [zh: string, en: string, query: string])[] = [
+  ['联盟任务', 'Alliance', 'side=1'],
+  ['部落任务', 'Horde', 'side=2'],
+  ['双方任务', 'Both', 'side=3'],
+  ['1 - 20 级', 'Level 1 - 20', 'minQuestLevel=0&maxQuestLevel=20'],
+  ['21 - 40 级', 'Level 21 - 40', 'minQuestLevel=21&maxQuestLevel=40'],
+  ['41 - 60 级', 'Level 41 - 60', 'minQuestLevel=41&maxQuestLevel=60'],
+  ['61 - 70 级', 'Level 61 - 70', 'minQuestLevel=61&maxQuestLevel=70'],
+  ['71 - 80 级', 'Level 71 - 80', 'minQuestLevel=71&maxQuestLevel=80'],
+];
+
+const questNavChildren = (locale: Locale): NavChild[] =>
+  QUEST_NAV_CHILDREN.map(([zh, en, query]) => ({
+    label: locale === 'en-US' ? en : zh,
+    to: `/quests?${query}`,
+  }));
+
 /** 顶栏导航，顺序即展示顺序；未上线分区待对应阶段点亮 */
 export function getNavEntries(locale: Locale): readonly NavEntry[] {
   return [
@@ -108,6 +126,13 @@ export function getNavEntries(locale: Locale): readonly NavEntry[] {
       align: 'right',
       children: OBJECT_NAV_TYPES.map((objectType) => objectTypeLink(objectType, locale)),
     },
+    {
+      key: 'quests',
+      label: { 'zh-CN': '任务', 'en-US': 'Quests' },
+      to: '/quests',
+      align: 'right',
+      children: questNavChildren(locale),
+    },
   ];
 }
 
@@ -118,7 +143,7 @@ export interface SiteSection {
   /** 未上线分区没有路由，首页灰显为「待上线」 */
   readonly to?: string;
   /** 对应 /api/v1/site 的 stats 键；未上线分区没有计数 */
-  readonly statKey?: 'items' | 'npcs' | 'zones' | 'objects';
+  readonly statKey?: 'items' | 'npcs' | 'zones' | 'objects' | 'quests';
 }
 
 /** 首页资料库分区入口，顺序即展示顺序 */
@@ -164,6 +189,8 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
       'zh-CN': '任务链、奖励与前置',
       'en-US': 'Quest chains, rewards and prerequisites',
     },
+    to: '/quests',
+    statKey: 'quests',
   },
   {
     key: 'spells',

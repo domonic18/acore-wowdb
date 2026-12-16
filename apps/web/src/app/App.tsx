@@ -8,6 +8,8 @@ import { NpcDetailPage } from '../features/npcs/pages/NpcDetailPage';
 import { NpcListPage } from '../features/npcs/pages/NpcListPage';
 import { ObjectDetailPage } from '../features/objects/pages/ObjectDetailPage';
 import { ObjectListPage } from '../features/objects/pages/ObjectListPage';
+import { QuestDetailPage } from '../features/quests/pages/QuestDetailPage';
+import { QuestListPage } from '../features/quests/pages/QuestListPage';
 import { SearchPage } from '../features/search/pages/SearchPage';
 import { ZoneDetailPage } from '../features/zones/pages/ZoneDetailPage';
 import { ZoneListPage } from '../features/zones/pages/ZoneListPage';
@@ -31,6 +33,8 @@ export function App() {
               <Route path="/zone/:id" element={<ZoneDetailPage />} />
               <Route path="/objects" element={<ObjectListPage />} />
               <Route path="/object/:id" element={<ObjectDetailPage />} />
+              <Route path="/quests" element={<QuestListPage />} />
+              <Route path="/quest/:id" element={<QuestDetailPage />} />
               <Route path="/search" element={<SearchPage />} />
             </Routes>
           </AppShell>

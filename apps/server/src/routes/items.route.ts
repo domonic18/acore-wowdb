@@ -3,6 +3,7 @@ import { Router, type IRouter } from 'express';
 import { z } from 'zod';
 
 import * as itemService from '../services/item.service.js';
+import * as questService from '../services/quest.service.js';
 
 const positiveIdSchema = z
   .string()
@@ -54,4 +55,9 @@ itemsRouter.get('/items/:id/contained-in', async (req, res) => {
   const pagination = paginationQuerySchema.parse(req.query);
   const containers = await itemService.getItemContainedIn(id, pagination);
   res.json(containers);
+});
+
+itemsRouter.get('/items/:id/quests', async (req, res) => {
+  const id = positiveIdSchema.parse(req.params.id);
+  res.json(await questService.getItemQuests(id));
 });

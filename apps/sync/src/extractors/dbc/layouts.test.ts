@@ -25,6 +25,14 @@ import {
   LOCK_TYPE_LAYOUT,
   MAP_FIELDS,
   MAP_LAYOUT,
+  QUEST_FACTION_REWARD_FIELDS,
+  QUEST_FACTION_REWARD_LAYOUT,
+  QUEST_INFO_FIELDS,
+  QUEST_INFO_LAYOUT,
+  QUEST_SORT_FIELDS,
+  QUEST_SORT_LAYOUT,
+  QUEST_XP_FIELDS,
+  QUEST_XP_LAYOUT,
   WORLD_MAP_AREA_FIELDS,
   WORLD_MAP_AREA_LAYOUT,
   type DbcLayout,
@@ -186,6 +194,10 @@ const WORLD_LAYOUTS: readonly LayoutCase[] = [
   ['Lock', LOCK_LAYOUT, 33, 132],
   ['LockType', LOCK_TYPE_LAYOUT, 53, 212],
   ['ItemExtendedCost', ITEM_EXTENDED_COST_LAYOUT, 16, 64],
+  ['QuestXP', QUEST_XP_LAYOUT, 11, 44],
+  ['QuestFactionReward', QUEST_FACTION_REWARD_LAYOUT, 11, 44],
+  ['QuestSort', QUEST_SORT_LAYOUT, 18, 72],
+  ['QuestInfo', QUEST_INFO_LAYOUT, 18, 72],
 ];
 
 describe('世界 / 阵营 / 锁 / 扩展代价 DBC 布局', () => {
@@ -297,6 +309,25 @@ describe('世界 / 阵营 / 锁 / 扩展代价 DBC 布局', () => {
         ['ReqItemCount_1', 'REQ_ITEM_COUNT_1', 9],
         ['ReqPersonalArenaRating', 'REQ_PERSONAL_ARENA_RATING', 14],
       ],
+    ],
+    ['QuestXP', QUEST_XP_LAYOUT, QUEST_XP_FIELDS, [['Difficulty_1', 'DIFFICULTY_1', 1]]],
+    [
+      'QuestFactionReward',
+      QUEST_FACTION_REWARD_LAYOUT,
+      QUEST_FACTION_REWARD_FIELDS,
+      [['Difficulty_1', 'DIFFICULTY_1', 1]],
+    ],
+    [
+      'QuestSort',
+      QUEST_SORT_LAYOUT,
+      QUEST_SORT_FIELDS,
+      [['SortName_lang_5', 'SORT_NAME_ZH_CN', 5]],
+    ],
+    [
+      'QuestInfo',
+      QUEST_INFO_LAYOUT,
+      QUEST_INFO_FIELDS,
+      [['InfoName_lang_5', 'INFO_NAME_ZH_CN', 5]],
     ],
   ];
 

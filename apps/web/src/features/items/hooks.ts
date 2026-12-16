@@ -4,6 +4,7 @@ import {
   fetchDisenchantDrops,
   fetchItemContainedIn,
   fetchItemDetail,
+  fetchItemQuests,
   fetchItems,
   fetchItemSources,
   fetchItemVendors,
@@ -62,6 +63,14 @@ export function useItemContainedIn(id: number, page = 1, pageSize = 20) {
   return useQuery({
     queryKey: ['item-contained-in', id, page, pageSize],
     queryFn: () => fetchItemContainedIn(id, { page, pageSize }),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+}
+
+export function useItemQuests(id: number) {
+  return useQuery({
+    queryKey: ['item-quests', id],
+    queryFn: () => fetchItemQuests(id),
     enabled: Number.isInteger(id) && id > 0,
   });
 }

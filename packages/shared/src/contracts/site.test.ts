@@ -11,7 +11,7 @@ describe('siteMetaSchema', () => {
         buildTime: '2026-12-15T08:00:00Z',
         dataUpdatedAt: '2026-12-15T08:01:40Z',
         dataVersion: '20261215T080000Z-1ebfc0e',
-        stats: { items: 46321, npcs: 30171, zones: 2307, objects: 21583 },
+        stats: { items: 46321, npcs: 30171, zones: 2307, objects: 21583, quests: 9470 },
       }),
     ).toEqual({
       version: '0.1.0.123',
@@ -19,7 +19,7 @@ describe('siteMetaSchema', () => {
       buildTime: '2026-12-15T08:00:00Z',
       dataUpdatedAt: '2026-12-15T08:01:40Z',
       dataVersion: '20261215T080000Z-1ebfc0e',
-      stats: { items: 46321, npcs: 30171, zones: 2307, objects: 21583 },
+      stats: { items: 46321, npcs: 30171, zones: 2307, objects: 21583, quests: 9470 },
     });
   });
 
@@ -31,9 +31,9 @@ describe('siteMetaSchema', () => {
         buildTime: '',
         dataUpdatedAt: null,
         dataVersion: null,
-        stats: { items: null, npcs: null, zones: null, objects: null },
+        stats: { items: null, npcs: null, zones: null, objects: null, quests: null },
       }).stats,
-    ).toEqual({ items: null, npcs: null, zones: null, objects: null });
+    ).toEqual({ items: null, npcs: null, zones: null, objects: null, quests: null });
   });
 
   it.each([
@@ -45,7 +45,7 @@ describe('siteMetaSchema', () => {
         buildTime: '',
         dataUpdatedAt: null,
         dataVersion: null,
-        stats: { items: null, npcs: null, zones: null, objects: null },
+        stats: { items: null, npcs: null, zones: null, objects: null, quests: null },
       },
     ],
     [
@@ -60,7 +60,18 @@ describe('siteMetaSchema', () => {
         buildTime: '',
         dataUpdatedAt: null,
         dataVersion: null,
-        stats: { items: null, npcs: null, objects: null },
+        stats: { items: null, npcs: null, objects: null, quests: null },
+      },
+    ],
+    [
+      'stats 缺少任务计数',
+      {
+        version: '1',
+        buildSha: 'x',
+        buildTime: '',
+        dataUpdatedAt: null,
+        dataVersion: null,
+        stats: { items: null, npcs: null, zones: null, objects: null },
       },
     ],
     [
@@ -71,7 +82,7 @@ describe('siteMetaSchema', () => {
         buildTime: '',
         dataUpdatedAt: null,
         dataVersion: null,
-        stats: { items: -1, npcs: 1, zones: 0, objects: 0 },
+        stats: { items: -1, npcs: 1, zones: 0, objects: 0, quests: 0 },
       },
     ],
   ])('当 %s 时应校验失败', (_case, input) => {

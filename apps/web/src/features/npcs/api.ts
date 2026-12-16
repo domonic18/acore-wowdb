@@ -1,4 +1,5 @@
 import type {
+  EntityQuests,
   NpcDetail,
   NpcDrop,
   NpcListQuery,
@@ -61,4 +62,8 @@ export function fetchNpcSells(
     page: pagination.page,
     pageSize: pagination.pageSize,
   });
+}
+
+export function fetchNpcQuests(id: number): Promise<EntityQuests> {
+  return apiGet<EntityQuests>(`/npcs/${id}/quests`);
 }

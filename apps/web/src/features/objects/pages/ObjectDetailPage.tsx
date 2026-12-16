@@ -9,6 +9,7 @@ import { Link, useParams } from 'react-router';
 
 import { DropsTable } from '../../../components/DropsTable';
 import { EntityLinks } from '../../../components/EntityLinks';
+import { EntityQuestsPanel } from '../../../components/EntityQuests';
 import { Pager } from '../../../components/Pager';
 import { SpawnsTable } from '../../../components/SpawnsTable';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
@@ -17,7 +18,7 @@ import { ZoneLink } from '../../../components/ZoneLink';
 import { ApiError } from '../../../lib/api';
 import { type MessageKey, useEntityName, useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
-import { useObjectDetail, useObjectLoot, useObjectSpawns } from '../hooks';
+import { useObjectDetail, useObjectLoot, useObjectQuests, useObjectSpawns } from '../hooks';
 
 const SUB_PAGE_SIZE = 20;
 
@@ -87,6 +88,7 @@ export function ObjectDetailPage() {
   const { data: tooltip } = useTooltip('object', id, id > 0);
   const { data: loot, isPending: lootPending } = useObjectLoot(id, lootPage, SUB_PAGE_SIZE);
   const { data: spawns, isPending: spawnsPending } = useObjectSpawns(id, spawnPage, SUB_PAGE_SIZE);
+  const { data: quests, isPending: questsPending } = useObjectQuests(id);
   const name = useEntityName(object?.nameZh ?? '', object?.nameEn ?? '');
   usePageTitle(object ? t('objects.detail.pageTitle', { name: name.primary }) : t('objects.title'));
 
@@ -224,6 +226,8 @@ export function ObjectDetailPage() {
           </>
         )}
       </div>
+
+      <EntityQuestsPanel quests={quests} pending={questsPending} />
     </section>
   );
 }

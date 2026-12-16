@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   fetchObjectDetail,
   fetchObjectLoot,
+  fetchObjectQuests,
   fetchObjectSpawns,
   fetchObjects,
   type ObjectListParams,
@@ -35,6 +36,14 @@ export function useObjectLoot(id: number, page = 1, pageSize = 20) {
   return useQuery({
     queryKey: ['object-loot', id, page, pageSize],
     queryFn: () => fetchObjectLoot(id, { page, pageSize }),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+}
+
+export function useObjectQuests(id: number) {
+  return useQuery({
+    queryKey: ['object-quests', id],
+    queryFn: () => fetchObjectQuests(id),
     enabled: Number.isInteger(id) && id > 0,
   });
 }

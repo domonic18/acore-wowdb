@@ -25,6 +25,7 @@ function renderShell(entry: string) {
               <Route path="/npcs" element={<LocationProbe />} />
               <Route path="/zones" element={<LocationProbe />} />
               <Route path="/objects" element={<LocationProbe />} />
+              <Route path="/quests" element={<LocationProbe />} />
             </Routes>
           </AppShell>
         </LocaleProvider>
@@ -45,7 +46,7 @@ const SITE_META = {
   buildTime: '2026-12-15T12:30:00Z',
   dataUpdatedAt: '2026-12-15T12:31:40Z',
   dataVersion: '20261215T120000Z-1ebfc0e',
-  stats: { items: 46321, npcs: 30171, zones: 2307, objects: 21583 },
+  stats: { items: 46321, npcs: 30171, zones: 2307, objects: 21583, quests: 9470 },
 };
 
 afterEach(() => {
@@ -100,6 +101,23 @@ describe('AppShell', () => {
     fireEvent.click(screen.getByRole('button', { name: '地区子菜单' }));
     const raid = screen.getByRole('menuitem', { name: '团队副本' });
     expect(raid.getAttribute('href')).toBe('/zones?type=raid');
+  });
+
+  it('当点击任务子菜单时应按阵营 / 等级段跳转到任务列表', () => {
+    stubFetch(SITE_META);
+
+    renderShell('/');
+
+    fireEvent.click(screen.getByRole('button', { name: '任务子菜单' }));
+    expect(screen.getByRole('menuitem', { name: '联盟任务' }).getAttribute('href')).toBe(
+      '/quests?side=1',
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: '61 - 70 级' }));
+
+    expect(screen.getByTestId('location')).toHaveProperty(
+      'textContent',
+      '/quests?minQuestLevel=61&maxQuestLevel=70',
+    );
   });
 
   it('当按 Esc 时应收起已展开的子菜单', () => {

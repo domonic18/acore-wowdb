@@ -1,22 +1,7 @@
 import { z } from 'zod';
 
 import { ZONE_TYPES } from '../constants/game.js';
-import { paginationQuerySchema } from './common.js';
-
-/** 列表筛选的整型入参：空串视为未传（URL Query 分享残留 `&type=&` 不得被强转成 0） */
-const optionalInt = (min: number, max: number) =>
-  z.preprocess(
-    (value) => (value === '' ? undefined : value),
-    z.coerce.number().int().min(min).max(max).optional(),
-  );
-
-/** `z.coerce.boolean()` 会把 "false" 判成 true，查询串必须显式映射 */
-const optionalBoolean = z.preprocess((value) => {
-  if (value === '' || value === undefined) return undefined;
-  if (value === 'true' || value === '1') return true;
-  if (value === 'false' || value === '0') return false;
-  return value;
-}, z.boolean().optional());
+import { optionalBoolean, optionalInt, paginationQuerySchema } from './common.js';
 
 /** `-` 前缀表示降序 */
 export const ZONE_SORT_VALUES = ['id', '-id', 'level', '-level', 'name', '-name'] as const;

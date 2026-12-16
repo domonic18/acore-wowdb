@@ -469,6 +469,53 @@ export const RACE_MASK_HORDE = ((1 << 1) | (1 << 4) | (1 << 5) | (1 << 7) | (1 <
 export const ITEM_SIDES = ['alliance', 'horde', 'both'] as const;
 export type ItemSide = (typeof ITEM_SIDES)[number];
 
+// ------------------------------------------------------------
+// 任务（quest_template.Flags / quest_template_addon.SpecialFlags，QuestDef.h）
+// ------------------------------------------------------------
+
+/** 任务阵营归属（wowdb_quests.side）：1 联盟 / 2 部落 / 3 双方，由 AllowableRaces 推导；类型见 contracts/quest.ts */
+export const QUEST_SIDE_NAMES_ZH: Readonly<Record<1 | 2 | 3, string>> = {
+  1: '联盟',
+  2: '部落',
+  3: '双方',
+};
+
+export const QUEST_SIDE_NAMES_EN: Readonly<Record<1 | 2 | 3, string>> = {
+  1: 'Alliance',
+  2: 'Horde',
+  3: 'Both',
+};
+
+/** quest_template.Flags 位（QuestDef.h QuestFlags）；只收录对玩家可见语义的位 */
+export const QUEST_FLAGS = {
+  /** 玩家死亡即失败 */
+  STAY_ALIVE: 0x00000001,
+  /** 可分享给队友 */
+  SHARABLE: 0x00000008,
+  /** 可在团队中完成 */
+  RAID: 0x00000040,
+  /** 满级不再把经验折算成金钱 */
+  NO_MONEY_FROM_XP: 0x00000100,
+  /** 完成即自动奖励，从不进任务日志：不进列表 */
+  TRACKING: 0x00000400,
+  DAILY: 0x00001000,
+  /** 任务进行中强制开启 PvP */
+  FLAGS_PVP: 0x00002000,
+  /** 非常规可接（脚本 / 事件专用）：不进列表 */
+  UNAVAILABLE: 0x00004000,
+  WEEKLY: 0x00008000,
+} as const;
+
+/** 不进列表的任务标志位（TRACKING 自动奖励、UNAVAILABLE 非常规可接） */
+export const QUEST_EXCLUDE_FLAGS = QUEST_FLAGS.TRACKING | QUEST_FLAGS.UNAVAILABLE;
+
+/** quest_template_addon.SpecialFlags 位（QuestDef.h）；EXPLORATION_OR_EVENT 表示由探索 / 脚本完成而非显式目标 */
+export const QUEST_SPECIAL_FLAGS = {
+  REPEATABLE: 0x01,
+  EXPLORATION_OR_EVENT: 0x02,
+  MONTHLY: 0x10,
+} as const;
+
 /** 属性类型（3.3.5a ItemModType），用于 detail_json.stat_list 与 Tooltip 行 */
 export const STAT_TYPE_NAMES_ZH: Readonly<Record<number, string>> = {
   0: '法力',
@@ -702,6 +749,62 @@ export const UNIT_CLASS_NAMES_EN: Readonly<Record<number, string>> = {
   2: 'Paladin',
   4: 'Mage',
   8: 'Warlock',
+};
+
+/** 玩家职业位掩码（SharedDefines.h Classes：1 战士 … 1024 德鲁伊），用于任务 / 物品的 AllowableClasses */
+export const PLAYER_CLASS_MASK_NAMES_ZH: Readonly<Record<number, string>> = {
+  1: '战士',
+  2: '圣骑士',
+  4: '猎人',
+  8: '潜行者',
+  16: '牧师',
+  32: '死亡骑士',
+  64: '萨满祭司',
+  128: '法师',
+  256: '术士',
+  1024: '德鲁伊',
+};
+
+/** 玩家职业英文名，键集必须与 PLAYER_CLASS_MASK_NAMES_ZH 一致 */
+export const PLAYER_CLASS_MASK_NAMES_EN: Readonly<Record<number, string>> = {
+  1: 'Warrior',
+  2: 'Paladin',
+  4: 'Hunter',
+  8: 'Rogue',
+  16: 'Priest',
+  32: 'Death Knight',
+  64: 'Shaman',
+  128: 'Mage',
+  256: 'Warlock',
+  1024: 'Druid',
+};
+
+/** 玩家种族位掩码（SharedDefines.h Races：1 人类 … 1024 德莱尼；3.3.5 无狼人 / 地精位） */
+export const PLAYER_RACE_MASK_NAMES_ZH: Readonly<Record<number, string>> = {
+  1: '人类',
+  2: '兽人',
+  4: '矮人',
+  8: '暗夜精灵',
+  16: '亡灵',
+  32: '牛头人',
+  64: '侏儒',
+  128: '巨魔',
+  512: '血精灵',
+  1024: '德莱尼',
+};
+
+/** 玩家种族英文名，键集必须与 PLAYER_RACE_MASK_NAMES_ZH 一致 */
+export const PLAYER_RACE_MASK_NAMES_EN: Readonly<Record<number, string>> = {
+  1: 'Human',
+  2: 'Orc',
+  4: 'Dwarf',
+  8: 'Night Elf',
+  16: 'Undead',
+  32: 'Tauren',
+  64: 'Gnome',
+  128: 'Troll',
+  512: 'Blood Elf',
+  1024: 'Draenei',
 };
 
 /**

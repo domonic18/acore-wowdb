@@ -15,10 +15,12 @@ import { type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { EntityLinks } from '../../../components/EntityLinks';
+import { ItemQuestsPanel } from '../../../components/EntityQuests';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { ObjectLink } from '../../../components/tooltip/ObjectLink';
+import { QuestLink } from '../../../components/tooltip/QuestLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
 import { Pager } from '../../../components/Pager';
@@ -32,6 +34,7 @@ import {
   useItemContainedIn,
   useItemDetail,
   useItemDisenchantDrops,
+  useItemQuests,
   useItemSources,
   useItemVendors,
   useSameModelItems,
@@ -75,6 +78,9 @@ function SourceRef({ src }: { readonly src: ItemSource }) {
   if (src.refType === 'zone') {
     return <ZoneLink id={src.refId} nameZh={label} />;
   }
+  if (src.refType === 'quest') {
+    return <QuestLink id={src.refId} nameZh={label} nameEn={nameEn} />;
+  }
   return <span className="text-[#e6e1d3]">{label}</span>;
 }
 
@@ -100,6 +106,7 @@ export function ItemDetailPage() {
   );
   const { data: vendors } = useItemVendors(id, vendorPage, SUB_PAGE_SIZE);
   const { data: containedIn } = useItemContainedIn(id, containedPage, SUB_PAGE_SIZE);
+  const { data: quests, isPending: questsPending } = useItemQuests(id);
   const name = useEntityName(item?.nameZh ?? '', item?.nameEn ?? '');
   usePageTitle(item ? t('items.detail.pageTitle', { name: name.primary }) : t('items.title'));
 
@@ -477,6 +484,8 @@ export function ItemDetailPage() {
           )}
         </div>
       )}
+
+      <ItemQuestsPanel quests={quests} pending={questsPending} />
 
       {item.detail.disenchantId > 0 && (
         <div className={SECTION_CLASS}>

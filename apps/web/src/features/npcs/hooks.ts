@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   fetchNpcDetail,
   fetchNpcDrops,
+  fetchNpcQuests,
   fetchNpcs,
   fetchNpcSells,
   fetchNpcSpawns,
@@ -46,5 +47,13 @@ export function useNpcSells(id: number, page = 1, pageSize = 20, enabled = true)
     queryKey: ['npc-sells', id, page, pageSize],
     queryFn: () => fetchNpcSells(id, { page, pageSize }),
     enabled: enabled && Number.isInteger(id) && id > 0,
+  });
+}
+
+export function useNpcQuests(id: number) {
+  return useQuery({
+    queryKey: ['npc-quests', id],
+    queryFn: () => fetchNpcQuests(id),
+    enabled: Number.isInteger(id) && id > 0,
   });
 }

@@ -235,7 +235,12 @@ describe('NpcDetailPage', () => {
       'fetch',
       vi.fn(async (url: URL) => {
         const href = String(url);
-        if (href.includes('/tooltip') || href.includes('/drops') || href.includes('/spawns')) {
+        if (
+          href.includes('/tooltip') ||
+          href.includes('/drops') ||
+          href.includes('/spawns') ||
+          href.includes('/quests')
+        ) {
           return notFound();
         }
         return jsonResponse(SAMPLE_DETAIL);

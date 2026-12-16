@@ -1,4 +1,5 @@
 import type {
+  EntityQuests,
   ObjectDetail,
   ObjectListQuery,
   ObjectLoot,
@@ -46,4 +47,8 @@ export function fetchObjectLoot(
     page: pagination.page,
     pageSize: pagination.pageSize,
   });
+}
+
+export function fetchObjectQuests(id: number): Promise<EntityQuests> {
+  return apiGet<EntityQuests>(`/objects/${id}/quests`);
 }

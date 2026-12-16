@@ -2,6 +2,8 @@ import {
   CREATURE_RANK_COLORS,
   DAMAGE_TYPE_NAMES_ZH,
   ENTITY_PATH_SEGMENTS,
+  QUEST_SIDE_NAMES_ZH,
+  QUEST_SPECIAL_FLAGS,
   REACTION_NAMES_ZH,
   buildEntityUrl,
   formatMoney,
@@ -16,6 +18,7 @@ import {
   type Locale,
   type NpcDetail,
   type ObjectDetail,
+  type QuestDetail,
   type Reaction,
   type TooltipBatchSummary,
   type TooltipEntityType,
@@ -30,6 +33,7 @@ import { LruCache, getDataVersion, getOrSetCached } from './cache.service.js';
 import { getItemDetail } from './item.service.js';
 import { getNpcDetail } from './npc.service.js';
 import { getObjectDetail } from './object.service.js';
+import { getQuestDetail } from './quest.service.js';
 
 export const TOOLTIP_BATCH_MAX_KEYS = 50;
 export const TOOLTIP_DYNAMIC_LRU_LIMIT = 500;
@@ -379,21 +383,93 @@ export function buildObjectTooltipPayload(
   };
 }
 
+/** 任务目标文本中的客户端变量（$B 换行 / $N 玩家名 / $C 职业 …）在 Tooltip 里无上下文，折叠为空格 */
+function stripQuestTextVariables(text: string): string {
+  return text
+    .replace(/\$[A-Za-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const QUEST_OBJECTIVES_TOOLTIP_MAX = 160;
+
+/** 纯函数：从任务详情拼装 Tooltip 载荷（等级 / 需求 / 阵营 / 类型 / 日常 / 目标文本）；quality 恒为 -1 */
+export function buildQuestTooltipPayload(
+  quest: QuestDetail,
+  publicBaseUrl: string,
+): TooltipPayload {
+  const lines: TooltipLine[] = [];
+  const { detail } = quest;
+
+  lines.push({
+    text: detail.levelDynamic ? '等级 随玩家等级' : `等级 ${quest.questLevel}`,
+    color: COLOR_WHITE,
+  });
+
+  if (quest.minLevel > 1) {
+    lines.push({ text: `需要等级 ${quest.minLevel}`, color: COLOR_GRAY });
+  }
+
+  if (quest.side !== 3) {
+    lines.push({ text: `仅限${QUEST_SIDE_NAMES_ZH[quest.side]}`, color: COLOR_WHITE });
+  }
+
+  if (detail.typeNameZh) {
+    lines.push({ text: `类型：${detail.typeNameZh}`, color: COLOR_WHITE });
+  }
+
+  const cycleLabels: string[] = [];
+  if (quest.isDaily) cycleLabels.push('日常任务');
+  if (quest.isWeekly) cycleLabels.push('每周任务');
+  if ((detail.specialFlags & QUEST_SPECIAL_FLAGS.MONTHLY) !== 0) cycleLabels.push('每月任务');
+  if (quest.isRepeatable) cycleLabels.push('可重复');
+  if (cycleLabels.length > 0) {
+    lines.push({ text: cycleLabels.join('、'), color: COLOR_WHITE });
+  }
+
+  const objectivesText = stripQuestTextVariables(detail.text.zh.objectives);
+  if (objectivesText) {
+    lines.push({
+      text:
+        objectivesText.length > QUEST_OBJECTIVES_TOOLTIP_MAX
+          ? `${objectivesText.slice(0, QUEST_OBJECTIVES_TOOLTIP_MAX)}…`
+          : objectivesText,
+      color: COLOR_WHITE,
+    });
+  }
+
+  return {
+    key: `quest:${quest.id}`,
+    entityType: 'quest',
+    id: quest.id,
+    nameZh: quest.titleZh,
+    nameEn: quest.titleEn,
+    quality: -1,
+    icon: '',
+    lines,
+    url: buildEntityUrl(publicBaseUrl, ENTITY_PATH_SEGMENTS.quest, quest.id),
+  };
+}
+
 export async function getTooltip(
   entityType: TooltipEntityType,
   id: number,
   params?: TooltipDynamicParams,
 ): Promise<TooltipPayload> {
-  // NPC / 物体没有附魔 / 宝石 / 套装概念，动态参数无意义，恒走版本化 Redis 缓存
-  if (entityType === 'npc' || entityType === 'object') {
-    const label = entityType === 'npc' ? 'NPC' : '物体';
+  // NPC / 物体 / 任务没有附魔 / 宝石 / 套装概念，动态参数无意义，恒走版本化 Redis 缓存
+  if (entityType === 'npc' || entityType === 'object' || entityType === 'quest') {
+    const label = entityType === 'npc' ? 'NPC' : entityType === 'object' ? '物体' : '任务';
     const cached = await getOrSetCached(`tooltip:${entityType}:${id}`, async () => {
       if (entityType === 'npc') {
         const npc = await getNpcDetail(id);
         return buildNpcTooltipPayload(npc, env.PUBLIC_BASE_URL);
       }
-      const object = await getObjectDetail(id);
-      return buildObjectTooltipPayload(object, env.PUBLIC_BASE_URL);
+      if (entityType === 'object') {
+        const object = await getObjectDetail(id);
+        return buildObjectTooltipPayload(object, env.PUBLIC_BASE_URL);
+      }
+      const quest = await getQuestDetail(id);
+      return buildQuestTooltipPayload(quest, env.PUBLIC_BASE_URL);
     });
     if (!cached) {
       throw AppError.notFound(`${label} ${id} 不存在`);

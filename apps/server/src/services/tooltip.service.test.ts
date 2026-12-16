@@ -3,10 +3,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  questDetailJsonSchema,
   tooltipPayloadSchema,
   type ItemDetail,
   type NpcDetail,
   type ObjectDetail,
+  type QuestDetail,
   type TooltipLine,
 } from '@acore-wowdb/shared';
 import { describe, expect, it } from 'vitest';
@@ -17,6 +19,7 @@ import {
   buildItemTooltipPayload,
   buildNpcTooltipPayload,
   buildObjectTooltipPayload,
+  buildQuestTooltipPayload,
   parseTooltipBatchKeys,
   type TooltipDynamicParams,
 } from './tooltip.service.js';
@@ -255,6 +258,132 @@ describe('buildObjectTooltipPayload', () => {
     );
 
     expect(payload.lines).toEqual([{ text: '信箱', color: '#ffffff' }]);
+  });
+});
+
+function makeQuest(overrides: Partial<QuestDetail> = {}): QuestDetail {
+  return {
+    id: 2744,
+    titleZh: '消失的行动',
+    titleEn: 'The Missing Diplomat',
+    zoneOrSort: 15,
+    zoneId: 15,
+    zoneNameZh: '尘泥沼泽',
+    zoneNameEn: 'Dustwallow Marsh',
+    sortNameZh: '',
+    questLevel: 40,
+    minLevel: 35,
+    questType: 0,
+    typeNameZh: '',
+    side: 3,
+    isDaily: false,
+    isWeekly: false,
+    isRepeatable: false,
+    exclusiveGroup: 0,
+    rewardXp: 12000,
+    rewardMoney: 6000,
+    rewardItemCount: 0,
+    choiceItemCount: 0,
+    detail: questDetailJsonSchema.parse({
+      method: 1,
+      text: { zh: { objectives: '前往$B塔中$B找到纳伽' }, en: {} },
+      requirements: {},
+      objectives: [],
+      repRewards: [],
+      itemDrops: [],
+      rewardItems: [],
+      choiceItems: [],
+      poi: [],
+      rewards: {
+        moneyBase: 0,
+        moneyDifficulty: 0,
+        moneyAtQuestLevel: 0,
+        moneyMin: 0,
+        moneyMax: 0,
+        moneyMaxLevel: 0,
+        displaySpellId: 0,
+        spellCastId: 0,
+        honorKills: 0,
+        honorAddition: 0,
+        titleId: 0,
+        bonusTalents: 0,
+        arenaPoints: 0,
+      },
+    }),
+    objectives: [],
+    rewardItems: [],
+    choiceItems: [],
+    series: { prev: [], next: [] },
+    counterpart: null,
+    excluded: false,
+    providedBy: [],
+    providedItem: null,
+    turnedInBy: [],
+    ...overrides,
+  };
+}
+
+describe('buildQuestTooltipPayload', () => {
+  it('当任务为双方可接的普通任务时应输出等级、需求等级与折叠变量后的目标文本', () => {
+    const payload = buildQuestTooltipPayload(makeQuest(), 'https://db.example.com/');
+
+    expect(() => tooltipPayloadSchema.parse(payload)).not.toThrow();
+    expect(payload.key).toBe('quest:2744');
+    expect(payload.entityType).toBe('quest');
+    expect(payload.quality).toBe(-1);
+    expect(payload.nameZh).toBe('消失的行动');
+    expect(payload.url).toBe('https://db.example.com/quest/2744');
+    expect(payload.lines).toEqual([
+      { text: '等级 40', color: '#ffffff' },
+      { text: '需要等级 35', color: '#9d9d9d' },
+      { text: '前往 塔中 找到纳伽', color: '#ffffff' },
+    ]);
+  });
+
+  it('当任务为联盟动态等级日常时应输出随玩家等级、阵营、类型与日常标记且不输出需求等级', () => {
+    const base = makeQuest();
+    const payload = buildQuestTooltipPayload(
+      makeQuest({
+        minLevel: 1,
+        side: 1,
+        isDaily: true,
+        typeNameZh: '地下城',
+        detail: {
+          ...base.detail,
+          levelDynamic: true,
+          typeNameZh: '地下城',
+          text: { ...base.detail.text, zh: { ...base.detail.text.zh, objectives: '' } },
+        },
+      }),
+      'https://db.example.com/',
+    );
+
+    expect(payload.lines).toEqual([
+      { text: '等级 随玩家等级', color: '#ffffff' },
+      { text: '仅限联盟', color: '#ffffff' },
+      { text: '类型：地下城', color: '#ffffff' },
+      { text: '日常任务', color: '#ffffff' },
+    ]);
+  });
+
+  it('当任务目标文本超过 160 字时应截断并追加省略号', () => {
+    const base = makeQuest();
+    const longText = '杀'.repeat(170);
+    const payload = buildQuestTooltipPayload(
+      makeQuest({
+        detail: {
+          ...base.detail,
+          text: { ...base.detail.text, zh: { ...base.detail.text.zh, objectives: longText } },
+        },
+      }),
+      'https://db.example.com/',
+    );
+
+    expect(payload.lines).toEqual([
+      { text: '等级 40', color: '#ffffff' },
+      { text: '需要等级 35', color: '#9d9d9d' },
+      { text: `${'杀'.repeat(160)}…`, color: '#ffffff' },
+    ]);
   });
 });
 

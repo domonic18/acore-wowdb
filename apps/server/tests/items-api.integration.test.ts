@@ -43,12 +43,8 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
 
     const db = getDb();
     await db.deleteFrom('wowdb_item_sources').execute();
-    await db.deleteFrom('wowdb_search_index').where('entity_type', '=', 'item').execute();
-    await db
-      .deleteFrom('wowdb_search_index')
-      .where('entity_type', '=', 'npc')
-      .where('entity_id', 'in', [900011, 900012])
-      .execute();
+    // 全站搜索断言按「检索表只有本用例种子」计数，必须清掉其它集成用例遗留的各类型行
+    await db.deleteFrom('wowdb_search_index').execute();
     await db.deleteFrom('wowdb_items').execute();
     await db.deleteFrom('wowdb_loot_index').where('loot_type', '=', 'disenchant').execute();
 

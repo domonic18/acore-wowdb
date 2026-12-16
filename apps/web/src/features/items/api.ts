@@ -1,5 +1,6 @@
 import type {
   ItemContainedIn,
+  ItemQuests,
   ItemDetail,
   ItemListQuery,
   ItemSource,
@@ -73,4 +74,8 @@ export function fetchItemContainedIn(
     page: pagination.page,
     pageSize: pagination.pageSize,
   });
+}
+
+export function fetchItemQuests(id: number): Promise<ItemQuests> {
+  return apiGet<ItemQuests>(`/items/${id}/quests`);
 }

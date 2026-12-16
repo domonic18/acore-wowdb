@@ -12,6 +12,7 @@ const TEST_SYNC_VERSIONS = [
   'site-test-npcs',
   'site-test-zones',
   'site-test-objects',
+  'site-test-quests',
   'site-test-failed',
   'site-test-limited',
   'site-test-production',
@@ -47,6 +48,13 @@ const SEEDS: readonly SyncRunSeed[] = [
     status: 'succeeded',
     stats: { objects: 21583, spawns: 96788 },
     finishedAt: '2999-01-01T00:01:30.000Z',
+  },
+  {
+    sync_version: 'site-test-quests',
+    target_env: 'staging',
+    status: 'succeeded',
+    stats: { quests: 9470, relations: 60216 },
+    finishedAt: '2999-01-01T00:01:40.000Z',
   },
   {
     sync_version: 'site-test-items',
@@ -142,7 +150,7 @@ describe('GET /api/v1/site 真实库与 Redis 集成测试', () => {
       buildTime: env.BUILD_TIME,
       dataUpdatedAt: '2999-01-01T00:02:00.000Z',
       dataVersion: 'site-test-items',
-      stats: { items: 100, npcs: 60, zones: 2307, objects: 21583 },
+      stats: { items: 100, npcs: 60, zones: 2307, objects: 21583, quests: 9470 },
     });
   });
 

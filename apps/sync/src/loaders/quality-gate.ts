@@ -15,6 +15,8 @@ export interface QualityGateInput {
   readonly expectedObjects?: number | null;
   /** 源库 npc_vendor 行数；本轮未重建商人时传 null */
   readonly expectedVendors?: number | null;
+  /** 源库 quest_template 行数；抽样模式或本轮未重建任务时传 null */
+  readonly expectedQuests?: number | null;
   /** 切换前各共享表中「本次不重建」归属的行数（表 → 归属 key → 行数），用于校验 carry-over 未丢失 */
   readonly carryOverCounts?: CarryOverCounts;
 }
@@ -61,32 +63,34 @@ export async function runQualityGate(
     return total > 0 ? hits / total : 1;
   };
 
-  /** 实体宽表通用检查：非空、行数下限、name_zh 非空率、主键唯一 */
+  /** 实体宽表通用检查：非空、行数下限、名称列非空率、主键唯一 */
   const checkEntityTable = async (
     table: string,
     label: string,
     expected: number | null,
+    nameColumn: 'name_zh' | 'title_zh' = 'name_zh',
   ): Promise<number> => {
     const shadow = shadowName(table);
     const rows = await count(`SELECT COUNT(*) AS cnt FROM \`${shadow}\``);
-    metrics[table.replace('wowdb_', '')] = rows;
+    const metricKey = table.replace('wowdb_', '');
+    metrics[metricKey] = rows;
     if (rows === 0) errors.push(`${table} 影子表为空`);
     if (expected !== null && rows < expected * 0.98) {
       errors.push(`${label}行数 ${rows} 低于源库 ${expected} 的 98%`);
     }
-    const nameZhRate = await rate(
-      `SELECT COUNT(*) AS cnt, SUM(name_zh <> '') AS hits FROM \`${shadow}\``,
+    const nameRate = await rate(
+      `SELECT COUNT(*) AS cnt, SUM(${nameColumn} <> '') AS hits FROM \`${shadow}\``,
     );
-    metrics[`${table.replace('wowdb_', '')}_name_zh_rate`] = Number(nameZhRate.toFixed(6));
-    if (nameZhRate < MIN_NAME_ZH_RATE) {
+    metrics[`${metricKey}_${nameColumn}_rate`] = Number(nameRate.toFixed(6));
+    if (nameRate < MIN_NAME_ZH_RATE) {
       errors.push(
-        `${label} name_zh 非空率 ${nameZhRate.toFixed(4)} 低于 ${(MIN_NAME_ZH_RATE * 100).toFixed(1)}%`,
+        `${label} ${nameColumn} 非空率 ${nameRate.toFixed(4)} 低于 ${(MIN_NAME_ZH_RATE * 100).toFixed(1)}%`,
       );
     }
     const duplicateIds = await count(
       `SELECT COUNT(*) AS cnt FROM (SELECT id FROM \`${shadow}\` GROUP BY id HAVING COUNT(*) > 1) d`,
     );
-    metrics[`${table.replace('wowdb_', '')}_duplicate_ids`] = duplicateIds;
+    metrics[`${metricKey}_duplicate_ids`] = duplicateIds;
     if (duplicateIds > 0) errors.push(`${table} 主键重复 ${duplicateIds} 个`);
     return rows;
   };
@@ -127,6 +131,59 @@ export async function runQualityGate(
   let objectCount = 0;
   if (includes('wowdb_objects')) {
     objectCount = await checkEntityTable('wowdb_objects', '物体', input.expectedObjects ?? null);
+  }
+
+  let questCount = 0;
+  if (includes('wowdb_quests')) {
+    questCount = await checkEntityTable(
+      'wowdb_quests',
+      '任务',
+      input.expectedQuests ?? null,
+      'title_zh',
+    );
+  }
+
+  if (includes('wowdb_quest_relations')) {
+    const questRelations = shadowName('wowdb_quest_relations');
+    metrics.quest_relations = await count(`SELECT COUNT(*) AS cnt FROM \`${questRelations}\``);
+    if (metrics.quest_relations === 0) errors.push('wowdb_quest_relations 影子表为空');
+    const dupKeys = await count(
+      `SELECT COUNT(*) AS cnt FROM (SELECT quest_id, relation_type, ref_id FROM \`${questRelations}\`
+         GROUP BY quest_id, relation_type, ref_id HAVING COUNT(*) > 1) d`,
+    );
+    if (dupKeys > 0) errors.push(`wowdb_quest_relations 唯一键冲突 ${dupKeys} 组`);
+    const questOrphans = await count(
+      `SELECT COUNT(*) AS cnt FROM \`${questRelations}\` r LEFT JOIN ${ref('wowdb_quests')} q ON q.id = r.quest_id
+         WHERE q.id IS NULL`,
+    );
+    if (questOrphans > 0) {
+      errors.push(`wowdb_quest_relations 有 ${questOrphans} 行 quest_id 未命中 wowdb_quests`);
+    }
+    // ref_id 的指向随关系类型变化：系列 / 互斥 / 面包屑指向任务，接 / 交与目标指向生物 / 物体，物品类指向物品
+    const refTargets: ReadonlyArray<[string, string, string]> = [
+      [
+        "'prev_quest','next_quest','prev_quest_neg','exclusive_group','breadcrumb','reward_next_quest'",
+        'wowdb_quests',
+        'quest',
+      ],
+      ["'starter_npc','ender_npc','objective_npc'", 'wowdb_creatures', 'creature'],
+      ["'starter_object','ender_object','objective_object'", 'wowdb_objects', 'object'],
+      [
+        "'starter_item','provided_item','reward_item','reward_choice_item','required_item'",
+        'wowdb_items',
+        'item',
+      ],
+    ];
+    for (const [types, targetTable, label] of refTargets) {
+      const orphans = await count(
+        `SELECT COUNT(*) AS cnt FROM \`${questRelations}\` r LEFT JOIN ${ref(targetTable)} t ON t.id = r.ref_id
+           WHERE r.relation_type IN (${types}) AND t.id IS NULL`,
+      );
+      metrics[`quest_relation_orphans_${label}`] = orphans;
+      if (orphans > 0) {
+        errors.push(`wowdb_quest_relations 有 ${orphans} 行 ref_id 未命中 ${targetTable}`);
+      }
+    }
   }
 
   if (includes('wowdb_spawns')) {
@@ -251,6 +308,7 @@ export async function runQualityGate(
       ['item', 'wowdb_items', itemCount],
       ['npc', 'wowdb_creatures', creatureCount],
       ['object', 'wowdb_objects', objectCount],
+      ['quest', 'wowdb_quests', questCount],
     ];
     for (const [entityType, entityTable, entityCount] of rebuiltEntities) {
       if (!includes(entityTable)) continue;

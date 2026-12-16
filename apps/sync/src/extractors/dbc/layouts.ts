@@ -536,3 +536,88 @@ export const ITEM_EXTENDED_COST_FIELDS = {
   REQ_ITEM_COUNT_1: 9,
   REQ_PERSONAL_ARENA_RATING: 14,
 } as const;
+
+/**
+ * QuestXP.dbc（3.3.5.12340）：等级 → 10 档经验（RewardXPDifficulty 0 与 9 为 0）。
+ * 来源：WoWDBDefs definitions/QuestXP.dbd（BUILD 3.3.5.12340），许可 CC BY-SA 4.0。
+ */
+export const QUEST_XP_LAYOUT: DbcLayout = {
+  name: 'QuestXP',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/QuestXP.dbd (BUILD 3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 11,
+  recordSize: 44,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    ...Array.from({ length: 10 }, (_, i) => ({
+      name: `Difficulty_${i + 1}`,
+      type: 'int32' as const,
+    })),
+  ],
+};
+
+export const QUEST_XP_FIELDS = {
+  ID: 0,
+  /** RewardXPDifficulty 直接作下标（0–9） */
+  DIFFICULTY_1: 1,
+} as const;
+
+/**
+ * QuestFactionReward.dbc（3.3.5.12340）：ID 1 = 增益行、ID 2 = 损失行（存负数），
+ * 10 档对应 RewardFactionValue ±0–9。来源同上 QuestFactionReward.dbd。
+ */
+export const QUEST_FACTION_REWARD_LAYOUT: DbcLayout = {
+  name: 'QuestFactionReward',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/QuestFactionReward.dbd (BUILD 3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 11,
+  recordSize: 44,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    ...Array.from({ length: 10 }, (_, i) => ({
+      name: `Difficulty_${i + 1}`,
+      type: 'int32' as const,
+    })),
+  ],
+};
+
+export const QUEST_FACTION_REWARD_FIELDS = {
+  ID: 0,
+  DIFFICULTY_1: 1,
+} as const;
+
+/** QuestSort.dbc（3.3.5.12340）：任务分类名；quest_template.QuestSortID 为负时取其相反数查本表 */
+export const QUEST_SORT_LAYOUT: DbcLayout = {
+  name: 'QuestSort',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/QuestSort.dbd (BUILD 3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 18,
+  recordSize: 72,
+  fields: [{ name: 'ID', type: 'uint32' }, ...locstringFields('SortName_lang')],
+};
+
+export const QUEST_SORT_FIELDS = {
+  ID: 0,
+  /** locale index 4 = zhCN */
+  SORT_NAME_ZH_CN: 5,
+} as const;
+
+/** QuestInfo.dbc（3.3.5.12340）：任务类型名（组队 / 团队 / 地下城 …） */
+export const QUEST_INFO_LAYOUT: DbcLayout = {
+  name: 'QuestInfo',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/QuestInfo.dbd (BUILD 3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 18,
+  recordSize: 72,
+  fields: [{ name: 'ID', type: 'uint32' }, ...locstringFields('InfoName_lang')],
+};
+
+export const QUEST_INFO_FIELDS = {
+  ID: 0,
+  /** locale index 4 = zhCN */
+  INFO_NAME_ZH_CN: 5,
+} as const;

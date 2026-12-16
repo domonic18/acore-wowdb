@@ -13,6 +13,7 @@ import { Link, useParams } from 'react-router';
 
 import { DropsTable } from '../../../components/DropsTable';
 import { EntityLinks } from '../../../components/EntityLinks';
+import { EntityQuestsPanel } from '../../../components/EntityQuests';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
@@ -26,7 +27,7 @@ import { ApiError } from '../../../lib/api';
 import { type MessageKey, LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
 import { rankColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
-import { useNpcDetail, useNpcDrops, useNpcSells, useNpcSpawns } from '../hooks';
+import { useNpcDetail, useNpcDrops, useNpcQuests, useNpcSells, useNpcSpawns } from '../hooks';
 
 const SUB_PAGE_SIZE = 20;
 
@@ -69,6 +70,7 @@ export function NpcDetailPage() {
   const { data: tooltip } = useTooltip('npc', id, id > 0);
   const { data: drops, isPending: dropsPending } = useNpcDrops(id, dropPage, SUB_PAGE_SIZE);
   const { data: spawns, isPending: spawnsPending } = useNpcSpawns(id, spawnPage, SUB_PAGE_SIZE);
+  const { data: quests, isPending: questsPending } = useNpcQuests(id);
   const isVendor = npc !== undefined && (npc.npcFlags & NPC_VENDOR_MASK) !== 0;
   const { data: sells, isPending: sellsPending } = useNpcSells(
     id,
@@ -382,6 +384,8 @@ export function NpcDetailPage() {
           )}
         </div>
       )}
+
+      <EntityQuestsPanel quests={quests} pending={questsPending} />
 
       <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
         <div className="mb-3 flex items-baseline justify-between gap-2">

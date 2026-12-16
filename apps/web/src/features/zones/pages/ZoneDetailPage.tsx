@@ -176,6 +176,10 @@ export function ZoneDetailPage() {
             {getZoneTypeName(zone.zoneType, locale)}
             <span className="mx-2">·</span>
             {zone.mapNameZh || `#${zone.mapId}`}
+            <span className="mx-2">·</span>
+            <Link to={`/quests?zoneId=${zone.id}`} className="text-[#ffd100] hover:underline">
+              {t('zones.detail.questsLink')}
+            </Link>
           </p>
         </div>
         <EntityLinks

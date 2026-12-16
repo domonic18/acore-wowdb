@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { ObjectLink } from '../../../components/tooltip/ObjectLink';
+import { QuestLink } from '../../../components/tooltip/QuestLink';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { ENTITY_TYPE_LABEL_KEYS, useEntityName, useLocale } from '../../../lib/i18n';
 import { qualityColor } from '../../../lib/quality';
@@ -37,6 +38,9 @@ function HitName({ hit }: { hit: SearchHit }) {
   }
   if (hit.entityType === 'object') {
     return <ObjectLink id={hit.entityId} nameZh={hit.nameZh} nameEn={hit.nameEn} />;
+  }
+  if (hit.entityType === 'quest') {
+    return <QuestLink id={hit.entityId} nameZh={hit.nameZh} nameEn={hit.nameEn} />;
   }
   if (hit.entityType === 'zone') {
     return <ZoneLink id={hit.entityId} nameZh={hit.nameZh} nameEn={hit.nameEn} />;

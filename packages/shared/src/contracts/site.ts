@@ -8,6 +8,7 @@ export const siteStatsSchema = z.object({
   npcs: nonNegative.nullable(),
   zones: nonNegative.nullable(),
   objects: nonNegative.nullable(),
+  quests: nonNegative.nullable(),
 });
 export type SiteStats = z.infer<typeof siteStatsSchema>;
 

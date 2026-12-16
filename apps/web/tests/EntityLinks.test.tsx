@@ -63,6 +63,33 @@ describe('buildEntityCodes', () => {
     });
   });
 
+  it('当任务带等级与英文名时应生成带等级的黄色任务链接及英文代码', () => {
+    expect(
+      buildEntityCodes(
+        {
+          type: 'quest',
+          id: 2744,
+          nameZh: '消失的行动',
+          nameEn: 'The Vanishing',
+          quality: -1,
+          level: 40,
+        },
+        'https://db.example.com',
+      ),
+    ).toEqual([
+      { labelKey: 'links.pageUrl', value: 'https://db.example.com/quest/2744' },
+      {
+        labelKey: 'links.bbcode',
+        value: '[url=https://db.example.com/quest/2744]消失的行动[/url]',
+      },
+      { labelKey: 'links.inGameCode', value: '|cffffd100|Hquest:2744:40|h[消失的行动]|h|r' },
+      {
+        labelKey: 'links.inGameCodeEn',
+        value: '|cffffd100|Hquest:2744:40|h[The Vanishing]|h|r',
+      },
+    ]);
+  });
+
   it('当物体带英文名时应只生成页面 URL 与 BBCode（游戏内链接依赖刷新点 GUID）', () => {
     expect(
       buildEntityCodes(
@@ -184,6 +211,22 @@ describe('EntityLinks', () => {
     expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
       'https://www.wowhead.com/wotlk/zone=1519',
     );
+  });
+
+  it('当任务时 Wowhead 应指向 quest 页且对话框代码带任务等级', () => {
+    renderLinks({ type: 'quest', id: 2744, nameZh: '消失的行动', level: 40 });
+
+    expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
+      'https://www.wowhead.com/wotlk/quest=2744',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '链接' }));
+
+    const dialog = screen.getByRole('dialog', { name: '链接与代码' });
+    expect(within(dialog).getByLabelText('游戏内代码')).toHaveProperty(
+      'value',
+      '|cffffd100|Hquest:2744:40|h[消失的行动]|h|r',
+    );
+    expect(within(dialog).queryByLabelText('游戏内代码（英文）')).toBeNull();
   });
 
   it('当剪贴板不可用时应提示复制失败而不抛错', () => {

@@ -5,6 +5,10 @@ import {
   LOCK_LAYOUT,
   LOCK_TYPE_LAYOUT,
   MAP_LAYOUT,
+  QUEST_FACTION_REWARD_LAYOUT,
+  QUEST_INFO_LAYOUT,
+  QUEST_SORT_LAYOUT,
+  QUEST_XP_LAYOUT,
   WORLD_MAP_AREA_LAYOUT,
 } from '../../src/extractors/dbc/layouts.js';
 import type { WdbcCellInput } from './wdbc-builder.js';
@@ -233,5 +237,40 @@ export function itemExtendedCostRow(
     0,
   ];
   assertWidth(ITEM_EXTENDED_COST_LAYOUT, row);
+  return row;
+}
+
+function difficultyCells(values: readonly number[]): WdbcCellInput[] {
+  return values.map((value) => (value < 0 ? { int32: value } : value));
+}
+
+/** QuestXP 11 列：ID（等级）/ Difficulty×10（下标 = RewardXPDifficulty，0 与 9 恒为 0） */
+export function questXpRow(level: number, difficulties: readonly number[]): WdbcCellInput[] {
+  const row: WdbcCellInput[] = [level, ...difficultyCells(difficulties)];
+  assertWidth(QUEST_XP_LAYOUT, row);
+  return row;
+}
+
+/** QuestFactionReward 11 列：ID（1 增益 / 2 损失）/ Difficulty×10；损失行存负数 */
+export function questFactionRewardRow(
+  id: number,
+  difficulties: readonly number[],
+): WdbcCellInput[] {
+  const row: WdbcCellInput[] = [id, ...difficultyCells(difficulties)];
+  assertWidth(QUEST_FACTION_REWARD_LAYOUT, row);
+  return row;
+}
+
+/** QuestSort 18 列：ID / SortName_lang（zhCN 在 index 5） */
+export function questSortRow(id: number, nameZh: string): WdbcCellInput[] {
+  const row: WdbcCellInput[] = [id, ...locstring(nameZh)];
+  assertWidth(QUEST_SORT_LAYOUT, row);
+  return row;
+}
+
+/** QuestInfo 18 列：ID / InfoName_lang（zhCN 在 index 5） */
+export function questInfoRow(id: number, nameZh: string): WdbcCellInput[] {
+  const row: WdbcCellInput[] = [id, ...locstring(nameZh)];
+  assertWidth(QUEST_INFO_LAYOUT, row);
   return row;
 }

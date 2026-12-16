@@ -18,6 +18,21 @@ export interface PaginatedResult<T> {
   items: T[];
 }
 
+/** 列表筛选的整型入参：空串视为未传（URL Query 分享残留 `&type=&` 不得被强转成 0） */
+export const optionalInt = (min: number, max: number) =>
+  z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.coerce.number().int().min(min).max(max).optional(),
+  );
+
+/** `z.coerce.boolean()` 会把 "false" 判成 true，查询串必须显式映射 */
+export const optionalBoolean = z.preprocess((value) => {
+  if (value === '' || value === undefined) return undefined;
+  if (value === 'true' || value === '1') return true;
+  if (value === 'false' || value === '0') return false;
+  return value;
+}, z.boolean().optional());
+
 /** 生成站内详情页绝对 URL */
 export function buildEntityUrl(baseUrl: string, segment: string, id: number): string {
   return `${baseUrl.replace(/\/+$/, '')}/${segment}/${id}`;

@@ -83,6 +83,8 @@ CREATE TABLE wowdb_quests (
   title_zh        VARCHAR(255) NOT NULL,
   title_en        VARCHAR(255) NOT NULL DEFAULT '',
   zone_or_sort    INT NOT NULL DEFAULT 0,
+  -- 根区域 ID（zone_or_sort ≥ 0 时沿 parent_zone_id 上溯，供区域页按根区域聚合）；分类排序为 NULL
+  zone_id         SMALLINT UNSIGNED NULL,
   quest_level     SMALLINT NOT NULL DEFAULT 0,
   min_level       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   quest_type      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
@@ -427,8 +429,13 @@ CREATE TABLE wowdb_spawns (
 CREATE TABLE wowdb_quest_relations (
   id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   quest_id      INT UNSIGNED NOT NULL,
+  -- prev_quest 前置须已完成；prev_quest_neg（PrevQuestID < 0）前置须进行中；
+  -- objective_* / required_item 为任务目标反查（RequiredNpcOrGo / RequiredItemId）；reward_choice_item 为可选奖励；
+  -- reward_next_quest 为交任务后的接续提示；provided_item 为开始任务时给予的物品（StartItem）
   relation_type ENUM('starter_npc','ender_npc','starter_object','ender_object','starter_item',
-                     'prev_quest','next_quest','exclusive_group','breadcrumb','reward_item') NOT NULL,
+                     'prev_quest','next_quest','exclusive_group','breadcrumb','reward_item',
+                     'prev_quest_neg','objective_npc','objective_object','required_item','reward_choice_item',
+                     'reward_next_quest','provided_item') NOT NULL,
   ref_id        INT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
   UNIQUE KEY uk_quest_rel (quest_id, relation_type, ref_id),

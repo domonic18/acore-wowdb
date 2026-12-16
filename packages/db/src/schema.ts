@@ -87,6 +87,7 @@ export interface QuestsTable {
   title_zh: string;
   title_en: string;
   zone_or_sort: number;
+  zone_id: number | null;
   quest_level: number;
   min_level: number;
   quest_type: number;
@@ -400,20 +401,30 @@ export interface SpawnsTable {
   phase_mask: number;
 }
 
+export type QuestRelationType =
+  | 'starter_npc'
+  | 'ender_npc'
+  | 'starter_object'
+  | 'ender_object'
+  | 'starter_item'
+  | 'prev_quest'
+  | 'next_quest'
+  | 'exclusive_group'
+  | 'breadcrumb'
+  | 'reward_item'
+  | 'prev_quest_neg'
+  | 'objective_npc'
+  | 'objective_object'
+  | 'required_item'
+  | 'reward_choice_item'
+  | 'reward_next_quest'
+  /** 开始任务时给予的物品（quest_template.StartItem） */
+  | 'provided_item';
+
 export interface QuestRelationsTable {
   id: Generated<number>;
   quest_id: number;
-  relation_type:
-    | 'starter_npc'
-    | 'ender_npc'
-    | 'starter_object'
-    | 'ender_object'
-    | 'starter_item'
-    | 'prev_quest'
-    | 'next_quest'
-    | 'exclusive_group'
-    | 'breadcrumb'
-    | 'reward_item';
+  relation_type: QuestRelationType;
   ref_id: number;
 }
 
