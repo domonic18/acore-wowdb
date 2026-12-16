@@ -70,7 +70,7 @@ tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / 
 2. **禁止 `dangerouslySetInnerHTML`**（ESLint 静态拦截）：Tooltip 等富文本一律结构化渲染。
 3. **只读展示，不做 SEO 专项**：不引入 SSR / 预渲染 / meta 注入。
 4. **`?embed=1` 必须隐藏导航与页脚**（iframe 嵌入协议，与同生态站点一致）。
-5. 密钥零容忍：`VITE_*` 变量会进浏览器产物，只允许公开配置（API 前缀、资产前缀、版本号）。`vite.config.ts` 的 `envDir: '../..'` 让 Vite 读**仓库根** `.env`（与 server / sync 同一份配置），但只向产物暴露 `VITE_*`；vitest 走独立的 `vitest.config.ts` 不读 `.env`，测试里 `assetBaseUrl` 恒为空 → `ItemIcon` 一律渲染首字母兜底。
+5. 密钥零容忍：`VITE_*` 变量会进浏览器产物，只允许公开配置（API 前缀、资产前缀、版本号）。`vite.config.ts` 的 `envDir: '../..'` 让 Vite 读**仓库根** `.env`（与 server / sync 同一份配置），但只向产物暴露 `VITE_*`。测试侧 `vitest.config.ts` 用 `define` 把 `import.meta.env.VITE_ASSET_BASE_URL` 钉死为空串（CI workflow 级 env 注入了同名变量，不钉死会本地 / CI 行为不一致）→ 测试里 `ItemIcon` 默认渲染首字母兜底；需要验证 `<img>` 分支的用例显式 `vi.mock('../src/lib/env')`。
 6. 接口未就绪时必须给出**明确的里程碑提示**，禁止渲染空白页或吞掉错误（例外：站点外壳的版本 / 构建号 / 数据更新时间等非关键元信息允许静默降级为仅显示 `VITE_APP_VERSION`）。
 7. **页面不得暴露内部迭代状态**（里程碑清单、`docs/` 路径等）；首页分区入口以 `lib/site.ts` 的 `SITE_SECTIONS` 为准，未上线分区灰显「待上线」；每个页面必须调用 `usePageTitle` 设置浏览器标题。
 8. **新页面从第一行走 i18n**：界面文案禁止硬编码中文，一律 `t()` / `tn()` + `useEntityName`；新增文案先补 `messages.zh-CN.ts`（基准键）再补 `messages.en-US.ts`（`Record<MessageKey, string>`，缺键即类型报错）；品牌 / 导航等不入字典的短文案用 `LocaleText` 留在 `lib/site.ts`。

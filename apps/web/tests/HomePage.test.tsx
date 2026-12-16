@@ -6,6 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HomePage } from '../src/features/home/pages/HomePage';
 import { LocaleProvider } from '../src/lib/i18n';
 
+// CI 在 workflow 级 env 注入了 VITE_ASSET_BASE_URL；测试里钉死空资产前缀，确保图标一律走首字母兜底
+vi.mock('../src/lib/env', () => ({
+  env: { apiBaseUrl: '/api/v1', assetBaseUrl: '', appVersion: 'test' },
+}));
+
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
