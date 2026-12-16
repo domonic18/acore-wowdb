@@ -14,6 +14,10 @@ on:
         description: '仅校验源库与派生库一致性，不写目标库'
         type: boolean
         default: false
+      sync_assets:
+        description: '数据同步后上传图标资产到 COS（按 manifest 增量，只有新增图标才会上传）'
+        type: boolean
+        default: true
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
@@ -81,7 +85,30 @@ jobs:
             pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items,dict --target ${{ inputs.target }}
           fi
 
-      # 图标资产管线（MPQ/BLP → WebP → COS）落地后再恢复 sync_assets 输入与 `assets upload` 步骤
+      # 图标资产：源是 runner 本机的 acore-resouces（127.0.0.1:8000），进度记在 COS 的 wowdb/assets-manifest.json；
+      # COS_* / ACORE_RES_* 为仓库级 secrets / vars（staging 与 production 共用同一个桶，environment 无覆盖时自动回落）
+      - name: Assets Upload / 图标上传
+        if: inputs.dry_run == false && inputs.sync_assets
+        env:
+          COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
+          COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}
+          COS_BUCKET: ${{ vars.COS_BUCKET }}
+          COS_REGION: ${{ vars.COS_REGION }}
+          COS_PREFIX: ${{ vars.COS_PREFIX }}
+          ACORE_RES_BASE_URL: ${{ vars.ACORE_RES_BASE_URL }}
+          ACORE_RES_USERNAME: ${{ secrets.ACORE_RES_USERNAME }}
+          ACORE_RES_PASSWORD: ${{ secrets.ACORE_RES_PASSWORD }}
+          ACORE_WORLD_MYSQL_HOST: ${{ secrets.ACORE_WORLD_MYSQL_HOST }}
+          ACORE_WORLD_MYSQL_PORT: ${{ secrets.ACORE_WORLD_MYSQL_PORT }}
+          ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
+          ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
+          ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
+          WOWDB_MYSQL_HOST: ${{ secrets.WOWDB_MYSQL_HOST }}
+          WOWDB_MYSQL_PORT: ${{ secrets.WOWDB_MYSQL_PORT }}
+          WOWDB_MYSQL_USER: ${{ secrets.WOWDB_MYSQL_USER }}
+          WOWDB_MYSQL_PASSWORD: ${{ secrets.WOWDB_MYSQL_PASSWORD }}
+          WOWDB_MYSQL_DATABASE: ${{ secrets.WOWDB_MYSQL_DATABASE }}
+        run: pnpm --filter @acore-wowdb/sync start -- assets upload
 
       - name: Summary / 输出同步摘要
         if: always()
@@ -90,6 +117,7 @@ jobs:
             echo "### wowdb-sync (${{ inputs.target }})"
             echo ""
             echo "- dry_run: ${{ inputs.dry_run }}"
+            echo "- sync_assets: ${{ inputs.sync_assets }}"
             echo "- 结论: ${{ job.status }}"
             echo ""
             echo "详细行数校验、耗时与质量守卫告警见同步器 stdout 日志。"

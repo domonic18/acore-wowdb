@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "离线 ETL 同步器 wowdb-sync：acore_world + DBC → 32 张 wowdb_* 业务表原子切换（绝不打入生产镜像）",
+  "description": "离线 ETL 同步器 wowdb-sync：acore_world + DBC → 33 张 wowdb_* 业务表原子切换 + 图标资产上传 COS（绝不打入生产镜像）",
   "scripts": {
     "start": "tsx --env-file-if-exists=../../.env src/cli.ts",
     "build": "tsc -p tsconfig.json",
@@ -13,6 +13,7 @@
   "dependencies": {
     "@acore-wowdb/db": "workspace:*",
     "@acore-wowdb/shared": "workspace:*",
+    "cos-nodejs-sdk-v5": "catalog:",
     "ioredis": "catalog:",
     "mysql2": "catalog:",
     "pino": "catalog:",

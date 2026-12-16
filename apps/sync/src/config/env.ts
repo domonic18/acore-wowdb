@@ -15,7 +15,7 @@ const envSchema = z.object({
   ACORE_WORLD_MYSQL_PASSWORD: z.string().default(''),
   ACORE_WORLD_MYSQL_DATABASE: z.string().min(1),
 
-  // 目标库：派生库 acore_wowdb（32 张业务表原子切换 + 3 张控制表）
+  // 目标库：派生库 acore_wowdb（33 张业务表原子切换 + 3 张控制表）
   WOWDB_MYSQL_HOST: z.string().min(1),
   WOWDB_MYSQL_PORT: z.coerce.number().int().min(1).max(65535).default(3306),
   WOWDB_MYSQL_USER: z.string().min(1),
@@ -31,12 +31,17 @@ const envSchema = z.object({
   MPQ_DIR: z.string().min(1).default('./workspace/mpq'),
   SYNC_CACHE_DIR: z.string().min(1).default('./workspace/cache'),
 
-  // COS 资产上传（仅 assets upload 阶段消费）
-  COS_SECRET_ID: z.string().optional(),
-  COS_SECRET_KEY: z.string().optional(),
-  COS_BUCKET: z.string().optional(),
+  // COS 资产上传：仅 `assets upload` 子命令消费，缺省不影响其他命令（cli.ts 内二次校验 fail-fast）
+  COS_SECRET_ID: z.string().default(''),
+  COS_SECRET_KEY: z.string().default(''),
+  COS_BUCKET: z.string().default(''),
   COS_REGION: z.string().default('ap-beijing'),
   COS_PREFIX: z.string().default('wowdb'),
+
+  // 图标源 acore-resouces：本机 / self-hosted runner 上的只读账号 wowdb-sync
+  ACORE_RES_BASE_URL: z.string().url().default('http://127.0.0.1:8000'),
+  ACORE_RES_USERNAME: z.string().default(''),
+  ACORE_RES_PASSWORD: z.string().default(''),
 });
 
 export type SyncEnv = z.infer<typeof envSchema>;

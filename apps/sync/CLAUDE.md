@@ -4,8 +4,8 @@
 
 ## 1. 定位 / 技术栈
 
-- **定位**：离线 ETL 同步器 `wowdb-sync`——把 `acore_world`（只读）与 245 个 `.dbc` 合并构建为 33 张 `wowdb_*` 业务表，并通过影子表 + 单语句原子 `RENAME TABLE` 零停机切换。
-- **技术栈**：TypeScript 5.9（NodeNext ESM）+ zod 4 + mysql2 + pino；`tsx` 直接运行 CLI。
+- **定位**：离线 ETL 同步器 `wowdb-sync`——把 `acore_world`（只读）与 245 个 `.dbc` 合并构建为 33 张 `wowdb_*` 业务表，并通过影子表 + 单语句原子 `RENAME TABLE` 零停机切换；另含独立的**图标资产管线** `assets upload`（acore-resouces → COS，不读任何数据库）。
+- **技术栈**：TypeScript 5.9（NodeNext ESM）+ zod 4 + mysql2 + pino + `cos-nodejs-sdk-v5`；`tsx` 直接运行 CLI。
 - **红线**：本包源码**绝不打入 SCF 生产镜像**（见 `.dockerignore` 与 `docker/Dockerfile`）；线上函数不持有 `ACORE_WORLD_*` 凭据。
 
 ## 2. 开发命令
@@ -24,12 +24,16 @@ pnpm --filter @acore-wowdb/sync start -- full --entities spells       # 法术�
 pnpm --filter @acore-wowdb/sync start -- full --entities dict         # 字典（item_sets / achievements / achievement_categories / achievement_criteria / factions / titles / currencies / events / search_index achievement+item_set+faction+title+currency+event+skill）
 pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items,dict  # 固定全量口径（sync.yml 同此）：区域等级区间读同轮生物，任务根区域与关系读同轮区域 / 实体，物体 / 商人 / 任务 / 法术写 item_sources，items 最后叠加 source_mask，dict 读同轮 items / spells / skill_lines
 pnpm --filter @acore-wowdb/sync start -- full --entities npcs --limit 500  # 限量冒烟（守卫放开全量比对；带 --limit 时商人货架也不与源库全量比对，字典的套装 / 货币空表只告警）
+pnpm --filter @acore-wowdb/sync start -- assets upload                    # 图标资产增量上传到 COS（读 .env 的 COS_* / ACORE_RES_*；按 COS manifest 增量，重跑应 uploaded=0）
+pnpm --filter @acore-wowdb/sync start -- assets upload --limit 200        # 只传前 200 张待上传图标（冒烟）
+pnpm --filter @acore-wowdb/sync start -- assets upload --concurrency 16   # 抓取 + 上传并发（默认 8，范围 1–32）
+pnpm --filter @acore-wowdb/sync start -- assets upload --force            # 忽略 manifest 全量重传（启用 CDN 后需配合 PurgeUrlsCache）
 pnpm --filter @acore-wowdb/sync typecheck
 pnpm --filter @acore-wowdb/sync test                                 # 纯内存单测
 make test-integration                                                # 真实库切表集成测试
 ```
 
-正式同步走 GitHub Actions `sync.yml`（`workflow_dispatch` @ self-hosted runner，手动选 staging / production；非 dry_run 先 `migrate` 幂等补表结构再 `full --entities npcs,zones,objects,vendors,quests,spells,items,dict`，服务端不执行迁移）。
+正式同步走 GitHub Actions `sync.yml`（`workflow_dispatch` @ self-hosted runner，手动选 staging / production；非 dry_run 先 `migrate` 幂等补表结构再 `full --entities npcs,zones,objects,vendors,quests,spells,items,dict`，服务端不执行迁移；`sync_assets`（默认 true）时随后执行 `assets upload`，COS_\* / ACORE_RES_\* 为仓库级 secrets / vars，staging 与 production 共用同一个桶）。
 `--target` 显式给出时版本键前缀固定为 `wowdb:<target>:`，与该环境服务端的 `REDIS_KEY_PREFIX` 对齐；
 省略时 target 由 `APP_ENV` 推导、前缀取 `REDIS_KEY_PREFIX`（本地默认 `wowdb:dev:`）。
 
@@ -54,15 +58,18 @@ src/
 ├── loaders/     # 迁移（1050 / 1060 / 1061 视为幂等跳过）、scope（ITEM / NPC / ZONE / OBJECT / VENDOR / QUEST / SPELL / DICT_SCOPE_TABLES + 各自 CARRY_OVER_OWNERS）、
 │                #   carry-over（共享表按归属列带入他方行）、影子表建表/写入、质量守卫、原子 RENAME、sync_runs、Redis 版本键
 ├── pipelines/   # 按实体串联五段式同步管道（items / npcs / zones / objects / vendors / quests / spells / dict .pipeline.ts，结构同构）
+├── assets/      # 独立图标资产管线（不读库）：icon-source.ts（acore-resouces HTTP：login / listIcons / fetchIcon，401 抛 UnauthorizedError、404 / 422 → 'missing'）、
+│                #   manifest.ts（COS assets-manifest.json 的 Zod 解析 / 增量计划 planUpload / 结果合并 applyResults）、cos-uploader.ts（cos-nodejs-sdk-v5 回调 → Promise 封装，
+│                #   getObject 404 → null）、assets-pipeline.ts（runAssetsUpload：登录 → 列表 → 读 manifest → 并发抓取上传 → 分批写回；mapWithConcurrency 自写并发工具）
 ├── logger.ts    # pino 日志（输出至 stderr，保持 stdout 纯净 JSON）
-└── cli.ts       # CLI 入口（migrate / full --entities / verify / help）
+└── cli.ts       # CLI 入口（migrate / full --entities / verify / assets upload / help）
 tests/
 ├── fixtures/    # 3.3.5a 黄金回归样本（loot-cases.json、迷你 DBC 等）
 ├── helpers/     # 测试构造器（wdbc-builder.ts 迷你 DBC 编码；wdbc-fixtures.ts 世界 DBC 样本：AreaTable / Map / WorldMapArea / DungeonMap / Lock / LockType；spell-fixtures.ts 法术样本）
 └── *.integration.test.ts  # 真实 acore_world + acore_wowdb_test 集成测试（items / npcs / quests / zones-objects-vendors / spells / dict；独立 vitest.integration.config.ts 内 PipelineSequencer 固定顺序 items → npcs → quests → zones-objects-vendors → spells → dict 后串行）
 ```
 
-**依赖方向（强制）**：`parsers/` 必须是**零数据库 / 零文件 I/O 的纯函数**；只允许依赖 `@acore-wowdb/shared`、`@acore-wowdb/db` 与 mysql2/pino/zod；禁止引入 `apps/server`、`apps/web`、`apps/embed`（ESLint 静态阻断）。
+**依赖方向（强制）**：`parsers/` 必须是**零数据库 / 零文件 I/O 的纯函数**；只允许依赖 `@acore-wowdb/shared`、`@acore-wowdb/db` 与 mysql2/pino/zod；禁止引入 `apps/server`、`apps/web`、`apps/embed`（ESLint 静态阻断）。`assets/` 只依赖全局 `fetch` + `cos-nodejs-sdk-v5`，通过 `IconSource` / `Uploader` 接口注入，单测用假实现零网络。
 
 ## 4. 编码规范
 
@@ -90,11 +97,13 @@ tests/
 12. **任务的可见性与关系口径**：`Flags & (TRACKING | UNAVAILABLE)` 或 `MinLevel > 80`（永不可接）的任务照常入库但 `cu_flags = EXCLUDE_FOR_LISTVIEW`（列表屏蔽、仍可直达详情），且不产生 `item_sources` 行；`wowdb_quest_relations.relation_type` 覆盖 `starter_npc` / `ender_npc` / `starter_object` / `ender_object` / `starter_item` / `prev_quest` / `prev_quest_neg`（`PrevQuestID < 0`：前置须「进行中」而非已完成）/ `next_quest` / `breadcrumb` / `exclusive_group` / `reward_item` / `reward_choice_item` / `reward_next_quest` / `provided_item` / `objective_npc` / `objective_object` / `required_item`，`ref_id` 只指向线上已有的任务与实体，缺失计数只进 `stats_json.skipped` 不算失败。
 13. **法术域口径**（`SPELL_SCOPE_TABLES` 十二张）：法术分类优先级 坐骑 8 > 天赋 2 > 雕文 9 > SkillLine > 贸易技能 3 > 0；**每条法术记录与每条坐骑记录都必须各写一行 `search_index`**（守卫按 parity 核对，`spell` 的 `quality` 固定 `-1`、`sub_text` 放等级）；坐骑只认 `SPELL_EFFECT_APPLY_AURA` + 光环 78（`MOD_MOUNTED`）且 `miscValue > 0`（3.3.5a 无 `Mount.dbc`），飞行 / 地面与速度由教会它的物品所需骑术等级或裁缝 / 制皮判定；配方必须能产出线上已有物品，否则只计 `missingItemRefs` 不写行；训练师按 `creature:spell` 去重；天赋树缺失时该天赋与它的 `talent` 关系**都不入库**（关系不得悬空指向未持久化的天赋）；`wowdb_spell_relations.relation_type` 为 `item_trigger` / `item_teach`（`item_template.spelltrigger = 6`）/ `npc_cast` / `glyph` / `talent` / `trigger` / `teach`，`ref_id` 只指向线上已有实体，守卫按 `refTargets` 分表核对孤儿。
 14. **字典域口径**（`DICT_SCOPE_TABLES` 九张，`dict.pipeline.ts`）：套装只物化线上已有部件（`items_json.pieces`）与加成法术（`bonuses_json`，取线上 `wowdb_spells` 的名称 / 图标 / 已解析描述），`class_mask` 为部件 `allowable_class_mask` 按位或（任一全职业即全职业），类型按 `parsers/item-set.ts`（专业 > PvP 名称 > 节日名称 > 团队 ≥5 件且最高装等 ≥76 > 副本 ≥3 件 > 其他）；成就 `name_zh` 取标题 → 描述 → `成就 #ID` 占位，`flags & 1`（计数器 / 统计页）与无声望条阵营（`reputationListId ≤ 0`）只在 **search_index** 落 `EXCLUDE_FOR_LISTVIEW`，实体表保留全量；`prev_achievement_id` 只在 `superceded` 指向已有成就时落值，`referredAchievement` 不在成就表的标准只计 `orphanCriteria`；阵营 `side` 由 `parsers/faction.ts` 的 `resolveFactionSide`（按种族取最后一个命中槽位的基础声望，敌对 < -3000）推导；头衔女性名为空时回退男性名，`%s` 占位原样保留；货币名称 / 图标 / 描述取线上物品，`CurrencyCategory` 未命中时 `category_id = NULL`；事件 `occurence` / `length` 分钟 ×60 落 `detail_json`，`name_zh` 取 HolidayNames zhCN、无节日时回退英文 `description`；**每条套装 / 成就 / 阵营 / 头衔 / 货币 / 事件记录与线上每行 `wowdb_skill_lines` 都必须各写一行 `search_index`**（守卫按 parity 核对，`skill` 行与线上专业表行数对齐），`quality` 固定 `-1`；DBC 指纹 `DT:<ItemSet 16 位>,misc:<其余 11 文件 24 位>`，源库锚点 `game_event=<行数>`。
+15. **图标资产管线口径**（`assets/`，CLI `assets upload`）：上传**整库**（acore-resouces `/api/preview/icons` 列表，约 25.8k）而非派生库子集，对象键 `<COS_PREFIX>/icons/<name>.webp`、`Content-Type: image/webp`、`Cache-Control: public, max-age=31536000, immutable`；进度唯一真相是 COS 的 `<COS_PREFIX>/assets-manifest.json`（`{version:1, updatedAt, icons, missing}`），增量 = 列表 ∖ (icons ∪ missing)，**本地不保存任何进度**；失败语义：404 / 422 → `missing` 永不重试，网络 / 5xx / COS 错误 → `failed` 并 `exitCode = 1`，成功项每 500 张写回 manifest 可续跑；401 只重登一次并重试一次（共享同一个登录 promise，禁止风暴）；图标名经 `assertIconName` 校验（拒绝空 / `/\` / 控制字符）再 `encodeURIComponent`，防路径穿越；`cos-nodejs-sdk-v5` 的 `.promise()` 类型是假的，**必须走回调封装**；该命令不读任何数据库，`COS_*` / `ACORE_RES_*` 缺省不影响其他子命令，但 `cmdAssets` 内二次 `min(1)` 校验 fail-fast。
 
 ## 5. 测试规范
 
 - `parsers/` 纯函数单测**就近放置**（`src/parsers/*.test.ts`），表驱动 `it.each`，用例描述「当 <前置条件> 时应 <预期结果>」。
 - 依赖数据库 / DBC 文件的验证放 `tests/*.integration.test.ts`，需先 `make dev-up`。
+- `assets/` 单测同样就近（`manifest.test.ts` / `icon-source.test.ts` / `assets-pipeline.test.ts`），**零网络零 COS**：`fetchFn` 注入假 fetch（按 `decodeURIComponent(pathname)` 路由）、`Uploader` / `IconSource` 用内存假实现；真实 COS 的验证用本地 `assets upload --limit` 冒烟。
 - 黄金样本（掉落、法术、坐标、任务 DAG、可见性）变更必须随解析逻辑同提交。
 
 ## 6. 任务完成后检查清单

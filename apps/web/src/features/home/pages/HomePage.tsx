@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 
+import { ItemIcon } from '../../../components/ItemIcon';
 import { SiteLogo } from '../../../components/SiteLogo';
 import { SiteSearchBox } from '../../../components/SiteSearchBox';
 import { pickText, useLocale } from '../../../lib/i18n';
@@ -13,6 +14,9 @@ import {
 } from '../../../lib/site';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { useSiteMeta } from '../../site/hooks';
+
+/** 分区卡图标边框统一用站点强调色，与卡片悬停描边一致 */
+const SECTION_ICON_COLOR = '#ffd100';
 
 function SectionCard({
   section,
@@ -34,6 +38,15 @@ function SectionCard({
       )}
     </>
   );
+  const body = (
+    <div className="min-w-0">
+      <div className="flex items-center">{title}</div>
+      <p className="mt-1 font-mono text-xs text-[#ffd100]">
+        {count === null || count === undefined ? '—' : tn('home.statCount', count)}
+      </p>
+      <p className="mt-2 text-xs text-[#7d7a70] group-hover:text-[#a39f93]">{description}</p>
+    </div>
+  );
 
   if (section.to === undefined) {
     return (
@@ -41,8 +54,10 @@ function SectionCard({
         aria-disabled="true"
         className="cursor-not-allowed rounded border border-[#2a2d33]/60 bg-[#0f1115] p-4 opacity-60"
       >
-        <div className="flex items-center">{title}</div>
-        <p className="mt-2 text-xs text-[#7d7a70]">{description}</p>
+        <div className="flex items-start gap-3">
+          <ItemIcon icon={section.icon} name={label} color={SECTION_ICON_COLOR} decorative />
+          {body}
+        </div>
       </div>
     );
   }
@@ -52,11 +67,10 @@ function SectionCard({
       to={section.to}
       className="group rounded border border-[#2a2d33] bg-[#12151a] p-4 hover:border-[#ffd100]"
     >
-      <div className="flex items-center">{title}</div>
-      <p className="mt-1 font-mono text-xs text-[#ffd100]">
-        {count === null || count === undefined ? '—' : tn('home.statCount', count)}
-      </p>
-      <p className="mt-2 text-xs text-[#7d7a70] group-hover:text-[#a39f93]">{description}</p>
+      <div className="flex items-start gap-3">
+        <ItemIcon icon={section.icon} name={label} color={SECTION_ICON_COLOR} decorative />
+        {body}
+      </div>
     </Link>
   );
 }

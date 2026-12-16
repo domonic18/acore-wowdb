@@ -204,6 +204,8 @@ export interface SiteSection {
   readonly key: string;
   readonly label: LocaleText;
   readonly description: LocaleText;
+  /** 分区卡图标（资产库 `${VITE_ASSET_BASE_URL}/icons/<icon>.webp`，名字必须在图标库里存在） */
+  readonly icon: string;
   /** 未上线分区没有路由，首页灰显为「待上线」 */
   readonly to?: string;
   /** 对应 /api/v1/site 的 stats 键；未上线分区没有计数 */
@@ -228,6 +230,7 @@ export interface SiteSection {
 export const SITE_SECTIONS: readonly SiteSection[] = [
   {
     key: 'items',
+    icon: 'inv_misc_bag_08',
     label: { 'zh-CN': '物品', 'en-US': 'Items' },
     description: {
       'zh-CN': '装备、消耗品与掉落来源',
@@ -238,6 +241,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   },
   {
     key: 'npcs',
+    icon: 'achievement_boss_lichking',
     label: { 'zh-CN': 'NPC', 'en-US': 'NPCs' },
     description: { 'zh-CN': '首领、精英与刷新点', 'en-US': 'Bosses, elites and spawns' },
     to: '/npcs',
@@ -245,6 +249,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   },
   {
     key: 'zones',
+    icon: 'inv_misc_map_01',
     label: { 'zh-CN': '区域', 'en-US': 'Zones' },
     description: { 'zh-CN': '地图、区域与副本', 'en-US': 'Maps, zones and dungeons' },
     to: '/zones',
@@ -252,6 +257,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   },
   {
     key: 'objects',
+    icon: 'inv_box_03',
     label: { 'zh-CN': '物体', 'en-US': 'Objects' },
     description: {
       'zh-CN': '宝箱、采集点与交互物件',
@@ -262,6 +268,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   },
   {
     key: 'quests',
+    icon: 'inv_scroll_03',
     label: { 'zh-CN': '任务', 'en-US': 'Quests' },
     description: {
       'zh-CN': '任务链、奖励与前置',
@@ -272,6 +279,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   },
   {
     key: 'spells',
+    icon: 'spell_fire_flamebolt',
     label: { 'zh-CN': '法术', 'en-US': 'Spells' },
     description: { 'zh-CN': '技能、天赋与增益', 'en-US': 'Abilities, talents and buffs' },
     to: '/spells',
@@ -279,6 +287,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   },
   {
     key: 'mounts',
+    icon: 'ability_mount_whitedirewolf',
     label: { 'zh-CN': '坐骑', 'en-US': 'Mounts' },
     description: { 'zh-CN': '坐骑与获取方式', 'en-US': 'Mounts and how to obtain them' },
     to: '/mounts',
@@ -286,6 +295,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   },
   {
     key: 'item-sets',
+    icon: 'inv_chest_plate01',
     label: { 'zh-CN': '套装', 'en-US': 'Item Sets' },
     description: { 'zh-CN': '套装效果与部件', 'en-US': 'Set bonuses and pieces' },
     to: '/item-sets',
@@ -293,6 +303,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   },
   {
     key: 'achievements',
+    icon: 'achievement_general',
     label: { 'zh-CN': '成就', 'en-US': 'Achievements' },
     description: { 'zh-CN': '分类树、标准与奖励', 'en-US': 'Categories, criteria and rewards' },
     to: '/achievements',
@@ -300,6 +311,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   },
   {
     key: 'factions',
+    icon: 'achievement_reputation_01',
     label: { 'zh-CN': '阵营', 'en-US': 'Factions' },
     description: { 'zh-CN': '声望阵营与初始声望', 'en-US': 'Reputation factions and base rep' },
     to: '/factions',
@@ -307,6 +319,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   },
   {
     key: 'skills',
+    icon: 'trade_mining',
     label: { 'zh-CN': '专业', 'en-US': 'Professions' },
     description: { 'zh-CN': '专业技能与武器技能', 'en-US': 'Professions and weapon skills' },
     to: '/skills',
@@ -314,6 +327,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   },
   {
     key: 'events',
+    icon: 'achievement_worldevent_lunar',
     label: { 'zh-CN': '事件', 'en-US': 'Events' },
     description: { 'zh-CN': '节日与世界事件排期', 'en-US': 'Holiday and world event schedules' },
     to: '/events',
@@ -321,6 +335,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   },
   {
     key: 'titles',
+    icon: 'ability_pvp_gladiatormedallion',
     label: { 'zh-CN': '头衔', 'en-US': 'Titles' },
     description: { 'zh-CN': '称号与获得条件', 'en-US': 'Titles and how to earn them' },
     to: '/titles',
@@ -328,6 +343,7 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
   },
   {
     key: 'currencies',
+    icon: 'inv_misc_coin_02',
     label: { 'zh-CN': '货币', 'en-US': 'Currencies' },
     description: { 'zh-CN': '徽记、点数与代币', 'en-US': 'Emblems, points and tokens' },
     to: '/currencies',

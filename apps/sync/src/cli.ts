@@ -1,5 +1,9 @@
 import { Redis } from 'ioredis';
+import { z } from 'zod';
 
+import { runAssetsUpload } from './assets/assets-pipeline.js';
+import { createUploader } from './assets/cos-uploader.js';
+import { createIconSource } from './assets/icon-source.js';
 import { env } from './config/env.js';
 import { FileDbcSource } from './extractors/dbc/dbc-source.js';
 import { SPELL_LAYOUT } from './extractors/dbc/layouts.js';
@@ -30,6 +34,8 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
   wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests,spells,dict] [--limit N] [--target staging|production]
                                                        全量同步：影子表 → 质量守卫 → 原子切表 → 刷新版本
   wowdb-sync verify [--target staging|production]      只读校验派生库 / sync_runs / Redis 版本一致性
+  wowdb-sync assets upload [--concurrency 8] [--limit N] [--force]
+                                                       把 acore-resouces 图标库上传到 COS（按 manifest 增量，--force 全量重传）
   wowdb-sync help                                      显示本帮助
 
 --entities 按给定顺序逐实体执行，各自独立影子表 / 守卫 / 切表 / sync_run / 版本键；
@@ -41,7 +47,8 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 --target 显式给出时，Redis 版本键前缀固定为 wowdb:<target>:（与该环境服务端 REDIS_KEY_PREFIX 对齐）；
 省略时 target 由 APP_ENV 推导、前缀取 REDIS_KEY_PREFIX（本地开发默认 wowdb:dev:）。
 
-环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_MYSQL_* / REDIS_URL / DBC_DIR）。
+环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_MYSQL_* / REDIS_URL / DBC_DIR；
+assets upload 另需 COS_* 与 ACORE_RES_*，进度记在 COS 的 <COS_PREFIX>/assets-manifest.json）。
 `;
 
 const SUPPORTED_ENTITIES = [
@@ -208,6 +215,91 @@ async function cmdFull(args: readonly string[]): Promise<void> {
     await worldDb.close();
     await wowDb.close();
   }
+}
+
+interface AssetsOptions {
+  readonly concurrency: number;
+  readonly force: boolean;
+  readonly limit: number | undefined;
+}
+
+function parseAssetsOptions(args: readonly string[]): AssetsOptions {
+  let concurrency = 8;
+  let force = false;
+  let limit: number | undefined;
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    const value = args[i + 1];
+    if (arg === '--concurrency') {
+      if (!value || !/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 32) {
+        throw new Error('--concurrency 需要 1–32 的整数');
+      }
+      concurrency = Number(value);
+      i++;
+    } else if (arg === '--limit') {
+      if (!value || !/^\d+$/.test(value) || Number(value) <= 0) {
+        throw new Error('--limit 需要正整数');
+      }
+      limit = Number(value);
+      i++;
+    } else if (arg === '--force') {
+      force = true;
+    } else {
+      throw new Error(`未知参数：${arg}`);
+    }
+  }
+
+  return { concurrency, force, limit };
+}
+
+/** 只有 assets 子命令才要求 COS / 图标源配置齐全，其余命令缺这些变量照常运行 */
+const assetsEnvSchema = z.object({
+  COS_SECRET_ID: z.string().min(1),
+  COS_SECRET_KEY: z.string().min(1),
+  COS_BUCKET: z.string().min(1),
+  COS_REGION: z.string().min(1),
+  COS_PREFIX: z.string().min(1),
+  ACORE_RES_BASE_URL: z.string().min(1),
+  ACORE_RES_USERNAME: z.string().min(1),
+  ACORE_RES_PASSWORD: z.string().min(1),
+});
+
+async function cmdAssets(args: readonly string[]): Promise<void> {
+  if (args[0] !== 'upload') {
+    throw new Error(`assets 只支持 upload 子命令（收到：${args[0] ?? '空'}）`);
+  }
+  const options = parseAssetsOptions(args.slice(1));
+  const parsed = assetsEnvSchema.safeParse(env);
+  if (!parsed.success) {
+    throw new Error(
+      `assets upload 配置不全：${z.prettifyError(parsed.error)}（见 .env.example [COS 资产上传]）`,
+    );
+  }
+  const assetsEnv = parsed.data;
+
+  const summary = await runAssetsUpload({
+    source: createIconSource({
+      baseUrl: assetsEnv.ACORE_RES_BASE_URL,
+      username: assetsEnv.ACORE_RES_USERNAME,
+      password: assetsEnv.ACORE_RES_PASSWORD,
+    }),
+    uploader: createUploader({
+      secretId: assetsEnv.COS_SECRET_ID,
+      secretKey: assetsEnv.COS_SECRET_KEY,
+      bucket: assetsEnv.COS_BUCKET,
+      region: assetsEnv.COS_REGION,
+    }),
+    keyPrefix: assetsEnv.COS_PREFIX,
+    concurrency: options.concurrency,
+    force: options.force,
+    limit: options.limit,
+    log: logger,
+  });
+  console.log(
+    JSON.stringify({ ok: summary.failed === 0, command: 'assets upload', ...summary }, null, 2),
+  );
+  if (summary.failed > 0) process.exitCode = 1;
 }
 
 interface VerifyCheck {
@@ -557,6 +649,9 @@ async function main(): Promise<void> {
       break;
     case 'verify':
       await cmdVerify(args);
+      break;
+    case 'assets':
+      await cmdAssets(args);
       break;
     case 'help':
     case '--help':

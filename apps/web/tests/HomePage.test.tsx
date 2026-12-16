@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -116,6 +116,20 @@ describe('HomePage', () => {
     );
     expect(screen.queryByText('当前迭代状态')).toBeNull();
     expect(screen.queryByText(/docs\/plan/)).toBeNull();
+  });
+
+  it('当渲染分区卡时应带装饰性图标占位且不污染链接的可访问名称', async () => {
+    stubFetch(SITE_META);
+
+    renderPage();
+
+    const link = await screen.findByRole('link', { name: /^物品\s*46,321 条/ });
+    const icon = within(link).getByText('物');
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+    expect(icon.getAttribute('title')).toBe('inv_misc_bag_08');
+    // 测试环境未配置资产前缀 → 每张卡都是首字母兜底色块
+    const placeholders = document.querySelectorAll('a[href^="/"] [aria-hidden="true"][title]');
+    expect(placeholders).toHaveLength(14);
   });
 
   it('当渲染首页时应把浏览器标题设为站名', () => {

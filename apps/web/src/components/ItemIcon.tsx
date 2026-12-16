@@ -10,6 +10,8 @@ export interface ItemIconProps {
   /** 显式边框色（NPC 按精英类型着色时传入），缺省由 quality 推导 */
   readonly color?: string;
   readonly size?: 'sm' | 'md' | 'lg';
+  /** 纯装饰（如首页分区卡）：alt 置空且兜底不加 role / aria-label，不污染外层链接的可访问名称 */
+  readonly decorative?: boolean;
 }
 
 const SIZE_CLASSES = {
@@ -18,7 +20,14 @@ const SIZE_CLASSES = {
   lg: 'h-12 w-12 text-base',
 } as const;
 
-export function ItemIcon({ icon, name, quality = 1, color, size = 'md' }: ItemIconProps) {
+export function ItemIcon({
+  icon,
+  name,
+  quality = 1,
+  color,
+  size = 'md',
+  decorative = false,
+}: ItemIconProps) {
   const [failed, setFailed] = useState(false);
   const borderColor = color ?? qualityColor(quality);
   const baseUrl = env.assetBaseUrl.replace(/\/+$/, '');
@@ -28,7 +37,8 @@ export function ItemIcon({ icon, name, quality = 1, color, size = 'md' }: ItemIc
     return (
       <img
         src={src}
-        alt={name}
+        alt={decorative ? '' : name}
+        aria-hidden={decorative ? true : undefined}
         width={size === 'lg' ? 48 : size === 'md' ? 36 : 24}
         height={size === 'lg' ? 48 : size === 'md' ? 36 : 24}
         onError={() => setFailed(true)}
@@ -42,8 +52,9 @@ export function ItemIcon({ icon, name, quality = 1, color, size = 'md' }: ItemIc
 
   return (
     <span
-      role="img"
-      aria-label={name}
+      role={decorative ? undefined : 'img'}
+      aria-label={decorative ? undefined : name}
+      aria-hidden={decorative ? true : undefined}
       title={icon || name}
       style={{ borderColor, color: borderColor }}
       className={`${SIZE_CLASSES[size]} inline-flex shrink-0 items-center justify-center rounded border bg-[#161920] font-bold select-none`}

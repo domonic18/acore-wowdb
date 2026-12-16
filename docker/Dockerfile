@@ -56,12 +56,15 @@ WORKDIR /app
 ARG BUILD_SHA=unknown
 ARG BUILD_TIME=unknown
 ARG APP_VERSION=0.1.0
+# 服务端 CSP 的 img-src 在运行时读 VITE_ASSET_BASE_URL（apps/server/src/app.ts），SCF 控制台环境变量不覆写，故随镜像带入
+ARG VITE_ASSET_BASE_URL=
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=9000 \
     APP_VERSION=${APP_VERSION} \
     BUILD_SHA=${BUILD_SHA} \
-    BUILD_TIME=${BUILD_TIME}
+    BUILD_TIME=${BUILD_TIME} \
+    VITE_ASSET_BASE_URL=${VITE_ASSET_BASE_URL}
 
 RUN addgroup -g 1001 -S nodejs && \
     adduser -S nodejs -u 1001

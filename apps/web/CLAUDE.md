@@ -70,10 +70,11 @@ tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / 
 2. **禁止 `dangerouslySetInnerHTML`**（ESLint 静态拦截）：Tooltip 等富文本一律结构化渲染。
 3. **只读展示，不做 SEO 专项**：不引入 SSR / 预渲染 / meta 注入。
 4. **`?embed=1` 必须隐藏导航与页脚**（iframe 嵌入协议，与同生态站点一致）。
-5. 密钥零容忍：`VITE_*` 变量会进浏览器产物，只允许公开配置（API 前缀、资产前缀、版本号）。
+5. 密钥零容忍：`VITE_*` 变量会进浏览器产物，只允许公开配置（API 前缀、资产前缀、版本号）。`vite.config.ts` 的 `envDir: '../..'` 让 Vite 读**仓库根** `.env`（与 server / sync 同一份配置），但只向产物暴露 `VITE_*`；vitest 走独立的 `vitest.config.ts` 不读 `.env`，测试里 `assetBaseUrl` 恒为空 → `ItemIcon` 一律渲染首字母兜底。
 6. 接口未就绪时必须给出**明确的里程碑提示**，禁止渲染空白页或吞掉错误（例外：站点外壳的版本 / 构建号 / 数据更新时间等非关键元信息允许静默降级为仅显示 `VITE_APP_VERSION`）。
 7. **页面不得暴露内部迭代状态**（里程碑清单、`docs/` 路径等）；首页分区入口以 `lib/site.ts` 的 `SITE_SECTIONS` 为准，未上线分区灰显「待上线」；每个页面必须调用 `usePageTitle` 设置浏览器标题。
 8. **新页面从第一行走 i18n**：界面文案禁止硬编码中文，一律 `t()` / `tn()` + `useEntityName`；新增文案先补 `messages.zh-CN.ts`（基准键）再补 `messages.en-US.ts`（`Record<MessageKey, string>`，缺键即类型报错）；品牌 / 导航等不入字典的短文案用 `LocaleText` 留在 `lib/site.ts`。
+9. **图标渲染只走 `components/ItemIcon`**：URL 拼装（`${env.assetBaseUrl}/icons/<icon>.webp`，`VITE_ASSET_BASE_URL` 编译期内联，图标源 = acore-resouces 整库经 `wowdb-sync assets upload` 同步到 COS）与失败兜底（首字母色块，色值来自 `quality` 或调用方传入的 `color`）只有这一处实现，任何列表 / 详情 / 搜索联想 / Tooltip 链接 / 首页分区卡**禁止各自手写 `<img>`**；`assetBaseUrl` 为空时直接走兜底不发请求。纯装饰场景（如首页分区卡）必须传 `decorative`（`alt=""` + `aria-hidden`，兜底色块不带 `role="img"`），避免图标首字母污染链接的可访问名称；`SiteSection.icon` 必须是图标库里确定存在的名字（新增前先对照 acore-resouces `/api/preview/icons`）。
 
 ## 5. 测试规范
 
@@ -82,7 +83,7 @@ tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / 
 - 筛选栏的 `<option>` / 面包屑会与表格单元格同名（如「世界首领」「#30641」），断言用 `within(row)` 收窄或 `getAllByText` 计数，不要依赖全文 `getByText` 唯一性。
 - 布尔筛选项经 `apiGet` 序列化为 `isBoss=true`（不是 `1`），断言 URL 时以此为准；多选 chips（品质 / 槽位）序列化为 CSV（`quality=4,5`），单选不带逗号。
 - 渲染一律包 `<MemoryRouter>` + `<LocaleProvider>`（Provider 依赖 `useSearchParams`）；`tests/setup.ts` 每个用例后清空 localStorage，避免语言持久化串扰后续用例。
-- `ItemLink` / `NpcLink` 的可访问名称 = 当前语言主名 + 另一语言副名（如「巫妖王The Lich King」，带图标占位时前缀为图标首字母），断言链接用正则或 `textContent`，不要依赖精确 name。
+- `ItemLink` / `NpcLink` 的可访问名称 = 当前语言主名 + 另一语言副名（如「巫妖王The Lich King」，带图标占位时前缀为图标首字母），断言链接用正则或 `textContent`，不要依赖精确 name；`decorative` 图标（首页分区卡）被 `aria-hidden` 隐藏，`queryByRole('img')` 查不到，断言 DOM 用 `container.querySelector('img')` 或 `getByText(首字母)`。
 - 站名 / 导航菜单 / 分区入口以 `lib/site.ts` 为唯一来源，测试里不得硬编码站名；新增导航项先改 `NAV_ENTRIES`，再按 `key` 点亮首页分区。
 - 每个页面至少覆盖：成功渲染、接口失败、无输入/空态三类路径。
 
