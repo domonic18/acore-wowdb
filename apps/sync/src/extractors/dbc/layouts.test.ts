@@ -15,6 +15,8 @@ import {
   CREATURE_DISPLAY_INFO_LAYOUT,
   CREATURE_FAMILY_FIELDS,
   CREATURE_FAMILY_LAYOUT,
+  CREATURE_SOUND_DATA_FIELDS,
+  CREATURE_SOUND_DATA_LAYOUT,
   CREATURE_TYPE_FIELDS,
   CREATURE_TYPE_LAYOUT,
   CURRENCY_CATEGORY_FIELDS,
@@ -41,14 +43,20 @@ import {
   ITEM_DISPLAY_INFO_LAYOUT,
   ITEM_EXTENDED_COST_FIELDS,
   ITEM_EXTENDED_COST_LAYOUT,
+  ITEM_FIELDS,
+  ITEM_LAYOUT,
   ITEM_SET_FIELDS,
   ITEM_SET_LAYOUT,
+  ITEM_SUBCLASS_FIELDS,
+  ITEM_SUBCLASS_LAYOUT,
   LOCK_FIELDS,
   LOCK_LAYOUT,
   LOCK_TYPE_FIELDS,
   LOCK_TYPE_LAYOUT,
   MAP_FIELDS,
   MAP_LAYOUT,
+  NPC_SOUNDS_FIELDS,
+  NPC_SOUNDS_LAYOUT,
   QUEST_FACTION_REWARD_FIELDS,
   QUEST_FACTION_REWARD_LAYOUT,
   QUEST_INFO_FIELDS,
@@ -57,12 +65,16 @@ import {
   QUEST_SORT_LAYOUT,
   QUEST_XP_FIELDS,
   QUEST_XP_LAYOUT,
+  SHEATHE_SOUND_LOOKUPS_FIELDS,
+  SHEATHE_SOUND_LOOKUPS_LAYOUT,
   SKILL_LINE_ABILITY_FIELDS,
   SKILL_LINE_ABILITY_LAYOUT,
   SKILL_LINE_CATEGORY_FIELDS,
   SKILL_LINE_CATEGORY_LAYOUT,
   SKILL_LINE_FIELDS,
   SKILL_LINE_LAYOUT,
+  SOUND_ENTRIES_FIELDS,
+  SOUND_ENTRIES_LAYOUT,
   SPELL_CAST_TIMES_FIELDS,
   SPELL_CAST_TIMES_LAYOUT,
   SPELL_DESCRIPTION_VARIABLES_FIELDS,
@@ -83,10 +95,18 @@ import {
   SPELL_RADIUS_LAYOUT,
   SPELL_RANGE_FIELDS,
   SPELL_RANGE_LAYOUT,
+  SPELL_VISUAL_FIELDS,
+  SPELL_VISUAL_KIT_FIELDS,
+  SPELL_VISUAL_KIT_LAYOUT,
+  SPELL_VISUAL_LAYOUT,
   TALENT_FIELDS,
   TALENT_LAYOUT,
   TALENT_TAB_FIELDS,
   TALENT_TAB_LAYOUT,
+  WEAPON_IMPACT_SOUNDS_FIELDS,
+  WEAPON_IMPACT_SOUNDS_LAYOUT,
+  WEAPON_SWING_SOUNDS2_FIELDS,
+  WEAPON_SWING_SOUNDS2_LAYOUT,
   WORLD_MAP_AREA_FIELDS,
   WORLD_MAP_AREA_LAYOUT,
   type DbcLayout,
@@ -149,9 +169,11 @@ describe('CREATURE_DISPLAY_INFO_LAYOUT', () => {
 
   it.each([
     ['ID', 0],
+    ['SoundID', 2],
     ['CreatureModelScale', 4],
     ['TextureVariation_3', 8],
     ['PortraitTextureName', 9],
+    ['NPCSoundID', 12],
     ['ObjectEffectPackageID', 15],
   ])('当查询字段 %s 时应返回索引 %i', (fieldName, expected) => {
     expect(getFieldIndex(CREATURE_DISPLAY_INFO_LAYOUT, fieldName)).toBe(expected);
@@ -159,8 +181,14 @@ describe('CREATURE_DISPLAY_INFO_LAYOUT', () => {
 
   it('当使用预计算索引常量时应与 getFieldIndex 一致', () => {
     expect(CREATURE_DISPLAY_INFO_FIELDS.ID).toBe(getFieldIndex(CREATURE_DISPLAY_INFO_LAYOUT, 'ID'));
+    expect(CREATURE_DISPLAY_INFO_FIELDS.SOUND_ID).toBe(
+      getFieldIndex(CREATURE_DISPLAY_INFO_LAYOUT, 'SoundID'),
+    );
     expect(CREATURE_DISPLAY_INFO_FIELDS.PORTRAIT_TEXTURE_NAME).toBe(
       getFieldIndex(CREATURE_DISPLAY_INFO_LAYOUT, 'PortraitTextureName'),
+    );
+    expect(CREATURE_DISPLAY_INFO_FIELDS.NPC_SOUND_ID).toBe(
+      getFieldIndex(CREATURE_DISPLAY_INFO_LAYOUT, 'NPCSoundID'),
     );
   });
 });
@@ -464,6 +492,8 @@ describe('法术 / 专业 DBC 布局', () => {
         ['EffectMiscValue_1', 'EFFECT_MISC_VALUE_1', 110],
         ['EffectTriggerSpell_1', 'EFFECT_TRIGGER_SPELL_1', 116],
         ['EffectPointsPerCombo_1', 'EFFECT_POINTS_PER_COMBO_1', 119],
+        ['SpellVisualID_1', 'SPELL_VISUAL_ID_1', 131],
+        ['SpellVisualID_2', 'SPELL_VISUAL_ID_2', 132],
         ['EffectBonusCoefficient_1', 'EFFECT_BONUS_COEFFICIENT_1', 229],
         ['EffectAmplitude_1', 'EFFECT_AMPLITUDE_1', 101],
         ['ProcChance', 'PROC_CHANCE', 35],
@@ -815,5 +845,207 @@ describe('字典 DBC 布局（套装 / 成就 / 头衔 / 货币 / 节日）', ()
   it('当检查 Holidays 贴图列时应为字符串且名称 / 描述 ID 相邻', () => {
     expect(HOLIDAYS_LAYOUT.fields[HOLIDAYS_FIELDS.TEXTURE_FILENAME]?.type).toBe('string');
     expect(HOLIDAYS_FIELDS.HOLIDAY_DESCRIPTION_ID).toBe(HOLIDAYS_FIELDS.HOLIDAY_NAME_ID + 1);
+  });
+});
+
+const SOUND_LAYOUTS: readonly LayoutCase[] = [
+  ['SoundEntries', SOUND_ENTRIES_LAYOUT, 30, 120],
+  ['CreatureSoundData', CREATURE_SOUND_DATA_LAYOUT, 38, 152],
+  ['NPCSounds', NPC_SOUNDS_LAYOUT, 5, 20],
+  ['SpellVisual', SPELL_VISUAL_LAYOUT, 32, 128],
+  ['SpellVisualKit', SPELL_VISUAL_KIT_LAYOUT, 38, 152],
+  ['Item', ITEM_LAYOUT, 8, 32],
+  ['ItemSubClass', ITEM_SUBCLASS_LAYOUT, 44, 176],
+  ['WeaponImpactSounds', WEAPON_IMPACT_SOUNDS_LAYOUT, 23, 92],
+  ['WeaponSwingSounds2', WEAPON_SWING_SOUNDS2_LAYOUT, 4, 16],
+  ['SheatheSoundLookups', SHEATHE_SOUND_LOOKUPS_LAYOUT, 7, 28],
+];
+
+describe('声音 DBC 布局', () => {
+  it.each(SOUND_LAYOUTS)(
+    '当核对 %s 结构时应与 WoWDBDefs 3.3.5.12340 文件头一致且字段名唯一',
+    (_name, layout, fieldCount, recordSize) => {
+      expect(layout.fieldCount).toBe(fieldCount);
+      expect(layout.recordSize).toBe(recordSize);
+      expect(layout.fields).toHaveLength(fieldCount);
+      const names = layout.fields.map((field) => field.name);
+      expect(new Set(names).size).toBe(names.length);
+      expect(layout.recordSize).toBe(fieldCount * 4);
+    },
+  );
+
+  const FIELD_CASES: readonly FieldCase[] = [
+    [
+      'SoundEntries',
+      SOUND_ENTRIES_LAYOUT,
+      SOUND_ENTRIES_FIELDS,
+      [
+        ['SoundType', 'SOUND_TYPE', 1],
+        ['Name', 'NAME', 2],
+        ['File_1', 'FILE_START', 3],
+        ['Freq_1', 'FREQ_START', 13],
+        ['DirectoryBase', 'DIRECTORY_BASE', 23],
+        ['VolumeFloat', 'VOLUME_FLOAT', 24],
+        ['Flags', 'FLAGS', 25],
+        ['MinDistance', 'MIN_DISTANCE', 26],
+        ['DistanceCutoff', 'DISTANCE_CUTOFF', 27],
+      ],
+    ],
+    [
+      'CreatureSoundData',
+      CREATURE_SOUND_DATA_LAYOUT,
+      CREATURE_SOUND_DATA_FIELDS,
+      [
+        ['SoundExertionID', 'EXERTION', 1],
+        ['SoundExertionCriticalID', 'EXERTION_CRITICAL', 2],
+        ['SoundInjuryID', 'INJURY', 3],
+        ['SoundInjuryCriticalID', 'INJURY_CRITICAL', 4],
+        ['SoundInjuryCrushingBlowID', 'INJURY_CRUSHING_BLOW', 5],
+        ['SoundDeathID', 'DEATH', 6],
+        ['SoundStunID', 'STUN', 7],
+        ['SoundStandID', 'STAND', 8],
+        ['SoundAggroID', 'AGGRO', 10],
+        ['SoundWingFlapID', 'WING_FLAP', 11],
+        ['SoundWingGlideID', 'WING_GLIDE', 12],
+        ['SoundAlertID', 'ALERT', 13],
+        ['SoundFidget_1', 'FIDGET_START', 14],
+        ['SoundCustomAttack_1', 'CUSTOM_ATTACK_START', 19],
+        ['LoopSoundID', 'LOOP', 24],
+        ['SoundJumpStartID', 'JUMP_START', 26],
+        ['SoundJumpEndID', 'JUMP_END', 27],
+        ['SoundPetAttackID', 'PET_ATTACK', 28],
+        ['SoundPetOrderID', 'PET_ORDER', 29],
+        ['SoundPetDismissID', 'PET_DISMISS', 30],
+        ['SoundBirthID', 'BIRTH', 33],
+        ['SoundSpellCastDirectedSoundID', 'SPELL_CAST_DIRECTED', 34],
+        ['SoundSubmergeSoundID', 'SUBMERGE', 35],
+        ['SoundSubmergedSoundID', 'SUBMERGED', 36],
+      ],
+    ],
+    [
+      'NPCSounds',
+      NPC_SOUNDS_LAYOUT,
+      NPC_SOUNDS_FIELDS,
+      [
+        ['ID', 'ID', 0],
+        ['SoundID_1', 'SOUND_ID_1', 1],
+        ['SoundID_2', 'SOUND_ID_2', 2],
+        ['SoundID_3', 'SOUND_ID_3', 3],
+        ['SoundID_4', 'SOUND_ID_4', 4],
+      ],
+    ],
+    [
+      'SpellVisual',
+      SPELL_VISUAL_LAYOUT,
+      SPELL_VISUAL_FIELDS,
+      [
+        ['PrecastKit', 'PRECAST_KIT', 1],
+        ['CastKit', 'CAST_KIT', 2],
+        ['ImpactKit', 'IMPACT_KIT', 3],
+        ['StateKit', 'STATE_KIT', 4],
+        ['StateDoneKit', 'STATE_DONE_KIT', 5],
+        ['ChannelKit', 'CHANNEL_KIT', 6],
+        ['MissileSound', 'MISSILE_SOUND', 11],
+        ['AnimEventSoundID', 'ANIM_EVENT_SOUND_ID', 12],
+        ['CasterImpactKit', 'CASTER_IMPACT_KIT', 14],
+        ['TargetImpactKit', 'TARGET_IMPACT_KIT', 15],
+        ['MissileTargetingKit', 'MISSILE_TARGETING_KIT', 22],
+        ['InstantAreaKit', 'INSTANT_AREA_KIT', 23],
+        ['ImpactAreaKit', 'IMPACT_AREA_KIT', 24],
+        ['PersistentAreaKit', 'PERSISTENT_AREA_KIT', 25],
+      ],
+    ],
+    [
+      'SpellVisualKit',
+      SPELL_VISUAL_KIT_LAYOUT,
+      SPELL_VISUAL_KIT_FIELDS,
+      [['SoundID', 'SOUND_ID', 15]],
+    ],
+    [
+      'Item',
+      ITEM_LAYOUT,
+      ITEM_FIELDS,
+      [
+        ['ClassID', 'CLASS_ID', 1],
+        ['SubclassID', 'SUBCLASS_ID', 2],
+        ['Sound_override_subclassID', 'SOUND_OVERRIDE_SUBCLASS_ID', 3],
+        ['Material', 'MATERIAL', 4],
+        ['DisplayInfoID', 'DISPLAY_INFO_ID', 5],
+        ['InventoryType', 'INVENTORY_TYPE', 6],
+        ['SheatheType', 'SHEATHE_TYPE', 7],
+      ],
+    ],
+    [
+      'ItemSubClass',
+      ITEM_SUBCLASS_LAYOUT,
+      ITEM_SUBCLASS_FIELDS,
+      [
+        ['ClassID', 'CLASS_ID', 0],
+        ['SubClassID', 'SUB_CLASS_ID', 1],
+        ['WeaponSwingSize', 'WEAPON_SWING_SIZE', 9],
+      ],
+    ],
+    [
+      'WeaponImpactSounds',
+      WEAPON_IMPACT_SOUNDS_LAYOUT,
+      WEAPON_IMPACT_SOUNDS_FIELDS,
+      [
+        ['WeaponSubClassID', 'WEAPON_SUB_CLASS_ID', 1],
+        ['ParrySoundType', 'PARRY_SOUND_TYPE', 2],
+        ['ImpactSoundID_1', 'IMPACT_SOUND_START', 3],
+        ['CritImpactSoundID_1', 'CRIT_IMPACT_SOUND_START', 13],
+      ],
+    ],
+    [
+      'WeaponSwingSounds2',
+      WEAPON_SWING_SOUNDS2_LAYOUT,
+      WEAPON_SWING_SOUNDS2_FIELDS,
+      [
+        ['SwingType', 'SWING_TYPE', 1],
+        ['Crit', 'CRIT', 2],
+        ['SoundID', 'SOUND_ID', 3],
+      ],
+    ],
+    [
+      'SheatheSoundLookups',
+      SHEATHE_SOUND_LOOKUPS_LAYOUT,
+      SHEATHE_SOUND_LOOKUPS_FIELDS,
+      [
+        ['ClassID', 'CLASS_ID', 1],
+        ['SubclassID', 'SUBCLASS_ID', 2],
+        ['Material', 'MATERIAL', 3],
+        ['CheckMaterial', 'CHECK_MATERIAL', 4],
+        ['SheatheSound', 'SHEATHE_SOUND', 5],
+        ['UnsheatheSound', 'UNSHEATHE_SOUND', 6],
+      ],
+    ],
+  ];
+
+  it.each(FIELD_CASES)(
+    '当查询 %s 字段索引时预计算常量应与 getFieldIndex 一致',
+    (_name, layout, fields, cases) => {
+      for (const [fieldName, key, expected] of cases) {
+        expect(getFieldIndex(layout, fieldName)).toBe(expected);
+        expect(fields[key]).toBe(expected);
+      }
+    },
+  );
+
+  it('当检查声音布局类型时应与数据语义一致', () => {
+    expect(SOUND_ENTRIES_LAYOUT.fields[SOUND_ENTRIES_FIELDS.VOLUME_FLOAT]?.type).toBe('float');
+    expect(SOUND_ENTRIES_LAYOUT.fields[SOUND_ENTRIES_FIELDS.FILE_START]?.type).toBe('string');
+    expect(getFieldIndex(SOUND_ENTRIES_LAYOUT, 'File_10')).toBe(12);
+    expect(SPELL_VISUAL_LAYOUT.fields[SPELL_VISUAL_FIELDS.MISSILE_SOUND]?.type).toBe('uint32');
+    expect(ITEM_LAYOUT.fields[ITEM_FIELDS.SOUND_OVERRIDE_SUBCLASS_ID]?.type).toBe('int32');
+    expect(ITEM_SUBCLASS_LAYOUT.fields[ITEM_SUBCLASS_FIELDS.WEAPON_SWING_SIZE]?.type).toBe(
+      'uint32',
+    );
+  });
+
+  it('当检查 ItemSubClass 本地化列时应 17 个一组且 VerboseName 紧随 DisplayName', () => {
+    expect(getFieldIndex(ITEM_SUBCLASS_LAYOUT, 'DisplayName_lang_1')).toBe(10);
+    expect(getFieldIndex(ITEM_SUBCLASS_LAYOUT, 'DisplayName_lang_mask')).toBe(26);
+    expect(getFieldIndex(ITEM_SUBCLASS_LAYOUT, 'VerboseName_lang_1')).toBe(27);
+    expect(getFieldIndex(ITEM_SUBCLASS_LAYOUT, 'VerboseName_lang_mask')).toBe(43);
   });
 });

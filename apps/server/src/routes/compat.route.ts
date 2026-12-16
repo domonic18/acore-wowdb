@@ -22,6 +22,7 @@ const ENTITY_ROUTES: Readonly<Record<string, string>> = {
   event: '/event',
   title: '/title',
   currency: '/currency',
+  sound: '/sound',
 };
 
 const LIST_ROUTES: Readonly<Record<string, { to: string; classFilter: boolean }>> = {
@@ -38,6 +39,7 @@ const LIST_ROUTES: Readonly<Record<string, { to: string; classFilter: boolean }>
   events: { to: '/events', classFilter: false },
   titles: { to: '/titles', classFilter: false },
   currencies: { to: '/currencies', classFilter: false },
+  sounds: { to: '/sounds', classFilter: false },
 };
 
 const POSITIVE_ID_RE = /^[1-9]\d*$/;

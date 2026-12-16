@@ -22,6 +22,7 @@ import { Link, useParams } from 'react-router';
 import { DictLink } from '../../../components/DictLink';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { ItemQuestsPanel } from '../../../components/EntityQuests';
+import { EntitySoundsPanel } from '../../../components/EntitySounds';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemSetBonusList } from '../../../components/ItemSetBonusList';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
@@ -732,6 +733,8 @@ export function ItemDetailPage() {
       {itemSpells && <ItemSpellsSection spells={itemSpells} />}
 
       {itemRecipes && <ItemRecipesSection recipes={itemRecipes} />}
+
+      <EntitySoundsPanel kind="item" sounds={item.sounds ?? []} />
 
       {item.detail.disenchantId > 0 && (
         <div className={SECTION_CLASS}>

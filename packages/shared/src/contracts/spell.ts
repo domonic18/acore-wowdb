@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ITEM_SIDES } from '../constants/game.js';
 import { MOUNT_TYPES } from '../constants/spell.js';
 import { optionalInt, optionalIntCsv, paginationQuerySchema } from './common.js';
+import { entitySoundSchema } from './sound.js';
 
 const nonNegative = z.number().int().min(0);
 /** DBC 的 float 列（半径 / 距离）存在 0.5 / 3.5 这类小数，不强求整数 */
@@ -232,6 +233,7 @@ export const spellDetailSchema = spellSummarySchema.extend({
   descriptionParsedZh: z.string().default(''),
   auraParsedZh: z.string().default(''),
   detail: spellDetailJsonSchema,
+  sounds: z.array(entitySoundSchema).max(100).default([]),
   effects: z.array(spellEffectSchema).max(3),
   reagents: z.array(
     z.object({

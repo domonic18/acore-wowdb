@@ -36,6 +36,7 @@ import {
 import { getOrSetCached } from './cache.service.js';
 import { getItemDetail } from './item.service.js';
 import { getNpcDetail } from './npc.service.js';
+import { getEntitySounds } from './sound.service.js';
 
 const ITEM_SPELL_TRIGGER_LEARN = 6;
 const TAUGHT_BY_ITEMS_MAX = 20;
@@ -111,6 +112,7 @@ export function assembleSpellDetail(parts: SpellDetailParts): SpellDetail {
     detail,
     effects,
     reagents,
+    sounds: [],
   };
 }
 
@@ -299,7 +301,7 @@ export async function getSpellDetail(id: number): Promise<SpellDetail> {
   if (!detail) {
     throw AppError.notFound(`法术 ${id} 不存在`);
   }
-  return detail;
+  return { ...detail, sounds: await getEntitySounds('spell', id) };
 }
 
 const EMPTY_SPELL_RELATED: SpellRelated = {

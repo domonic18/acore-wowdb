@@ -106,11 +106,12 @@ const spellCategoryLink = (
   to: `/spells?category=${category}`,
 });
 
-/** 事件 / 头衔 / 货币三级页面收进「更多」下拉，不各占一个顶栏位 */
+/** 事件 / 头衔 / 货币 / 声音三级页面收进「更多」下拉，不各占一个顶栏位 */
 const MORE_NAV_CHILDREN: readonly (readonly [zh: string, en: string, to: string])[] = [
   ['事件', 'Events', '/events'],
   ['头衔', 'Titles', '/titles'],
   ['货币', 'Currencies', '/currencies'],
+  ['声音', 'Sounds', '/sounds'],
 ];
 
 const moreNavChildren = (locale: Locale): NavChild[] =>

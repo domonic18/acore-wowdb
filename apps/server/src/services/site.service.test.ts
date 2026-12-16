@@ -28,6 +28,7 @@ function statsOf(overrides: Partial<SiteStats>): SiteStats {
     events: null,
     titles: null,
     currencies: null,
+    sounds: null,
     ...overrides,
   };
 }
@@ -107,6 +108,19 @@ describe('mergeSiteData', () => {
         titles: 145,
         currencies: 27,
       }),
+    });
+  });
+
+  it('当声音同步行也在时应合并声音计数', () => {
+    expect(
+      mergeSiteData([
+        makeRow('v-sounds', '2026-12-17T08:07:00.000Z', { sounds: 12941, creature_sounds: 1 }),
+        makeRow('v-items', '2026-12-15T08:02:00.000Z', { items: 46321 }),
+      ]),
+    ).toEqual({
+      dataUpdatedAt: '2026-12-17T08:07:00.000Z',
+      dataVersion: 'v-sounds',
+      stats: statsOf({ items: 46321, sounds: 12941 }),
     });
   });
 

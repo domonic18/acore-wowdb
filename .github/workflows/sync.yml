@@ -18,6 +18,10 @@ on:
         description: '数据同步后上传图标资产到 COS（按 manifest 增量，只有新增图标才会上传）'
         type: boolean
         default: true
+      sync_sounds:
+        description: '数据同步后上传声音资产到 COS（runner 本机 MPQ + ffmpeg 转 OGG，按 manifest 增量）'
+        type: boolean
+        default: true
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
@@ -82,7 +86,8 @@ jobs:
             # 固定口径：npcs → zones（等级区间读同轮生物）→ objects / vendors / quests（根区域读同轮区域，写 item_sources）
             #           → spells（坐骑 / 配方只留线上已有物品与生物，写 craft 来源）→ items 最后叠加 source_mask
             #           → dict（套装部件 / 货币物品 / 加成法术 / 专业检索行只物化线上已有实体，读同轮 items 与 spells）
-            pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items,dict --target ${{ inputs.target }}
+            #           → sounds（SoundEntries 全量 + 生物 / 法术 / 物品关联只留线上已有实体，读同轮实体表）
+            pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items,dict,sounds --target ${{ inputs.target }}
           fi
 
       # 图标资产：源是 runner 本机的 acore-resouces（127.0.0.1:8000），进度记在 COS 的 wowdb/assets-manifest.json；
@@ -110,6 +115,20 @@ jobs:
           WOWDB_MYSQL_DATABASE: ${{ secrets.WOWDB_MYSQL_DATABASE }}
         run: pnpm --filter @acore-wowdb/sync start -- assets upload
 
+      # 声音资产：从 runner 本机 MPQ 归档按 SoundEntries.dbc 提取源音频，ffmpeg 转 OGG 上传 <COS_PREFIX>/sounds/<key>.ogg；
+      # 进度记在 COS 的 wowdb/sounds-manifest.json（MPQ 缺失永久跳过）；需 environment 的 MPQ_DIR / DBC_DIR 与 runner 本机 ffmpeg
+      - name: Sounds Upload / 声音上传
+        if: inputs.dry_run == false && inputs.sync_sounds
+        env:
+          COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
+          COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}
+          COS_BUCKET: ${{ vars.COS_BUCKET }}
+          COS_REGION: ${{ vars.COS_REGION }}
+          COS_PREFIX: ${{ vars.COS_PREFIX }}
+          DBC_DIR: ${{ vars.DBC_DIR }}
+          MPQ_DIR: ${{ vars.MPQ_DIR }}
+        run: pnpm --filter @acore-wowdb/sync start -- assets sounds upload
+
       - name: Summary / 输出同步摘要
         if: always()
         run: |
@@ -118,7 +137,8 @@ jobs:
             echo ""
             echo "- dry_run: ${{ inputs.dry_run }}"
             echo "- sync_assets: ${{ inputs.sync_assets }}"
+            echo "- sync_sounds: ${{ inputs.sync_sounds }}"
             echo "- 结论: ${{ job.status }}"
             echo ""
-            echo "详细行数校验、耗时与质量守卫告警见同步器 stdout 日志。"
+            echo "详细行数校验、耗时、质量守卫告警与资产上传摘要见同步器 stdout 日志。"
           } >> "$GITHUB_STEP_SUMMARY"

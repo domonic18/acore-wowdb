@@ -15,7 +15,7 @@ const envSchema = z.object({
   ACORE_WORLD_MYSQL_PASSWORD: z.string().default(''),
   ACORE_WORLD_MYSQL_DATABASE: z.string().min(1),
 
-  // 目标库：派生库 acore_wowdb（33 张业务表原子切换 + 3 张控制表）
+  // 目标库：派生库 acore_wowdb（37 张业务表原子切换 + 3 张控制表）
   WOWDB_MYSQL_HOST: z.string().min(1),
   WOWDB_MYSQL_PORT: z.coerce.number().int().min(1).max(65535).default(3306),
   WOWDB_MYSQL_USER: z.string().min(1),
@@ -30,6 +30,8 @@ const envSchema = z.object({
   DBC_DIR: z.string().min(1).default('./workspace/dbc'),
   MPQ_DIR: z.string().min(1).default('./workspace/mpq'),
   SYNC_CACHE_DIR: z.string().min(1).default('./workspace/cache'),
+  /** 音频转码（`assets sounds upload`）：ffmpeg 可执行路径 */
+  FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
 
   // COS 资产上传：仅 `assets upload` 子命令消费，缺省不影响其他命令（cli.ts 内二次校验 fail-fast）
   COS_SECRET_ID: z.string().default(''),

@@ -17,6 +17,7 @@ const ALL_NULL_STATS = {
   events: null,
   titles: null,
   currencies: null,
+  sounds: null,
 };
 
 const FULL_STATS = {
@@ -34,6 +35,7 @@ const FULL_STATS = {
   events: 181,
   titles: 145,
   currencies: 27,
+  sounds: 12941,
 };
 
 describe('siteMetaSchema', () => {

@@ -95,7 +95,7 @@ export async function extractLiveZones(wowDb: WowDbClient): Promise<Map<number, 
 /** 只要 ID 的线上实体集合：任务关系的外键过滤不需要名称等字段 */
 export async function extractLiveEntityIds(
   wowDb: WowDbClient,
-  table: 'wowdb_items' | 'wowdb_creatures' | 'wowdb_objects',
+  table: 'wowdb_items' | 'wowdb_creatures' | 'wowdb_objects' | 'wowdb_spells',
 ): Promise<ReadonlySet<number>> {
   const rows = await wowDb.query<LiveIdRow>(`SELECT id FROM \`${table}\``);
   return new Set(rows.map((row) => Number(row.id)));

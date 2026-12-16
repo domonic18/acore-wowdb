@@ -167,6 +167,18 @@ const SAMPLE_SPELL = {
       quality: 1,
     },
   ],
+  sounds: [
+    {
+      soundId: 2,
+      name: 'FireballCast',
+      soundType: 1,
+      activity: 'cast',
+      source: '',
+      files: [
+        { slot: 1, path: 'Sound\\Spells\\FireballCast.wav', key: 'sound/spells/fireballcast' },
+      ],
+    },
+  ],
 };
 
 const SPELL_REF = {
@@ -384,6 +396,14 @@ describe('SpellDetailPage', () => {
       'https://www.wowhead.com/wotlk/spell=133',
     );
     expect(screen.getByRole('button', { name: '链接' })).toBeTruthy();
+
+    // 内嵌声音区
+    expect(screen.getByRole('heading', { name: '声音' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'FireballCast' }).getAttribute('href')).toBe(
+      '/sound/2',
+    );
+    expect(screen.getByText('施法')).toBeTruthy();
+    expect(screen.getByText('Sound\\Spells\\FireballCast.wav')).toBeTruthy();
   });
 
   it('当界面语言为英文时应优先显示英文名与英文学派 / 施法文案', async () => {

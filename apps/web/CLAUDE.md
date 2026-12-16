@@ -20,24 +20,26 @@ pnpm --filter @acore-wowdb/web test       # vitest run
 
 ```
 src/
-├── app/            # App（Router：/、/items、/item/:id、/npcs、/npc/:id、/zones、/zone/:id、/objects、/object/:id、/quests、/quest/:id、/spells、/spell/:id、/mounts、/search、/item-sets、/item-set/:id、/achievements、/achievement/:id、/factions、/faction/:id、/skills、/skill/:id、/events、/event/:id、/titles、/title/:id、/currencies、/currency/:id + QueryClientProvider）、AppShell（顶栏导航 + ?embed=1 Layout）、SiteFooter（版权 + 版本 / 构建 / 数据更新时间）、theme.css
+├── app/            # App（Router：/、/items、/item/:id、/npcs、/npc/:id、/zones、/zone/:id、/objects、/object/:id、/quests、/quest/:id、/spells、/spell/:id、/mounts、/search、/item-sets、/item-set/:id、/achievements、/achievement/:id、/factions、/faction/:id、/skills、/skill/:id、/events、/event/:id、/titles、/title/:id、/currencies、/currency/:id、/sounds、/sound/:id + QueryClientProvider）、AppShell（顶栏导航 + ?embed=1 Layout）、SiteFooter（版权 + 版本 / 构建 / 数据更新时间）、theme.css
 ├── components/     # 跨页公共组件：SiteLogo、SiteSearchBox（顶栏 / 首页，200ms 防抖联想下拉，↑↓/Enter/Esc）、NavMenu（一级链接 + ▾ 子菜单，open = hovered || pinned；没有一级页面的「更多」整项是展开按钮）、LocaleMenu（语言菜单）、
 │                   #   DictLink（套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币的站内链接，无浮窗；`isDictEntityType` / `dictDetailPathOf` 供搜索命中直达）、ItemSetBonusList（套装加成：阈值 + 法术链接 + 描述，套装详情与物品详情共用）、
 │                   #   EntityLinks（Wowhead 外链 + 「链接」对话框：页面 URL / BBCode / 游戏内代码 + 复制）、ItemIcon、Pager、ZoneLink（区域链接，无浮窗）、
 │                   #   DropsTable / SpawnsTable（掉落 / 刷新点表，NPC 与物体共用）、VendorCells（VendorPrice / VendorStock / VendorRestock）、
-│                   #   EntityQuests（EntityQuestsPanel：NPC / 物体「任务」区；ItemQuestsPanel：物品任务区）、tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink,NpcLink,ObjectLink,QuestLink,SpellLink}
+│                   #   EntityQuests（EntityQuestsPanel：NPC / 物体「任务」区；ItemQuestsPanel：物品任务区）、
+│                   #   SoundLink（声音详情链接）、SoundPlayer（<audio controls preload="none">，assetBaseUrl 为空降级为路径文本、onError 显示「音频暂缺」）、EntitySounds（EntitySoundsPanel：NPC / 法术 / 物品详情的声音区）、tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink,NpcLink,ObjectLink,QuestLink,SpellLink}
 ├── features/       # 业务域自治（每个域 api / hooks / components / pages）：home/、site/（站点元信息）、items/、npcs/、zones/（区域列表 + 详情：子区域 / 生物 / 物体）、
 │                   #   objects/（物体列表 + 详情：刷新点 / 掉落）、quests/（任务列表 + 详情：系列 / 目标 / 任务文本 / 奖励 / 发布者）、
 │                   #   spells/（法术列表 + 详情：基础信息 / 施法数据 / 效果 / 材料 / 关联 / 浮窗预览）、mounts/（坐骑列表）、search/（联想 + 按类型分 tab 的结果页）、
-│                   #   dicts/（七类字典：套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币的列表 + 详情——api / hooks / url-params（查询串解析）/ list-url-state（筛选只住 URL）/ item-set-utils / rep-rank / components（DictDetailFrame 骨架 + 三态 gate、DictListLayout、DictFilterBar、CategorySidebar 成就树 / 平铺分类、CategoryRef）/ pages）
+│                   #   dicts/（七类字典：套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币的列表 + 详情——api / hooks / url-params（查询串解析）/ list-url-state（筛选只住 URL）/ item-set-utils / rep-rank / components（DictDetailFrame 骨架 + 三态 gate、DictListLayout、DictFilterBar、CategorySidebar 成就树 / 平铺分类、CategoryRef）/ pages）、
+│                   #   sounds/（声音列表 + 详情：关键词 / 类型 / 排序筛选只住 URL、详情基础信息 / 音频文件与 PlaySoundFile 代码复制 / 关联 NPC·法术·物品——api / hooks / list-url-state（本域自持，不跨域引用 dicts）/ pages）
 ├── lib/            # env（VITE_*）、api（唯一 HTTP 出口；数组参数序列化为 CSV）、i18n/（index：LocaleProvider + useLocale + t / tn；messages.zh-CN 基准字典 + messages.en-US 同键字典）、site（站名 / 导航菜单 NAV_ENTRIES / 版权 / 分区入口等品牌常量，均为 LocaleText，经 getNavEntries(locale) 取值）、use-debounced-value、use-page-title（document.title）、quality（品质色 qualityColor / 精英类型色 rankColor / 法术学派色 schoolColor）
 ├── main.tsx        # 入口
 └── vite-env.d.ts
 public/             # favicon.svg（单一图案来源，SiteLogo 与 <link rel="icon"> 共用）
-tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage / ZoneListPage / ZoneDetailPage / ObjectListPage / ObjectDetailPage / QuestListPage / QuestDetailPage / SpellListPage / SpellDetailPage / MountListPage / DictsPages / SiteSearchBox / EntityLinks / i18n，RTL + jsdom；渲染一律包 MemoryRouter + LocaleProvider）
+tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage / ZoneListPage / ZoneDetailPage / ObjectListPage / ObjectDetailPage / QuestListPage / QuestDetailPage / SpellListPage / SpellDetailPage / MountListPage / DictsPages / SoundsPages / SiteSearchBox / EntityLinks / i18n，RTL + jsdom；渲染一律包 MemoryRouter + LocaleProvider）
 ```
 
-**实体链接约定**：跨页跳转一律用 `components/tooltip/` 的 `ItemLink` / `NpcLink` / `ObjectLink` / `QuestLink` / `SpellLink`（自带悬浮 Tooltip + 按品质 / 精英类型 / 学派着色）或 `components/ZoneLink`（区域无浮窗），业务页不得手写 `<Link to="/item/…">`；套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币一律用 `components/DictLink`（`type` 取 `DictEntityType`，套装的键是 `'item_set'`——与 `@acore-wowdb/shared` 的 `EntityType` 一致，路由却是 `/item-set/:id`）；`NpcLink` 的 `rankType` 缺省 0（白），检索表命中行没有该字段时用缺省即可。区域名 DTO 同时带 `nameZh / nameEn`（`nameEn` 可能空），一律经 `ZoneLink` 内的 `useEntityName` 展示，不要在页面里拼接语言分支。
+**实体链接约定**：跨页跳转一律用 `components/tooltip/` 的 `ItemLink` / `NpcLink` / `ObjectLink` / `QuestLink` / `SpellLink`（自带悬浮 Tooltip + 按品质 / 精英类型 / 学派着色）或 `components/ZoneLink`（区域无浮窗），业务页不得手写 `<Link to="/item/…">`；套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币一律用 `components/DictLink`（`type` 取 `DictEntityType`，套装的键是 `'item_set'`——与 `@acore-wowdb/shared` 的 `EntityType` 一致，路由却是 `/item-set/:id`）；声音一律用 `components/SoundLink`（无浮窗，路由 `/sound/:id`）；`NpcLink` 的 `rankType` 缺省 0（白），检索表命中行没有该字段时用缺省即可。区域名 DTO 同时带 `nameZh / nameEn`（`nameEn` 可能空），一律经 `ZoneLink` 内的 `useEntityName` 展示，不要在页面里拼接语言分支。
 
 **依赖方向（强制）**：
 - `features/A` 禁止 import `features/B` 内部文件；跨域复用必须下沉到 `components/` 或 `lib/`。
@@ -50,6 +52,8 @@ tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / 
 **详情页外链小件（`EntityLinks`）**：Wowhead 外链固定 `https://www.wowhead.com/wotlk/<type>=<id>`（`target=_blank` + `rel="noopener noreferrer"`）；「链接」对话框内容由纯函数 `buildEntityCodes(ref, origin)` 生成（页面 URL / BBCode / 游戏内代码，物品按品质着色、任务用 `|Hquest:{id}:{level}|h`（`level` 缺省 0）、法术用 `|cffffd100|Hspell:{id}|h`、`nameEn` 非空时附英文代码），格式改动必须先改 `tests/EntityLinks.test.tsx` 的黄金断言。
 
 **字典页（`features/dicts`）**：列表筛选只住 URL 查询串（`useListUrlState`：改筛选一律回第 1 页，与默认值相同的参数不进 URL；解析用 `url-params` 的 `parseBoundedInt` / `parseOptionalEnum`，非法值回落而不是透传接口）；详情页先过 `useDictDetailGate`（无效 ID → 不发请求；404 → 未找到；其余 → 加载失败），ID 经 `detailIdParam` 只认正整数。分类侧栏是按钮不是链接（选中态 `aria-pressed`），成就树按 `parentId` 缩进、专业 / 货币按 `CategoryCount` 平铺（`id=0` 显示「未分类」）。物品详情的「所属套装」区读 `/items/:id/item-set`（hook 放在 `features/items`，`features/dicts` 不得被其它域反向引用），加成列表复用 `components/ItemSetBonusList`。
+
+**声音（`features/sounds` + `components/Sound*`）**：列表 `GET /sounds`（`q / type / sort / page`，筛选只住 URL；`features/sounds/list-url-state` 自持解析，禁止 import `features/dicts`）、详情 `GET /sounds/:id`；NPC / 法术 / 物品详情 DTO 内嵌 `sounds`（`EntitySound[]`），由 `components/EntitySounds` 的 `EntitySoundsPanel` 渲染（空数组整块不渲染，`kind` 决定 activity / source 名表），详情页不得各自重写声音区。`SoundPlayer` 用 `${env.assetBaseUrl}/sounds/<key>.ogg` 渲染 `<audio controls preload="none">`，`assetBaseUrl` 为空（单测）时降级为路径文本、`onError` 显示「音频暂缺」；音频对象由 `wowdb-sync assets sounds upload` 同步到 COS（长缓存 immutable）。
 
 **中英文（`lib/i18n`）**：`LocaleProvider` 位于 `BrowserRouter` 内，初始语言 = `?locale=`（AoWoW 口径 `4`=zh-CN / `0`=en-US，挂载后 replace 清理该参数）→ localStorage `wowdb:locale` → 默认 zh-CN，并同步 `<html lang>`；文案一律 `t('section.key', params)`，复数 `tn(key, count, params)`（`.one` / `.other` 成对）；实体名经 `useEntityName(nameZh, nameEn)`（当前语言主名 + 另一语言副名，`nameEn` 为空时英文界面回落中文名）；品牌 / 导航 / 分区等不入字典的短文案以 `LocaleText`（`{ zh, en }`）留在 `lib/site.ts`；静态标签双语表在 `@acore-wowdb/shared`（`*_NAMES_ZH` / `*_NAMES_EN`，取值函数带必填 `locale`）。Tooltip 与 `/embed/power.js` 在 enUS DBC 回填 `name_en` 前保持中文。
 
@@ -74,7 +78,7 @@ tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / 
 6. 接口未就绪时必须给出**明确的里程碑提示**，禁止渲染空白页或吞掉错误（例外：站点外壳的版本 / 构建号 / 数据更新时间等非关键元信息允许静默降级为仅显示 `VITE_APP_VERSION`）。
 7. **页面不得暴露内部迭代状态**（里程碑清单、`docs/` 路径等）；首页分区入口以 `lib/site.ts` 的 `SITE_SECTIONS` 为准，未上线分区灰显「待上线」；每个页面必须调用 `usePageTitle` 设置浏览器标题。
 8. **新页面从第一行走 i18n**：界面文案禁止硬编码中文，一律 `t()` / `tn()` + `useEntityName`；新增文案先补 `messages.zh-CN.ts`（基准键）再补 `messages.en-US.ts`（`Record<MessageKey, string>`，缺键即类型报错）；品牌 / 导航等不入字典的短文案用 `LocaleText` 留在 `lib/site.ts`。
-9. **图标渲染只走 `components/ItemIcon`**：URL 拼装（`${env.assetBaseUrl}/icons/<icon>.webp`，`VITE_ASSET_BASE_URL` 编译期内联，图标源 = acore-resouces 整库经 `wowdb-sync assets upload` 同步到 COS）与失败兜底（首字母色块，色值来自 `quality` 或调用方传入的 `color`）只有这一处实现，任何列表 / 详情 / 搜索联想 / Tooltip 链接 / 首页分区卡**禁止各自手写 `<img>`**；`assetBaseUrl` 为空时直接走兜底不发请求。纯装饰场景（如首页分区卡）必须传 `decorative`（`alt=""` + `aria-hidden`，兜底色块不带 `role="img"`），避免图标首字母污染链接的可访问名称；`SiteSection.icon` 必须是图标库里确定存在的名字（新增前先对照 acore-resouces `/api/preview/icons`）。
+9. **图标渲染只走 `components/ItemIcon`**（声音播放统一走 `components/SoundPlayer`，禁止页面手写 `<audio>`）：URL 拼装（`${env.assetBaseUrl}/icons/<icon>.webp`，`VITE_ASSET_BASE_URL` 编译期内联，图标源 = acore-resouces 整库经 `wowdb-sync assets upload` 同步到 COS）与失败兜底（首字母色块，色值来自 `quality` 或调用方传入的 `color`）只有这一处实现，任何列表 / 详情 / 搜索联想 / Tooltip 链接 / 首页分区卡**禁止各自手写 `<img>`**；`assetBaseUrl` 为空时直接走兜底不发请求。纯装饰场景（如首页分区卡）必须传 `decorative`（`alt=""` + `aria-hidden`，兜底色块不带 `role="img"`），避免图标首字母污染链接的可访问名称；`SiteSection.icon` 必须是图标库里确定存在的名字（新增前先对照 acore-resouces `/api/preview/icons`）。
 
 ## 5. 测试规范
 

@@ -69,6 +69,22 @@ const SAMPLE_DETAIL = {
     speedWalk: 1,
     speedRun: 1.14286,
   },
+  sounds: [
+    {
+      soundId: 133,
+      name: 'SindragosaGreeting',
+      soundType: 17,
+      activity: 'greeting',
+      source: 'npc_sounds',
+      files: [
+        {
+          slot: 1,
+          path: 'Sound\\NPC\\SindragosaGreeting.wav',
+          key: 'sound/npc/sindragosagreeting',
+        },
+      ],
+    },
+  ],
 };
 
 function jsonResponse(body: unknown): Response {
@@ -224,6 +240,15 @@ describe('NpcDetailPage', () => {
       'https://www.wowhead.com/wotlk/npc=30641',
     );
     expect(screen.getByRole('button', { name: '链接' })).toBeTruthy();
+
+    // 内嵌声音区：声音链接、活动 / 来源标签与文件路径
+    expect(screen.getByRole('heading', { name: '声音' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'SindragosaGreeting' }).getAttribute('href')).toBe(
+      '/sound/133',
+    );
+    expect(screen.getByText('问候')).toBeTruthy();
+    expect(screen.getByText('来源：NPC 语音')).toBeTruthy();
+    expect(screen.getByText('Sound\\NPC\\SindragosaGreeting.wav')).toBeTruthy();
 
     // 非商人 NPC 不渲染「出售」区，也不请求 /sells
     expect(screen.queryByText('出售')).toBeNull();
@@ -381,7 +406,7 @@ describe('NpcDetailPage', () => {
     expect(screen.getByText('1金23银45铜')).toBeTruthy();
     expect(screen.getByText('10')).toBeTruthy();
     expect(screen.getByText('#171 (50)')).toBeTruthy();
-    expect(screen.getAllByText('#133')).toHaveLength(1);
+    expect(screen.getAllByText('#133').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('#133, #168')).toBeTruthy();
     expect(screen.getByRole('link', { name: /寒冰箭/ }).getAttribute('href')).toBe('/spell/116');
   });

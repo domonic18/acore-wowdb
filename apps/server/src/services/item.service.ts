@@ -15,6 +15,7 @@ import * as itemRepo from '../repositories/item.repo.js';
 import * as lootRepo from '../repositories/loot.repo.js';
 import * as vendorRepo from '../repositories/vendor.repo.js';
 import { getOrSetCached } from './cache.service.js';
+import { getEntitySounds } from './sound.service.js';
 
 export async function listItems(query: ItemListQuery): Promise<PaginatedResult<ItemSummary>> {
   if (query.minIlvl !== undefined && query.maxIlvl !== undefined && query.minIlvl > query.maxIlvl) {
@@ -35,7 +36,7 @@ export async function getItemDetail(id: number): Promise<ItemDetail> {
   if (!item) {
     throw AppError.notFound(`物品 ${id} 不存在`);
   }
-  return item;
+  return { ...item, sounds: await getEntitySounds('item', id) };
 }
 
 export async function getItemSources(

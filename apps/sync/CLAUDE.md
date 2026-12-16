@@ -4,14 +4,14 @@
 
 ## 1. 定位 / 技术栈
 
-- **定位**：离线 ETL 同步器 `wowdb-sync`——把 `acore_world`（只读）与 245 个 `.dbc` 合并构建为 33 张 `wowdb_*` 业务表，并通过影子表 + 单语句原子 `RENAME TABLE` 零停机切换；另含独立的**图标资产管线** `assets upload`（acore-resouces → COS，不读任何数据库）。
-- **技术栈**：TypeScript 5.9（NodeNext ESM）+ zod 4 + mysql2 + pino + `cos-nodejs-sdk-v5`；`tsx` 直接运行 CLI。
+- **定位**：离线 ETL 同步器 `wowdb-sync`——把 `acore_world`（只读）与 245 个 `.dbc` 合并构建为 37 张 `wowdb_*` 业务表，并通过影子表 + 单语句原子 `RENAME TABLE` 零停机切换；另含独立的**资产管线**：`assets upload`（图标 acore-resouces → COS，不读任何数据库）与 `assets sounds upload`（MPQ 归档提取 + ffmpeg 转 OGG → COS，不读任何数据库）。
+- **技术栈**：TypeScript 5.9（NodeNext ESM）+ zod 4 + mysql2 + pino + `cos-nodejs-sdk-v5`；`tsx` 直接运行 CLI；声音资产另用 Node `node:zlib`（MPQ zlib 扇区）+ 外部 `ffmpeg`（Ogg Opus）。
 - **红线**：本包源码**绝不打入 SCF 生产镜像**（见 `.dockerignore` 与 `docker/Dockerfile`）；线上函数不持有 `ACORE_WORLD_*` 凭据。
 
 ## 2. 开发命令
 
 ```bash
-make migrate                                                         # 幂等建表（36 张表）
+make migrate                                                         # 幂等建表（40 张表）
 pnpm --filter @acore-wowdb/sync start -- verify                      # 本地只读校验
 pnpm --filter @acore-wowdb/sync start -- verify --target staging     # 校验 staging 命名空间（版本键前缀 wowdb:staging:）
 pnpm --filter @acore-wowdb/sync start -- full --entities items       # 全量物品同步（原子切表）
@@ -22,18 +22,22 @@ pnpm --filter @acore-wowdb/sync start -- full --entities vendors      # 商人�
 pnpm --filter @acore-wowdb/sync start -- full --entities quests       # 任务（quests / quest_relations / item_sources quest / search_index quest）
 pnpm --filter @acore-wowdb/sync start -- full --entities spells       # 法术（spells / mounts / trainers / recipes / recipe_reagents / glyphs / skill_lines / talents / talent_tabs / spell_relations / item_sources craft / search_index spell+mount）
 pnpm --filter @acore-wowdb/sync start -- full --entities dict         # 字典（item_sets / achievements / achievement_categories / achievement_criteria / factions / titles / currencies / events / search_index achievement+item_set+faction+title+currency+event+skill）
-pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items,dict  # 固定全量口径（sync.yml 同此）：区域等级区间读同轮生物，任务根区域与关系读同轮区域 / 实体，物体 / 商人 / 任务 / 法术写 item_sources，items 最后叠加 source_mask，dict 读同轮 items / spells / skill_lines
+pnpm --filter @acore-wowdb/sync start -- full --entities sounds       # 声音（wowdb_sounds + 生物 / 法术 / 物品关联表，关联只留线上已有实体）
+pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items,dict,sounds  # 固定全量口径（sync.yml 同此）：区域等级区间读同轮生物，任务根区域与关系读同轮区域 / 实体，物体 / 商人 / 任务 / 法术写 item_sources，items 最后叠加 source_mask，dict 读同轮 items / spells / skill_lines，sounds 读同轮实体表
 pnpm --filter @acore-wowdb/sync start -- full --entities npcs --limit 500  # 限量冒烟（守卫放开全量比对；带 --limit 时商人货架也不与源库全量比对，字典的套装 / 货币空表只告警）
 pnpm --filter @acore-wowdb/sync start -- assets upload                    # 图标资产增量上传到 COS（读 .env 的 COS_* / ACORE_RES_*；按 COS manifest 增量，重跑应 uploaded=0）
 pnpm --filter @acore-wowdb/sync start -- assets upload --limit 200        # 只传前 200 张待上传图标（冒烟）
 pnpm --filter @acore-wowdb/sync start -- assets upload --concurrency 16   # 抓取 + 上传并发（默认 8，范围 1–32）
 pnpm --filter @acore-wowdb/sync start -- assets upload --force            # 忽略 manifest 全量重传（启用 CDN 后需配合 PurgeUrlsCache）
+pnpm --filter @acore-wowdb/sync start -- assets sounds upload             # 声音资产增量上传到 COS（MPQ_DIR + DBC_DIR/SoundEntries.dbc + FFMPEG_PATH + COS_*）
+pnpm --filter @acore-wowdb/sync start -- assets sounds upload --limit 50   # 只传前 50 个待上传音频（冒烟）
+pnpm --filter @acore-wowdb/sync start -- assets sounds upload --force      # 忽略 manifest 全量重传（含 missing 重查）
 pnpm --filter @acore-wowdb/sync typecheck
 pnpm --filter @acore-wowdb/sync test                                 # 纯内存单测
 make test-integration                                                # 真实库切表集成测试
 ```
 
-正式同步走 GitHub Actions `sync.yml`（`workflow_dispatch` @ self-hosted runner，手动选 staging / production；非 dry_run 先 `migrate` 幂等补表结构再 `full --entities npcs,zones,objects,vendors,quests,spells,items,dict`，服务端不执行迁移；`sync_assets`（默认 true）时随后执行 `assets upload`，COS_\* / ACORE_RES_\* 为仓库级 secrets / vars，staging 与 production 共用同一个桶）。
+正式同步走 GitHub Actions `sync.yml`（`workflow_dispatch` @ self-hosted runner，手动选 staging / production；非 dry_run 先 `migrate` 幂等补表结构再 `full --entities npcs,zones,objects,vendors,quests,spells,items,dict,sounds`，服务端不执行迁移；`sync_assets`（默认 true）时随后执行 `assets upload`，`sync_sounds`（默认 true）时执行 `assets sounds upload`——需 environment 的 `MPQ_DIR` / `DBC_DIR` 与 runner 本机 `ffmpeg`；COS_\* / ACORE_RES_\* 为仓库级 secrets / vars，staging 与 production 共用同一个桶）。
 `--target` 显式给出时版本键前缀固定为 `wowdb:<target>:`，与该环境服务端的 `REDIS_KEY_PREFIX` 对齐；
 省略时 target 由 `APP_ENV` 推导、前缀取 `REDIS_KEY_PREFIX`（本地默认 `wowdb:dev:`）。
 
@@ -46,7 +50,8 @@ src/
 │                #   npc_vendor / 区域等级区间 / quest_template + quest_template_addon + zhCN locale + quest_offer_reward / quest_request_items + quest_poi + 任务起止关系 + quest_money_reward /
 │                #   spell.extractor.ts：trainer + trainer_spell + creature_default_trainer + creature_template_spell + item_template 法术槽；
 │                #   dict.extractor.ts：game_event + 12 个字典 DBC（ItemSet / Achievement / Achievement_Category / Achievement_Criteria / Faction / CharTitles / CurrencyTypes / CurrencyCategory / Holidays / HolidayNames / HolidayDescriptions / SpellIcon）；
-│                #   live.extractor.ts：读线上 wowdb_items / wowdb_spells / wowdb_creatures / wowdb_skill_lines 做跨管道实体过滤）+ 二进制解析 .dbc：dbc/{wdbc,layouts,dbc-source}.ts（ItemDisplayInfo / CreatureDisplayInfo / CreatureFamily /
+│                #   live.extractor.ts：读线上 wowdb_items / wowdb_spells / wowdb_creatures / wowdb_skill_lines 做跨管道实体过滤；
+│                #   sound.extractor.ts：CreatureSoundData / NPCSounds / SpellVisual / SpellVisualKit / Item / ItemSubClass / WeaponImpactSounds / WeaponSwingSounds2 / SheatheSoundLookups / SoundEntries 十个 DBC + Spell 视觉 ID + CreatureDisplayInfo，世界库 creature_template_model / creature_text）+ 二进制解析 .dbc：dbc/{wdbc,layouts,dbc-source}.ts（ItemDisplayInfo / CreatureDisplayInfo / CreatureFamily /
 │                #   CreatureType / AreaTable / Map / WorldMapArea / DungeonMap / Lock / LockType / ItemExtendedCost / Faction / QuestXP / QuestFactionReward / QuestInfo / QuestSort /
 │                #   Spell（234 字段）+ SpellIcon / CastTimes / Duration / Range / Radius / Mechanic / DispelType / Difficulty / SkillLine / SkillLineCategory / SkillLineAbility / Talent / TalentTab / GlyphProperties /
 │                #   ItemSet / Achievement / Achievement_Category / Achievement_Criteria / CharTitles / CurrencyTypes / CurrencyCategory / Holidays / HolidayNames / HolidayDescriptions，本服为 locale 展开版、仅 zhCN 有值）
@@ -54,22 +59,22 @@ src/
 │                #   区域等级分位数（zone-levels.ts）、刷新点投影（zone-projection.ts）、WorldMapArea 短名整理（area-name.ts）、
 │                #   任务奖励口径（quest-rewards.ts：XP / 金钱 / 声望按 QuestXP.dbc 与 quest_money_reward 展开）、
 │                #   法术数值口径（spell-values.ts：施法 / 冷却 / 持续 / 距离 / 效果量 / 坐骑识别 / 配方门槛）与描述变量解析（spell-text.ts：AoWoW parseText 口径）
-├── builders/    # 组装业务宽表与反查表记录流（item / item-source：生物掉落 + 分解产物 + 箱子 / 容器 / 钓鱼 / 采集 / 商人来源 / creature / spawn / search-index / object / vendor / zone / quest / spell：法术域十二张表 + craft 来源 / dict：字典域八张表 + 七类检索行）
-├── loaders/     # 迁移（1050 / 1060 / 1061 视为幂等跳过）、scope（ITEM / NPC / ZONE / OBJECT / VENDOR / QUEST / SPELL / DICT_SCOPE_TABLES + 各自 CARRY_OVER_OWNERS）、
+├── builders/    # 组装业务宽表与反查表记录流（item / item-source：生物掉落 + 分解产物 + 箱子 / 容器 / 钓鱼 / 采集 / 商人来源 / creature / spawn / search-index / object / vendor / zone / quest / spell：法术域十二张表 + craft 来源 / dict：字典域八张表 + 七类检索行 / sound：声音四张表 + 关联实体过滤）
+├── loaders/     # 迁移（1050 / 1060 / 1061 视为幂等跳过）、scope（ITEM / NPC / ZONE / OBJECT / VENDOR / QUEST / SPELL / DICT / SOUND_SCOPE_TABLES + 各自 CARRY_OVER_OWNERS）、
 │                #   carry-over（共享表按归属列带入他方行）、影子表建表/写入、质量守卫、原子 RENAME、sync_runs、Redis 版本键
-├── pipelines/   # 按实体串联五段式同步管道（items / npcs / zones / objects / vendors / quests / spells / dict .pipeline.ts，结构同构）
+├── pipelines/   # 按实体串联五段式同步管道（items / npcs / zones / objects / vendors / quests / spells / dict / sounds .pipeline.ts，结构同构）
 ├── assets/      # 独立图标资产管线（不读库）：icon-source.ts（acore-resouces HTTP：login / listIcons / fetchIcon，401 抛 UnauthorizedError、404 / 422 → 'missing'）、
 │                #   manifest.ts（COS assets-manifest.json 的 Zod 解析 / 增量计划 planUpload / 结果合并 applyResults）、cos-uploader.ts（cos-nodejs-sdk-v5 回调 → Promise 封装，
 │                #   getObject 404 → null）、assets-pipeline.ts（runAssetsUpload：登录 → 列表 → 读 manifest → 并发抓取上传 → 分批写回；mapWithConcurrency 自写并发工具）
 ├── logger.ts    # pino 日志（输出至 stderr，保持 stdout 纯净 JSON）
-└── cli.ts       # CLI 入口（migrate / full --entities / verify / assets upload / help）
+└── cli.ts       # CLI 入口（migrate / full --entities / verify / assets upload / assets sounds upload / help）
 tests/
 ├── fixtures/    # 3.3.5a 黄金回归样本（loot-cases.json、迷你 DBC 等）
-├── helpers/     # 测试构造器（wdbc-builder.ts 迷你 DBC 编码；wdbc-fixtures.ts 世界 DBC 样本：AreaTable / Map / WorldMapArea / DungeonMap / Lock / LockType；spell-fixtures.ts 法术样本）
+├── helpers/     # 测试构造器（wdbc-builder.ts 迷你 DBC 编码；wdbc-fixtures.ts 世界 DBC 样本：AreaTable / Map / WorldMapArea / DungeonMap / Lock / LockType；spell-fixtures.ts 法术样本；mpq-builder.ts 迷你 MPQ 夹具）
 └── *.integration.test.ts  # 真实 acore_world + acore_wowdb_test 集成测试（items / npcs / quests / zones-objects-vendors / spells / dict；独立 vitest.integration.config.ts 内 PipelineSequencer 固定顺序 items → npcs → quests → zones-objects-vendors → spells → dict 后串行）
 ```
 
-**依赖方向（强制）**：`parsers/` 必须是**零数据库 / 零文件 I/O 的纯函数**；只允许依赖 `@acore-wowdb/shared`、`@acore-wowdb/db` 与 mysql2/pino/zod；禁止引入 `apps/server`、`apps/web`、`apps/embed`（ESLint 静态阻断）。`assets/` 只依赖全局 `fetch` + `cos-nodejs-sdk-v5`，通过 `IconSource` / `Uploader` 接口注入，单测用假实现零网络。
+**依赖方向（强制）**：`parsers/` 必须是**零数据库 / 零文件 I/O 的纯函数**；只允许依赖 `@acore-wowdb/shared`、`@acore-wowdb/db` 与 mysql2/pino/zod；禁止引入 `apps/server`、`apps/web`、`apps/embed`（ESLint 静态阻断）。`assets/` 只依赖全局 `fetch` + `cos-nodejs-sdk-v5` + Node 内置模块（`node:zlib` / `node:child_process` / `node:fs`），通过 `IconSource` / `Uploader` / `SoundSource` / `AudioTranscoder` 接口注入，单测用假实现零网络零 COS。
 
 ## 4. 编码规范
 
@@ -84,10 +89,10 @@ tests/
 ### 架构强制项（违反视为事故级）
 
 1. **源库只读**：`acore_world` 账号只有 `SELECT`，代码中禁止出现针对源库的 `INSERT/UPDATE/DELETE/DDL`。
-2. **切表必须走影子表且按实体 scope**：写入 `wowdb_*__next`，质量守卫通过后用**单条** `RENAME TABLE` 原子切换该实体的 scope 表（`ITEM / NPC / ZONE / OBJECT / VENDOR / QUEST / SPELL / DICT_SCOPE_TABLES`，最终收敛至 `CONTENT_TABLES` 全部 33 张）；`wowdb_sys_*` 三张控制表永不参与切表。失败只 drop 影子表并记 `failed`，绝不带病切表。
+2. **切表必须走影子表且按实体 scope**：写入 `wowdb_*__next`，质量守卫通过后用**单条** `RENAME TABLE` 原子切换该实体的 scope 表（`ITEM / NPC / ZONE / OBJECT / VENDOR / QUEST / SPELL / DICT / SOUND_SCOPE_TABLES`，最终收敛至 `CONTENT_TABLES` 全部 37 张）；`wowdb_sys_*` 三张控制表永不参与切表。失败只 drop 影子表并记 `failed`，绝不带病切表。
 3. **切换必须写 `wowdb_sys_sync_runs`**（`sync_version`、`target_env`、`status`、`dbc_fingerprint`、`stats_json`、`duration_ms`）并刷新 Redis 版本键；多实体逐实体各写一行。`started_at` / `finished_at` 必须用 `UTC_TIMESTAMP(3)` 写入（`DATETIME` 无时区，`NOW()` 会随库端 session time_zone 漂移），连接池 `timezone: 'Z'`。
 4. **可见性软标记**：数据全量入库，噪音靠 `cu_flags` 屏蔽，禁止物理删除行。
-5. **共享表跨 scope 必须 carry-over**（`loaders/carry-over.ts`）：`search_index` / `spawns` / `loot_index` / `item_sources` 同属多个 scope，每个管道在 `*_CARRY_OVER_OWNERS` 里声明自己重建的「归属」行（`entity_type` / `loot_type` / `(source_type, ref_type)`），其余行从线上表原样带入影子表并由守卫核对行数；新实体接入共享表时必须声明归属，不得让任一管道清空他人行。**全量顺序固定 `npcs,zones,objects,vendors,quests,spells,items,dict`**：区域等级区间读同轮生物，任务根区域沿同轮区域上溯、关系与来源只留线上已有实体，物体 / 商人 / 任务 / 法术写 `item_sources`（法术写 `craft`），物品管道最后叠加 `source_mask`，字典管道读同轮物品 / 法术 / 专业只物化线上已有实体。
+5. **共享表跨 scope 必须 carry-over**（`loaders/carry-over.ts`）：`search_index` / `spawns` / `loot_index` / `item_sources` 同属多个 scope，每个管道在 `*_CARRY_OVER_OWNERS` 里声明自己重建的「归属」行（`entity_type` / `loot_type` / `(source_type, ref_type)`），其余行从线上表原样带入影子表并由守卫核对行数；新实体接入共享表时必须声明归属，不得让任一管道清空他人行。**全量顺序固定 `npcs,zones,objects,vendors,quests,spells,items,dict,sounds`**：区域等级区间读同轮生物，任务根区域沿同轮区域上溯、关系与来源只留线上已有实体，物体 / 商人 / 任务 / 法术写 `item_sources`（法术写 `craft`），物品管道最后叠加 `source_mask`，字典管道读同轮物品 / 法术 / 专业只物化线上已有实体，声音管道读同轮生物 / 法术 / 物品只生成已有实体的关联行。
 6. **真相源在 DBC 的名称由同步器入库**（生物类型 / 家族 / 物体开启技能 / 阵营中文名写 `detail_json`），不在 `packages/shared` 硬编码；`creature.IconName` 是 gossip 光标不是头像，NPC 头像只取 `CreatureDisplayInfo.PortraitTextureName` → `CreatureFamily.IconFile`。区域 `name_en` 在拿到 enUS AreaTable（`DBC_ENUS_DIR`）前暂取 `WorldMapArea.AreaName`（客户端短名，`parsers/area-name.ts` 只整理空白与介词大小写、不纠正拼写），`humanizeAreaName` 的用例是 golden，改动需同提交更新。
 7. 解析器改动必须同步更新黄金样本（`tests/fixtures/`）与回归用例。
 8. **`wowdb_loot_index` 的 `source_id` 语义随 `loot_type` 变化**：`creature` → `creature_template.entry`；`disenchant` → `item_template.DisenchantID`（即 `disenchant_loot_template.Entry`），由物品管道 `buildDisenchantLoot` 写入，不产生 `item_sources` 行；分解材料的 `source_mask` 与掉落来源**按位或**叠加（同一材料既可能掉落也可能分解获得），禁止覆盖写。
@@ -98,12 +103,14 @@ tests/
 13. **法术域口径**（`SPELL_SCOPE_TABLES` 十二张）：法术分类优先级 坐骑 8 > 天赋 2 > 雕文 9 > SkillLine > 贸易技能 3 > 0；**每条法术记录与每条坐骑记录都必须各写一行 `search_index`**（守卫按 parity 核对，`spell` 的 `quality` 固定 `-1`、`sub_text` 放等级）；坐骑只认 `SPELL_EFFECT_APPLY_AURA` + 光环 78（`MOD_MOUNTED`）且 `miscValue > 0`（3.3.5a 无 `Mount.dbc`），飞行 / 地面与速度由教会它的物品所需骑术等级或裁缝 / 制皮判定；配方必须能产出线上已有物品，否则只计 `missingItemRefs` 不写行；训练师按 `creature:spell` 去重；天赋树缺失时该天赋与它的 `talent` 关系**都不入库**（关系不得悬空指向未持久化的天赋）；`wowdb_spell_relations.relation_type` 为 `item_trigger` / `item_teach`（`item_template.spelltrigger = 6`）/ `npc_cast` / `glyph` / `talent` / `trigger` / `teach`，`ref_id` 只指向线上已有实体，守卫按 `refTargets` 分表核对孤儿。
 14. **字典域口径**（`DICT_SCOPE_TABLES` 九张，`dict.pipeline.ts`）：套装只物化线上已有部件（`items_json.pieces`）与加成法术（`bonuses_json`，取线上 `wowdb_spells` 的名称 / 图标 / 已解析描述），`class_mask` 为部件 `allowable_class_mask` 按位或（任一全职业即全职业），类型按 `parsers/item-set.ts`（专业 > PvP 名称 > 节日名称 > 团队 ≥5 件且最高装等 ≥76 > 副本 ≥3 件 > 其他）；成就 `name_zh` 取标题 → 描述 → `成就 #ID` 占位，`flags & 1`（计数器 / 统计页）与无声望条阵营（`reputationListId ≤ 0`）只在 **search_index** 落 `EXCLUDE_FOR_LISTVIEW`，实体表保留全量；`prev_achievement_id` 只在 `superceded` 指向已有成就时落值，`referredAchievement` 不在成就表的标准只计 `orphanCriteria`；阵营 `side` 由 `parsers/faction.ts` 的 `resolveFactionSide`（按种族取最后一个命中槽位的基础声望，敌对 < -3000）推导；头衔女性名为空时回退男性名，`%s` 占位原样保留；货币名称 / 图标 / 描述取线上物品，`CurrencyCategory` 未命中时 `category_id = NULL`；事件 `occurence` / `length` 分钟 ×60 落 `detail_json`，`name_zh` 取 HolidayNames zhCN、无节日时回退英文 `description`；**每条套装 / 成就 / 阵营 / 头衔 / 货币 / 事件记录与线上每行 `wowdb_skill_lines` 都必须各写一行 `search_index`**（守卫按 parity 核对，`skill` 行与线上专业表行数对齐），`quality` 固定 `-1`；DBC 指纹 `DT:<ItemSet 16 位>,misc:<其余 11 文件 24 位>`，源库锚点 `game_event=<行数>`。
 15. **图标资产管线口径**（`assets/`，CLI `assets upload`）：上传**整库**（acore-resouces `/api/preview/icons` 列表，约 25.8k）而非派生库子集，对象键 `<COS_PREFIX>/icons/<name>.webp`、`Content-Type: image/webp`、`Cache-Control: public, max-age=31536000, immutable`；进度唯一真相是 COS 的 `<COS_PREFIX>/assets-manifest.json`（`{version:1, updatedAt, icons, missing}`），增量 = 列表 ∖ (icons ∪ missing)，**本地不保存任何进度**；失败语义：404 / 422 → `missing` 永不重试，网络 / 5xx / COS 错误 → `failed` 并 `exitCode = 1`，成功项每 500 张写回 manifest 可续跑；401 只重登一次并重试一次（共享同一个登录 promise，禁止风暴）；图标名经 `assertIconName` 校验（拒绝空 / `/\` / 控制字符）再 `encodeURIComponent`，防路径穿越；`cos-nodejs-sdk-v5` 的 `.promise()` 类型是假的，**必须走回调封装**；该命令不读任何数据库，`COS_*` / `ACORE_RES_*` 缺省不影响其他子命令，但 `cmdAssets` 内二次 `min(1)` 校验 fail-fast。
+16. **声音域口径**（`SOUND_SCOPE_TABLES` 四张，`sounds.pipeline.ts`）：四张表均由声音管道独占、无共享表（`SOUND_CARRY_OVER_OWNERS = {}`）。`wowdb_sounds` 全量写 SoundEntries（`files_json` 为 `[{slot, path, key}]`，key 经 shared `soundAudioKey` 全局唯一）；`wowdb_creature_sounds` 合并 CreatureSoundData 活动（含 `source='sound_data'`）、CreatureDisplayInfo.NPCSoundID → NPCSounds 的 greeting / farewell / angry（`source='npcs_sounds'`）与 `creature_text.Sound`（`source='creature_text'`，`activity=''`），每 CreatureID 取 `creature_template_model` 最小 Idx 的 display；`wowdb_spell_sounds` 由 Spell.SpellVisualID_1/2 → SpellVisual 14 个 kit 槽 → SpellVisualKit.SoundID 映射为 activity（precast / cast / impact / state / statedone / channel / casterimpact / targetimpact / missiletargeting / instantarea / impactarea / persistentarea / missile / animation）；`wowdb_item_sounds` 由 ItemSubClass 的 WeaponSwingSize + WeaponImpactSounds（impact）+ WeaponSwingSounds2（swing）+ SheatheSoundLookups（sheath / unsheathe）+ SoundType 9 启发式（pickup / putdown）；三类关联只保留线上已有生物 / 法术 / 物品（缺失只进 `stats_json.skipped`）；质量守卫 `checkEntityTable('wowdb_sounds', ..., 'name')` + 三张关系表 `checkKeyedTable`（唯一键 + 孤儿外键）；`--limit` 时 `expectedSounds: null`。
+17. **声音资产管线口径**（CLI `assets sounds upload`）：枚举路径来自 `DBC_DIR/SoundEntries.dbc`（按 `soundAudioKey` 去重，同键多路径按出现顺序尝试），经 `MPQ_DIR` 下所有 `.MPQ` 归档（last-wins，大小写不敏感）读原始 wav / mp3（仅未压缩与 zlib 扇区），`FFMPEG_PATH`（默认 `ffmpeg`）转 Ogg Opus `-b:a 96k`（stdin / stdout 管道，不经临时文件），上传 `<COS_PREFIX>/sounds/<key>.ogg`（`audio/ogg`、`public, max-age=31536000, immutable`）；进度唯一真相是 COS 的 `<COS_PREFIX>/sounds-manifest.json`（`{version:1, updatedAt, sounds, missing}`）：MPQ 全部候选路径读不到 → `missing` 永久跳过（`--force` 才重查），网络 / ffmpeg / COS 错误不入 manifest、计 `failed` 且退出码 1；每 500 个写回一次；需要 `COS_*` + `MPQ_DIR` + `DBC_DIR` + `FFMPEG_PATH`，不读任何数据库。
 
 ## 5. 测试规范
 
 - `parsers/` 纯函数单测**就近放置**（`src/parsers/*.test.ts`），表驱动 `it.each`，用例描述「当 <前置条件> 时应 <预期结果>」。
 - 依赖数据库 / DBC 文件的验证放 `tests/*.integration.test.ts`，需先 `make dev-up`。
-- `assets/` 单测同样就近（`manifest.test.ts` / `icon-source.test.ts` / `assets-pipeline.test.ts`），**零网络零 COS**：`fetchFn` 注入假 fetch（按 `decodeURIComponent(pathname)` 路由）、`Uploader` / `IconSource` 用内存假实现；真实 COS 的验证用本地 `assets upload --limit` 冒烟。
+- `assets/` 单测同样就近（图标：`manifest.test.ts` / `icon-source.test.ts` / `assets-pipeline.test.ts`；声音：`mpq.test.ts`（`tests/helpers/mpq-builder.ts` 自造夹具）/ `sound-extractor.test.ts` / `audio-transcoder.test.ts` / `sounds-pipeline.test.ts`），**零网络零 COS**：`fetchFn` 注入假 fetch（按 `decodeURIComponent(pathname)` 路由）、`Uploader` / `IconSource` / `SoundSource` / `AudioTranscoder` 用内存假实现；真实 COS 的验证用本地 `assets upload --limit` / `assets sounds upload --limit` 冒烟。
 - 黄金样本（掉落、法术、坐标、任务 DAG、可见性）变更必须随解析逻辑同提交。
 
 ## 6. 任务完成后检查清单

@@ -154,7 +154,7 @@ describe('AppShell', () => {
     );
   });
 
-  it('当点击「更多」按钮时应展开事件 / 头衔 / 货币入口且没有「全部」项', async () => {
+  it('当点击「更多」按钮时应展开事件 / 头衔 / 货币 / 声音入口且没有「全部」项', async () => {
     stubFetch(SITE_META);
 
     renderShell('/');
@@ -167,6 +167,7 @@ describe('AppShell', () => {
     expect(screen.getByRole('menuitem', { name: '事件' }).getAttribute('href')).toBe('/events');
     expect(screen.getByRole('menuitem', { name: '头衔' }).getAttribute('href')).toBe('/titles');
     expect(screen.getByRole('menuitem', { name: '货币' }).getAttribute('href')).toBe('/currencies');
+    expect(screen.getByRole('menuitem', { name: '声音' }).getAttribute('href')).toBe('/sounds');
     fireEvent.click(screen.getByRole('menuitem', { name: '货币' }));
 
     expect(await screen.findByTestId('location')).toHaveProperty('textContent', '/currencies');

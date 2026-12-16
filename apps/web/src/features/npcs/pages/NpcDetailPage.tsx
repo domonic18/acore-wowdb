@@ -14,6 +14,7 @@ import { Link, useParams } from 'react-router';
 import { DropsTable } from '../../../components/DropsTable';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { EntityQuestsPanel } from '../../../components/EntityQuests';
+import { EntitySoundsPanel } from '../../../components/EntitySounds';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
@@ -402,6 +403,8 @@ export function NpcDetailPage() {
       )}
 
       <EntityQuestsPanel quests={quests} pending={questsPending} />
+
+      <EntitySoundsPanel kind="npc" sounds={npc.sounds ?? []} />
 
       {trains && trains.spells.length > 0 && (
         <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">

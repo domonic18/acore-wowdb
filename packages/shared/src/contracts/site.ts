@@ -18,6 +18,7 @@ export const siteStatsSchema = z.object({
   events: nonNegative.nullable(),
   titles: nonNegative.nullable(),
   currencies: nonNegative.nullable(),
+  sounds: nonNegative.nullable(),
 });
 export type SiteStats = z.infer<typeof siteStatsSchema>;
 

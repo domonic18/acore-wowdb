@@ -14,6 +14,7 @@ import * as lootRepo from '../repositories/loot.repo.js';
 import * as npcRepo from '../repositories/npc.repo.js';
 import * as vendorRepo from '../repositories/vendor.repo.js';
 import { getOrSetCached } from './cache.service.js';
+import { getEntitySounds } from './sound.service.js';
 
 export async function listNpcs(query: NpcListQuery): Promise<PaginatedResult<NpcSummary>> {
   if (
@@ -31,7 +32,7 @@ export async function getNpcDetail(id: number): Promise<NpcDetail> {
   if (!npc) {
     throw AppError.notFound(`NPC ${id} 不存在`);
   }
-  return npc;
+  return { ...npc, sounds: await getEntitySounds('npc', id) };
 }
 
 /** NPC 掉落不重建：直接读物品管道产出的 wowdb_loot_index（loot_type='creature'）并 join 物品表 */

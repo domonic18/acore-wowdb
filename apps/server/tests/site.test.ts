@@ -44,6 +44,7 @@ describe('GET /api/v1/site', () => {
         events: null,
         titles: null,
         currencies: null,
+        sounds: null,
       },
     });
   });

@@ -26,6 +26,8 @@ import { ObjectListPage } from '../features/objects/pages/ObjectListPage';
 import { QuestDetailPage } from '../features/quests/pages/QuestDetailPage';
 import { QuestListPage } from '../features/quests/pages/QuestListPage';
 import { SearchPage } from '../features/search/pages/SearchPage';
+import { SoundDetailPage } from '../features/sounds/pages/SoundDetailPage';
+import { SoundListPage } from '../features/sounds/pages/SoundListPage';
 import { SpellDetailPage } from '../features/spells/pages/SpellDetailPage';
 import { SpellListPage } from '../features/spells/pages/SpellListPage';
 import { ZoneDetailPage } from '../features/zones/pages/ZoneDetailPage';
@@ -69,6 +71,8 @@ export function App() {
               <Route path="/title/:id" element={<TitleDetailPage />} />
               <Route path="/currencies" element={<CurrencyListPage />} />
               <Route path="/currency/:id" element={<CurrencyDetailPage />} />
+              <Route path="/sounds" element={<SoundListPage />} />
+              <Route path="/sound/:id" element={<SoundDetailPage />} />
               <Route path="/search" element={<SearchPage />} />
             </Routes>
           </AppShell>

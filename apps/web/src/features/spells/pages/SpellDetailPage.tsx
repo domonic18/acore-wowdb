@@ -20,6 +20,7 @@ import { type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { EntityLinks } from '../../../components/EntityLinks';
+import { EntitySoundsPanel } from '../../../components/EntitySounds';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
@@ -557,6 +558,8 @@ export function SpellDetailPage() {
           </div>
         </section>
       )}
+
+      <EntitySoundsPanel kind="spell" sounds={spell.sounds ?? []} />
     </section>
   );
 }

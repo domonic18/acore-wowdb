@@ -1,7 +1,7 @@
 import type { Generated } from 'kysely';
 
 /**
- * 派生库 36 张表的 Kysely 强类型定义（33 张 wowdb_* 业务表 + 3 张 wowdb_sys_* 控制表）。
+ * 派生库 40 张表的 Kysely 强类型定义（37 张 wowdb_* 业务表 + 3 张 wowdb_sys_* 控制表）。
  * 与 migrations/*.sql 一一对应；字段命名严格 snake_case，主键统一 id（天然法术标识用 spell_id）。
  *
  * 类型映射约定（连接池须开启 `decimalNumbers: true`）：
@@ -506,7 +506,45 @@ export interface SpellRelationsTable {
 }
 
 // ============================================================
-// D. 全站统一检索表（1）
+// D. 声音与音效表（4）
+// ============================================================
+
+export interface SoundsTable {
+  id: number;
+  sound_type: number;
+  name: string;
+  directory_base: string;
+  volume: number;
+  flags: number;
+  min_distance: number;
+  distance_cutoff: number;
+  files_json: Json;
+}
+
+export interface CreatureSoundsTable {
+  id: Generated<number>;
+  creature_id: number;
+  sound_id: number;
+  activity: string;
+  source: string;
+}
+
+export interface SpellSoundsTable {
+  id: Generated<number>;
+  spell_id: number;
+  sound_id: number;
+  activity: string;
+}
+
+export interface ItemSoundsTable {
+  id: Generated<number>;
+  item_id: number;
+  sound_id: number;
+  activity: string;
+}
+
+// ============================================================
+// E. 全站统一检索表（1）
 // ============================================================
 
 export interface SearchIndexTable {
@@ -538,7 +576,7 @@ export interface SearchIndexTable {
 }
 
 // ============================================================
-// E. 系统控制表（3，不参与原子切表）
+// F. 系统控制表（3，不参与原子切表）
 // ============================================================
 
 export interface SysSyncRunsTable {
@@ -616,6 +654,10 @@ export interface Database {
   wowdb_recipes: RecipesTable;
   wowdb_recipe_reagents: RecipeReagentsTable;
   wowdb_spell_relations: SpellRelationsTable;
+  wowdb_sounds: SoundsTable;
+  wowdb_creature_sounds: CreatureSoundsTable;
+  wowdb_spell_sounds: SpellSoundsTable;
+  wowdb_item_sounds: ItemSoundsTable;
   wowdb_search_index: SearchIndexTable;
   wowdb_sys_sync_runs: SysSyncRunsTable;
   wowdb_sys_mcp_tokens: SysMcpTokensTable;

@@ -2,11 +2,18 @@ import { Redis } from 'ioredis';
 import { z } from 'zod';
 
 import { runAssetsUpload } from './assets/assets-pipeline.js';
+import { createFfmpegTranscoder } from './assets/audio-transcoder.js';
 import { createUploader } from './assets/cos-uploader.js';
 import { createIconSource } from './assets/icon-source.js';
+import { openMpqSoundSource } from './assets/sound-extractor.js';
+import { buildSoundCatalog, runSoundsUpload } from './assets/sounds-pipeline.js';
 import { env } from './config/env.js';
 import { FileDbcSource } from './extractors/dbc/dbc-source.js';
-import { SPELL_LAYOUT } from './extractors/dbc/layouts.js';
+import {
+  SOUND_ENTRIES_FIELDS,
+  SOUND_ENTRIES_LAYOUT,
+  SPELL_LAYOUT,
+} from './extractors/dbc/layouts.js';
 import { createWorldDb } from './extractors/world-db.js';
 import type { TargetEnv } from './loaders/sync-runs.js';
 import { parseTarget, resolveRedisKeyPrefix, resolveTargetEnv } from './loaders/target.js';
@@ -18,6 +25,7 @@ import { runItemsSync, runMigrate } from './pipelines/items.pipeline.js';
 import { runNpcsSync } from './pipelines/npcs.pipeline.js';
 import { runObjectsSync } from './pipelines/objects.pipeline.js';
 import { runQuestsSync } from './pipelines/quests.pipeline.js';
+import { runSoundsSync } from './pipelines/sounds.pipeline.js';
 import { runSpellsSync } from './pipelines/spells.pipeline.js';
 import { runVendorsSync } from './pipelines/vendors.pipeline.js';
 import { runZonesSync } from './pipelines/zones.pipeline.js';
@@ -31,24 +39,28 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 
 用法：
   wowdb-sync migrate                                   按序应用 packages/db/migrations/*.sql（幂等）
-  wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests,spells,dict] [--limit N] [--target staging|production]
+  wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests,spells,dict,sounds] [--limit N] [--target staging|production]
                                                        全量同步：影子表 → 质量守卫 → 原子切表 → 刷新版本
   wowdb-sync verify [--target staging|production]      只读校验派生库 / sync_runs / Redis 版本一致性
   wowdb-sync assets upload [--concurrency 8] [--limit N] [--force]
                                                        把 acore-resouces 图标库上传到 COS（按 manifest 增量，--force 全量重传）
+  wowdb-sync assets sounds upload [--concurrency 8] [--limit N] [--force]
+                                                       读 MPQ_DIR 归档 + DBC_DIR/SoundEntries.dbc，ffmpeg 转 OGG 上传 COS（按 manifest 增量）
   wowdb-sync help                                      显示本帮助
 
 --entities 按给定顺序逐实体执行，各自独立影子表 / 守卫 / 切表 / sync_run / 版本键；
 未重建的 entity_type 检索行与其他归属的共享表行由 carry-over 保留，单独跑一方不会清空另一方。
-全量口径固定 npcs,zones,objects,vendors,quests,spells,items,dict：区域等级区间读同轮生物，任务根区域读同轮区域，
+全量口径固定 npcs,zones,objects,vendors,quests,spells,items,dict,sounds：区域等级区间读同轮生物，任务根区域读同轮区域，
 法术读同轮生物与物品写 craft 来源，物体 / 商人 / 任务 / 法术写 item_sources，物品的 source_mask 由 items 管道最后叠加各来源，
-字典（套装 / 成就 / 阵营 / 头衔 / 货币 / 事件）读同轮物品 / 法术 / 专业并只物化线上已有实体，因此 items 与 dict 都排在最后。
+字典（套装 / 成就 / 阵营 / 头衔 / 货币 / 事件）读同轮物品 / 法术 / 专业并只物化线上已有实体，因此 items 与 dict 都排在最后；
+声音（SoundEntries + 生物 / 法术 / 物品关联）另读同轮生物 / 法术 / 物品的线上 ID 集合，排在最后。
 
 --target 显式给出时，Redis 版本键前缀固定为 wowdb:<target>:（与该环境服务端 REDIS_KEY_PREFIX 对齐）；
 省略时 target 由 APP_ENV 推导、前缀取 REDIS_KEY_PREFIX（本地开发默认 wowdb:dev:）。
 
 环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_MYSQL_* / REDIS_URL / DBC_DIR；
-assets upload 另需 COS_* 与 ACORE_RES_*，进度记在 COS 的 <COS_PREFIX>/assets-manifest.json）。
+assets upload 另需 COS_* 与 ACORE_RES_*，进度记在 COS 的 <COS_PREFIX>/assets-manifest.json；
+assets sounds upload 另需 COS_* / MPQ_DIR / DBC_DIR / FFMPEG_PATH，进度记在 COS 的 <COS_PREFIX>/sounds-manifest.json）。
 `;
 
 const SUPPORTED_ENTITIES = [
@@ -60,6 +72,7 @@ const SUPPORTED_ENTITIES = [
   'quests',
   'spells',
   'dict',
+  'sounds',
 ] as const;
 type SyncEntity = (typeof SUPPORTED_ENTITIES)[number];
 
@@ -193,6 +206,9 @@ async function cmdFull(args: readonly string[]): Promise<void> {
         case 'dict':
           result = await runDictSync(worldDb, wowDb, dbcSource, syncOptions, logger);
           break;
+        case 'sounds':
+          result = await runSoundsSync(worldDb, wowDb, dbcSource, syncOptions, logger);
+          break;
       }
       console.log(
         JSON.stringify(
@@ -265,11 +281,29 @@ const assetsEnvSchema = z.object({
   ACORE_RES_PASSWORD: z.string().min(1),
 });
 
+/** assets 子命令公共的 COS 凭据校验 */
+const cosEnvSchema = z.object({
+  COS_SECRET_ID: z.string().min(1),
+  COS_SECRET_KEY: z.string().min(1),
+  COS_BUCKET: z.string().min(1),
+  COS_REGION: z.string().min(1),
+  COS_PREFIX: z.string().min(1),
+});
+
 async function cmdAssets(args: readonly string[]): Promise<void> {
-  if (args[0] !== 'upload') {
-    throw new Error(`assets 只支持 upload 子命令（收到：${args[0] ?? '空'}）`);
+  if (args[0] === 'upload') {
+    await cmdAssetsIcons(args.slice(1));
+    return;
   }
-  const options = parseAssetsOptions(args.slice(1));
+  if (args[0] === 'sounds' && args[1] === 'upload') {
+    await cmdAssetsSounds(args.slice(2));
+    return;
+  }
+  throw new Error(`assets 只支持 upload / sounds upload 子命令（收到：${args.join(' ') || '空'}）`);
+}
+
+async function cmdAssetsIcons(args: readonly string[]): Promise<void> {
+  const options = parseAssetsOptions(args);
   const parsed = assetsEnvSchema.safeParse(env);
   if (!parsed.success) {
     throw new Error(
@@ -298,6 +332,60 @@ async function cmdAssets(args: readonly string[]): Promise<void> {
   });
   console.log(
     JSON.stringify({ ok: summary.failed === 0, command: 'assets upload', ...summary }, null, 2),
+  );
+  if (summary.failed > 0) process.exitCode = 1;
+}
+
+/** 声音上传：COS_* 之外还需 MPQ_DIR（含 .MPQ 归档目录）、DBC_DIR（SoundEntries.dbc）与 ffmpeg */
+async function cmdAssetsSounds(args: readonly string[]): Promise<void> {
+  const options = parseAssetsOptions(args);
+  const parsed = cosEnvSchema.safeParse(env);
+  if (!parsed.success) {
+    throw new Error(
+      `assets sounds upload 配置不全：${z.prettifyError(parsed.error)}（见 .env.example [COS 资产上传]）`,
+    );
+  }
+  const cosEnv = parsed.data;
+
+  const soundDbc = await new FileDbcSource(env.DBC_DIR).open(SOUND_ENTRIES_LAYOUT);
+  const entries: { directoryBase: string; fileNames: string[] }[] = [];
+  for (let row = 0; row < soundDbc.table.rowCount; row++) {
+    const fileNames: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const name = soundDbc.table.string(row, SOUND_ENTRIES_FIELDS.FILE_START + i).trim();
+      if (name) fileNames.push(name);
+    }
+    if (fileNames.length === 0) continue;
+    entries.push({
+      directoryBase: soundDbc.table.string(row, SOUND_ENTRIES_FIELDS.DIRECTORY_BASE).trim(),
+      fileNames,
+    });
+  }
+  const catalog = buildSoundCatalog(entries);
+
+  const soundSource = await openMpqSoundSource(env.MPQ_DIR);
+  const summary = await runSoundsUpload({
+    catalog,
+    source: soundSource,
+    transcoder: createFfmpegTranscoder(env.FFMPEG_PATH),
+    uploader: createUploader({
+      secretId: cosEnv.COS_SECRET_ID,
+      secretKey: cosEnv.COS_SECRET_KEY,
+      bucket: cosEnv.COS_BUCKET,
+      region: cosEnv.COS_REGION,
+    }),
+    keyPrefix: cosEnv.COS_PREFIX,
+    concurrency: options.concurrency,
+    force: options.force,
+    limit: options.limit,
+    log: logger,
+  });
+  console.log(
+    JSON.stringify(
+      { ok: summary.failed === 0, command: 'assets sounds upload', ...summary },
+      null,
+      2,
+    ),
   );
   if (summary.failed > 0) process.exitCode = 1;
 }
@@ -603,6 +691,35 @@ async function cmdVerify(args: readonly string[]): Promise<void> {
         Number(dictCounts?.achievement_criteria ?? 0) > 0 &&
         Number(dictCounts?.events ?? 0) >= Number(gameEventCount?.cnt ?? 0) * 0.98,
       detail: `titles=${dictCounts?.titles} currencies=${dictCounts?.currencies} events=${dictCounts?.events} source_events=${gameEventCount?.cnt} criteria=${dictCounts?.achievement_criteria}`,
+    });
+
+    const [soundCounts] = await wowDb.query<{
+      sounds: number;
+      creature_sounds: number;
+      spell_sounds: number;
+      item_sounds: number;
+    }>(
+      `SELECT
+         (SELECT COUNT(*) FROM wowdb_sounds) AS sounds,
+         (SELECT COUNT(*) FROM wowdb_creature_sounds) AS creature_sounds,
+         (SELECT COUNT(*) FROM wowdb_spell_sounds) AS spell_sounds,
+         (SELECT COUNT(*) FROM wowdb_item_sounds) AS item_sounds`,
+    );
+    const soundDbc = await new FileDbcSource(env.DBC_DIR).open(SOUND_ENTRIES_LAYOUT);
+    const sourceSounds = soundDbc.table.rowCount;
+    const soundRatio = sourceSounds > 0 ? Number(soundCounts?.sounds ?? 0) / sourceSounds : 0;
+    checks.push({
+      name: 'wowdb_sounds ≥ SoundEntries.dbc × 98%',
+      ok: soundRatio >= 0.98,
+      detail: `wowdb=${soundCounts?.sounds} source=${sourceSounds} ratio=${soundRatio.toFixed(4)}`,
+    });
+    checks.push({
+      name: '声音关联表（生物 / 法术 / 物品）非空',
+      ok:
+        Number(soundCounts?.creature_sounds ?? 0) > 0 &&
+        Number(soundCounts?.spell_sounds ?? 0) > 0 &&
+        Number(soundCounts?.item_sounds ?? 0) > 0,
+      detail: `creature_sounds=${soundCounts?.creature_sounds} spell_sounds=${soundCounts?.spell_sounds} item_sounds=${soundCounts?.item_sounds}`,
     });
 
     if (env.REDIS_URL && run) {

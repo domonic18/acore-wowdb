@@ -96,6 +96,16 @@ const SAMPLE_DETAIL = {
     weapon: { damages: [{ min: 929, max: 1549, type: 0 }], delay: 3600 },
     resistances: null,
   },
+  sounds: [
+    {
+      soundId: 1,
+      name: 'SwordImpact',
+      soundType: 4,
+      activity: 'impact',
+      source: '',
+      files: [{ slot: 1, path: 'Sound\\Item\\SwordImpact.wav', key: 'sound/item/swordimpact' }],
+    },
+  ],
 };
 
 afterEach(() => {
@@ -181,6 +191,12 @@ describe('ItemDetailPage', () => {
     // 法术 / 配方接口无数据时不渲染对应区块
     expect(screen.queryByRole('heading', { name: '法术' })).toBeNull();
     expect(screen.queryByRole('heading', { name: '配方' })).toBeNull();
+
+    // 内嵌声音区
+    expect(screen.getByRole('heading', { name: '声音' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'SwordImpact' }).getAttribute('href')).toBe('/sound/1');
+    expect(screen.getByText('命中')).toBeTruthy();
+    expect(screen.getByText('Sound\\Item\\SwordImpact.wav')).toBeTruthy();
   });
 
   it('当物品有出售商人与容器来源时应渲染出售于与包含于区块', async () => {

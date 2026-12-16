@@ -156,6 +156,21 @@ export const DICT_CARRY_OVER_OWNERS: CarryOverOwners = {
 
 export type DictScopeTable = (typeof DICT_SCOPE_TABLES)[number];
 
+/**
+ * 声音闭环（阶段 7）：全部 SoundEntries + 生物 / 法术 / 物品三类关联表。
+ * 四张表均为声音管道独占，无共享表，carry-over 为空。
+ */
+export const SOUND_SCOPE_TABLES = [
+  'wowdb_sounds',
+  'wowdb_creature_sounds',
+  'wowdb_spell_sounds',
+  'wowdb_item_sounds',
+] as const satisfies readonly ContentTable[];
+
+export const SOUND_CARRY_OVER_OWNERS: CarryOverOwners = {};
+
+export type SoundScopeTable = (typeof SOUND_SCOPE_TABLES)[number];
+
 export function shadowName(table: string): string {
   return `${table}__next`;
 }
