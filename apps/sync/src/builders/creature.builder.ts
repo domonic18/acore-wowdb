@@ -10,6 +10,7 @@ import type {
   CreatureLocaleEntry,
   RawCreatureFields,
 } from '../extractors/creature.extractor.js';
+import { resolveCreatureFaction } from '../parsers/faction.js';
 import { classifyCreatureVisibility } from '../parsers/visibility.js';
 
 export type CreatureBuilderRow = RawCreatureFields;
@@ -87,6 +88,11 @@ export function buildCreatureRecord(
     isTrigger: (row.flags_extra & CREATURE_FLAGS_EXTRA.TRIGGER) !== 0,
   });
 
+  // creature_template.faction 是 FactionTemplate ID；阵营名取其所属 Faction.dbc 条目
+  const faction = resolveCreatureFaction(row.faction, ctx.dbc.factionTemplates);
+  const factionNameZh =
+    ctx.dbc.factionNameById.get(ctx.dbc.factionTemplates.get(row.faction)?.factionId ?? 0) ?? '';
+
   const detailJson = npcDetailJsonSchema.parse({
     typeNameZh: ctx.dbc.typeNameById.get(row.type) ?? '',
     familyNameZh: family?.nameZh ?? '',
@@ -108,6 +114,8 @@ export function buildCreatureRecord(
     rangeAttackTime: toUnsigned(row.RangeAttackTime),
     speedWalk: Math.max(0, Number(row.speed_walk)),
     speedRun: Math.max(0, Number(row.speed_run)),
+    factionNameZh,
+    reaction: { alliance: faction.alliance, horde: faction.horde },
   });
 
   const difficultyIds = [
@@ -130,6 +138,7 @@ export function buildCreatureRecord(
     creature_type: clamp(row.type, TINYINT_UNSIGNED_MAX),
     family_id: clamp(row.family, SMALLINT_UNSIGNED_MAX),
     faction_id: clamp(row.faction, SMALLINT_UNSIGNED_MAX),
+    side: faction.side,
     npc_flags: toUnsigned(row.npcflag),
     zone_id: ctx.zoneIdByEntityId.get(row.entry) ?? null,
     base_creature_id: ctx.baseCreatureIdByEntry.get(row.entry) ?? null,

@@ -42,6 +42,7 @@ export function NpcListPage() {
     isBoss: params.get('isBoss') === '1',
     minLevel: params.get('minLevel') ?? '',
     maxLevel: params.get('maxLevel') ?? '',
+    sideValue: params.get('side') ?? '',
     sort: parseSort(params.get('sort')),
   };
 
@@ -53,6 +54,7 @@ export function NpcListPage() {
     minLevel: parseOptionalInt(filterValues.minLevel),
     maxLevel: parseOptionalInt(filterValues.maxLevel),
     isBoss: filterValues.isBoss || undefined,
+    side: parseOptionalInt(filterValues.sideValue),
     sort: filterValues.sort,
     page,
     pageSize: PAGE_SIZE,
@@ -68,6 +70,7 @@ export function NpcListPage() {
     if (merged.isBoss) next.set('isBoss', '1');
     if (merged.minLevel) next.set('minLevel', merged.minLevel);
     if (merged.maxLevel) next.set('maxLevel', merged.maxLevel);
+    if (merged.sideValue) next.set('side', merged.sideValue);
     if (merged.sort !== '-level') next.set('sort', merged.sort);
     setParams(next, { replace: true });
   }

@@ -10,6 +10,7 @@ import {
   getItemSubText,
   getInventoryTypeName,
   getQualityName,
+  getSourceTypeMask,
   getStatTypeName,
 } from './item.js';
 
@@ -255,5 +256,17 @@ describe('expandSlotFilter', () => {
   it('当筛选其他槽位时应保持 1:1 匹配', () => {
     expect(expandSlotFilter(1)).toEqual([1]);
     expect(expandSlotFilter(13)).toEqual([13]);
+  });
+});
+
+describe('getSourceTypeMask', () => {
+  it('当来源类型在白名单内时应返回对应位', () => {
+    expect(getSourceTypeMask('drop')).toBe(1 << 0);
+    expect(getSourceTypeMask('vendor')).toBe(1 << 1);
+    expect(getSourceTypeMask('starter')).toBe(1 << 15);
+  });
+
+  it('当来源类型未知时应返回 0', () => {
+    expect(getSourceTypeMask('hack')).toBe(0);
   });
 });

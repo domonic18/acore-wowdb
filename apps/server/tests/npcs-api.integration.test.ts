@@ -87,6 +87,25 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
     await db.deleteFrom('wowdb_search_index').where('entity_type', '=', 'npc').execute();
     await db.deleteFrom('wowdb_creatures').execute();
     await db.deleteFrom('wowdb_items').where('id', 'in', [51998, 51999]).execute();
+    await db.deleteFrom('wowdb_zones').where('id', '=', 4812).execute();
+
+    await db
+      .insertInto('wowdb_zones')
+      .values({
+        id: 4812,
+        map_id: 631,
+        parent_zone_id: null,
+        name_zh: '冰冠堡垒',
+        name_en: 'Icecrown Citadel',
+        zone_type: 'raid',
+        continent_id: null,
+        min_level: 80,
+        max_level: 83,
+        floor_count: 1,
+        expansion: 2,
+        detail_json: null,
+      })
+      .execute();
 
     await db
       .insertInto('wowdb_items')
@@ -113,6 +132,7 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
           creature_type: 2,
           family_id: 0,
           faction_id: 14,
+          side: 0,
           npc_flags: 0x00000001 | 0x00000080,
           zone_id: 4812,
           base_creature_id: null,
@@ -125,6 +145,8 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
             unitClass: 1,
             lootId: 36497,
             healthModifier: 1250,
+            factionNameZh: '无畏远征军',
+            reaction: { alliance: 'friendly', horde: 'hostile' },
           }),
         },
         {
@@ -141,6 +163,7 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
           creature_type: 1,
           family_id: 1,
           faction_id: 16,
+          side: 2,
           npc_flags: 0,
           zone_id: 67,
           base_creature_id: null,
@@ -163,6 +186,7 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
           creature_type: 0,
           family_id: 0,
           faction_id: 0,
+          side: 0,
           npc_flags: 0,
           zone_id: null,
           base_creature_id: null,
@@ -307,6 +331,7 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
   });
 
   afterAll(async () => {
+    await getDb().deleteFrom('wowdb_zones').where('id', '=', 4812).execute();
     await clearTestRedisKeys();
     await closeRedis();
     await closeDb();
@@ -335,7 +360,14 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
 
       const wolfRes = await request(app).get('/api/v1/npcs?type=1&rank=1&family=1');
       expect(wolfRes.body.total).toBe(1);
-      expect(wolfRes.body.items[0]).toMatchObject({ id: 31119, familyNameZh: '狼' });
+      expect(wolfRes.body.items[0]).toMatchObject({ id: 31119, familyNameZh: '狼', side: 2 });
+
+      const hordeRes = await request(app).get('/api/v1/npcs?side=2');
+      expect(hordeRes.body.total).toBe(1);
+      expect(hordeRes.body.items[0].id).toBe(31119);
+
+      const allianceRes = await request(app).get('/api/v1/npcs?side=1');
+      expect(allianceRes.body.total).toBe(0);
 
       // 区间语义：筛选 [74, 81] 与 [75,75] / [80,83] 均有交集；[76, 80] 则不与 75 级座狼相交
       const overlapRes = await request(app).get('/api/v1/npcs?minLevel=74&maxLevel=81');
@@ -376,6 +408,10 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
       expect(boss.body.detail.lootId).toBe(36497);
       expect(boss.body.detail.healthModifier).toBe(1250);
       expect(boss.body.detail.speedWalk).toBe(1);
+      // 位置行：刷新点所属区域去重（两条刷新点都在 4812，只出一行）
+      expect(boss.body.spawnZones).toEqual([
+        { id: 4812, nameZh: '冰冠堡垒', nameEn: 'Icecrown Citadel' },
+      ]);
 
       const hidden = await request(app).get('/api/v1/npcs/999902');
       expect(hidden.status).toBe(200);
@@ -443,6 +479,11 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
       expect(res.body.url).toBe(`${env.PUBLIC_BASE_URL}/npc/30641`);
       expect(res.body.lines).toContainEqual({ text: '世界首领', color: '#ff2020' });
       expect(res.body.lines).toContainEqual({ text: '类型：龙类', color: '#ffffff' });
+      expect(res.body.lines).toContainEqual({ text: '阵营：无畏远征军', color: '#ffffff' });
+      expect(res.body.lines).toContainEqual({
+        text: '对联盟 友善 / 对部落 敌对',
+        color: '#ff2020',
+      });
 
       const redis = getRedis();
       const cached = await redis.get(`${env.REDIS_KEY_PREFIX}tooltip:npc:30641:test-v1`);

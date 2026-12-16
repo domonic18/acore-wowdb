@@ -42,6 +42,19 @@ describe('migrateWowDb', () => {
     { clause: 'ADD COLUMN', errno: 1060, label: '列已存在' },
     { clause: 'ADD INDEX', errno: 1061, label: '索引已存在' },
   ])('当 $clause 语句因$label（$errno）失败时应幂等跳过而不中断迁移', async ({ clause, errno }) => {
+    const { readFile, readdir } = await import('node:fs/promises');
+    const dir = resolveMigrationsDir();
+    const expectedSkips = (
+      await Promise.all(
+        (await readdir(dir))
+          .filter((file) => file.endsWith('.sql'))
+          .map(async (file) => splitSqlStatements(await readFile(`${dir}/${file}`, 'utf8'))),
+      )
+    )
+      .flat()
+      .filter((sql) => sql.includes(clause)).length;
+    expect(expectedSkips).toBeGreaterThan(0);
+
     const executed: string[] = [];
     const db = {
       query: async () => ALL_TABLES.map((table) => ({ table_name: table })),
@@ -60,7 +73,7 @@ describe('migrateWowDb', () => {
 
     const result = await migrateWowDb(db);
 
-    expect(result.skippedExisting).toBe(1);
+    expect(result.skippedExisting).toBe(expectedSkips);
     expect(result.tableCount).toBe(ALL_TABLES.length);
     expect(executed.some((sql) => sql.includes(clause))).toBe(true);
   });

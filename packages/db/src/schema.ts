@@ -71,6 +71,8 @@ export interface CreaturesTable {
   creature_type: number;
   family_id: number;
   faction_id: number;
+  /** 0 中立 / 1 联盟 / 2 部落 / 3 双方（FactionTemplate.dbc 掩码推导） */
+  side: number;
   npc_flags: number;
   zone_id: number | null;
   base_creature_id: number | null;

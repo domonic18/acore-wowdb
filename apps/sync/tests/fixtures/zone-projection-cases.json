@@ -1,0 +1,319 @@
+{
+  "_comment": "3.3.5.12340 真实 DBC 行抽样：AreaTable / Map / WorldMapArea / DungeonMap，坐标取自源库 creature 刷新点所在的典型位置",
+  "tables": {
+    "areas": [
+      {
+        "id": 12,
+        "mapId": 0,
+        "parentAreaId": 0
+      },
+      {
+        "id": 429,
+        "mapId": 0,
+        "parentAreaId": 12
+      },
+      {
+        "id": 1519,
+        "mapId": 0,
+        "parentAreaId": 0
+      },
+      {
+        "id": 2257,
+        "mapId": 369,
+        "parentAreaId": 0
+      },
+      {
+        "id": 2557,
+        "mapId": 429,
+        "parentAreaId": 0
+      },
+      {
+        "id": 2817,
+        "mapId": 571,
+        "parentAreaId": 0
+      },
+      {
+        "id": 3456,
+        "mapId": 533,
+        "parentAreaId": 0
+      },
+      {
+        "id": 4395,
+        "mapId": 571,
+        "parentAreaId": 0
+      },
+      {
+        "id": 5000,
+        "mapId": 999,
+        "parentAreaId": 0
+      },
+      {
+        "id": 5001,
+        "mapId": 999,
+        "parentAreaId": 5000
+      }
+    ],
+    "maps": [
+      {
+        "id": 0,
+        "instanceType": 0,
+        "areaTableId": 0
+      },
+      {
+        "id": 369,
+        "instanceType": 0,
+        "areaTableId": 0
+      },
+      {
+        "id": 429,
+        "instanceType": 1,
+        "areaTableId": 2557
+      },
+      {
+        "id": 533,
+        "instanceType": 2,
+        "areaTableId": 3456
+      },
+      {
+        "id": 571,
+        "instanceType": 0,
+        "areaTableId": 0
+      },
+      {
+        "id": 999,
+        "instanceType": 1,
+        "areaTableId": 0
+      }
+    ],
+    "worldMapAreas": [
+      {
+        "id": 30,
+        "mapId": 0,
+        "areaId": 12,
+        "yMin": -1935.4,
+        "yMax": 1535.4,
+        "xMin": -10254.2,
+        "xMax": -7939.6
+      },
+      {
+        "id": 301,
+        "mapId": 0,
+        "areaId": 1519,
+        "yMin": -14.6,
+        "yMax": 1722.9,
+        "xMin": -9154.2,
+        "xMax": -7995.8
+      },
+      {
+        "id": 504,
+        "mapId": 571,
+        "areaId": 4395,
+        "yMin": 0,
+        "yMax": 0,
+        "xMin": 0,
+        "xMax": 0
+      },
+      {
+        "id": 510,
+        "mapId": 571,
+        "areaId": 2817,
+        "yMin": -1279.2,
+        "yMax": 1443.8,
+        "xMin": 4687.5,
+        "xMax": 6502.1
+      },
+      {
+        "id": 535,
+        "mapId": 533,
+        "areaId": 3456,
+        "yMin": -4377.1,
+        "yMax": -2520.8,
+        "xMin": 2360.4,
+        "xMax": 3597.9
+      },
+      {
+        "id": 922,
+        "mapId": 369,
+        "areaId": 2257,
+        "yMin": 0,
+        "yMax": 0,
+        "xMin": 0,
+        "xMax": 0
+      }
+    ],
+    "dungeonFloors": [
+      {
+        "floor": 1,
+        "mapId": 533,
+        "yMin": -3734.1,
+        "yMax": -2640.3,
+        "xMin": 2886.6,
+        "xMax": 3615.8
+      },
+      {
+        "floor": 2,
+        "mapId": 533,
+        "yMin": -4234.1,
+        "yMax": -3140.3,
+        "xMin": 2886.6,
+        "xMax": 3615.8
+      },
+      {
+        "floor": 5,
+        "mapId": 533,
+        "yMin": -4400.1,
+        "yMax": -2330.3,
+        "xMin": 2311.3,
+        "xMax": 3691.2
+      },
+      {
+        "floor": 6,
+        "mapId": 533,
+        "yMin": -5522.3,
+        "yMax": -4866.4,
+        "xMin": 3379.3,
+        "xMax": 3816.5
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "暴风城坐标同时落在艾尔文与暴风城矩形内时应取面积更小的暴风城并按其贴图换算",
+      "input": {
+        "mapId": 0,
+        "x": -8900,
+        "y": 600
+      },
+      "expected": {
+        "zoneId": 1519,
+        "floor": 0,
+        "areaX": 64.627,
+        "areaY": 78.056
+      }
+    },
+    {
+      "name": "艾尔文森林西侧刷新点应落在艾尔文森林",
+      "input": {
+        "mapId": 0,
+        "x": -9800,
+        "y": 1000
+      },
+      "expected": {
+        "zoneId": 12,
+        "floor": 0,
+        "areaX": 15.426,
+        "areaY": 80.377
+      }
+    },
+    {
+      "name": "晶歌森林刷新点不应命中零界的达拉然行",
+      "input": {
+        "mapId": 571,
+        "x": 5500,
+        "y": 0
+      },
+      "expected": {
+        "zoneId": 2817,
+        "floor": 0,
+        "areaX": 53.022,
+        "areaY": 55.224
+      }
+    },
+    {
+      "name": "纳克萨玛斯军事区坐标应取 Map.AreaTableID 为区域并命中 1 层",
+      "input": {
+        "mapId": 533,
+        "x": 3000,
+        "y": -3000
+      },
+      "expected": {
+        "zoneId": 3456,
+        "floor": 1,
+        "areaX": 32.885,
+        "areaY": 84.449
+      }
+    },
+    {
+      "name": "纳克萨玛斯冰龙巢穴坐标应命中 6 层",
+      "input": {
+        "mapId": 533,
+        "x": 3500,
+        "y": -5000
+      },
+      "expected": {
+        "zoneId": 3456,
+        "floor": 6,
+        "areaX": 20.369,
+        "areaY": 72.392
+      }
+    },
+    {
+      "name": "实例地图坐标未命中任何楼层时楼层应为 0 且贴图坐标为空",
+      "input": {
+        "mapId": 533,
+        "x": 0,
+        "y": 0
+      },
+      "expected": {
+        "zoneId": 3456,
+        "floor": 0,
+        "areaX": null,
+        "areaY": null
+      }
+    },
+    {
+      "name": "实例地图缺 AreaTableID 时应取该地图下 ParentAreaID = 0 的首个区域",
+      "input": {
+        "mapId": 999,
+        "x": 0,
+        "y": 0
+      },
+      "expected": {
+        "zoneId": 5000,
+        "floor": 0,
+        "areaX": null,
+        "areaY": null
+      }
+    },
+    {
+      "name": "矿道地铁无贴图时应回落到源表 zoneId 且贴图坐标为空",
+      "input": {
+        "mapId": 369,
+        "x": 0,
+        "y": 0,
+        "srcZoneId": 2257
+      },
+      "expected": {
+        "zoneId": 2257,
+        "floor": 0,
+        "areaX": null,
+        "areaY": null
+      }
+    },
+    {
+      "name": "源表 areaId 优先于 zoneId 且上溯到顶级区域并按其贴图换算（越界点坐标可为负）",
+      "input": {
+        "mapId": 0,
+        "x": -9000,
+        "y": 3000,
+        "srcZoneId": 9999,
+        "srcAreaId": 429
+      },
+      "expected": {
+        "zoneId": 12,
+        "floor": 0,
+        "areaX": -42.198,
+        "areaY": 45.814
+      }
+    },
+    {
+      "name": "大陆地图坐标越界且源表无区域时应返回 null",
+      "input": {
+        "mapId": 571,
+        "x": 100000,
+        "y": 100000
+      },
+      "expected": null
+    }
+  ]
+}

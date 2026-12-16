@@ -37,15 +37,19 @@ const SAMPLE_DETAIL = {
   familyId: 42,
   familyNameZh: '龙类',
   factionId: 16,
+  side: 2,
   npcFlags: 0x1,
   zoneId: 4812,
   baseCreatureId: null,
   difficultyIds: [36853],
   isBoss: true,
   cuFlags: 0,
+  spawnZones: [{ id: 4812, nameZh: '冰冠堡垒', nameEn: 'Icecrown Citadel' }],
   detail: {
     typeNameZh: '野兽',
     familyNameZh: '龙类',
+    factionNameZh: '',
+    reaction: { alliance: 'friendly', horde: 'hostile' },
     unitClass: 1,
     unitFlags: 0,
     unitFlags2: 0,
@@ -67,108 +71,108 @@ const SAMPLE_DETAIL = {
   },
 };
 
+function jsonResponse(body: unknown): Response {
+  return { ok: true, status: 200, json: async () => body } as unknown as Response;
+}
+
+function notFound(): Response {
+  return { ok: false, status: 404, json: async () => ({}) } as unknown as Response;
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 describe('NpcDetailPage', () => {
-  it('当 NPC 存在时应渲染基础信息、浮窗预览、难度变体、掉落与刷新点', async () => {
+  it('当 NPC 存在时应渲染基础信息（阵营 / 反应 / 位置）、浮窗预览、难度变体、掉落与刷新点', async () => {
+    const urls: string[] = [];
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: URL) => {
         const href = String(url);
+        urls.push(href);
         if (href.includes('/api/v1/npcs/30641/drops')) {
-          return {
-            ok: true,
-            status: 200,
-            json: async () => ({
-              total: 2,
-              page: 1,
-              pageSize: 20,
-              items: [
-                {
-                  itemId: 49623,
-                  nameZh: '影之哀伤',
-                  icon: 'inv_axe_113',
-                  quality: 5,
-                  itemLevel: 284,
-                  dropChance: 33.33,
-                  minCount: 1,
-                  maxCount: 1,
-                  lootMode: 1,
-                  isQuestRequired: false,
-                  referenceChain: null,
-                  conditionDesc: null,
-                },
-                {
-                  itemId: 52001,
-                  nameZh: '冰霜之痕',
-                  icon: 'inv_misc_note_01',
-                  quality: 1,
-                  itemLevel: 1,
-                  dropChance: 100,
-                  minCount: 1,
-                  maxCount: 3,
-                  lootMode: 3,
-                  isQuestRequired: true,
-                  referenceChain: null,
-                  conditionDesc: null,
-                },
-              ],
-            }),
-          } as unknown as Response;
+          return jsonResponse({
+            total: 2,
+            page: 1,
+            pageSize: 20,
+            items: [
+              {
+                itemId: 49623,
+                nameZh: '影之哀伤',
+                icon: 'inv_axe_113',
+                quality: 5,
+                itemLevel: 284,
+                dropChance: 33.33,
+                minCount: 1,
+                maxCount: 1,
+                lootMode: 1,
+                isQuestRequired: false,
+                referenceChain: null,
+                conditionDesc: null,
+              },
+              {
+                itemId: 52001,
+                nameZh: '冰霜之痕',
+                icon: 'inv_misc_note_01',
+                quality: 1,
+                itemLevel: 1,
+                dropChance: 100,
+                minCount: 1,
+                maxCount: 3,
+                lootMode: 3,
+                isQuestRequired: true,
+                referenceChain: null,
+                conditionDesc: null,
+              },
+            ],
+          });
         }
         if (href.includes('/api/v1/npcs/30641/spawns')) {
-          return {
-            ok: true,
-            status: 200,
-            json: async () => ({
-              total: 1,
-              page: 1,
-              pageSize: 20,
-              items: [
-                {
-                  id: 1,
-                  guid: 1001,
-                  mapId: 631,
-                  zoneId: 4812,
-                  floor: 0,
-                  worldX: 4413.5,
-                  worldY: 2211.2,
-                  worldZ: 330.1,
-                  respawnSec: 604800,
-                  spawnMask: 1,
-                  phaseMask: 1,
-                },
-              ],
-            }),
-          } as unknown as Response;
+          return jsonResponse({
+            total: 1,
+            page: 1,
+            pageSize: 20,
+            items: [
+              {
+                id: 1,
+                guid: 1001,
+                mapId: 631,
+                zoneId: 4812,
+                zoneNameZh: '冰冠堡垒',
+                zoneNameEn: 'Icecrown Citadel',
+                floor: 0,
+                worldX: 4413.5,
+                worldY: 2211.2,
+                worldZ: 330.1,
+                respawnSec: 604800,
+                spawnMask: 1,
+                phaseMask: 1,
+              },
+            ],
+          });
         }
         if (href.includes('/api/v1/tooltip/npc/30641')) {
-          return {
-            ok: true,
-            status: 200,
-            json: async () => ({
-              key: 'npc:30641',
-              entityType: 'npc',
-              id: 30641,
-              nameZh: '辛达苟萨',
-              nameEn: 'Sindragosa',
-              quality: -1,
-              icon: '',
-              lines: [
-                { text: '冰霜女王', color: '#ffd100' },
-                { text: '等级 80 - 83', color: '#ffffff' },
-                { text: '世界首领', color: '#ff2020' },
-                { text: '首领', color: '#ffd100' },
-              ],
-            }),
-          } as unknown as Response;
+          return jsonResponse({
+            key: 'npc:30641',
+            entityType: 'npc',
+            id: 30641,
+            nameZh: '辛达苟萨',
+            nameEn: 'Sindragosa',
+            quality: -1,
+            icon: '',
+            lines: [
+              { text: '冰霜女王', color: '#ffd100' },
+              { text: '等级 80 - 83', color: '#ffffff' },
+              { text: '世界首领', color: '#ff2020' },
+              { text: '首领', color: '#ffd100' },
+            ],
+          });
         }
         if (href.endsWith('/api/v1/npcs/30641')) {
-          return { ok: true, status: 200, json: async () => SAMPLE_DETAIL } as unknown as Response;
+          return jsonResponse(SAMPLE_DETAIL);
         }
-        return { ok: false, status: 404, json: async () => ({}) } as unknown as Response;
+        return notFound();
       }),
     );
 
@@ -182,6 +186,16 @@ describe('NpcDetailPage', () => {
     expect(screen.getByText('#16')).toBeTruthy();
     expect(screen.getByText('#29667')).toBeTruthy();
     expect(screen.getByText('对话')).toBeTruthy();
+    expect(screen.getByText('部落')).toBeTruthy();
+    expect(screen.getByText('对联盟 友善 / 对部落 敌对')).toBeTruthy();
+
+    // 位置行与刷新点表格都把区域渲染为站内链接（英文名作副标）
+    expect(screen.getAllByText('冰冠堡垒')).toHaveLength(2);
+    expect(screen.getAllByText('Icecrown Citadel')).toHaveLength(2);
+    for (const link of screen.getAllByRole('link', { name: '冰冠堡垒Icecrown Citadel' })) {
+      expect(link.getAttribute('href')).toBe('/zone/4812');
+    }
+
     expect(screen.getByText('1250')).toBeTruthy();
     expect(screen.getByText('2.00 秒')).toBeTruthy();
     expect(screen.getByText('0铜 - 123金45银67铜')).toBeTruthy();
@@ -210,12 +224,97 @@ describe('NpcDetailPage', () => {
       'https://www.wowhead.com/wotlk/npc=30641',
     );
     expect(screen.getByRole('button', { name: '链接' })).toBeTruthy();
+
+    // 非商人 NPC 不渲染「出售」区，也不请求 /sells
+    expect(screen.queryByText('出售')).toBeNull();
+    expect(urls.some((href) => href.includes('/sells'))).toBe(false);
+  });
+
+  it('当界面语言为英文且区域有英文名时位置行应优先显示英文名', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        const href = String(url);
+        if (href.includes('/tooltip') || href.includes('/drops') || href.includes('/spawns')) {
+          return notFound();
+        }
+        return jsonResponse(SAMPLE_DETAIL);
+      }),
+    );
+    renderDetail('/npc/30641?locale=0');
+
+    expect(await screen.findByRole('link', { name: 'Icecrown Citadel冰冠堡垒' })).toBeTruthy();
+  });
+
+  it('当 NPC 为商人时应请求并渲染出售商品的价格 / 库存 / 补货', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        const href = String(url);
+        if (href.includes('/api/v1/npcs/30641/sells')) {
+          return jsonResponse({
+            total: 2,
+            page: 1,
+            pageSize: 20,
+            items: [
+              {
+                id: 0,
+                honorPoints: 0,
+                arenaPoints: 0,
+                reqArenaRating: 0,
+                reqItems: [],
+                itemId: 4306,
+                nameZh: '狮心盾',
+                icon: 'inv_shield_06',
+                quality: 3,
+                itemLevel: 60,
+                buyPrice: 1234567,
+                maxCount: 0,
+                incrTimeSec: 3600,
+              },
+              {
+                id: 15,
+                honorPoints: 2000,
+                arenaPoints: 0,
+                reqArenaRating: 2200,
+                reqItems: [{ itemId: 1, count: 1 }],
+                itemId: 43100,
+                nameZh: '残酷角斗士的徽记',
+                quality: 4,
+                itemLevel: 200,
+                buyPrice: 0,
+                maxCount: 5,
+                incrTimeSec: 0,
+              },
+            ],
+          });
+        }
+        if (href.endsWith('/api/v1/npcs/30641')) {
+          return jsonResponse({ ...SAMPLE_DETAIL, npcFlags: 0x80 | 0x1, difficultyIds: [] });
+        }
+        return notFound();
+      }),
+    );
+
+    renderDetail('/npc/30641');
+
+    expect(await screen.findByText('共 2 件商品')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /狮心盾/ }).getAttribute('href')).toBe('/item/4306');
+    expect(screen.getByText('123金45银67铜')).toBeTruthy();
+    expect(screen.getByText('无限')).toBeTruthy();
+    expect(screen.getByText('1小时')).toBeTruthy();
+
+    expect(screen.getByText('荣誉 2000')).toBeTruthy();
+    expect(screen.getByText('个人评级 2200')).toBeTruthy();
+    expect(screen.getByText('×1')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '#1' }).getAttribute('href')).toBe('/item/1');
+    expect(screen.getByText('5')).toBeTruthy();
   });
 
   it('当 NPC 不存在返回 404 时应展示未找到提示', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) })),
+      vi.fn(async () => notFound()),
     );
 
     renderDetail('/npc/9999999');

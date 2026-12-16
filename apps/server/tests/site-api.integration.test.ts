@@ -10,6 +10,8 @@ import { resetCacheVersionForTest } from '../src/services/cache.service.js';
 const TEST_SYNC_VERSIONS = [
   'site-test-items',
   'site-test-npcs',
+  'site-test-zones',
+  'site-test-objects',
   'site-test-failed',
   'site-test-limited',
   'site-test-production',
@@ -23,6 +25,7 @@ interface SyncRunSeed {
   readonly finishedAt: string;
 }
 
+// 插入顺序即自增 id 顺序，必须与 finishedAt 时间顺序一致（服务端按 id 倒序取最新行）
 const SEEDS: readonly SyncRunSeed[] = [
   {
     sync_version: 'site-test-npcs',
@@ -30,6 +33,20 @@ const SEEDS: readonly SyncRunSeed[] = [
     status: 'succeeded',
     stats: { creatures: 60, spawns: 500, limited: false },
     finishedAt: '2999-01-01T00:01:00.000Z',
+  },
+  {
+    sync_version: 'site-test-zones',
+    target_env: 'staging',
+    status: 'succeeded',
+    stats: { zones: 2307, zones_name_zh_rate: 0.999 },
+    finishedAt: '2999-01-01T00:01:20.000Z',
+  },
+  {
+    sync_version: 'site-test-objects',
+    target_env: 'staging',
+    status: 'succeeded',
+    stats: { objects: 21583, spawns: 96788 },
+    finishedAt: '2999-01-01T00:01:30.000Z',
   },
   {
     sync_version: 'site-test-items',
@@ -114,7 +131,7 @@ describe('GET /api/v1/site 真实库与 Redis 集成测试', () => {
     await closeRedis();
   });
 
-  it('当存在本环境的全量同步行时应合并物品与 NPC 计数并取最新成功时间为数据更新时间', async () => {
+  it('当存在本环境的全量同步行时应合并各分区计数并取最新成功时间为数据更新时间', async () => {
     const response = await request(app).get('/api/v1/site');
 
     expect(response.status).toBe(200);
@@ -125,7 +142,7 @@ describe('GET /api/v1/site 真实库与 Redis 集成测试', () => {
       buildTime: env.BUILD_TIME,
       dataUpdatedAt: '2999-01-01T00:02:00.000Z',
       dataVersion: 'site-test-items',
-      stats: { items: 100, npcs: 60 },
+      stats: { items: 100, npcs: 60, zones: 2307, objects: 21583 },
     });
   });
 

@@ -12,16 +12,17 @@ export async function findItemForTooltip(id: number): Promise<ItemDetail | null>
   return findItemById(id);
 }
 
-/** 批量摘要查询：已同步 item / npc，其余实体类型待后续里程碑接入 */
+/** 批量摘要查询：已同步 item / npc / object，其余实体类型待后续里程碑接入 */
 export async function findTooltipBatchSummaries(
   keys: readonly ParsedTooltipKey[],
 ): Promise<TooltipBatchSummary[]> {
   const itemIds = [...new Set(keys.filter((k) => k.entityType === 'item').map((k) => k.id))];
   const npcIds = [...new Set(keys.filter((k) => k.entityType === 'npc').map((k) => k.id))];
-  if (itemIds.length === 0 && npcIds.length === 0) return [];
+  const objectIds = [...new Set(keys.filter((k) => k.entityType === 'object').map((k) => k.id))];
+  if (itemIds.length === 0 && npcIds.length === 0 && objectIds.length === 0) return [];
 
   const db = getDb();
-  const [itemRows, npcRows] = await Promise.all([
+  const [itemRows, npcRows, objectRows] = await Promise.all([
     itemIds.length > 0
       ? db
           .selectFrom('wowdb_items')
@@ -36,10 +37,18 @@ export async function findTooltipBatchSummaries(
           .where('id', 'in', npcIds)
           .execute()
       : Promise.resolve([]),
+    objectIds.length > 0
+      ? db
+          .selectFrom('wowdb_objects')
+          .select(['id', 'name_zh'])
+          .where('id', 'in', objectIds)
+          .execute()
+      : Promise.resolve([]),
   ]);
 
   const itemById = new Map(itemRows.map((row) => [row.id, row]));
   const npcById = new Map(npcRows.map((row) => [row.id, row]));
+  const objectById = new Map(objectRows.map((row) => [row.id, row]));
 
   const result: TooltipBatchSummary[] = [];
   for (const key of keys) {
@@ -58,6 +67,11 @@ export async function findTooltipBatchSummaries(
       if (row) {
         // NPC 无品质概念，与 Tooltip 载荷保持一致恒为 -1
         result.push({ key: `npc:${row.id}`, nameZh: row.name_zh, quality: -1, icon: row.icon });
+      }
+    } else if (key.entityType === 'object') {
+      const row = objectById.get(key.id);
+      if (row) {
+        result.push({ key: `object:${row.id}`, nameZh: row.name_zh, quality: -1, icon: '' });
       }
     }
   }

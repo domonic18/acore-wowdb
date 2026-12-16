@@ -1,10 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { NpcListPage } from '../src/features/npcs/pages/NpcListPage';
 import { LocaleProvider } from '../src/lib/i18n';
+
+function LocationProbe() {
+  const location = useLocation();
+  return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
+}
 
 function renderList(entry = '/npcs') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -12,7 +17,10 @@ function renderList(entry = '/npcs') {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <LocaleProvider>
-          <NpcListPage />
+          <Routes>
+            <Route path="/npcs" element={<NpcListPage />} />
+          </Routes>
+          <LocationProbe />
         </LocaleProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -102,6 +110,36 @@ describe('NpcListPage', () => {
 
     expect(await screen.findByRole('tooltip')).toBeTruthy();
     expect(screen.getByText('等级 80 - 83')).toBeTruthy();
+  });
+
+  it('当 URL 带阵营筛选时应透传 side 并在选择阵营后同步 URL', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        urls.push(String(url));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ total: 0, page: 1, pageSize: 20, items: [] }),
+        } as unknown as Response;
+      }),
+    );
+
+    renderList('/npcs?side=2');
+
+    expect(await screen.findByText('没有符合条件的 NPC。')).toBeTruthy();
+    expect(urls[0]).toContain('side=2');
+
+    const sideSelect = screen.getByRole('combobox', { name: '阵营' });
+    expect(sideSelect).toHaveProperty('value', '2');
+    expect(screen.getByRole('option', { name: '全部阵营' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: '双方' })).toBeTruthy();
+
+    fireEvent.change(sideSelect, { target: { value: '1' } });
+
+    expect(screen.getByTestId('location')).toHaveProperty('textContent', '/npcs?side=1');
+    expect(urls.some((href) => href.includes('side=1'))).toBe(true);
   });
 
   it('当没有匹配 NPC 时应显示空态提示', async () => {

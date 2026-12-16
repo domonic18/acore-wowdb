@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  itemContainedInSchema,
   itemDetailJsonSchema,
   itemListQuerySchema,
   itemSourceSchema,
+  itemVendorSchema,
   itemSummarySchema,
 } from './item.js';
 
@@ -222,5 +224,60 @@ describe('itemSourceSchema', () => {
     ['ref_type 为空', { refType: '' }],
   ])('当 %s 时应校验失败', (_case, patch) => {
     expect(() => itemSourceSchema.parse({ ...SOURCE, ...patch })).toThrow();
+  });
+});
+
+describe('itemVendorSchema / itemContainedInSchema', () => {
+  const VENDOR = {
+    creatureId: 5108,
+    nameZh: '格兰达·狼心',
+    zoneId: 2817,
+    zoneNameZh: '晶歌森林',
+    honorPoints: 0,
+    arenaPoints: 0,
+    reqArenaRating: 0,
+    reqItems: [],
+    maxCount: 0,
+    incrTimeSec: 0,
+    buyPrice: 1800,
+  };
+
+  it('当商人行字段齐全时应解析成功并补齐默认值', () => {
+    const parsed = itemVendorSchema.parse(VENDOR);
+    expect(parsed.nameEn).toBe('');
+    expect(parsed.zoneId).toBe(2817);
+    expect(parsed.zoneNameEn).toBe('');
+    expect(itemVendorSchema.parse({ ...VENDOR, zoneNameEn: 'Crystalsong Forest' }).zoneNameEn).toBe(
+      'Crystalsong Forest',
+    );
+  });
+
+  it('当 reqItems 含代价物品时应保留', () => {
+    const parsed = itemVendorSchema.parse({ ...VENDOR, reqItems: [{ itemId: 4306, count: 1 }] });
+    expect(parsed.reqItems[0]?.itemId).toBe(4306);
+  });
+
+  it('当 creatureId 为 0 时应拒绝', () => {
+    expect(itemVendorSchema.safeParse({ ...VENDOR, creatureId: 0 }).success).toBe(false);
+  });
+
+  const CONTAINER = {
+    itemId: 208867,
+    nameZh: '锁盒',
+    quality: 1,
+    itemLevel: 1,
+    dropChance: 100,
+    minCount: 1,
+    maxCount: 1,
+  };
+
+  it('当容器行字段齐全时应解析成功并补齐默认值', () => {
+    const parsed = itemContainedInSchema.parse(CONTAINER);
+    expect(parsed.icon).toBe('');
+    expect(parsed.nameEn).toBe('');
+  });
+
+  it('当 dropChance 越界时应拒绝', () => {
+    expect(itemContainedInSchema.safeParse({ ...CONTAINER, dropChance: 101 }).success).toBe(false);
   });
 });

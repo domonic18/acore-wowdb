@@ -10,6 +10,9 @@ import { VERSION_KEY_SUFFIX } from './loaders/version-key.js';
 import { logger } from './logger.js';
 import { runItemsSync, runMigrate } from './pipelines/items.pipeline.js';
 import { runNpcsSync } from './pipelines/npcs.pipeline.js';
+import { runObjectsSync } from './pipelines/objects.pipeline.js';
+import { runVendorsSync } from './pipelines/vendors.pipeline.js';
+import { runZonesSync } from './pipelines/zones.pipeline.js';
 
 const rawArgv = process.argv.slice(2);
 const strippedArgv = rawArgv[0] === '--' ? rawArgv.slice(1) : rawArgv;
@@ -20,13 +23,15 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 
 用法：
   wowdb-sync migrate                                   按序应用 packages/db/migrations/*.sql（幂等）
-  wowdb-sync full [--entities items,npcs] [--limit N] [--target staging|production]
+  wowdb-sync full [--entities items,npcs,zones,objects,vendors] [--limit N] [--target staging|production]
                                                        全量同步：影子表 → 质量守卫 → 原子切表 → 刷新版本
   wowdb-sync verify [--target staging|production]      只读校验派生库 / sync_runs / Redis 版本一致性
   wowdb-sync help                                      显示本帮助
 
 --entities 按给定顺序逐实体执行，各自独立影子表 / 守卫 / 切表 / sync_run / 版本键；
-未重建的 entity_type 检索行由 carry-over 保留，单独跑一方不会清空另一方。
+未重建的 entity_type 检索行与其他归属的共享表行由 carry-over 保留，单独跑一方不会清空另一方。
+全量口径固定 npcs,zones,objects,vendors,items：物品的 source_mask 由 items 管道最后叠加各来源，
+因此 items 必须排在写入 item_sources 的其他管道之后。
 
 --target 显式给出时，Redis 版本键前缀固定为 wowdb:<target>:（与该环境服务端 REDIS_KEY_PREFIX 对齐）；
 省略时 target 由 APP_ENV 推导、前缀取 REDIS_KEY_PREFIX（本地开发默认 wowdb:dev:）。
@@ -34,13 +39,21 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_MYSQL_* / REDIS_URL / DBC_DIR）。
 `;
 
-const SUPPORTED_ENTITIES = ['items', 'npcs'] as const;
+const SUPPORTED_ENTITIES = ['items', 'npcs', 'zones', 'objects', 'vendors'] as const;
 type SyncEntity = (typeof SUPPORTED_ENTITIES)[number];
 
 interface CliOptions {
   readonly entities: readonly SyncEntity[];
   readonly limit: number | undefined;
   readonly target: TargetEnv | undefined;
+}
+
+/** 各实体管道返回值中 CLI 需要输出的公共字段 */
+interface SyncResult {
+  readonly syncVersion: string;
+  readonly runId: number;
+  readonly durationMs: number;
+  readonly stats: Readonly<Record<string, unknown>>;
 }
 
 function parseOptions(args: readonly string[]): CliOptions {
@@ -128,17 +141,29 @@ async function cmdFull(args: readonly string[]): Promise<void> {
   const dbcSource = new FileDbcSource(env.DBC_DIR);
   try {
     // 逐实体顺序执行：各自独立影子表 / 守卫 / 切表 / sync_run / 版本键，失败按实体隔离
+    const baseOptions = { targetEnv, redisUrl: env.REDIS_URL, redisKeyPrefix };
+    const syncOptions = { ...baseOptions, limit: options.limit };
+    // 限量冒烟时物品 / 生物只是子集，商人货架天然只剩少数行，守卫不能按源库全量比对
+    const vendorOptions = { ...baseOptions, limited: options.limit !== undefined };
     for (const entity of options.entities) {
-      const syncOptions = {
-        limit: options.limit,
-        targetEnv,
-        redisUrl: env.REDIS_URL,
-        redisKeyPrefix,
-      };
-      const result =
-        entity === 'items'
-          ? await runItemsSync(worldDb, wowDb, dbcSource, syncOptions, logger)
-          : await runNpcsSync(worldDb, wowDb, dbcSource, syncOptions, logger);
+      let result: SyncResult;
+      switch (entity) {
+        case 'items':
+          result = await runItemsSync(worldDb, wowDb, dbcSource, syncOptions, logger);
+          break;
+        case 'npcs':
+          result = await runNpcsSync(worldDb, wowDb, dbcSource, syncOptions, logger);
+          break;
+        case 'zones':
+          result = await runZonesSync(wowDb, dbcSource, baseOptions, logger);
+          break;
+        case 'objects':
+          result = await runObjectsSync(worldDb, wowDb, dbcSource, syncOptions, logger);
+          break;
+        case 'vendors':
+          result = await runVendorsSync(worldDb, wowDb, dbcSource, vendorOptions, logger);
+          break;
+      }
       console.log(
         JSON.stringify(
           {
@@ -258,6 +283,76 @@ async function cmdVerify(args: readonly string[]): Promise<void> {
       name: 'wowdb_loot_index 存在 creature 掉落行（NPC 掉落跨实体依赖）',
       ok: Number(npcCounts?.creature_loot ?? 0) > 0,
       detail: `creature_loot=${npcCounts?.creature_loot}`,
+    });
+
+    const [worldCounts] = await wowDb.query<{
+      zones: number;
+      search_zones: number;
+      objects: number;
+      search_objects: number;
+      object_spawns: number;
+      gameobject_loot: number;
+      vendors: number;
+      vendor_sources: number;
+      side_alliance: number;
+      side_horde: number;
+    }>(
+      `SELECT
+         (SELECT COUNT(*) FROM wowdb_zones) AS zones,
+         (SELECT COUNT(*) FROM wowdb_search_index WHERE entity_type = 'zone') AS search_zones,
+         (SELECT COUNT(*) FROM wowdb_objects) AS objects,
+         (SELECT COUNT(*) FROM wowdb_search_index WHERE entity_type = 'object') AS search_objects,
+         (SELECT COUNT(*) FROM wowdb_spawns WHERE entity_type = 'gameobject') AS object_spawns,
+         (SELECT COUNT(*) FROM wowdb_loot_index WHERE loot_type = 'gameobject') AS gameobject_loot,
+         (SELECT COUNT(*) FROM wowdb_vendors) AS vendors,
+         (SELECT COUNT(*) FROM wowdb_item_sources WHERE source_type = 'vendor') AS vendor_sources,
+         (SELECT COUNT(*) FROM wowdb_creatures WHERE side = 1) AS side_alliance,
+         (SELECT COUNT(*) FROM wowdb_creatures WHERE side = 2) AS side_horde`,
+    );
+    checks.push({
+      name: 'search_index 区域 / 物体行数 == wowdb_zones / wowdb_objects',
+      ok:
+        Number(worldCounts?.zones) === Number(worldCounts?.search_zones) &&
+        Number(worldCounts?.objects) === Number(worldCounts?.search_objects),
+      detail: `zones=${worldCounts?.zones} search=${worldCounts?.search_zones} objects=${worldCounts?.objects} search=${worldCounts?.search_objects}`,
+    });
+
+    const [sourceCounts] = await worldDb.query<{ objects: number; vendors: number }>(
+      `SELECT
+         (SELECT COUNT(*) FROM gameobject_template) AS objects,
+         (SELECT COUNT(*) FROM npc_vendor) AS vendors`,
+    );
+    const objectRatio =
+      Number(sourceCounts?.objects ?? 0) > 0
+        ? Number(worldCounts?.objects ?? 0) / Number(sourceCounts?.objects ?? 0)
+        : 0;
+    checks.push({
+      name: 'wowdb_objects ≥ 源库 gameobject_template × 98%',
+      ok: objectRatio >= 0.98,
+      detail: `wowdb=${worldCounts?.objects} source=${sourceCounts?.objects} ratio=${objectRatio.toFixed(4)}`,
+    });
+    const vendorRatio =
+      Number(sourceCounts?.vendors ?? 0) > 0
+        ? Number(worldCounts?.vendors ?? 0) / Number(sourceCounts?.vendors ?? 0)
+        : 0;
+    checks.push({
+      name: 'wowdb_vendors ≥ 源库 npc_vendor × 98%',
+      ok: vendorRatio >= 0.98,
+      detail: `wowdb=${worldCounts?.vendors} source=${sourceCounts?.vendors} ratio=${vendorRatio.toFixed(4)} vendor_sources=${worldCounts?.vendor_sources}`,
+    });
+
+    checks.push({
+      name: 'wowdb_creatures 阵营归属已推导（side 联盟 / 部落均非零）',
+      ok: Number(worldCounts?.side_alliance ?? 0) > 0 && Number(worldCounts?.side_horde ?? 0) > 0,
+      detail: `alliance=${worldCounts?.side_alliance} horde=${worldCounts?.side_horde}`,
+    });
+
+    checks.push({
+      name: 'wowdb_spawns 存在 gameobject 刷新点且 loot_index 存在 gameobject 掉落行',
+      ok:
+        Number(worldCounts?.object_spawns ?? 0) > 0 &&
+        Number(worldCounts?.gameobject_loot ?? 0) > 0,
+      detail: `object_spawns=${worldCounts?.object_spawns} gameobject_loot=${worldCounts?.gameobject_loot}`,
     });
 
     if (env.REDIS_URL && run) {

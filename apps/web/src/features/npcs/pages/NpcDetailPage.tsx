@@ -1,167 +1,81 @@
 import {
   CU_FLAGS,
-  formatDuration,
   formatMoney,
-  formatPercent,
   getCreatureRankName,
   getNpcFlagLabels,
+  getReactionName,
+  getSideName,
   getUnitClassName,
-  type NpcDrop,
-  type NpcSpawn,
+  NPC_VENDOR_MASK,
 } from '@acore-wowdb/shared';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
+import { DropsTable } from '../../../components/DropsTable';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
+import { Pager } from '../../../components/Pager';
+import { SpawnsTable } from '../../../components/SpawnsTable';
+import { VendorPrice, VendorRestock, VendorStock } from '../../../components/VendorCells';
+import { ZoneLink } from '../../../components/ZoneLink';
 import { ApiError } from '../../../lib/api';
-import { LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
+import { type MessageKey, LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
 import { rankColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
-import { useNpcDetail, useNpcDrops, useNpcSpawns } from '../hooks';
+import { useNpcDetail, useNpcDrops, useNpcSells, useNpcSpawns } from '../hooks';
 
 const SUB_PAGE_SIZE = 20;
 
-function formatCoordinate(value: number): string {
-  return value.toFixed(1);
-}
+type Fact = readonly [labelKey: MessageKey, value: ReactNode];
 
-function Pager({
-  page,
-  totalPages,
-  onChange,
+function FactGrid({
+  facts,
+  title,
+  mono = false,
 }: {
-  readonly page: number;
-  readonly totalPages: number;
-  readonly onChange: (next: number) => void;
+  readonly title: string;
+  readonly facts: readonly Fact[];
+  readonly mono?: boolean;
 }) {
   const { t } = useLocale();
   return (
-    <div className="mt-3 flex items-center justify-between text-xs">
-      <button
-        type="button"
-        disabled={page <= 1}
-        onClick={() => onChange(Math.max(1, page - 1))}
-        className="cursor-pointer rounded border border-[#2a2d33] px-2.5 py-1 hover:border-[#ffd100] disabled:opacity-40"
-      >
-        {t('common.prevPage')}
-      </button>
-      <span className="text-[#a39f93]">{t('common.pageStatus', { page, pages: totalPages })}</span>
-      <button
-        type="button"
-        disabled={page >= totalPages}
-        onClick={() => onChange(Math.min(totalPages, page + 1))}
-        className="cursor-pointer rounded border border-[#2a2d33] px-2.5 py-1 hover:border-[#ffd100] disabled:opacity-40"
-      >
-        {t('common.nextPage')}
-      </button>
-    </div>
-  );
-}
-
-function DropsTable({ drops }: { readonly drops: readonly NpcDrop[] }) {
-  const { t } = useLocale();
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-[#2a2d33] text-left text-xs text-[#a39f93]">
-            <th className="py-2 pr-3">{t('npcs.detail.col.item')}</th>
-            <th className="py-2 pr-3 text-right">{t('npcs.detail.col.level')}</th>
-            <th className="py-2 pr-3 text-right">{t('npcs.detail.col.chance')}</th>
-            <th className="py-2 pr-3 text-right">{t('npcs.detail.col.count')}</th>
-            <th className="py-2 text-right">{t('npcs.detail.col.lootMode')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {drops.map((drop) => (
-            <tr key={drop.itemId} className="border-b border-[#1b1e23] last:border-b-0">
-              <td className="py-2 pr-3">
-                <ItemLink
-                  id={drop.itemId}
-                  nameZh={drop.nameZh}
-                  quality={drop.quality}
-                  icon={drop.icon}
-                  showIcon
-                />
-                {drop.isQuestRequired && (
-                  <span className="ml-2 rounded border border-[#4a4d55] bg-[#1e2127] px-1.5 py-0.5 text-[11px] text-[#a39f93]">
-                    {t('npcs.detail.questItem')}
-                  </span>
-                )}
-              </td>
-              <td className="py-2 pr-3 text-right font-mono text-[#ffd100]">{drop.itemLevel}</td>
-              <td className="py-2 pr-3 text-right font-mono text-[#ffd100]">
-                {formatPercent(drop.dropChance)}
-              </td>
-              <td className="py-2 pr-3 text-right font-mono text-[#a39f93]">
-                {drop.minCount === drop.maxCount
-                  ? drop.minCount
-                  : `${drop.minCount} - ${drop.maxCount}`}
-              </td>
-              <td className="py-2 text-right font-mono text-[#a39f93]">
-                {drop.lootMode > 1 ? drop.lootMode : '—'}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function SpawnsTable({ spawns }: { readonly spawns: readonly NpcSpawn[] }) {
-  const { locale, t } = useLocale();
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-[#2a2d33] text-left text-xs text-[#a39f93]">
-            <th className="py-2 pr-3">{t('npcs.detail.col.map')}</th>
-            <th className="py-2 pr-3">{t('npcs.detail.col.zone')}</th>
-            <th className="py-2 pr-3">{t('npcs.detail.col.coords')}</th>
-            <th className="py-2 pr-3">{t('npcs.detail.col.respawn')}</th>
-            <th className="py-2 text-right">{t('npcs.detail.col.phase')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {spawns.map((spawn) => (
-            <tr key={spawn.id} className="border-b border-[#1b1e23] last:border-b-0">
-              <td className="py-2 pr-3 font-mono text-[#e6e1d3]">#{spawn.mapId}</td>
-              <td className="py-2 pr-3 font-mono text-[#a39f93]">
-                {spawn.zoneId !== null ? `#${spawn.zoneId}` : '—'}
-              </td>
-              <td className="py-2 pr-3 font-mono text-[#a39f93]">
-                {formatCoordinate(spawn.worldX)}, {formatCoordinate(spawn.worldY)},{' '}
-                {formatCoordinate(spawn.worldZ)}
-              </td>
-              <td className="py-2 pr-3 text-[#a39f93]">
-                {spawn.respawnSec !== null ? formatDuration(spawn.respawnSec * 1000, locale) : '—'}
-              </td>
-              <td className="py-2 text-right font-mono text-[#a39f93]">{spawn.phaseMask}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
+      <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{title}</h2>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+        {facts.map(([labelKey, value]) => (
+          <div key={labelKey} className="flex flex-col">
+            <dt className="text-xs text-[#7d7a70]">{t(labelKey)}</dt>
+            <dd className={`text-[#e6e1d3] ${mono ? 'font-mono' : ''}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
 
 export function NpcDetailPage() {
-  const { locale, t } = useLocale();
+  const { locale, t, tn } = useLocale();
   const { id: rawId } = useParams();
   const id = rawId && /^[1-9]\d*$/.test(rawId) ? Number(rawId) : 0;
   const [dropPage, setDropPage] = useState(1);
   const [spawnPage, setSpawnPage] = useState(1);
+  const [sellPage, setSellPage] = useState(1);
 
   const { data: npc, isPending, isError, error } = useNpcDetail(id);
   const { data: tooltip } = useTooltip('npc', id, id > 0);
   const { data: drops, isPending: dropsPending } = useNpcDrops(id, dropPage, SUB_PAGE_SIZE);
   const { data: spawns, isPending: spawnsPending } = useNpcSpawns(id, spawnPage, SUB_PAGE_SIZE);
+  const isVendor = npc !== undefined && (npc.npcFlags & NPC_VENDOR_MASK) !== 0;
+  const { data: sells, isPending: sellsPending } = useNpcSells(
+    id,
+    sellPage,
+    SUB_PAGE_SIZE,
+    isVendor,
+  );
   const name = useEntityName(npc?.nameZh ?? '', npc?.nameEn ?? '');
   usePageTitle(npc ? t('npcs.detail.pageTitle', { name: name.primary }) : t('npcs.title'));
 
@@ -203,52 +117,78 @@ export function NpcDetailPage() {
   const subName = locale === 'en-US' && npc.subNameEn !== '' ? npc.subNameEn : npc.subNameZh;
   const seconds = (ms: number) => t('common.seconds', { sec: (ms / 1000).toFixed(2) });
 
-  const facts: readonly (readonly [string, string])[] = [
-    [t('npcs.detail.fact.id'), `#${npc.id}`],
+  const facts: readonly Fact[] = [
+    ['npcs.detail.fact.id', `#${npc.id}`],
     [
-      t('npcs.detail.fact.level'),
+      'npcs.detail.fact.level',
       npc.minLevel === npc.maxLevel ? String(npc.maxLevel) : `${npc.minLevel} - ${npc.maxLevel}`,
     ],
-    [t('npcs.detail.fact.rank'), rankName || '—'],
-    [t('npcs.detail.fact.type'), npc.typeNameZh || '—'],
-    ...(npc.familyNameZh ? ([[t('npcs.detail.fact.family'), npc.familyNameZh]] as const) : []),
-    ...(npc.factionId > 0 ? ([[t('npcs.detail.fact.faction'), `#${npc.factionId}`]] as const) : []),
-    ...(npc.zoneId !== null ? ([[t('npcs.detail.fact.zone'), `#${npc.zoneId}`]] as const) : []),
+    ['npcs.detail.fact.rank', rankName || '—'],
+    ['npcs.detail.fact.type', npc.typeNameZh || '—'],
+    ...(npc.familyNameZh ? ([['npcs.detail.fact.family', npc.familyNameZh]] as const) : []),
+    ...(npc.factionId > 0
+      ? ([['npcs.detail.fact.faction', detail.factionNameZh || `#${npc.factionId}`]] as const)
+      : []),
+    ...(npc.side > 0 ? ([['npcs.detail.fact.side', getSideName(npc.side, locale)]] as const) : []),
+    ...(npc.factionId > 0
+      ? ([
+          [
+            'npcs.detail.fact.reaction',
+            t('npcs.detail.reactionLine', {
+              alliance: getReactionName(detail.reaction.alliance, locale),
+              horde: getReactionName(detail.reaction.horde, locale),
+            }),
+          ],
+        ] as const)
+      : []),
+    ...(npc.spawnZones.length > 0
+      ? ([
+          [
+            'npcs.detail.fact.location',
+            npc.spawnZones.map((zone, idx) => (
+              <span key={zone.id}>
+                {idx > 0 && LIST_SEPARATOR[locale]}
+                <ZoneLink id={zone.id} nameZh={zone.nameZh} nameEn={zone.nameEn} />
+              </span>
+            )),
+          ],
+        ] as const)
+      : []),
     ...(npc.displayId !== null
-      ? ([[t('npcs.detail.fact.display'), `#${npc.displayId}`]] as const)
+      ? ([['npcs.detail.fact.display', `#${npc.displayId}`]] as const)
       : []),
     ...(detail.unitClass > 0
       ? ([
           [
-            t('npcs.detail.fact.unitClass'),
+            'npcs.detail.fact.unitClass',
             getUnitClassName(detail.unitClass, locale) || `#${detail.unitClass}`,
           ],
         ] as const)
       : []),
     ...(flagLabels.length > 0
-      ? ([[t('npcs.detail.fact.flags'), flagLabels.join(LIST_SEPARATOR[locale])]] as const)
+      ? ([['npcs.detail.fact.flags', flagLabels.join(LIST_SEPARATOR[locale])]] as const)
       : []),
   ];
 
-  const attributes: readonly (readonly [string, string])[] = [
-    [t('npcs.detail.attr.health'), String(detail.healthModifier)],
+  const attributes: readonly Fact[] = [
+    ['npcs.detail.attr.health', String(detail.healthModifier)],
     ...(detail.manaModifier > 0
-      ? ([[t('npcs.detail.attr.mana'), String(detail.manaModifier)]] as const)
+      ? ([['npcs.detail.attr.mana', String(detail.manaModifier)]] as const)
       : []),
-    [t('npcs.detail.attr.armor'), String(detail.armorModifier)],
-    [t('npcs.detail.attr.damage'), String(detail.damageModifier)],
+    ['npcs.detail.attr.armor', String(detail.armorModifier)],
+    ['npcs.detail.attr.damage', String(detail.damageModifier)],
     ...(detail.baseAttackTime > 0
-      ? ([[t('npcs.detail.attr.attackTime'), seconds(detail.baseAttackTime)]] as const)
+      ? ([['npcs.detail.attr.attackTime', seconds(detail.baseAttackTime)]] as const)
       : []),
     ...(detail.rangeAttackTime > 0
-      ? ([[t('npcs.detail.attr.rangeAttackTime'), seconds(detail.rangeAttackTime)]] as const)
+      ? ([['npcs.detail.attr.rangeAttackTime', seconds(detail.rangeAttackTime)]] as const)
       : []),
-    [t('npcs.detail.attr.walk'), String(detail.speedWalk)],
-    [t('npcs.detail.attr.run'), String(detail.speedRun)],
+    ['npcs.detail.attr.walk', String(detail.speedWalk)],
+    ['npcs.detail.attr.run', String(detail.speedRun)],
     ...(detail.maxGold > 0
       ? ([
           [
-            t('npcs.detail.attr.money'),
+            'npcs.detail.attr.money',
             `${formatMoney(detail.minGold, locale)} - ${formatMoney(detail.maxGold, locale)}`,
           ],
         ] as const)
@@ -258,6 +198,7 @@ export function NpcDetailPage() {
   const hasVariants = npc.baseCreatureId !== null || npc.difficultyIds.length > 0;
   const dropTotalPages = drops ? Math.max(1, Math.ceil(drops.total / drops.pageSize)) : 1;
   const spawnTotalPages = spawns ? Math.max(1, Math.ceil(spawns.total / spawns.pageSize)) : 1;
+  const sellTotalPages = sells ? Math.max(1, Math.ceil(sells.total / sells.pageSize)) : 1;
 
   return (
     <section className="space-y-6">
@@ -319,29 +260,8 @@ export function NpcDetailPage() {
         </div>
 
         <div className="space-y-4">
-          <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-            <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('npcs.detail.basicInfo')}</h2>
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-              {facts.map(([label, value]) => (
-                <div key={label} className="flex flex-col">
-                  <dt className="text-xs text-[#7d7a70]">{label}</dt>
-                  <dd className="text-[#e6e1d3]">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-
-          <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-            <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('npcs.detail.combat')}</h2>
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-              {attributes.map(([label, value]) => (
-                <div key={label} className="flex flex-col">
-                  <dt className="text-xs text-[#7d7a70]">{label}</dt>
-                  <dd className="font-mono text-[#e6e1d3]">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+          <FactGrid title={t('npcs.detail.basicInfo')} facts={facts} />
+          <FactGrid title={t('npcs.detail.combat')} facts={attributes} mono />
 
           {hasVariants && (
             <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
@@ -389,6 +309,79 @@ export function NpcDetailPage() {
           </>
         )}
       </div>
+
+      {isVendor && (
+        <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-sm font-bold text-[#ffd100]">{t('npcs.detail.sells')}</h2>
+            {sells && (
+              <span className="text-xs text-[#a39f93]">
+                {tn('npcs.detail.sellsTotal', sells.total)}
+              </span>
+            )}
+          </div>
+          {sellsPending && (
+            <p className="text-sm text-[#a39f93]">{t('npcs.detail.sellsLoading')}</p>
+          )}
+          {sells && sells.items.length === 0 && (
+            <p className="text-sm text-[#7d7a70]">{t('npcs.detail.sellsEmpty')}</p>
+          )}
+          {sells && sells.items.length > 0 && (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-[#2a2d33] text-left text-xs text-[#a39f93]">
+                      <th className="py-2 pr-3">{t('common.col.item')}</th>
+                      <th className="py-2 pr-3 text-right">{t('common.col.level')}</th>
+                      <th className="py-2 pr-3">{t('common.col.price')}</th>
+                      <th className="py-2 pr-3 text-right">{t('common.col.stock')}</th>
+                      <th className="py-2 text-right">{t('common.col.restock')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sells.items.map((sell) => (
+                      <tr key={sell.itemId} className="border-b border-[#1b1e23] last:border-b-0">
+                        <td className="py-2 pr-3">
+                          <ItemLink
+                            id={sell.itemId}
+                            nameZh={sell.nameZh}
+                            nameEn={sell.nameEn}
+                            quality={sell.quality}
+                            icon={sell.icon}
+                            showIcon
+                          />
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono text-[#ffd100]">
+                          {sell.itemLevel}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <VendorPrice
+                            buyPrice={sell.buyPrice}
+                            honorPoints={sell.honorPoints}
+                            arenaPoints={sell.arenaPoints}
+                            reqArenaRating={sell.reqArenaRating}
+                            reqItems={sell.reqItems}
+                          />
+                        </td>
+                        <td className="py-2 pr-3 text-right">
+                          <VendorStock maxCount={sell.maxCount} />
+                        </td>
+                        <td className="py-2 text-right">
+                          <VendorRestock incrTimeSec={sell.incrTimeSec} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {sells.total > SUB_PAGE_SIZE && (
+                <Pager page={sells.page} totalPages={sellTotalPages} onChange={setSellPage} />
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
         <div className="mb-3 flex items-baseline justify-between gap-2">

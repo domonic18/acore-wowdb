@@ -4,6 +4,7 @@ import type {
   LootIndexTable,
   SearchIndexTable,
 } from '@acore-wowdb/db';
+import { getSourceTypeMask } from '@acore-wowdb/shared';
 import type { Logger } from 'pino';
 
 import type { DbcSource } from '../extractors/dbc/dbc-source.js';
@@ -13,10 +14,16 @@ import type { WorldDbClient } from '../extractors/world-db.js';
 import { buildCreatureItemSources, buildDisenchantLoot } from '../builders/item-source.builder.js';
 import { buildItemRecords } from '../builders/item.builder.js';
 import { buildItemSearchIndexRecords } from '../builders/search-index.builder.js';
+import {
+  carryOverCounts,
+  filterCarryOver,
+  insertCarryOver,
+  readCarryOver,
+  type CarryOverBundle,
+} from '../loaders/carry-over.js';
 import { migrateWowDb } from '../loaders/migrate.js';
 import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
-import { readSearchIndexCarryOver } from '../loaders/search-carry-over.js';
-import { ITEM_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
+import { ITEM_CARRY_OVER_OWNERS, ITEM_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
 import { recreateShadowTables, dropShadowTables } from '../loaders/shadow-tables.js';
 import {
   buildSyncVersion,
@@ -112,6 +119,29 @@ export class QualityGateError extends Error {
   }
 }
 
+/** 限量冒烟时只保留本次构建物品的 carry-over 行，守卫的物品外键比对才能成立 */
+function limitCarryOverToItems(
+  bundle: CarryOverBundle,
+  validItemIds: ReadonlySet<number> | null,
+): CarryOverBundle {
+  if (!validItemIds) return bundle;
+  const keep = (row: Readonly<Record<string, unknown>>): boolean =>
+    validItemIds.has(Number(row.item_id));
+  return {
+    ...bundle,
+    wowdb_item_sources: filterCarryOver('wowdb_item_sources', bundle.wowdb_item_sources, keep),
+    wowdb_loot_index: filterCarryOver('wowdb_loot_index', bundle.wowdb_loot_index, keep),
+  };
+}
+
+function carryOverRowCounts(bundle: CarryOverBundle): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const [table, result] of Object.entries(bundle)) {
+    if (result) counts[table] = result.rows.length;
+  }
+  return counts;
+}
+
 export interface ItemsSyncOptions {
   /** 抽样条数（按 entry 升序取前 N 条），仅用于本地验证；省略为全量 */
   readonly limit?: number;
@@ -162,10 +192,22 @@ export async function runItemsSync(
     const validItemIds = new Set(extraction.items.map((row) => row.entry));
     const sources = buildCreatureItemSources(loot, validItemIds);
     const disenchant = buildDisenchantLoot(loot, validItemIds);
-    // source_mask 按位叠加：同一材料既可能掉落也可能由分解获得
+    // 共享表整表重建：商人 / 容器 / 钓鱼 / 采集等其余来源的行从线上表原样带入
+    const carryOver = limitCarryOverToItems(
+      await readCarryOver(wowDb, ITEM_CARRY_OVER_OWNERS),
+      limited ? validItemIds : null,
+    );
+    // source_mask 按位叠加：同一材料既可能掉落也可能由分解获得；其余来源取自 carry-over 行
     const sourceMaskByItemId = new Map(sources.sourceMaskByItemId);
     for (const [itemId, mask] of disenchant.sourceMaskByItemId) {
       sourceMaskByItemId.set(itemId, (sourceMaskByItemId.get(itemId) ?? 0) | mask);
+    }
+    for (const row of carryOver.wowdb_item_sources?.rows ?? []) {
+      const itemId = Number(row.item_id);
+      const mask = getSourceTypeMask(String(row.source_type));
+      if (mask !== 0) {
+        sourceMaskByItemId.set(itemId, (sourceMaskByItemId.get(itemId) ?? 0) | mask);
+      }
     }
     const lootIndexRows = [...sources.lootIndexRows, ...disenchant.lootIndexRows];
     log.info(
@@ -185,8 +227,6 @@ export async function runItemsSync(
       sourceMaskByItemId,
     );
     const searchIndex = buildItemSearchIndexRecords(items);
-    // 检索表整表重建：本次不重建的 entity_type（NPC 等）必须 carry-over，否则单独跑物品会清空对方
-    const carryOver = await readSearchIndexCarryOver(wowDb, ['item']);
 
     await recreateShadowTables(wowDb, ITEM_SCOPE_TABLES);
     const insertedItems = await wowDb.insertMany(shadowName('wowdb_items'), ITEM_COLUMNS, items);
@@ -203,15 +243,16 @@ export async function runItemsSync(
     const insertedSearch = await wowDb.insertMany(
       shadowName('wowdb_search_index'),
       SEARCH_INDEX_COLUMNS,
-      [...searchIndex, ...carryOver.rows],
+      searchIndex,
     );
+    await insertCarryOver(wowDb, carryOver);
     log.info(
       {
         items: insertedItems,
         itemSources: insertedSources,
         lootIndex: insertedLoot,
         searchIndex: insertedSearch,
-        searchCarryOver: carryOver.rows.length,
+        carryOver: carryOverRowCounts(carryOver),
       },
       '影子表写入完成',
     );
@@ -220,7 +261,7 @@ export async function runItemsSync(
       expectedItems: limited ? null : extraction.totalSourceCount,
       expectedCreatures: null,
       tables: ITEM_SCOPE_TABLES,
-      carryOverCounts: carryOver.countsByType,
+      carryOverCounts: carryOverCounts(carryOver),
     });
     for (const warning of gate.warnings) log.warn(warning);
     if (!gate.passed) throw new QualityGateError(gate.errors);

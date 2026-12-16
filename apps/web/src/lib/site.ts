@@ -1,8 +1,13 @@
 import {
   CREATURE_RANK_NAMES_EN,
   CREATURE_RANK_NAMES_ZH,
+  GAMEOBJECT_TYPE_NAMES_EN,
+  GAMEOBJECT_TYPE_NAMES_ZH,
   ITEM_CLASS_NAMES_EN,
   ITEM_CLASS_NAMES_ZH,
+  ZONE_TYPE_NAMES_EN,
+  ZONE_TYPE_NAMES_ZH,
+  ZONE_TYPES,
   type Locale,
   type LocaleText,
 } from '@acore-wowdb/shared';
@@ -55,6 +60,22 @@ const rankLink = (locale: Locale, rank: number): NavChild => ({
   to: `/npcs?rank=${rank}`,
 });
 
+const zoneTypeLink = (zoneType: (typeof ZONE_TYPES)[number], locale: Locale): NavChild => ({
+  label:
+    (locale === 'en-US' ? ZONE_TYPE_NAMES_EN : ZONE_TYPE_NAMES_ZH)[zoneType] ?? String(zoneType),
+  to: `/zones?type=${zoneType}`,
+});
+
+/** 物体子菜单只列玩家会查的类型，全集（36 种）走列表页筛选 */
+const OBJECT_NAV_TYPES = [3, 25, 17, 19, 23, 10, 0, 5] as const;
+
+const objectTypeLink = (objectType: number, locale: Locale): NavChild => ({
+  label:
+    (locale === 'en-US' ? GAMEOBJECT_TYPE_NAMES_EN : GAMEOBJECT_TYPE_NAMES_ZH)[objectType] ??
+    String(objectType),
+  to: `/objects?type=${objectType}`,
+});
+
 /** 顶栏导航，顺序即展示顺序；未上线分区待对应阶段点亮 */
 export function getNavEntries(locale: Locale): readonly NavEntry[] {
   return [
@@ -73,6 +94,20 @@ export function getNavEntries(locale: Locale): readonly NavEntry[] {
       align: 'right',
       children: [0, 1, 2, 3, 4].map((rank) => rankLink(locale, rank)),
     },
+    {
+      key: 'zones',
+      label: { 'zh-CN': '地区', 'en-US': 'Zones' },
+      to: '/zones',
+      align: 'right',
+      children: ZONE_TYPES.map((zoneType) => zoneTypeLink(zoneType, locale)),
+    },
+    {
+      key: 'objects',
+      label: { 'zh-CN': '道具', 'en-US': 'Objects' },
+      to: '/objects',
+      align: 'right',
+      children: OBJECT_NAV_TYPES.map((objectType) => objectTypeLink(objectType, locale)),
+    },
   ];
 }
 
@@ -83,7 +118,7 @@ export interface SiteSection {
   /** 未上线分区没有路由，首页灰显为「待上线」 */
   readonly to?: string;
   /** 对应 /api/v1/site 的 stats 键；未上线分区没有计数 */
-  readonly statKey?: 'items' | 'npcs';
+  readonly statKey?: 'items' | 'npcs' | 'zones' | 'objects';
 }
 
 /** 首页资料库分区入口，顺序即展示顺序 */
@@ -106,6 +141,23 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
     statKey: 'npcs',
   },
   {
+    key: 'zones',
+    label: { 'zh-CN': '区域', 'en-US': 'Zones' },
+    description: { 'zh-CN': '地图、区域与副本', 'en-US': 'Maps, zones and dungeons' },
+    to: '/zones',
+    statKey: 'zones',
+  },
+  {
+    key: 'objects',
+    label: { 'zh-CN': '物体', 'en-US': 'Objects' },
+    description: {
+      'zh-CN': '宝箱、采集点与交互物件',
+      'en-US': 'Chests, gather nodes and interactables',
+    },
+    to: '/objects',
+    statKey: 'objects',
+  },
+  {
     key: 'quests',
     label: { 'zh-CN': '任务', 'en-US': 'Quests' },
     description: {
@@ -122,19 +174,6 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
     key: 'mounts',
     label: { 'zh-CN': '坐骑', 'en-US': 'Mounts' },
     description: { 'zh-CN': '坐骑与获取方式', 'en-US': 'Mounts and how to obtain them' },
-  },
-  {
-    key: 'objects',
-    label: { 'zh-CN': '物体', 'en-US': 'Objects' },
-    description: {
-      'zh-CN': '宝箱、采集点与交互物件',
-      'en-US': 'Chests, gather nodes and interactables',
-    },
-  },
-  {
-    key: 'zones',
-    label: { 'zh-CN': '区域', 'en-US': 'Zones' },
-    description: { 'zh-CN': '地图、区域与副本', 'en-US': 'Maps, zones and dungeons' },
   },
   {
     key: 'sets',

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { MessageKey } from '../lib/i18n';
 import { useLocale } from '../lib/i18n';
 
-export type EntityLinkType = 'item' | 'npc';
+export type EntityLinkType = 'item' | 'npc' | 'object' | 'zone';
 
 export interface EntityLinksProps {
   readonly type: EntityLinkType;
@@ -32,10 +32,20 @@ interface EntityRef {
 const DETAIL_PATHS: Readonly<Record<EntityLinkType, string>> = {
   item: '/item',
   npc: '/npc',
+  object: '/object',
+  zone: '/zone',
 };
 
 /** NPC 链接无品质色，按客户端默认的黄色名字（|cffffd100）生成 */
 const NPC_LINK_COLOR = 'ffd100';
+
+/** 可生成游戏内超链接代码的类型；物体 / 区域的 |H 链接依赖刷新点 GUID 或无客户端链接，不生成 */
+const IN_GAME_CODE_TYPES: Readonly<Record<EntityLinkType, boolean>> = {
+  item: true,
+  npc: true,
+  object: false,
+  zone: false,
+};
 
 function inGameCode(type: EntityLinkType, ref: EntityRef, name: string): string {
   const color = type === 'item' ? qualityColor(ref.quality).slice(1) : NPC_LINK_COLOR;
@@ -49,10 +59,12 @@ export function buildEntityCodes(ref: EntityRef, origin: string): EntityCode[] {
   const codes: EntityCode[] = [
     { labelKey: 'links.pageUrl', value: pageUrl },
     { labelKey: 'links.bbcode', value: `[url=${pageUrl}]${ref.nameZh}[/url]` },
-    { labelKey: 'links.inGameCode', value: inGameCode(ref.type, ref, ref.nameZh) },
   ];
-  if (ref.nameEn) {
-    codes.push({ labelKey: 'links.inGameCodeEn', value: inGameCode(ref.type, ref, ref.nameEn) });
+  if (IN_GAME_CODE_TYPES[ref.type]) {
+    codes.push({ labelKey: 'links.inGameCode', value: inGameCode(ref.type, ref, ref.nameZh) });
+    if (ref.nameEn) {
+      codes.push({ labelKey: 'links.inGameCodeEn', value: inGameCode(ref.type, ref, ref.nameEn) });
+    }
   }
   return codes;
 }

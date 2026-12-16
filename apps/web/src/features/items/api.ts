@@ -1,8 +1,10 @@
 import type {
+  ItemContainedIn,
   ItemDetail,
   ItemListQuery,
   ItemSource,
   ItemSummary,
+  ItemVendor,
   NpcDrop,
   PaginatedResult,
   PaginationQuery,
@@ -48,6 +50,26 @@ export function fetchItemSources(
   pagination: Partial<PaginationQuery> = {},
 ): Promise<PaginatedResult<ItemSource>> {
   return apiGet<PaginatedResult<ItemSource>>(`/items/${id}/sources`, {
+    page: pagination.page,
+    pageSize: pagination.pageSize,
+  });
+}
+
+export function fetchItemVendors(
+  id: number,
+  pagination: Partial<PaginationQuery> = {},
+): Promise<PaginatedResult<ItemVendor>> {
+  return apiGet<PaginatedResult<ItemVendor>>(`/items/${id}/vendors`, {
+    page: pagination.page,
+    pageSize: pagination.pageSize,
+  });
+}
+
+export function fetchItemContainedIn(
+  id: number,
+  pagination: Partial<PaginationQuery> = {},
+): Promise<PaginatedResult<ItemContainedIn>> {
+  return apiGet<PaginatedResult<ItemContainedIn>>(`/items/${id}/contained-in`, {
     page: pagination.page,
     pageSize: pagination.pageSize,
   });

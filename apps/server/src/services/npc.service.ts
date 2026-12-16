@@ -2,6 +2,7 @@ import type {
   NpcDetail,
   NpcDrop,
   NpcListQuery,
+  NpcSell,
   NpcSpawn,
   NpcSummary,
   PaginatedResult,
@@ -11,6 +12,7 @@ import type {
 import { AppError } from '../errors/app-error.js';
 import * as lootRepo from '../repositories/loot.repo.js';
 import * as npcRepo from '../repositories/npc.repo.js';
+import * as vendorRepo from '../repositories/vendor.repo.js';
 import { getOrSetCached } from './cache.service.js';
 
 export async function listNpcs(query: NpcListQuery): Promise<PaginatedResult<NpcSummary>> {
@@ -55,4 +57,17 @@ export async function getNpcSpawns(
     () => npcRepo.findNpcSpawns(id, pagination),
   );
   return spawns ?? { total: 0, page: pagination.page, pageSize: pagination.pageSize, items: [] };
+}
+
+/** 商人货架：读商人管道产出的 wowdb_vendors ⋈ wowdb_items（含代价），非商人返回空列表 */
+export async function getNpcSells(
+  id: number,
+  pagination: PaginationQuery,
+): Promise<PaginatedResult<NpcSell>> {
+  await getNpcDetail(id);
+  const sells = await getOrSetCached(
+    `npc:${id}:sells:${pagination.page}:${pagination.pageSize}`,
+    () => vendorRepo.findNpcSells(id, pagination),
+  );
+  return sells ?? { total: 0, page: pagination.page, pageSize: pagination.pageSize, items: [] };
 }

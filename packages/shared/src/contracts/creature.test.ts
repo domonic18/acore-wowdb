@@ -2,11 +2,112 @@ import { describe, expect, it } from 'vitest';
 
 import {
   npcDetailJsonSchema,
+  npcDetailSchema,
   npcDropSchema,
   npcListQuerySchema,
+  npcSellSchema,
   npcSpawnSchema,
   npcSummarySchema,
 } from './creature.js';
+
+describe('npcListQuerySchema.side', () => {
+  it('当 side 为空串时应视为未传而不是 0', () => {
+    expect(npcListQuerySchema.parse({ side: '' }).side).toBeUndefined();
+  });
+
+  it.each([
+    ['1', 1],
+    ['3', 3],
+  ])('当 side 为 %s 时应解析为 %i', (raw, expected) => {
+    expect(npcListQuerySchema.parse({ side: raw }).side).toBe(expected);
+  });
+
+  it.each([
+    ['0（中立不作为筛选项）', 0],
+    ['越界', 4],
+  ])('当 side 为 %s 时应拒绝', (_case, value) => {
+    expect(npcListQuerySchema.safeParse({ side: value }).success).toBe(false);
+  });
+});
+
+describe('npcSummarySchema.side / npcDetailJsonSchema 阵营', () => {
+  const minimal = {
+    id: 30641,
+    nameZh: '守卫',
+    displayId: null,
+    minLevel: 1,
+    maxLevel: 1,
+    rankType: 0,
+    creatureType: 0,
+    familyId: 0,
+    factionId: 0,
+    npcFlags: 0,
+    zoneId: null,
+    baseCreatureId: null,
+    isBoss: false,
+    cuFlags: 0,
+  };
+
+  it('当未提供 side 时应默认 0', () => {
+    expect(npcSummarySchema.parse(minimal).side).toBe(0);
+  });
+
+  it('当 side 越界时应拒绝', () => {
+    expect(npcSummarySchema.safeParse({ ...minimal, side: 4 }).success).toBe(false);
+  });
+
+  it('当 detail_json 缺少阵营字段时应补齐默认值', () => {
+    const parsed = npcDetailJsonSchema.parse({});
+    expect(parsed.factionNameZh).toBe('');
+    expect(parsed.reaction).toEqual({ alliance: 'neutral', horde: 'neutral' });
+  });
+
+  it('当 detail_json 含阵营字段时应保留', () => {
+    const parsed = npcDetailJsonSchema.parse({
+      factionNameZh: '暴风城',
+      reaction: { alliance: 'friendly', horde: 'hostile' },
+    });
+    expect(parsed.factionNameZh).toBe('暴风城');
+    expect(parsed.reaction.horde).toBe('hostile');
+  });
+
+  it('当反应值不在枚举内时应拒绝', () => {
+    expect(npcDetailJsonSchema.safeParse({ reaction: { alliance: 'angry' } }).success).toBe(false);
+  });
+});
+
+describe('npcSellSchema', () => {
+  const row = {
+    id: 0,
+    honorPoints: 0,
+    arenaPoints: 0,
+    reqArenaRating: 0,
+    reqItems: [],
+    itemId: 3829,
+    nameZh: '魔法点心',
+    quality: 1,
+    itemLevel: 55,
+    buyPrice: 1800,
+    maxCount: 0,
+    incrTimeSec: 0,
+  };
+
+  it('当货架行字段齐全时应解析成功并补齐默认值', () => {
+    const parsed = npcSellSchema.parse(row);
+    expect(parsed.icon).toBe('');
+    expect(parsed.nameEn).toBe('');
+    expect(parsed.reqItems).toEqual([]);
+  });
+
+  it('当代价物品超过 5 个时应拒绝', () => {
+    const reqItems = [1, 2, 3, 4, 5, 6].map((itemId) => ({ itemId, count: 1 }));
+    expect(npcSellSchema.safeParse({ ...row, reqItems }).success).toBe(false);
+  });
+
+  it('当品质越界时应拒绝', () => {
+    expect(npcSellSchema.safeParse({ ...row, quality: 8 }).success).toBe(false);
+  });
+});
 
 describe('npcListQuerySchema', () => {
   it('当入参为空时应套用分页与排序默认值', () => {
@@ -161,6 +262,61 @@ describe('npcDropSchema / npcSpawnSchema', () => {
       phaseMask: 1,
     });
     expect(parsed.worldX).toBeCloseTo(-8949.95, 2);
+    expect(parsed.zoneNameZh).toBe('');
+  });
+
+  it('当刷新点带区域名时应保留', () => {
+    const parsed = npcSpawnSchema.parse({
+      id: 1,
+      guid: 100,
+      mapId: 0,
+      zoneId: 1519,
+      zoneNameZh: '艾尔文森林',
+      zoneNameEn: 'Elwynn Forest',
+      floor: 0,
+      worldX: -8949.95,
+      worldY: -132.493,
+      worldZ: 83.5312,
+      respawnSec: 300,
+      spawnMask: 1,
+      phaseMask: 1,
+    });
+    expect(parsed.zoneNameZh).toBe('艾尔文森林');
+    expect(parsed.zoneNameEn).toBe('Elwynn Forest');
+  });
+
+  it('当详情位置行带区域英文名时应保留、缺失时补空串', () => {
+    const base = {
+      id: 30641,
+      nameZh: '守卫',
+      displayId: null,
+      minLevel: 1,
+      maxLevel: 1,
+      rankType: 0,
+      creatureType: 0,
+      familyId: 0,
+      factionId: 0,
+      npcFlags: 0,
+      zoneId: null,
+      baseCreatureId: null,
+      isBoss: false,
+      cuFlags: 0,
+      detail: {},
+    };
+    const withEn = npcDetailSchema.parse({
+      ...base,
+      spawnZones: [{ id: 1519, nameZh: '艾尔文森林', nameEn: 'Elwynn Forest' }],
+    });
+    expect(withEn.spawnZones[0]).toEqual({
+      id: 1519,
+      nameZh: '艾尔文森林',
+      nameEn: 'Elwynn Forest',
+    });
+    const withoutEn = npcDetailSchema.parse({
+      ...base,
+      spawnZones: [{ id: 1519, nameZh: '艾尔文森林' }],
+    });
+    expect(withoutEn.spawnZones[0]).toEqual({ id: 1519, nameZh: '艾尔文森林', nameEn: '' });
   });
 
   it('当刷新点坐标为字符串时应拒绝', () => {

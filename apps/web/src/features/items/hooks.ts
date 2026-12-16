@@ -2,9 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 
 import {
   fetchDisenchantDrops,
+  fetchItemContainedIn,
   fetchItemDetail,
   fetchItems,
   fetchItemSources,
+  fetchItemVendors,
   fetchSameModelItems,
   type ItemListParams,
 } from './api';
@@ -45,5 +47,21 @@ export function useItemDisenchantDrops(id: number, disenchantId: number) {
     queryKey: ['item-disenchant', id],
     queryFn: () => fetchDisenchantDrops(id),
     enabled: Number.isInteger(id) && id > 0 && disenchantId > 0,
+  });
+}
+
+export function useItemVendors(id: number, page = 1, pageSize = 20) {
+  return useQuery({
+    queryKey: ['item-vendors', id, page, pageSize],
+    queryFn: () => fetchItemVendors(id, { page, pageSize }),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+}
+
+export function useItemContainedIn(id: number, page = 1, pageSize = 20) {
+  return useQuery({
+    queryKey: ['item-contained-in', id, page, pageSize],
+    queryFn: () => fetchItemContainedIn(id, { page, pageSize }),
+    enabled: Number.isInteger(id) && id > 0,
   });
 }

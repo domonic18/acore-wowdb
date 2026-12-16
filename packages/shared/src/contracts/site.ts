@@ -6,6 +6,8 @@ const nonNegative = z.number().int().min(0);
 export const siteStatsSchema = z.object({
   items: nonNegative.nullable(),
   npcs: nonNegative.nullable(),
+  zones: nonNegative.nullable(),
+  objects: nonNegative.nullable(),
 });
 export type SiteStats = z.infer<typeof siteStatsSchema>;
 

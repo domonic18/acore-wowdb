@@ -25,7 +25,22 @@ describe('mergeSiteData', () => {
     ).toEqual({
       dataUpdatedAt: '2026-12-15T08:02:00.000Z',
       dataVersion: 'v-items',
-      stats: { items: 46321, npcs: 30171 },
+      stats: { items: 46321, npcs: 30171, zones: null, objects: null },
+    });
+  });
+
+  it('当区域 / 物体同步行也在时应一并合并其表行数', () => {
+    expect(
+      mergeSiteData([
+        makeRow('v-objects', '2026-12-15T08:04:00.000Z', { objects: 21583, spawns: 96788 }),
+        makeRow('v-items', '2026-12-15T08:02:00.000Z', { items: 46321 }),
+        makeRow('v-zones', '2026-12-15T08:01:40.000Z', { zones: 2307 }),
+        makeRow('v-npcs', '2026-12-15T08:00:40.000Z', { creatures: 30171 }),
+      ]),
+    ).toEqual({
+      dataUpdatedAt: '2026-12-15T08:04:00.000Z',
+      dataVersion: 'v-objects',
+      stats: { items: 46321, npcs: 30171, zones: 2307, objects: 21583 },
     });
   });
 
@@ -39,7 +54,7 @@ describe('mergeSiteData', () => {
     ).toEqual({
       dataUpdatedAt: '2026-12-15T08:01:40.000Z',
       dataVersion: 'v-npcs',
-      stats: { items: 46321, npcs: 30171 },
+      stats: { items: 46321, npcs: 30171, zones: null, objects: null },
     });
   });
 
@@ -62,7 +77,7 @@ describe('mergeSiteData', () => {
     ).toEqual({
       dataUpdatedAt: '2026-12-15T08:02:00.000Z',
       dataVersion: 'v-items',
-      stats: { items: null, npcs: null },
+      stats: { items: null, npcs: null, zones: null, objects: null },
     });
   });
 });

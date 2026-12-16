@@ -6,6 +6,7 @@ import {
   tooltipPayloadSchema,
   type ItemDetail,
   type NpcDetail,
+  type ObjectDetail,
   type TooltipLine,
 } from '@acore-wowdb/shared';
 import { describe, expect, it } from 'vitest';
@@ -15,6 +16,7 @@ import {
   TOOLTIP_BATCH_MAX_KEYS,
   buildItemTooltipPayload,
   buildNpcTooltipPayload,
+  buildObjectTooltipPayload,
   parseTooltipBatchKeys,
   type TooltipDynamicParams,
 } from './tooltip.service.js';
@@ -64,6 +66,8 @@ function makeNpc(overrides: Partial<NpcDetail> = {}): NpcDetail {
     difficultyIds: [],
     isBoss: true,
     cuFlags: 0,
+    side: 0,
+    spawnZones: [],
     detail: {
       typeNameZh: '龙类',
       familyNameZh: '',
@@ -85,6 +89,8 @@ function makeNpc(overrides: Partial<NpcDetail> = {}): NpcDetail {
       rangeAttackTime: 2000,
       speedWalk: 1,
       speedRun: 1,
+      factionNameZh: '',
+      reaction: { alliance: 'neutral', horde: 'neutral' },
     },
     ...overrides,
   };
@@ -135,6 +141,120 @@ describe('buildNpcTooltipPayload', () => {
 
     expect(payload.lines).toContainEqual({ text: '家族：狼', color: '#ffffff' });
     expect(payload.lines).toContainEqual({ text: '精英', color: '#ffd100' });
+  });
+
+  it('当 NPC 带阵营与单侧敌对反应时应追加阵营行与红色反应行', () => {
+    const base = makeNpc().detail;
+    const payload = buildNpcTooltipPayload(
+      makeNpc({
+        detail: {
+          ...base,
+          factionNameZh: '暴风城',
+          reaction: { alliance: 'friendly', horde: 'hostile' },
+        },
+      }),
+      'https://db.example.com/',
+    );
+
+    expect(payload.lines).toContainEqual({ text: '阵营：暴风城', color: '#ffffff' });
+    expect(payload.lines).toContainEqual({ text: '对联盟 友善 / 对部落 敌对', color: '#ff2020' });
+  });
+
+  it('当 NPC 对双方均中立时应只输出阵营行而不输出反应行', () => {
+    const payload = buildNpcTooltipPayload(
+      makeNpc({ detail: { ...makeNpc().detail, factionNameZh: '塞纳里奥议会' } }),
+      'https://db.example.com/',
+    );
+
+    expect(payload.lines).toContainEqual({ text: '阵营：塞纳里奥议会', color: '#ffffff' });
+    expect(payload.lines.some((line) => line.text.startsWith('对联盟'))).toBe(false);
+  });
+
+  it('当 NPC 对双方均友善时反应行应为绿色', () => {
+    const payload = buildNpcTooltipPayload(
+      makeNpc({
+        detail: {
+          ...makeNpc().detail,
+          factionNameZh: '友方',
+          reaction: { alliance: 'friendly', horde: 'friendly' },
+        },
+      }),
+      'https://db.example.com/',
+    );
+
+    expect(payload.lines).toContainEqual({ text: '对联盟 友善 / 对部落 友善', color: '#1eff00' });
+  });
+});
+
+function makeObject(overrides: Partial<ObjectDetail> = {}): ObjectDetail {
+  return {
+    id: 1731,
+    nameZh: '铜矿脉',
+    nameEn: 'Copper Vein',
+    objectType: 3,
+    displayId: 0,
+    reqSkillId: 756,
+    reqSkillValue: 0,
+    zoneId: null,
+    cuFlags: 0,
+    zoneNameZh: '',
+    zoneNameEn: '',
+    detail: {
+      faction: 0,
+      flags: 0,
+      minGold: 0,
+      maxGold: 0,
+      size: 1,
+      data: [],
+      iconName: '',
+      castBarCaptionZh: '',
+      lockId: 38,
+      lootId: 0,
+      reqSkillNameZh: '采矿',
+    },
+    ...overrides,
+  };
+}
+
+describe('buildObjectTooltipPayload', () => {
+  it('当物体为需采矿的矿脉时应输出类型行与不带等级的需求行', () => {
+    const payload = buildObjectTooltipPayload(makeObject(), 'https://db.example.com/');
+
+    expect(() => tooltipPayloadSchema.parse(payload)).not.toThrow();
+    expect(payload.key).toBe('object:1731');
+    expect(payload.entityType).toBe('object');
+    expect(payload.quality).toBe(-1);
+    expect(payload.url).toBe('https://db.example.com/object/1731');
+    expect(payload.lines).toEqual([
+      { text: '箱子', color: '#ffffff' },
+      { text: '需要采矿', color: '#9d9d9d' },
+    ]);
+  });
+
+  it('当物体带交互标题与开锁等级时应先输出金色标题并附等级', () => {
+    const payload = buildObjectTooltipPayload(
+      makeObject({
+        nameZh: '铁质保险箱',
+        reqSkillValue: 75,
+        detail: { ...makeObject().detail, castBarCaptionZh: '上锁', reqSkillNameZh: '开锁' },
+      }),
+      'https://db.example.com/',
+    );
+
+    expect(payload.lines).toEqual([
+      { text: '上锁', color: '#ffd100' },
+      { text: '箱子', color: '#ffffff' },
+      { text: '需要开锁（75）', color: '#9d9d9d' },
+    ]);
+  });
+
+  it('当物体无需求时应只输出类型行', () => {
+    const payload = buildObjectTooltipPayload(
+      makeObject({ objectType: 19, detail: { ...makeObject().detail, reqSkillNameZh: '' } }),
+      'https://db.example.com/',
+    );
+
+    expect(payload.lines).toEqual([{ text: '信箱', color: '#ffffff' }]);
   });
 });
 

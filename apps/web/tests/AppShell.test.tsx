@@ -23,6 +23,8 @@ function renderShell(entry: string) {
               <Route path="/search" element={<LocationProbe />} />
               <Route path="/items" element={<LocationProbe />} />
               <Route path="/npcs" element={<LocationProbe />} />
+              <Route path="/zones" element={<LocationProbe />} />
+              <Route path="/objects" element={<LocationProbe />} />
             </Routes>
           </AppShell>
         </LocaleProvider>
@@ -43,7 +45,7 @@ const SITE_META = {
   buildTime: '2026-12-15T12:30:00Z',
   dataUpdatedAt: '2026-12-15T12:31:40Z',
   dataVersion: '20261215T120000Z-1ebfc0e',
-  stats: { items: 46321, npcs: 30171 },
+  stats: { items: 46321, npcs: 30171, zones: 2307, objects: 21583 },
 };
 
 afterEach(() => {
@@ -81,6 +83,23 @@ describe('AppShell', () => {
 
     expect(await screen.findByTestId('location')).toHaveProperty('textContent', '/items?class=2');
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('当点击地区 / 道具子菜单时应按类型跳转到对应列表', async () => {
+    stubFetch(SITE_META);
+
+    renderShell('/');
+
+    fireEvent.click(screen.getByRole('button', { name: '道具子菜单' }));
+    const chest = screen.getByRole('menuitem', { name: '箱子' });
+    expect(chest.getAttribute('href')).toBe('/objects?type=3');
+    fireEvent.click(chest);
+
+    expect(await screen.findByTestId('location')).toHaveProperty('textContent', '/objects?type=3');
+
+    fireEvent.click(screen.getByRole('button', { name: '地区子菜单' }));
+    const raid = screen.getByRole('menuitem', { name: '团队副本' });
+    expect(raid.getAttribute('href')).toBe('/zones?type=raid');
   });
 
   it('当按 Esc 时应收起已展开的子菜单', () => {
@@ -148,12 +167,20 @@ describe('AppShell', () => {
     expect(screen.queryByRole('link', { name: '物品' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Items' }).getAttribute('href')).toBe('/items');
     expect(screen.getByRole('link', { name: 'NPCs' }).getAttribute('href')).toBe('/npcs');
+    expect(screen.getByRole('link', { name: 'Zones' }).getAttribute('href')).toBe('/zones');
+    expect(screen.getByRole('link', { name: 'Objects' }).getAttribute('href')).toBe('/objects');
     expect(screen.queryByRole('searchbox', { name: 'Site search' })).toBeTruthy();
 
     const trigger = screen.getByRole('button', { name: 'Items submenu' });
     fireEvent.click(trigger);
     expect(screen.getByRole('menuitem', { name: 'Weapon' }).getAttribute('href')).toBe(
       '/items?class=2',
+    );
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Objects submenu' }));
+    expect(screen.getByRole('menuitem', { name: 'Chest' }).getAttribute('href')).toBe(
+      '/objects?type=3',
     );
 
     expect(await screen.findByText(/Data updated \d{4}-\d{2}-\d{2} \d{2}:\d{2}/)).toBeTruthy();

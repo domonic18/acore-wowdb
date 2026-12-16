@@ -64,6 +64,7 @@ CREATE TABLE wowdb_creatures (
   creature_type       TINYINT UNSIGNED NOT NULL DEFAULT 0,
   family_id           SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   faction_id          SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  side                TINYINT UNSIGNED NOT NULL DEFAULT 0,
   npc_flags           INT UNSIGNED NOT NULL DEFAULT 0,
   zone_id             SMALLINT UNSIGNED NULL,
   base_creature_id    INT UNSIGNED NULL,

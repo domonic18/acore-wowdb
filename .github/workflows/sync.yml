@@ -73,9 +73,10 @@ jobs:
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             pnpm --filter @acore-wowdb/sync start -- verify --target ${{ inputs.target }}
           else
-            # 迁移幂等（1050 / 1060 视为已应用）：先把派生库表结构补到当前版本（如 003 增列），缺列会让影子表写入失败
+            # 迁移幂等（1050 / 1060 视为已应用）：先把派生库表结构补到当前版本（如 003 / 005 增列），缺列会让影子表写入失败
             pnpm --filter @acore-wowdb/sync start -- migrate
-            pnpm --filter @acore-wowdb/sync start -- full --entities items,npcs --target ${{ inputs.target }}
+            # 固定口径：npcs → zones（等级区间读同轮生物）→ objects / vendors（写 item_sources）→ items 最后叠加 source_mask
+            pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,items --target ${{ inputs.target }}
           fi
 
       # 图标资产管线（MPQ/BLP → WebP → COS）落地后再恢复 sync_assets 输入与 `assets upload` 步骤

@@ -175,6 +175,99 @@ describe('ItemDetailPage', () => {
     );
     expect(screen.queryByRole('heading', { name: '同模型外观' })).toBeNull();
     expect(screen.queryByRole('heading', { name: '分解产物' })).toBeNull();
+    // 商人 / 容器接口无数据时不渲染对应区块
+    expect(screen.queryByRole('heading', { name: '出售于' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '包含于' })).toBeNull();
+  });
+
+  it('当物品有出售商人与容器来源时应渲染出售于与包含于区块', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        const href = String(url);
+        if (href.endsWith('/api/v1/items/50730')) {
+          return { ok: true, status: 200, json: async () => SAMPLE_DETAIL };
+        }
+        if (href.includes('/api/v1/items/50730/vendors')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              total: 1,
+              page: 1,
+              pageSize: 20,
+              items: [
+                {
+                  creatureId: 2855,
+                  nameZh: '阿拉玛尔',
+                  nameEn: 'Aralos',
+                  subNameZh: '军需官',
+                  zoneId: 4395,
+                  zoneNameZh: '达拉然',
+                  honorPoints: 0,
+                  arenaPoints: 0,
+                  reqArenaRating: 0,
+                  reqItems: [],
+                  maxCount: 0,
+                  incrTimeSec: 0,
+                  buyPrice: 1234567,
+                },
+              ],
+            }),
+          };
+        }
+        if (href.includes('/api/v1/items/50730/contained-in')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              total: 1,
+              page: 1,
+              pageSize: 20,
+              items: [
+                {
+                  itemId: 54536,
+                  nameZh: '霍迪尔战利品袋',
+                  nameEn: '',
+                  icon: 'inv_misc_bag_10',
+                  quality: 4,
+                  itemLevel: 200,
+                  dropChance: 50,
+                  minCount: 1,
+                  maxCount: 2,
+                },
+              ],
+            }),
+          };
+        }
+        if (href.includes('/api/v1/items/50730/sources')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ total: 0, page: 1, pageSize: 20, items: [] }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      }),
+    );
+
+    renderDetail('/item/50730');
+
+    expect(await screen.findByRole('heading', { name: '出售于' })).toBeTruthy();
+    expect(screen.getByText('共 1 个商人')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /阿拉玛尔/ }).getAttribute('href')).toBe('/npc/2855');
+    expect(screen.getByText('<军需官>')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '达拉然' }).getAttribute('href')).toBe('/zone/4395');
+    expect(screen.getByText('123金45银67铜')).toBeTruthy();
+    expect(screen.getByText('无限')).toBeTruthy();
+
+    expect(screen.getByRole('heading', { name: '包含于' })).toBeTruthy();
+    expect(screen.getByText('共 1 个容器')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /霍迪尔战利品袋/ }).getAttribute('href')).toBe(
+      '/item/54536',
+    );
+    expect(screen.getByText('50%')).toBeTruthy();
+    expect(screen.getByText('1 - 2')).toBeTruthy();
   });
 
   it('当物品有分解产物与同模型时应渲染对应区块', async () => {

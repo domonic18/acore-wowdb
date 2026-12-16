@@ -8,26 +8,37 @@ import {
   getItemSubText,
   getQualityName,
   getStatTypeName,
+  type ItemSource,
   type SourceType,
 } from '@acore-wowdb/shared';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { EntityLinks } from '../../../components/EntityLinks';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
-import { useTooltip } from '../../../components/tooltip/hooks';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
+import { ObjectLink } from '../../../components/tooltip/ObjectLink';
+import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
+import { Pager } from '../../../components/Pager';
+import { VendorPrice, VendorRestock, VendorStock } from '../../../components/VendorCells';
+import { ZoneLink } from '../../../components/ZoneLink';
 import { ApiError } from '../../../lib/api';
 import { type MessageKey, useEntityName, useLocale } from '../../../lib/i18n';
 import { qualityColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
-import { useItemDetail, useItemDisenchantDrops, useItemSources, useSameModelItems } from '../hooks';
+import {
+  useItemContainedIn,
+  useItemDetail,
+  useItemDisenchantDrops,
+  useItemSources,
+  useItemVendors,
+  useSameModelItems,
+} from '../hooks';
 
-const SOURCE_PAGE_SIZE = 20;
+const SUB_PAGE_SIZE = 20;
 
-/** 物品来源目前只落掉落一类；其余 source_type 随对应管道上线时补文案 */
 const SOURCE_LABEL_KEYS: Readonly<Partial<Record<SourceType, MessageKey>>> = {
   drop: 'items.source.drop',
   vendor: 'items.source.vendor',
@@ -35,26 +46,60 @@ const SOURCE_LABEL_KEYS: Readonly<Partial<Record<SourceType, MessageKey>>> = {
   craft: 'items.source.craft',
   achievement: 'items.source.achievement',
   container: 'items.source.container',
+  mining: 'items.source.mining',
+  herbalism: 'items.source.herbalism',
+  fishing: 'items.source.fishing',
 };
 
+const SECTION_CLASS = 'rounded border border-[#2a2d33] bg-[#12151a] p-4';
+
+function SectionHeader({ title, aside }: { readonly title: string; readonly aside?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between gap-2">
+      <h2 className="text-sm font-bold text-[#ffd100]">{title}</h2>
+      {aside !== undefined && <span className="text-xs text-[#a39f93]">{aside}</span>}
+    </div>
+  );
+}
+
+/** 来源引用实体按 refType 渲染站内链接；容器（item）行没有品质快照，退化为纯文本 */
+function SourceRef({ src }: { readonly src: ItemSource }) {
+  const label = src.refNameZh || src.refNameEn || `${src.refType} #${src.refId}`;
+  const nameEn = src.refNameZh ? src.refNameEn : '';
+  if (src.refType === 'creature') {
+    return <NpcLink id={src.refId} nameZh={label} nameEn={nameEn} />;
+  }
+  if (src.refType === 'gameobject') {
+    return <ObjectLink id={src.refId} nameZh={label} nameEn={nameEn} />;
+  }
+  if (src.refType === 'zone') {
+    return <ZoneLink id={src.refId} nameZh={label} />;
+  }
+  return <span className="text-[#e6e1d3]">{label}</span>;
+}
+
 export function ItemDetailPage() {
-  const { locale, t } = useLocale();
+  const { locale, t, tn } = useLocale();
   const { id: rawId } = useParams();
   const id = rawId && /^[1-9]\d*$/.test(rawId) ? Number(rawId) : 0;
   const [sourcePage, setSourcePage] = useState(1);
+  const [vendorPage, setVendorPage] = useState(1);
+  const [containedPage, setContainedPage] = useState(1);
 
   const { data: item, isPending, isError, error } = useItemDetail(id);
   const { data: tooltip } = useTooltip('item', id, id > 0);
   const { data: sources, isPending: sourcesPending } = useItemSources(
     id,
     sourcePage,
-    SOURCE_PAGE_SIZE,
+    SUB_PAGE_SIZE,
   );
   const { data: sameModel } = useSameModelItems(id, item?.displayId ?? 0);
   const { data: disenchantDrops, isPending: disenchantPending } = useItemDisenchantDrops(
     id,
     item?.detail.disenchantId ?? 0,
   );
+  const { data: vendors } = useItemVendors(id, vendorPage, SUB_PAGE_SIZE);
+  const { data: containedIn } = useItemContainedIn(id, containedPage, SUB_PAGE_SIZE);
   const name = useEntityName(item?.nameZh ?? '', item?.nameEn ?? '');
   usePageTitle(item ? t('items.detail.pageTitle', { name: name.primary }) : t('items.title'));
 
@@ -134,6 +179,10 @@ export function ItemDetailPage() {
   ];
 
   const sourceTotalPages = sources ? Math.max(1, Math.ceil(sources.total / sources.pageSize)) : 1;
+  const vendorTotalPages = vendors ? Math.max(1, Math.ceil(vendors.total / vendors.pageSize)) : 1;
+  const containedTotalPages = containedIn
+    ? Math.max(1, Math.ceil(containedIn.total / containedIn.pageSize))
+    : 1;
 
   return (
     <section className="space-y-6">
@@ -225,15 +274,17 @@ export function ItemDetailPage() {
         </div>
       </div>
 
-      <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-        <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#ffd100]">{t('items.detail.sources')}</h2>
-          {sources && (
-            <span className="text-xs text-[#a39f93]">
-              {t('items.detail.sourcesTotal', { count: sources.total.toLocaleString(locale) })}
-            </span>
-          )}
-        </div>
+      <div className={SECTION_CLASS}>
+        <SectionHeader
+          title={t('items.detail.sources')}
+          aside={
+            sources && (
+              <span>
+                {t('items.detail.sourcesTotal', { count: sources.total.toLocaleString(locale) })}
+              </span>
+            )
+          }
+        />
 
         {sourcesPending && (
           <p className="text-sm text-[#a39f93]">{t('items.detail.sourcesLoading')}</p>
@@ -262,19 +313,7 @@ export function ItemDetailPage() {
                       className="border-b border-[#1b1e23] last:border-b-0"
                     >
                       <td className="py-2 pr-3">
-                        {src.refType === 'creature' ? (
-                          <NpcLink
-                            id={src.refId}
-                            nameZh={
-                              src.refNameZh || src.refNameEn || `${src.refType} #${src.refId}`
-                            }
-                            nameEn={src.refNameZh ? src.refNameEn : ''}
-                          />
-                        ) : (
-                          <span className="text-[#e6e1d3]">
-                            {src.refNameZh || src.refNameEn || `${src.refType} #${src.refId}`}
-                          </span>
-                        )}
+                        <SourceRef src={src} />
                         <span className="ml-2 font-mono text-xs text-[#7d7a70]">#{src.refId}</span>
                       </td>
                       <td className="py-2 pr-3 text-[#a39f93]">
@@ -294,43 +333,165 @@ export function ItemDetailPage() {
               </table>
             </div>
 
-            {sources.total > SOURCE_PAGE_SIZE && (
-              <div className="mt-3 flex items-center justify-between text-xs">
-                <button
-                  type="button"
-                  disabled={sourcePage <= 1}
-                  onClick={() => setSourcePage((p) => Math.max(1, p - 1))}
-                  className="cursor-pointer rounded border border-[#2a2d33] px-2.5 py-1 hover:border-[#ffd100] disabled:opacity-40"
-                >
-                  {t('common.prevPage')}
-                </button>
-                <span className="text-[#a39f93]">
-                  {t('common.pageStatus', { page: sources.page, pages: sourceTotalPages })}
-                </span>
-                <button
-                  type="button"
-                  disabled={sourcePage >= sourceTotalPages}
-                  onClick={() => setSourcePage((p) => Math.min(sourceTotalPages, p + 1))}
-                  className="cursor-pointer rounded border border-[#2a2d33] px-2.5 py-1 hover:border-[#ffd100] disabled:opacity-40"
-                >
-                  {t('common.nextPage')}
-                </button>
-              </div>
+            {sources.total > SUB_PAGE_SIZE && (
+              <Pager page={sources.page} totalPages={sourceTotalPages} onChange={setSourcePage} />
             )}
           </>
         )}
       </div>
 
+      {vendors && vendors.total > 0 && (
+        <div className={SECTION_CLASS}>
+          <SectionHeader
+            title={t('items.detail.vendors')}
+            aside={tn('items.detail.vendorsTotal', vendors.total)}
+          />
+          {vendors.items.length > 0 && (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-[#2a2d33] text-left text-xs text-[#a39f93]">
+                      <th className="py-2 pr-3">{t('common.col.vendor')}</th>
+                      <th className="py-2 pr-3">{t('common.col.zone')}</th>
+                      <th className="py-2 pr-3">{t('common.col.price')}</th>
+                      <th className="py-2 pr-3 text-right">{t('common.col.stock')}</th>
+                      <th className="py-2 text-right">{t('common.col.restock')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {vendors.items.map((vendor) => (
+                      <tr
+                        key={vendor.creatureId}
+                        className="border-b border-[#1b1e23] last:border-b-0"
+                      >
+                        <td className="py-2 pr-3">
+                          <NpcLink
+                            id={vendor.creatureId}
+                            nameZh={vendor.nameZh}
+                            nameEn={vendor.nameEn}
+                          />
+                          {vendor.subNameZh && (
+                            <span className="ml-2 text-xs text-[#ffd100]">
+                              &lt;{vendor.subNameZh}&gt;
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3 text-xs">
+                          {vendor.zoneId !== null ? (
+                            <ZoneLink
+                              id={vendor.zoneId}
+                              nameZh={vendor.zoneNameZh || `#${vendor.zoneId}`}
+                              nameEn={vendor.zoneNameEn}
+                            />
+                          ) : (
+                            <span className="text-[#7d7a70]">—</span>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <VendorPrice
+                            buyPrice={vendor.buyPrice}
+                            honorPoints={vendor.honorPoints}
+                            arenaPoints={vendor.arenaPoints}
+                            reqArenaRating={vendor.reqArenaRating}
+                            reqItems={vendor.reqItems}
+                          />
+                        </td>
+                        <td className="py-2 pr-3 text-right">
+                          <VendorStock maxCount={vendor.maxCount} />
+                        </td>
+                        <td className="py-2 text-right">
+                          <VendorRestock incrTimeSec={vendor.incrTimeSec} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {vendors.total > SUB_PAGE_SIZE && (
+                <Pager page={vendors.page} totalPages={vendorTotalPages} onChange={setVendorPage} />
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {containedIn && containedIn.total > 0 && (
+        <div className={SECTION_CLASS}>
+          <SectionHeader
+            title={t('items.detail.containedIn')}
+            aside={tn('items.detail.containedInTotal', containedIn.total)}
+          />
+          {containedIn.items.length > 0 && (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-[#2a2d33] text-left text-xs text-[#a39f93]">
+                      <th className="py-2 pr-3">{t('common.col.container')}</th>
+                      <th className="py-2 pr-3 text-right">{t('common.col.level')}</th>
+                      <th className="py-2 pr-3 text-right">{t('common.col.chance')}</th>
+                      <th className="py-2 text-right">{t('common.col.count')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {containedIn.items.map((container) => (
+                      <tr
+                        key={container.itemId}
+                        className="border-b border-[#1b1e23] last:border-b-0"
+                      >
+                        <td className="py-2 pr-3">
+                          <ItemLink
+                            id={container.itemId}
+                            nameZh={container.nameZh}
+                            nameEn={container.nameEn}
+                            quality={container.quality}
+                            icon={container.icon}
+                            showIcon
+                          />
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono text-[#ffd100]">
+                          {container.itemLevel}
+                        </td>
+                        <td className="py-2 pr-3 text-right font-mono text-[#ffd100]">
+                          {formatPercent(container.dropChance)}
+                        </td>
+                        <td className="py-2 text-right font-mono text-[#a39f93]">
+                          {container.minCount === container.maxCount
+                            ? container.minCount
+                            : `${container.minCount} - ${container.maxCount}`}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {containedIn.total > SUB_PAGE_SIZE && (
+                <Pager
+                  page={containedIn.page}
+                  totalPages={containedTotalPages}
+                  onChange={setContainedPage}
+                />
+              )}
+            </>
+          )}
+        </div>
+      )}
+
       {item.detail.disenchantId > 0 && (
-        <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-bold text-[#ffd100]">{t('items.detail.disenchant')}</h2>
-            {item.detail.requiredDisenchantSkill > 0 && (
-              <span className="text-xs text-[#a39f93]">
-                {t('items.detail.disenchantSkill', { skill: item.detail.requiredDisenchantSkill })}
-              </span>
-            )}
-          </div>
+        <div className={SECTION_CLASS}>
+          <SectionHeader
+            title={t('items.detail.disenchant')}
+            aside={
+              item.detail.requiredDisenchantSkill > 0 && (
+                <span>
+                  {t('items.detail.disenchantSkill', {
+                    skill: item.detail.requiredDisenchantSkill,
+                  })}
+                </span>
+              )
+            }
+          />
 
           {disenchantPending && (
             <p className="text-sm text-[#a39f93]">{t('items.detail.disenchantLoading')}</p>
@@ -343,10 +504,10 @@ export function ItemDetailPage() {
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-[#2a2d33] text-left text-xs text-[#a39f93]">
-                    <th className="py-2 pr-3">{t('items.detail.col.item')}</th>
-                    <th className="py-2 pr-3 text-right">{t('items.detail.col.level')}</th>
+                    <th className="py-2 pr-3">{t('common.col.item')}</th>
+                    <th className="py-2 pr-3 text-right">{t('common.col.level')}</th>
                     <th className="py-2 pr-3 text-right">{t('items.detail.col.chance')}</th>
-                    <th className="py-2 text-right">{t('items.detail.col.count')}</th>
+                    <th className="py-2 text-right">{t('common.col.count')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -382,13 +543,13 @@ export function ItemDetailPage() {
       )}
 
       {sameModel && sameModel.length > 0 && (
-        <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-bold text-[#ffd100]">{t('items.detail.sameModel')}</h2>
-            <span className="text-xs text-[#a39f93]">
-              {t('items.detail.sameModelTotal', { count: sameModel.length.toLocaleString(locale) })}
-            </span>
-          </div>
+        <div className={SECTION_CLASS}>
+          <SectionHeader
+            title={t('items.detail.sameModel')}
+            aside={t('items.detail.sameModelTotal', {
+              count: sameModel.length.toLocaleString(locale),
+            })}
+          />
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {sameModel.map((other) => (
               <li key={other.id} className="flex items-center gap-2 text-sm">

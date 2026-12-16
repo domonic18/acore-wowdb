@@ -1,5 +1,6 @@
 import type { RowDataPacket } from 'mysql2/promise';
 
+import type { FactionTemplateEntry } from '../parsers/faction.js';
 import type { DbcSource } from './dbc/dbc-source.js';
 import {
   CREATURE_DISPLAY_INFO_FIELDS,
@@ -8,6 +9,10 @@ import {
   CREATURE_FAMILY_LAYOUT,
   CREATURE_TYPE_FIELDS,
   CREATURE_TYPE_LAYOUT,
+  FACTION_FIELDS,
+  FACTION_LAYOUT,
+  FACTION_TEMPLATE_FIELDS,
+  FACTION_TEMPLATE_LAYOUT,
 } from './dbc/layouts.js';
 import type { WorldDbClient } from './world-db.js';
 
@@ -79,6 +84,10 @@ export interface CreatureDbcData {
   readonly portraitByDisplayId: ReadonlyMap<number, string>;
   readonly familyById: ReadonlyMap<number, CreatureFamilyEntry>;
   readonly typeNameById: ReadonlyMap<number, string>;
+  /** FactionTemplate.dbc：creature_template.faction → 阵营模板（掩码 / 敌友列表） */
+  readonly factionTemplates: ReadonlyMap<number, FactionTemplateEntry>;
+  /** Faction.dbc：factionId → zhCN 名（暴风城 / 河爪豺狼人 …），无阵营为空 */
+  readonly factionNameById: ReadonlyMap<number, string>;
 }
 
 export interface ExtractCreaturesOptions {
@@ -99,8 +108,8 @@ export interface CreatureExtractionResult {
 
 const DEFAULT_BATCH_SIZE = 5000;
 
-/** 指纹列宽 64，三个文件各取前 10 位十六进制，保证整体不截断 */
-const FINGERPRINT_WIDTH = 10;
+/** 指纹列宽 64，五个文件各取前 8 位十六进制（5 × 12 − 1 = 59），保证整体不截断 */
+const FINGERPRINT_WIDTH = 8;
 
 const CREATURE_TEMPLATE_SELECT = `
   SELECT
@@ -124,17 +133,19 @@ function normalizeIconName(raw: string): string {
 }
 
 /**
- * 读取三个生物相关 DBC：头像（PortraitTextureName / 家族 IconFile）与类型 / 家族中文名。
+ * 读取生物相关的五个 DBC：头像（PortraitTextureName / 家族 IconFile）、类型 / 家族中文名与阵营模板。
  * 本服 DBC 为 locale 展开版，仅 zhCN 字段有值。
  */
 export async function extractCreatureDbc(dbcSource: DbcSource): Promise<{
   readonly data: CreatureDbcData;
   readonly fingerprint: string;
 }> {
-  const [displayInfo, family, type] = await Promise.all([
+  const [displayInfo, family, type, factionTemplate, faction] = await Promise.all([
     dbcSource.open(CREATURE_DISPLAY_INFO_LAYOUT),
     dbcSource.open(CREATURE_FAMILY_LAYOUT),
     dbcSource.open(CREATURE_TYPE_LAYOUT),
+    dbcSource.open(FACTION_TEMPLATE_LAYOUT),
+    dbcSource.open(FACTION_LAYOUT),
   ]);
 
   const portraitByDisplayId = new Map<number, string>();
@@ -163,13 +174,44 @@ export async function extractCreatureDbc(dbcSource: DbcSource): Promise<{
     );
   }
 
+  // 敌 / 友阵营列表各 4 槽，0 为空槽
+  const list = (row: number, firstField: number): number[] =>
+    [0, 1, 2, 3]
+      .map((slot) => factionTemplate.table.uint32(row, firstField + slot))
+      .filter((value) => value !== 0);
+
+  const factionTemplates = new Map<number, FactionTemplateEntry>();
+  for (let row = 0; row < factionTemplate.table.rowCount; row++) {
+    const id = factionTemplate.table.uint32(row, FACTION_TEMPLATE_FIELDS.ID);
+    factionTemplates.set(id, {
+      id,
+      factionId: factionTemplate.table.uint32(row, FACTION_TEMPLATE_FIELDS.FACTION),
+      ourMask: factionTemplate.table.uint32(row, FACTION_TEMPLATE_FIELDS.OUR_MASK),
+      friendlyMask: factionTemplate.table.uint32(row, FACTION_TEMPLATE_FIELDS.FRIENDLY_MASK),
+      hostileMask: factionTemplate.table.uint32(row, FACTION_TEMPLATE_FIELDS.HOSTILE_MASK),
+      enemyFactions: list(row, FACTION_TEMPLATE_FIELDS.ENEMY_FACTION_1),
+      friendFactions: list(row, FACTION_TEMPLATE_FIELDS.FRIEND_FACTION_1),
+    });
+  }
+
+  const factionNameById = new Map<number, string>();
+  for (let row = 0; row < faction.table.rowCount; row++) {
+    const name = faction.table.string(row, FACTION_FIELDS.NAME_ZH_CN).trim();
+    if (name) factionNameById.set(faction.table.uint32(row, FACTION_FIELDS.ID), name);
+  }
+
   const fingerprint = [
     `CDI:${displayInfo.fingerprint.slice(0, FINGERPRINT_WIDTH)}`,
     `CF:${family.fingerprint.slice(0, FINGERPRINT_WIDTH)}`,
     `CT:${type.fingerprint.slice(0, FINGERPRINT_WIDTH)}`,
+    `FT:${factionTemplate.fingerprint.slice(0, FINGERPRINT_WIDTH)}`,
+    `FC:${faction.fingerprint.slice(0, FINGERPRINT_WIDTH)}`,
   ].join(',');
 
-  return { data: { portraitByDisplayId, familyById, typeNameById }, fingerprint };
+  return {
+    data: { portraitByDisplayId, familyById, typeNameById, factionTemplates, factionNameById },
+    fingerprint,
+  };
 }
 
 export async function extractCreatures(

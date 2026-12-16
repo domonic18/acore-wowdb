@@ -1,8 +1,8 @@
-import type { CreaturesTable, SpawnsTable } from '@acore-wowdb/db';
+import type { CreaturesTable } from '@acore-wowdb/db';
 import type { Selectable } from 'kysely';
 import { describe, expect, it } from 'vitest';
 
-import { toNpcDetail, toNpcSpawn, toNpcSummary } from './npc.repo.js';
+import { toNpcDetail, toNpcSpawn, toNpcSummary, type SpawnWithZoneRow } from './npc.repo.js';
 
 function makeCreatureRow(
   overrides: Partial<Selectable<CreaturesTable>> = {},
@@ -21,6 +21,7 @@ function makeCreatureRow(
     creature_type: 2,
     family_id: 0,
     faction_id: 14,
+    side: 0,
     npc_flags: 0,
     zone_id: 4812,
     base_creature_id: null,
@@ -61,7 +62,12 @@ describe('toNpcSummary', () => {
       difficultyIds: [36853, 38435],
       isBoss: true,
       cuFlags: 0,
+      side: 0,
     });
+  });
+
+  it('当行带阵营归属时应映射 side', () => {
+    expect(toNpcSummary(makeCreatureRow({ side: 2 })).side).toBe(2);
   });
 
   it('当 detail_json / difficulty_ids_json 为 null 时应回落到契约默认值', () => {
@@ -105,13 +111,15 @@ describe('toNpcDetail', () => {
 
 describe('toNpcSpawn', () => {
   it('当刷新点行齐全时应映射为 NpcSpawn 并保留可空列', () => {
-    const row: Selectable<SpawnsTable> = {
+    const row: SpawnWithZoneRow = {
       id: 42,
       entity_type: 'creature',
       entity_id: 30641,
       guid: 123456,
       map_id: 631,
       zone_id: 4812,
+      zone_name_zh: null,
+      zone_name_en: null,
       floor: 0,
       area_x: null,
       area_y: null,
@@ -128,6 +136,8 @@ describe('toNpcSpawn', () => {
       guid: 123456,
       mapId: 631,
       zoneId: 4812,
+      zoneNameZh: '',
+      zoneNameEn: '',
       floor: 0,
       worldX: 5853.2,
       worldY: 1621.4,
@@ -137,4 +147,36 @@ describe('toNpcSpawn', () => {
       phaseMask: 1,
     });
   });
+
+  it('当刷新点 join 到区域名时应随行输出', () => {
+    const spawn = toNpcSpawn({
+      ...makeSpawnRow(),
+      zone_name_zh: '冰冠堡垒',
+      zone_name_en: 'Icecrown Citadel',
+    });
+    expect(spawn.zoneNameZh).toBe('冰冠堡垒');
+    expect(spawn.zoneNameEn).toBe('Icecrown Citadel');
+  });
 });
+
+function makeSpawnRow(): SpawnWithZoneRow {
+  return {
+    id: 42,
+    entity_type: 'creature',
+    entity_id: 30641,
+    guid: 123456,
+    map_id: 631,
+    zone_id: 4812,
+    zone_name_zh: null,
+    zone_name_en: null,
+    floor: 0,
+    area_x: null,
+    area_y: null,
+    world_x: 5853.2,
+    world_y: 1621.4,
+    world_z: 621.5,
+    respawn_sec: 604800,
+    spawn_mask: 1,
+    phase_mask: 1,
+  };
+}

@@ -4,6 +4,7 @@ import {
   fetchNpcDetail,
   fetchNpcDrops,
   fetchNpcs,
+  fetchNpcSells,
   fetchNpcSpawns,
   type NpcListParams,
 } from './api';
@@ -36,5 +37,14 @@ export function useNpcSpawns(id: number, page = 1, pageSize = 20) {
     queryKey: ['npc-spawns', id, page, pageSize],
     queryFn: () => fetchNpcSpawns(id, { page, pageSize }),
     enabled: Number.isInteger(id) && id > 0,
+  });
+}
+
+/** 仅商人位 NPC 才请求（调用方按 npcFlags & NPC_VENDOR_MASK 决定 enabled） */
+export function useNpcSells(id: number, page = 1, pageSize = 20, enabled = true) {
+  return useQuery({
+    queryKey: ['npc-sells', id, page, pageSize],
+    queryFn: () => fetchNpcSells(id, { page, pageSize }),
+    enabled: enabled && Number.isInteger(id) && id > 0,
   });
 }

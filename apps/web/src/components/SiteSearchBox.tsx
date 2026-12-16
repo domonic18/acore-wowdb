@@ -16,6 +16,8 @@ const SIZE_CLASSES = {
 const LIVE_DETAIL_PATHS: Readonly<Partial<Record<EntityType, string>>> = {
   item: '/item',
   npc: '/npc',
+  object: '/object',
+  zone: '/zone',
 };
 
 export function searchHitPath(hit: SearchHit): string {

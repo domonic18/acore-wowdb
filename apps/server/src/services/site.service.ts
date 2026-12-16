@@ -21,7 +21,7 @@ function pickCount(stats: Record<string, unknown>, key: string): number | null {
 }
 
 /**
- * stats_json 没有实体维度：items / npcs 管道各写一行（items 行含 items，npcs 行含 creatures），
+ * stats_json 没有实体维度：各管道各写一行（items 行含 items，npcs 行含 creatures，zones / objects 行含同名键），
  * 按时间倒序各取最近一行；limited=true 是限量冒烟，不能当全量数据展示。
  */
 export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null {
@@ -29,6 +29,8 @@ export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null 
   let dataVersion = '';
   let items: number | null = null;
   let npcs: number | null = null;
+  let zones: number | null = null;
+  let objects: number | null = null;
 
   for (const row of rows) {
     if (row.stats.limited === true) continue;
@@ -38,12 +40,16 @@ export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null 
     }
     if (items === null) items = pickCount(row.stats, 'items');
     if (npcs === null) npcs = pickCount(row.stats, 'creatures');
-    if (items !== null && npcs !== null) break;
+    if (zones === null) zones = pickCount(row.stats, 'zones');
+    if (objects === null) objects = pickCount(row.stats, 'objects');
+    if (items !== null && npcs !== null && zones !== null && objects !== null) break;
   }
 
   if (dataUpdatedAt === null) return null;
-  return { dataUpdatedAt, dataVersion, stats: { items, npcs } };
+  return { dataUpdatedAt, dataVersion, stats: { items, npcs, zones, objects } };
 }
+
+const EMPTY_STATS: SiteStats = { items: null, npcs: null, zones: null, objects: null };
 
 /** 与同步器 resolveTargetEnv 同口径：development 归入 staging（target_env ENUM 无 development） */
 function resolveTargetEnv(): SyncTargetEnv {
@@ -72,6 +78,6 @@ export async function getSiteMeta(): Promise<SiteMeta> {
     buildTime: env.BUILD_TIME,
     dataUpdatedAt: data?.dataUpdatedAt ?? null,
     dataVersion: data?.dataVersion ?? null,
-    stats: data?.stats ?? { items: null, npcs: null },
+    stats: data?.stats ?? EMPTY_STATS,
   });
 }

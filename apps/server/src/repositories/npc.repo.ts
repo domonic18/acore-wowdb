@@ -49,22 +49,56 @@ export function toNpcSummary(row: Selectable<CreaturesTable>): NpcSummary {
     difficultyIds: parseDifficultyIds(row.difficulty_ids_json),
     isBoss: row.is_boss === 1,
     cuFlags: row.cu_flags,
+    side: row.side,
   };
 }
 
-export function toNpcDetail(row: Selectable<CreaturesTable>): NpcDetail {
+export function toNpcDetail(
+  row: Selectable<CreaturesTable>,
+  spawnZones: NpcDetail['spawnZones'] = [],
+): NpcDetail {
   return {
     ...toNpcSummary(row),
     detail: npcDetailJsonSchema.parse(parseJsonColumn(row.detail_json)),
+    spawnZones,
   };
 }
 
-export function toNpcSpawn(row: Selectable<SpawnsTable>): NpcSpawn {
+/** 刷新点所属区域（去重、按刷新点数降序），供详情页「位置」行展示 */
+export async function findNpcSpawnZones(creatureId: number): Promise<NpcDetail['spawnZones']> {
+  const rows = await getDb()
+    .selectFrom('wowdb_spawns as spawn')
+    .innerJoin('wowdb_zones as zone', 'zone.id', 'spawn.zone_id')
+    .select((eb) => [
+      'zone.id as zone_id',
+      'zone.name_zh as name_zh',
+      'zone.name_en as name_en',
+      eb.fn.count<number>('spawn.id').as('spawn_count'),
+    ])
+    .where('spawn.entity_type', '=', 'creature')
+    .where('spawn.entity_id', '=', creatureId)
+    .groupBy('zone.id')
+    .orderBy('spawn_count', 'desc')
+    .orderBy('zone.id', 'asc')
+    .limit(10)
+    .execute();
+  return rows.map((row) => ({ id: row.zone_id, nameZh: row.name_zh, nameEn: row.name_en }));
+}
+
+/** 刷新点行 left join wowdb_zones 的投影（区域名用于位置行展示） */
+export type SpawnWithZoneRow = Selectable<SpawnsTable> & {
+  zone_name_zh: string | null;
+  zone_name_en: string | null;
+};
+
+export function toNpcSpawn(row: SpawnWithZoneRow): NpcSpawn {
   return {
     id: row.id,
     guid: row.guid,
     mapId: row.map_id,
     zoneId: row.zone_id,
+    zoneNameZh: row.zone_name_zh ?? '',
+    zoneNameEn: row.zone_name_en ?? '',
     floor: row.floor,
     worldX: row.world_x,
     worldY: row.world_y,
@@ -111,6 +145,7 @@ export async function listNpcs(query: NpcListQuery): Promise<PaginatedResult<Npc
   if (query.minLevel !== undefined) base = base.where('max_level', '>=', query.minLevel);
   if (query.maxLevel !== undefined) base = base.where('min_level', '<=', query.maxLevel);
   if (query.isBoss !== undefined) base = base.where('is_boss', '=', query.isBoss ? 1 : 0);
+  if (query.side !== undefined) base = base.where('side', '=', query.side);
 
   const sortSpec = SORT_COLUMNS[query.sort];
   const offset = (query.page - 1) * query.pageSize;
@@ -134,32 +169,35 @@ export async function listNpcs(query: NpcListQuery): Promise<PaginatedResult<Npc
 }
 
 export async function findNpcById(id: number): Promise<NpcDetail | null> {
-  const row = await getDb()
-    .selectFrom('wowdb_creatures')
-    .selectAll()
-    .where('id', '=', id)
-    .executeTakeFirst();
-  return row ? toNpcDetail(row) : null;
+  const [row, spawnZones] = await Promise.all([
+    getDb().selectFrom('wowdb_creatures').selectAll().where('id', '=', id).executeTakeFirst(),
+    findNpcSpawnZones(id),
+  ]);
+  return row ? toNpcDetail(row, spawnZones) : null;
 }
 
-export async function findNpcSpawns(
-  creatureId: number,
+/** 按实体读刷新点并 left join 区域名；NPC 与物体共用（entity_type 区分） */
+export async function findEntitySpawns(
+  entityType: SpawnsTable['entity_type'],
+  entityId: number,
   pagination: PaginationQuery,
 ): Promise<PaginatedResult<NpcSpawn>> {
   const db = getDb();
   const base = db
-    .selectFrom('wowdb_spawns')
-    .where('entity_type', '=', 'creature')
-    .where('entity_id', '=', creatureId);
+    .selectFrom('wowdb_spawns as spawn')
+    .leftJoin('wowdb_zones as zone', 'zone.id', 'spawn.zone_id')
+    .where('spawn.entity_type', '=', entityType)
+    .where('spawn.entity_id', '=', entityId);
   const offset = (pagination.page - 1) * pagination.pageSize;
 
   const [countRow, rows] = await Promise.all([
     base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
     base
-      .selectAll()
-      .orderBy('map_id', 'asc')
-      .orderBy('guid', 'asc')
-      .orderBy('id', 'asc')
+      .selectAll('spawn')
+      .select(['zone.name_zh as zone_name_zh', 'zone.name_en as zone_name_en'])
+      .orderBy('spawn.map_id', 'asc')
+      .orderBy('spawn.guid', 'asc')
+      .orderBy('spawn.id', 'asc')
       .limit(pagination.pageSize)
       .offset(offset)
       .execute(),
@@ -171,4 +209,11 @@ export async function findNpcSpawns(
     pageSize: pagination.pageSize,
     items: rows.map(toNpcSpawn),
   };
+}
+
+export async function findNpcSpawns(
+  creatureId: number,
+  pagination: PaginationQuery,
+): Promise<PaginatedResult<NpcSpawn>> {
+  return findEntitySpawns('creature', creatureId, pagination);
 }

@@ -2,10 +2,12 @@ import {
   CREATURE_RANK_COLORS,
   DAMAGE_TYPE_NAMES_ZH,
   ENTITY_PATH_SEGMENTS,
+  REACTION_NAMES_ZH,
   buildEntityUrl,
   formatMoney,
   getBondingName,
   getCreatureRankName,
+  getGameObjectTypeName,
   getItemSubText,
   getNpcFlagLabels,
   getStatTypeName,
@@ -13,6 +15,8 @@ import {
   type ItemDetail,
   type Locale,
   type NpcDetail,
+  type ObjectDetail,
+  type Reaction,
   type TooltipBatchSummary,
   type TooltipEntityType,
   type TooltipLine,
@@ -25,6 +29,7 @@ import { findTooltipBatchSummaries, type ParsedTooltipKey } from '../repositorie
 import { LruCache, getDataVersion, getOrSetCached } from './cache.service.js';
 import { getItemDetail } from './item.service.js';
 import { getNpcDetail } from './npc.service.js';
+import { getObjectDetail } from './object.service.js';
 
 export const TOOLTIP_BATCH_MAX_KEYS = 50;
 export const TOOLTIP_DYNAMIC_LRU_LIMIT = 500;
@@ -36,7 +41,15 @@ const COLOR_WHITE = '#ffffff';
 const COLOR_GOLD = '#ffd100';
 const COLOR_GREEN = '#1eff00';
 const COLOR_GRAY = '#9d9d9d';
+const COLOR_RED = '#ff2020';
 const COLOR_SET_PIECE = '#ffff98';
+
+/** 反应行着色：任一侧敌对即红，否则任一侧友善即绿 */
+function reactionLineColor(alliance: Reaction, horde: Reaction): string {
+  if (alliance === 'hostile' || horde === 'hostile') return COLOR_RED;
+  if (alliance === 'friendly' || horde === 'friendly') return COLOR_GREEN;
+  return COLOR_WHITE;
+}
 
 /** 3.3.5a 主属性（白字直接展示 +N 属性名），其余属性走绿字「装备：…」 */
 const PRIMARY_STAT_TYPES = new Set([0, 1, 3, 4, 5, 6, 7]);
@@ -303,6 +316,17 @@ export function buildNpcTooltipPayload(npc: NpcDetail, publicBaseUrl: string): T
     lines.push({ text: `家族：${npc.familyNameZh}`, color: COLOR_WHITE });
   }
 
+  if (npc.detail.factionNameZh) {
+    lines.push({ text: `阵营：${npc.detail.factionNameZh}`, color: COLOR_WHITE });
+  }
+  const reaction = npc.detail.reaction;
+  if (reaction.alliance !== 'neutral' || reaction.horde !== 'neutral') {
+    lines.push({
+      text: `对联盟 ${REACTION_NAMES_ZH[reaction.alliance]} / 对部落 ${REACTION_NAMES_ZH[reaction.horde]}`,
+      color: reactionLineColor(reaction.alliance, reaction.horde),
+    });
+  }
+
   const flagLabels = getNpcFlagLabels(npc.npcFlags, LOCALE);
   if (flagLabels.length > 0) {
     lines.push({ text: flagLabels.join('、'), color: COLOR_GREEN });
@@ -321,19 +345,58 @@ export function buildNpcTooltipPayload(npc: NpcDetail, publicBaseUrl: string): T
   };
 }
 
+/** 纯函数：从物体详情拼装 Tooltip 载荷（类型 / 交互标题 / 开启需求）；quality 恒为 -1 */
+export function buildObjectTooltipPayload(
+  object: ObjectDetail,
+  publicBaseUrl: string,
+): TooltipPayload {
+  const lines: TooltipLine[] = [];
+
+  if (object.detail.castBarCaptionZh) {
+    lines.push({ text: object.detail.castBarCaptionZh, color: COLOR_GOLD });
+  }
+
+  const typeName = getGameObjectTypeName(object.objectType, LOCALE);
+  if (typeName) {
+    lines.push({ text: typeName, color: COLOR_WHITE });
+  }
+
+  if (object.detail.reqSkillNameZh) {
+    const levelSuffix = object.reqSkillValue > 0 ? `（${object.reqSkillValue}）` : '';
+    lines.push({ text: `需要${object.detail.reqSkillNameZh}${levelSuffix}`, color: COLOR_GRAY });
+  }
+
+  return {
+    key: `object:${object.id}`,
+    entityType: 'object',
+    id: object.id,
+    nameZh: object.nameZh,
+    nameEn: object.nameEn,
+    quality: -1,
+    icon: '',
+    lines,
+    url: buildEntityUrl(publicBaseUrl, ENTITY_PATH_SEGMENTS.object, object.id),
+  };
+}
+
 export async function getTooltip(
   entityType: TooltipEntityType,
   id: number,
   params?: TooltipDynamicParams,
 ): Promise<TooltipPayload> {
-  // NPC 没有附魔 / 宝石 / 套装概念，动态参数无意义，恒走版本化 Redis 缓存
-  if (entityType === 'npc') {
-    const cached = await getOrSetCached(`tooltip:npc:${id}`, async () => {
-      const npc = await getNpcDetail(id);
-      return buildNpcTooltipPayload(npc, env.PUBLIC_BASE_URL);
+  // NPC / 物体没有附魔 / 宝石 / 套装概念，动态参数无意义，恒走版本化 Redis 缓存
+  if (entityType === 'npc' || entityType === 'object') {
+    const label = entityType === 'npc' ? 'NPC' : '物体';
+    const cached = await getOrSetCached(`tooltip:${entityType}:${id}`, async () => {
+      if (entityType === 'npc') {
+        const npc = await getNpcDetail(id);
+        return buildNpcTooltipPayload(npc, env.PUBLIC_BASE_URL);
+      }
+      const object = await getObjectDetail(id);
+      return buildObjectTooltipPayload(object, env.PUBLIC_BASE_URL);
     });
     if (!cached) {
-      throw AppError.notFound(`NPC ${id} 不存在`);
+      throw AppError.notFound(`${label} ${id} 不存在`);
     }
     return cached;
   }

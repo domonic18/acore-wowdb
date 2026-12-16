@@ -97,6 +97,7 @@ function makeCreature(overrides: Partial<CreatureRecord> = {}): CreatureRecord {
     creature_type: 6,
     family_id: 0,
     faction_id: 16,
+    side: 0,
     npc_flags: 0,
     zone_id: 4812,
     base_creature_id: null,

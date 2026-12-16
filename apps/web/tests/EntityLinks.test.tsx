@@ -62,6 +62,36 @@ describe('buildEntityCodes', () => {
       value: '|cffffd100|Hnpc:30641|h[辛达苟萨]|h|r',
     });
   });
+
+  it('当物体带英文名时应只生成页面 URL 与 BBCode（游戏内链接依赖刷新点 GUID）', () => {
+    expect(
+      buildEntityCodes(
+        { type: 'object', id: 1731, nameZh: '牢狱大门', nameEn: 'Doodad', quality: -1 },
+        'https://db.example.com',
+      ),
+    ).toEqual([
+      { labelKey: 'links.pageUrl', value: 'https://db.example.com/object/1731' },
+      {
+        labelKey: 'links.bbcode',
+        value: '[url=https://db.example.com/object/1731]牢狱大门[/url]',
+      },
+    ]);
+  });
+
+  it('当区域无英文名时应只生成页面 URL 与 BBCode', () => {
+    expect(
+      buildEntityCodes(
+        { type: 'zone', id: 1519, nameZh: '艾尔文森林', nameEn: '', quality: -1 },
+        'https://db.example.com',
+      ),
+    ).toEqual([
+      { labelKey: 'links.pageUrl', value: 'https://db.example.com/zone/1519' },
+      {
+        labelKey: 'links.bbcode',
+        value: '[url=https://db.example.com/zone/1519]艾尔文森林[/url]',
+      },
+    ]);
+  });
 });
 
 describe('EntityLinks', () => {
@@ -129,6 +159,31 @@ describe('EntityLinks', () => {
       '|cffffd100|Hnpc:30641|h[辛达苟萨]|h|r',
     );
     expect(within(dialog).queryByLabelText('游戏内代码（英文）')).toBeNull();
+  });
+
+  it('当物体时 Wowhead 应指向 object 页且对话框不出现游戏内代码', () => {
+    renderLinks({ type: 'object', id: 1731, nameZh: '牢狱大门' });
+
+    expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
+      'https://www.wowhead.com/wotlk/object=1731',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '链接' }));
+
+    const dialog = screen.getByRole('dialog', { name: '链接与代码' });
+    expect(within(dialog).getByLabelText('页面 URL')).toHaveProperty(
+      'value',
+      `${window.location.origin}/object/1731`,
+    );
+    expect(within(dialog).queryByLabelText('游戏内代码')).toBeNull();
+    expect(within(dialog).getAllByRole('button', { name: '复制' })).toHaveLength(2);
+  });
+
+  it('当区域时 Wowhead 应指向 zone 页', () => {
+    renderLinks({ type: 'zone', id: 1519, nameZh: '艾尔文森林' });
+
+    expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
+      'https://www.wowhead.com/wotlk/zone=1519',
+    );
   });
 
   it('当剪贴板不可用时应提示复制失败而不抛错', () => {

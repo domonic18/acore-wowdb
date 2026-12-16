@@ -1,5 +1,7 @@
 import type { ContentTable } from '@acore-wowdb/db';
 
+import type { CarryOverOwners } from './carry-over.js';
+
 /**
  * 本轮（M1a-1 物品闭环）参与影子表与原子切换的表。
  * 其余业务表保持空表不切，后续每接入一类实体就把对应表加入本清单，渐进收敛到 32 张。
@@ -11,11 +13,22 @@ export const ITEM_SCOPE_TABLES = [
   'wowdb_search_index',
 ] as const satisfies readonly ContentTable[];
 
+/**
+ * 物品管道在各共享表上重建的归属：生物掉落来源 + 掉落 / 分解 loot_index + 物品检索行。
+ * 其余来源（商人 / 容器 / 钓鱼 / 采集 …）由对应管道写入后在此 carry-over，
+ * 并叠加进 wowdb_items.source_mask，因此全量同步把 items 放在最后执行。
+ */
+export const ITEM_CARRY_OVER_OWNERS: CarryOverOwners = {
+  wowdb_search_index: [['item']],
+  wowdb_loot_index: [['creature'], ['disenchant']],
+  wowdb_item_sources: [['drop', 'creature']],
+};
+
 export type ItemScopeTable = (typeof ITEM_SCOPE_TABLES)[number];
 
 /**
  * NPC 闭环（M1a-2）参与影子表与原子切换的表。
- * 与物品共享 wowdb_search_index，因此两条管道都必须携带对方检索行的 carry-over，否则单独跑一方会清空另一方。
+ * 与物品 / 物体共享 wowdb_search_index、与物体共享 wowdb_spawns，必须携带他方行 carry-over。
  */
 export const NPC_SCOPE_TABLES = [
   'wowdb_creatures',
@@ -23,7 +36,56 @@ export const NPC_SCOPE_TABLES = [
   'wowdb_search_index',
 ] as const satisfies readonly ContentTable[];
 
+export const NPC_CARRY_OVER_OWNERS: CarryOverOwners = {
+  wowdb_search_index: [['npc']],
+  wowdb_spawns: [['creature']],
+};
+
 export type NpcScopeTable = (typeof NPC_SCOPE_TABLES)[number];
+
+/** 区域闭环（阶段 2）：区域字典 + 检索行 */
+export const ZONE_SCOPE_TABLES = [
+  'wowdb_zones',
+  'wowdb_search_index',
+] as const satisfies readonly ContentTable[];
+
+export const ZONE_CARRY_OVER_OWNERS: CarryOverOwners = {
+  wowdb_search_index: [['zone']],
+};
+
+/** 物体闭环（阶段 2）：物体字典 + 刷新点 + 箱子 / 容器 / 钓鱼掉落 + 检索行 */
+export const OBJECT_SCOPE_TABLES = [
+  'wowdb_objects',
+  'wowdb_spawns',
+  'wowdb_loot_index',
+  'wowdb_item_sources',
+  'wowdb_search_index',
+] as const satisfies readonly ContentTable[];
+
+export const OBJECT_CARRY_OVER_OWNERS: CarryOverOwners = {
+  wowdb_search_index: [['object']],
+  wowdb_spawns: [['gameobject']],
+  wowdb_loot_index: [['gameobject'], ['item'], ['fishing']],
+  wowdb_item_sources: [
+    ['drop', 'gameobject'],
+    ['herbalism', 'gameobject'],
+    ['mining', 'gameobject'],
+    ['fishing', 'gameobject'],
+    ['container', 'item'],
+    ['fishing', 'zone'],
+  ],
+};
+
+/** 商人闭环（阶段 2）：商人货架 + 扩展代价 + 出售来源 */
+export const VENDOR_SCOPE_TABLES = [
+  'wowdb_vendors',
+  'wowdb_item_extended_costs',
+  'wowdb_item_sources',
+] as const satisfies readonly ContentTable[];
+
+export const VENDOR_CARRY_OVER_OWNERS: CarryOverOwners = {
+  wowdb_item_sources: [['vendor', 'creature']],
+};
 
 export function shadowName(table: string): string {
   return `${table}__next`;

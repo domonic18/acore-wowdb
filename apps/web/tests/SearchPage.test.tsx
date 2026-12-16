@@ -30,6 +30,30 @@ const NPC_HIT = {
   reqLevel: 0,
 };
 
+const OBJECT_HIT = {
+  entityType: 'object',
+  entityId: 1731,
+  nameZh: '牢狱大门',
+  nameEn: 'Doodad',
+  subTextZh: '',
+  icon: '',
+  quality: -1,
+  itemLevel: 0,
+  reqLevel: 0,
+};
+
+const ZONE_HIT = {
+  entityType: 'zone',
+  entityId: 1519,
+  nameZh: '艾尔文森林',
+  nameEn: 'Elwynn Forest',
+  subTextZh: '',
+  icon: '',
+  quality: -1,
+  itemLevel: 0,
+  reqLevel: 0,
+};
+
 function renderPage(entry: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -71,6 +95,8 @@ describe('SearchPage', () => {
         groups: [
           { entityType: 'item', total: 12, items: [ITEM_HIT] },
           { entityType: 'npc', total: 1, items: [NPC_HIT] },
+          { entityType: 'object', total: 1, items: [OBJECT_HIT] },
+          { entityType: 'zone', total: 1, items: [ZONE_HIT] },
         ],
       },
       { total: 0, page: 1, pageSize: 20, items: [] },
@@ -82,6 +108,15 @@ describe('SearchPage', () => {
     expect(screen.getByText('284')).toBeTruthy();
     expect(screen.getByRole('heading', { name: /NPC/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: /辛达苟萨/ }).getAttribute('href')).toBe('/npc/30641');
+    // 已上线的物体 / 区域命中直达详情页
+    expect(screen.getByRole('link', { name: /牢狱大门/ }).getAttribute('href')).toBe(
+      '/object/1731',
+    );
+    expect(screen.getByRole('link', { name: /艾尔文森林/ }).getAttribute('href')).toBe(
+      '/zone/1519',
+    );
+    expect(screen.getByRole('tab', { name: /物体 1/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /区域 1/ })).toBeTruthy();
 
     const more = screen.getByRole('link', { name: /更多结果/ });
     expect(more.getAttribute('href')).toBe(

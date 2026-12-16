@@ -6,6 +6,7 @@ import {
   expandSlotFilter,
   itemDetailJsonSchema,
   itemSourceExtraSchema,
+  type ItemContainedIn,
   type ItemDetail,
   type ItemListQuery,
   type ItemSide,
@@ -245,5 +246,57 @@ export async function findItemSources(
     page: pagination.page,
     pageSize: pagination.pageSize,
     items: rows.map(toItemSource),
+  };
+}
+
+/** 包含于：loot_index(loot_type='item') 以容器物品 ID 为 source_id，反查包含该物品的锁盒 / 包裹 */
+export async function findItemContainedIn(
+  itemId: number,
+  pagination: PaginationQuery,
+): Promise<PaginatedResult<ItemContainedIn>> {
+  const db = getDb();
+  const base = db
+    .selectFrom('wowdb_loot_index as loot')
+    .innerJoin('wowdb_items as item', 'item.id', 'loot.source_id')
+    .where('loot.loot_type', '=', 'item')
+    .where('loot.item_id', '=', itemId);
+  const offset = (pagination.page - 1) * pagination.pageSize;
+
+  const [countRow, rows] = await Promise.all([
+    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
+    base
+      .select([
+        'loot.source_id as item_id',
+        'item.name_zh as name_zh',
+        'item.name_en as name_en',
+        'item.icon as icon',
+        'item.quality as quality',
+        'item.item_level as item_level',
+        'loot.drop_chance as drop_chance',
+        'loot.min_count as min_count',
+        'loot.max_count as max_count',
+      ])
+      .orderBy('loot.drop_chance', 'desc')
+      .orderBy('loot.source_id', 'asc')
+      .limit(pagination.pageSize)
+      .offset(offset)
+      .execute(),
+  ]);
+
+  return {
+    total: Number(countRow?.total ?? 0),
+    page: pagination.page,
+    pageSize: pagination.pageSize,
+    items: rows.map((row) => ({
+      itemId: row.item_id,
+      nameZh: row.name_zh,
+      nameEn: row.name_en,
+      icon: row.icon,
+      quality: row.quality,
+      itemLevel: row.item_level,
+      dropChance: row.drop_chance,
+      minCount: row.min_count,
+      maxCount: row.max_count,
+    })),
   };
 }

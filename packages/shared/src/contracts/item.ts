@@ -229,3 +229,36 @@ const itemSourceBaseSchema = z.object({
 /** GET /items/:id/sources 出参行（extra_json 已拍平） */
 export const itemSourceSchema = itemSourceBaseSchema.extend(itemSourceExtraSchema.shape);
 export type ItemSource = z.infer<typeof itemSourceSchema>;
+
+/** GET /items/:id/vendors 出参行（出售该物品的商人，wowdb_vendors ⋈ wowdb_creatures） */
+export const itemVendorSchema = z.object({
+  creatureId: z.number().int().positive(),
+  nameZh: z.string().min(1),
+  nameEn: z.string().default(''),
+  subNameZh: z.string().default(''),
+  zoneId: z.number().int().positive().nullable(),
+  zoneNameZh: z.string().default(''),
+  zoneNameEn: z.string().default(''),
+  honorPoints: nonNegative,
+  arenaPoints: nonNegative,
+  reqArenaRating: nonNegative,
+  reqItems: z.array(z.object({ itemId: z.number().int().positive(), count: nonNegative })).max(5),
+  maxCount: nonNegative,
+  incrTimeSec: nonNegative,
+  buyPrice: nonNegative,
+});
+export type ItemVendor = z.infer<typeof itemVendorSchema>;
+
+/** GET /items/:id/contained-in 出参行：包含该物品的容器（item_loot_template，锁盒 / 包裹） */
+export const itemContainedInSchema = z.object({
+  itemId: z.number().int().positive(),
+  nameZh: z.string().min(1),
+  nameEn: z.string().default(''),
+  icon: z.string().default(''),
+  quality: z.number().int().min(0).max(7),
+  itemLevel: nonNegative,
+  dropChance: z.number().min(0).max(100),
+  minCount: nonNegative,
+  maxCount: nonNegative,
+});
+export type ItemContainedIn = z.infer<typeof itemContainedInSchema>;

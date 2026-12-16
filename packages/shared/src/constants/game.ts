@@ -757,3 +757,161 @@ export const NPC_FLAG_LABELS_EN: Readonly<Record<number, string>> = {
   0x02000000: 'Vehicle',
   0x04000000: 'Mailbox',
 };
+
+// ------------------------------------------------------------
+// 区域 / 物体 / 阵营 静态名（AzerothCore 3.3.5a）
+// ------------------------------------------------------------
+
+/** wowdb_zones.zone_type，顺序与 Map.dbc InstanceType 一致（0 大陆 / 1 副本 / 2 团队副本 / 3 战场 / 4 竞技场） */
+export const ZONE_TYPES = ['outdoor', 'dungeon', 'raid', 'battleground', 'arena'] as const;
+export type ZoneType = (typeof ZONE_TYPES)[number];
+
+export const ZONE_TYPE_NAMES_ZH: Readonly<Record<ZoneType, string>> = {
+  outdoor: '户外区域',
+  dungeon: '副本',
+  raid: '团队副本',
+  battleground: '战场',
+  arena: '竞技场',
+};
+
+export const ZONE_TYPE_NAMES_EN: Readonly<Record<ZoneType, string>> = {
+  outdoor: 'Zone',
+  dungeon: 'Dungeon',
+  raid: 'Raid',
+  battleground: 'Battleground',
+  arena: 'Arena',
+};
+
+/** 资料片序号（Map.dbc Expansion）：0 经典旧世 / 1 燃烧的远征 / 2 巫妖王之怒 */
+export const EXPANSION_NAMES_ZH: Readonly<Record<number, string>> = {
+  0: '经典旧世',
+  1: '燃烧的远征',
+  2: '巫妖王之怒',
+};
+
+export const EXPANSION_NAMES_EN: Readonly<Record<number, string>> = {
+  0: 'Classic',
+  1: 'The Burning Crusade',
+  2: 'Wrath of the Lich King',
+};
+
+/** gameobject_template.type（SharedDefines.h GameObjectTypes），对应 wowdb_objects.object_type */
+export const GAMEOBJECT_TYPE_NAMES_ZH: Readonly<Record<number, string>> = {
+  0: '门',
+  1: '按钮',
+  2: '任务给予者',
+  3: '箱子',
+  4: '灵魂医者',
+  5: '通用物件',
+  6: '陷阱',
+  7: '座椅',
+  8: '法术焦点',
+  9: '文本',
+  10: '交互物件',
+  11: '交通工具',
+  12: '范围伤害',
+  13: '摄像机',
+  14: '地图物件',
+  15: '动态交通',
+  16: '决斗裁判',
+  17: '钓鱼点',
+  18: '召唤仪式',
+  19: '信箱',
+  20: '拍卖行',
+  21: '岗哨',
+  22: '施法者',
+  23: '集合石',
+  24: '旗帜',
+  25: '钓鱼池',
+  26: '掉落旗帜',
+  27: '小游戏',
+  28: '彩票亭',
+  29: '争夺点',
+  30: '光环发生器',
+  31: '副本难度',
+  32: '理发椅',
+  33: '可破坏建筑',
+  34: '公会银行',
+  35: '活板门',
+};
+
+/** gameobject_template.type 英文名，键集必须与 GAMEOBJECT_TYPE_NAMES_ZH 一致 */
+export const GAMEOBJECT_TYPE_NAMES_EN: Readonly<Record<number, string>> = {
+  0: 'Door',
+  1: 'Button',
+  2: 'Quest Giver',
+  3: 'Chest',
+  4: 'Binder',
+  5: 'Generic',
+  6: 'Trap',
+  7: 'Chair',
+  8: 'Spell Focus',
+  9: 'Text',
+  10: 'Goober',
+  11: 'Transport',
+  12: 'Area Damage',
+  13: 'Camera',
+  14: 'Map Object',
+  15: 'MO Transport',
+  16: 'Duel Arbiter',
+  17: 'Fishing Node',
+  18: 'Summoning Ritual',
+  19: 'Mailbox',
+  20: 'Auctionhouse',
+  21: 'Guardpost',
+  22: 'Spellcaster',
+  23: 'Meeting Stone',
+  24: 'Flagstand',
+  25: 'Fishing Hole',
+  26: 'Flagdrop',
+  27: 'Mini Game',
+  28: 'Lottery Kiosk',
+  29: 'Capture Point',
+  30: 'Aura Generator',
+  31: 'Dungeon Difficulty',
+  32: 'Barber Chair',
+  33: 'Destructible Building',
+  34: 'Guild Bank',
+  35: 'Trapdoor',
+};
+
+/** wowdb_objects.type 对应的 GameObjectTypes 枚举值（列表筛选键） */
+export const GAMEOBJECT_TYPES_CHEST = 3;
+export const GAMEOBJECT_TYPES_FISHINGHOLE = 25;
+
+/**
+ * 阵营归属（wowdb_creatures.side / 任务 AllowableRaces 推导）：0 中立 / 无阵营，1 联盟，2 部落，3 双方。
+ * 与 AreaTable.dbc FactionGroupMask 的位含义（2 联盟 / 4 部落）不同，勿混用。
+ */
+export const CREATURE_SIDES = [0, 1, 2, 3] as const;
+export type CreatureSide = (typeof CREATURE_SIDES)[number];
+
+export const SIDE_NAMES_ZH: Readonly<Record<number, string>> = {
+  0: '中立',
+  1: '联盟',
+  2: '部落',
+  3: '双方',
+};
+
+export const SIDE_NAMES_EN: Readonly<Record<number, string>> = {
+  0: 'Neutral',
+  1: 'Alliance',
+  2: 'Horde',
+  3: 'Both',
+};
+
+/** 对玩家阵营的反应（wowdb_creatures.detail_json.reaction.*） */
+export const REACTION_VALUES = ['friendly', 'neutral', 'hostile'] as const;
+export type Reaction = (typeof REACTION_VALUES)[number];
+
+export const REACTION_NAMES_ZH: Readonly<Record<Reaction, string>> = {
+  friendly: '友善',
+  neutral: '中立',
+  hostile: '敌对',
+};
+
+export const REACTION_NAMES_EN: Readonly<Record<Reaction, string>> = {
+  friendly: 'Friendly',
+  neutral: 'Neutral',
+  hostile: 'Hostile',
+};

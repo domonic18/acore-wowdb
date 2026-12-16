@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   classifyCreatureVisibility,
+  classifyObjectVisibility,
   classifyVisibility,
   type CreatureVisibilityInput,
+  type ObjectVisibilityInput,
   type VisibilityInput,
 } from './visibility.js';
 
@@ -120,5 +122,46 @@ const creatureCases: [string, CreatureVisibilityInput, number, string[]][] = [
 describe('classifyCreatureVisibility', () => {
   it.each(creatureCases)('%s', (_name, input, cuFlags, reasons) => {
     expect(classifyCreatureVisibility(input)).toEqual({ cuFlags, reasons });
+  });
+});
+
+const objectCases: [string, ObjectVisibilityInput, number, string[]][] = [
+  [
+    '当为门 / 按钮 / 陷阱等场景机制类型时应排除列表',
+    { name: '铁炉堡大门', type: 0, hasSource: true },
+    CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
+    ['type'],
+  ],
+  ['当为箱子且有刷新点时应保持零标记', { name: '保险箱', type: 3, hasSource: true }, 0, []],
+  ['当为钓鱼池时应保持零标记', { name: '浮出的鱼群', type: 25, hasSource: true }, 0, []],
+  [
+    '当名称为空时应按占位处理并排除列表',
+    { name: '', type: 10, hasSource: true },
+    CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
+    ['placeholder'],
+  ],
+  [
+    '当命名含 [DND] 时应标记占位',
+    { name: '[DND] 测试箱子', type: 3, hasSource: true },
+    CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
+    ['placeholder'],
+  ],
+  [
+    '当无刷新点且无掉落时应仅标记不可获取',
+    { name: '被遗忘的宝箱', type: 3, hasSource: false },
+    CU_FLAGS.UNAVAILABLE,
+    ['unavailable'],
+  ],
+  [
+    '当既是未列类型又无来源时应叠加两个原因',
+    { name: '摄像机', type: 13, hasSource: false },
+    CU_FLAGS.EXCLUDE_FOR_LISTVIEW | CU_FLAGS.UNAVAILABLE,
+    ['type', 'unavailable'],
+  ],
+];
+
+describe('classifyObjectVisibility', () => {
+  it.each(objectCases)('%s', (_name, input, cuFlags, reasons) => {
+    expect(classifyObjectVisibility(input)).toEqual({ cuFlags, reasons });
   });
 });

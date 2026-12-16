@@ -36,3 +36,10 @@ npcsRouter.get('/npcs/:id/spawns', async (req, res) => {
   const spawns = await npcService.getNpcSpawns(id, pagination);
   res.json(spawns);
 });
+
+npcsRouter.get('/npcs/:id/sells', async (req, res) => {
+  const id = positiveIdSchema.parse(req.params.id);
+  const pagination = paginationQuerySchema.parse(req.query);
+  const sells = await npcService.getNpcSells(id, pagination);
+  res.json(sells);
+});

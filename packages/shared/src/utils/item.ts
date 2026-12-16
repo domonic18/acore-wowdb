@@ -12,6 +12,7 @@ import {
   QUALITY_NAMES_ZH,
   RACE_MASK_ALLIANCE,
   RACE_MASK_HORDE,
+  SOURCE_TYPES,
   STAT_TYPE_NAMES_EN,
   STAT_TYPE_NAMES_ZH,
   type ItemQuality,
@@ -28,6 +29,12 @@ export function getItemSide(raceMask: number): ItemSide {
   const horde = (mask & RACE_MASK_HORDE) !== 0;
   if (alliance === horde) return 'both';
   return alliance ? 'alliance' : 'horde';
+}
+
+/** 来源类型 → wowdb_items.source_mask 位；未知类型返回 0（不参与叠加） */
+export function getSourceTypeMask(sourceType: string): number {
+  const index = (SOURCE_TYPES as readonly string[]).indexOf(sourceType);
+  return index < 0 ? 0 : 1 << index;
 }
 
 export function getQualityName(quality: number, locale: Locale): string {

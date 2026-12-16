@@ -1,8 +1,10 @@
 import type {
+  ItemContainedIn,
   ItemDetail,
   ItemListQuery,
   ItemSource,
   ItemSummary,
+  ItemVendor,
   NpcDrop,
   PaginatedResult,
   PaginationQuery,
@@ -11,6 +13,7 @@ import type {
 import { AppError } from '../errors/app-error.js';
 import * as itemRepo from '../repositories/item.repo.js';
 import * as lootRepo from '../repositories/loot.repo.js';
+import * as vendorRepo from '../repositories/vendor.repo.js';
 import { getOrSetCached } from './cache.service.js';
 
 export async function listItems(query: ItemListQuery): Promise<PaginatedResult<ItemSummary>> {
@@ -67,4 +70,37 @@ export async function getItemDisenchantDrops(id: number): Promise<NpcDrop[]> {
     }),
   );
   return drops?.items ?? [];
+}
+
+/** 出售于：读商人管道产出的 wowdb_vendors ⋈ wowdb_creatures（含代价与商人所在区域） */
+export async function getItemVendors(
+  id: number,
+  pagination: PaginationQuery,
+): Promise<PaginatedResult<ItemVendor>> {
+  await getItemDetail(id);
+  const vendors = await getOrSetCached(
+    `item:${id}:vendors:${pagination.page}:${pagination.pageSize}`,
+    () => vendorRepo.findItemVendors(id, pagination),
+  );
+  return vendors ?? { total: 0, page: pagination.page, pageSize: pagination.pageSize, items: [] };
+}
+
+/** 包含于：loot_index(loot_type='item') 以容器物品 ID 为 source_id，反查锁盒 / 包裹 */
+export async function getItemContainedIn(
+  id: number,
+  pagination: PaginationQuery,
+): Promise<PaginatedResult<ItemContainedIn>> {
+  await getItemDetail(id);
+  const containers = await getOrSetCached(
+    `item:${id}:contained-in:${pagination.page}:${pagination.pageSize}`,
+    () => itemRepo.findItemContainedIn(id, pagination),
+  );
+  return (
+    containers ?? {
+      total: 0,
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      items: [],
+    }
+  );
 }

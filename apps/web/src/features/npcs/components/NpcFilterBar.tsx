@@ -1,6 +1,8 @@
 import {
   CREATURE_RANK_NAMES_EN,
   CREATURE_RANK_NAMES_ZH,
+  SIDE_NAMES_EN,
+  SIDE_NAMES_ZH,
   type Locale,
   type NpcSort,
 } from '@acore-wowdb/shared';
@@ -13,6 +15,8 @@ export interface NpcFilterValues {
   readonly isBoss: boolean;
   readonly minLevel: string;
   readonly maxLevel: string;
+  /** 1 联盟 / 2 部落 / 3 双方；空串为全部（0 中立不作为筛选项） */
+  readonly sideValue: string;
   readonly sort: NpcSort;
 }
 
@@ -35,6 +39,11 @@ const SORT_OPTIONS: readonly { value: NpcSort; labelKey: MessageKey }[] = [
 function buildRankOptions(locale: Locale): { value: string; label: string }[] {
   const table = locale === 'en-US' ? CREATURE_RANK_NAMES_EN : CREATURE_RANK_NAMES_ZH;
   return Object.entries(table).map(([key, label]) => ({ value: key, label }));
+}
+
+function buildSideOptions(locale: Locale): { value: string; label: string }[] {
+  const table = locale === 'en-US' ? SIDE_NAMES_EN : SIDE_NAMES_ZH;
+  return [1, 2, 3].map((side) => ({ value: String(side), label: table[side] ?? String(side) }));
 }
 
 const INPUT_CLASS =
@@ -103,6 +112,22 @@ export function NpcFilterBar({ values, onChange, onReset }: NpcFilterBarProps) {
         </div>
 
         <label className={LABEL_CLASS}>
+          <span>{t('npcs.filter.side')}</span>
+          <select
+            value={values.sideValue}
+            onChange={(event) => onChange({ sideValue: event.target.value })}
+            className={INPUT_CLASS}
+          >
+            <option value="">{t('npcs.filter.sideAny')}</option>
+            {buildSideOptions(locale).map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className={LABEL_CLASS}>
           <span>{t('npcs.filter.sort')}</span>
           <select
             value={values.sort}
@@ -127,7 +152,7 @@ export function NpcFilterBar({ values, onChange, onReset }: NpcFilterBarProps) {
           {t('npcs.filter.bossOnly')}
         </label>
 
-        <div className="flex items-end sm:col-span-2 lg:col-span-3">
+        <div className="flex items-end sm:col-span-2 lg:col-span-2">
           <button
             type="button"
             onClick={onReset}

@@ -97,3 +97,49 @@ export function classifyCreatureVisibility(
 
   return { cuFlags, reasons };
 }
+
+/**
+ * 值得进列表与搜索的物体类型（SharedDefines.h GameObjectTypes）：2 任务给予者 / 3 箱子 /
+ * 10 交互物件 / 23 集合石 / 25 钓鱼池 / 33 可破坏建筑。门 / 按钮 / 陷阱 / 摄像机等是场景机制，
+ * 玩家不会按名查找，全部从列表隐藏（ID 直达仍可见）。
+ */
+export const LISTED_OBJECT_TYPES: ReadonlySet<number> = new Set([2, 3, 10, 23, 25, 33]);
+
+export interface ObjectVisibilityInput {
+  name: string;
+  /** gameobject_template.type */
+  type: number;
+  /** 是否有刷新点或掉落 */
+  hasSource: boolean;
+}
+
+export type ObjectVisibilityReason = 'type' | 'placeholder' | 'unavailable';
+
+export interface ObjectVisibilityResult {
+  cuFlags: number;
+  /** 判定原因，可叠加；正常数据为空数组 */
+  reasons: readonly ObjectVisibilityReason[];
+}
+
+/** 纯函数：物体的 cu_flags 判定，口径同 NPC（占位命名 / 无来源软标记，不物理删除）。 */
+export function classifyObjectVisibility(input: ObjectVisibilityInput): ObjectVisibilityResult {
+  const placeholder =
+    input.name.trim() === '' || PLACEHOLDER_PATTERNS.some((pattern) => pattern.test(input.name));
+
+  let cuFlags = 0;
+  const reasons: ObjectVisibilityReason[] = [];
+  if (!LISTED_OBJECT_TYPES.has(input.type)) {
+    cuFlags |= CU_FLAGS.EXCLUDE_FOR_LISTVIEW;
+    reasons.push('type');
+  }
+  if (placeholder) {
+    cuFlags |= CU_FLAGS.EXCLUDE_FOR_LISTVIEW;
+    reasons.push('placeholder');
+  }
+  if (!input.hasSource) {
+    cuFlags |= CU_FLAGS.UNAVAILABLE;
+    reasons.push('unavailable');
+  }
+
+  return { cuFlags, reasons };
+}

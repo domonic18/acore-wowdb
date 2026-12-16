@@ -24,7 +24,8 @@ migrations/
 ├── 001_content_tables.sql   # 32 张业务表（参与原子 RENAME TABLE 切换）；新建库一步到位的完整列集
 ├── 002_sys_tables.sql       # 3 张控制表（独立持久维护，绝不切表）
 ├── 003_creature_icon.sql    # M1a-2 增量：仅 ALTER TABLE wowdb_creatures ADD COLUMN icon / display_id
-└── 004_search_index_name_en.sql  # 阶段 1a 增量：仅 ADD INDEX idx_name_en（联想按英文名前缀匹配；影子表 CREATE … LIKE 自动复制）
+├── 004_search_index_name_en.sql  # 阶段 1a 增量：仅 ADD INDEX idx_name_en（联想按英文名前缀匹配；影子表 CREATE … LIKE 自动复制）
+└── 005_creature_side.sql    # 阶段 2 增量：仅 ALTER TABLE wowdb_creatures ADD COLUMN side（0 中立 / 1 联盟 / 2 部落 / 3 双方，由 faction_template 推导）
 src/
 ├── schema.ts   # 35 个 Kysely 表接口 + Database 聚合类型
 ├── tables.ts   # CONTENT_TABLES / SYS_TABLES / 影子表名等权威清单

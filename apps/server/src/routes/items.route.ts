@@ -41,3 +41,17 @@ itemsRouter.get('/items/:id/disenchant', async (req, res) => {
   const items = await itemService.getItemDisenchantDrops(id);
   res.json({ items });
 });
+
+itemsRouter.get('/items/:id/vendors', async (req, res) => {
+  const id = positiveIdSchema.parse(req.params.id);
+  const pagination = paginationQuerySchema.parse(req.query);
+  const vendors = await itemService.getItemVendors(id, pagination);
+  res.json(vendors);
+});
+
+itemsRouter.get('/items/:id/contained-in', async (req, res) => {
+  const id = positiveIdSchema.parse(req.params.id);
+  const pagination = paginationQuerySchema.parse(req.query);
+  const containers = await itemService.getItemContainedIn(id, pagination);
+  res.json(containers);
+});

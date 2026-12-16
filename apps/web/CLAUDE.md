@@ -20,18 +20,21 @@ pnpm --filter @acore-wowdb/web test       # vitest run
 
 ```
 src/
-├── app/            # App（Router：/、/items、/item/:id、/npcs、/npc/:id、/search + QueryClientProvider）、AppShell（顶栏导航 + ?embed=1 Layout）、SiteFooter（版权 + 版本 / 构建 / 数据更新时间）、theme.css
+├── app/            # App（Router：/、/items、/item/:id、/npcs、/npc/:id、/zones、/zone/:id、/objects、/object/:id、/search + QueryClientProvider）、AppShell（顶栏导航 + ?embed=1 Layout）、SiteFooter（版权 + 版本 / 构建 / 数据更新时间）、theme.css
 ├── components/     # 跨页公共组件：SiteLogo、SiteSearchBox（顶栏 / 首页，200ms 防抖联想下拉，↑↓/Enter/Esc）、NavMenu（一级链接 + ▾ 子菜单，open = hovered || pinned）、LocaleMenu（语言菜单）、
-│                   #   EntityLinks（Wowhead 外链 + 「链接」对话框：页面 URL / BBCode / 游戏内代码 + 复制）、ItemIcon、tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink,NpcLink}
-├── features/       # 业务域自治：home/、site/（站点元信息 api + hooks）、items/{api,hooks,components/,pages/}、npcs/{api,hooks,components/,pages/}、search/（联想 + 按类型分 tab 的结果页）
+│                   #   EntityLinks（Wowhead 外链 + 「链接」对话框：页面 URL / BBCode / 游戏内代码 + 复制）、ItemIcon、Pager、ZoneLink（区域链接，无浮窗）、
+│                   #   DropsTable / SpawnsTable（掉落 / 刷新点表，NPC 与物体共用）、VendorCells（VendorPrice / VendorStock / VendorRestock）、
+│                   #   tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink,NpcLink,ObjectLink}
+├── features/       # 业务域自治（每个域 api / hooks / components / pages）：home/、site/（站点元信息）、items/、npcs/、zones/（区域列表 + 详情：子区域 / 生物 / 物体）、
+│                   #   objects/（物体列表 + 详情：刷新点 / 掉落）、search/（联想 + 按类型分 tab 的结果页）
 ├── lib/            # env（VITE_*）、api（唯一 HTTP 出口；数组参数序列化为 CSV）、i18n/（index：LocaleProvider + useLocale + t / tn；messages.zh-CN 基准字典 + messages.en-US 同键字典）、site（站名 / 导航菜单 NAV_ENTRIES / 版权 / 分区入口等品牌常量，均为 LocaleText，经 getNavEntries(locale) 取值）、use-debounced-value、use-page-title（document.title）、quality（品质色 qualityColor / 精英类型色 rankColor）
 ├── main.tsx        # 入口
 └── vite-env.d.ts
 public/             # favicon.svg（单一图案来源，SiteLogo 与 <link rel="icon"> 共用）
-tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage / SiteSearchBox / EntityLinks / i18n，RTL + jsdom；渲染一律包 MemoryRouter + LocaleProvider）
+tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage / ZoneListPage / ZoneDetailPage / ObjectListPage / ObjectDetailPage / SiteSearchBox / EntityLinks / i18n，RTL + jsdom；渲染一律包 MemoryRouter + LocaleProvider）
 ```
 
-**实体链接约定**：跨页跳转一律用 `components/tooltip/` 的 `ItemLink` / `NpcLink`（自带悬浮 Tooltip + 按品质 / 精英类型着色），业务页不得手写 `<Link to="/item/…">`；`NpcLink` 的 `rankType` 缺省 0（白），检索表命中行没有该字段时用缺省即可。
+**实体链接约定**：跨页跳转一律用 `components/tooltip/` 的 `ItemLink` / `NpcLink` / `ObjectLink`（自带悬浮 Tooltip + 按品质 / 精英类型着色）或 `components/ZoneLink`（区域无浮窗），业务页不得手写 `<Link to="/item/…">`；`NpcLink` 的 `rankType` 缺省 0（白），检索表命中行没有该字段时用缺省即可。区域名 DTO 同时带 `nameZh / nameEn`（`nameEn` 可能空），一律经 `ZoneLink` 内的 `useEntityName` 展示，不要在页面里拼接语言分支。
 
 **依赖方向（强制）**：
 - `features/A` 禁止 import `features/B` 内部文件；跨域复用必须下沉到 `components/` 或 `lib/`。

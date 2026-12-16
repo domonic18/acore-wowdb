@@ -37,7 +37,7 @@ const SITE_META = {
   buildTime: '2026-12-15T12:30:00Z',
   dataUpdatedAt: '2026-12-15T12:31:40Z',
   dataVersion: '20261215T120000Z-1ebfc0e',
-  stats: { items: 46321, npcs: 30171 },
+  stats: { items: 46321, npcs: 30171, zones: 2307, objects: 21583 },
 };
 
 afterEach(() => {
@@ -54,8 +54,12 @@ describe('HomePage', () => {
     expect(screen.getByRole('searchbox', { name: '全站搜索' })).toBeTruthy();
     expect(await screen.findByText('46,321 条')).toBeTruthy();
     expect(screen.getByText('30,171 条')).toBeTruthy();
+    expect(screen.getByText('2,307 条')).toBeTruthy();
+    expect(screen.getByText('21,583 条')).toBeTruthy();
     expect(screen.getByRole('link', { name: /物品/ }).getAttribute('href')).toBe('/items');
     expect(screen.getByRole('link', { name: /NPC/ }).getAttribute('href')).toBe('/npcs');
+    expect(screen.getByRole('link', { name: /区域/ }).getAttribute('href')).toBe('/zones');
+    expect(screen.getByRole('link', { name: /物体/ }).getAttribute('href')).toBe('/objects');
     expect(urls[0]).toContain('/api/v1/site');
   });
 
@@ -65,7 +69,7 @@ describe('HomePage', () => {
     renderPage();
 
     await screen.findByText('46,321 条');
-    expect(screen.getAllByText('待上线')).toHaveLength(6);
+    expect(screen.getAllByText('待上线')).toHaveLength(4);
     expect(screen.queryByRole('link', { name: /任务/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /套装/ })).toBeNull();
   });

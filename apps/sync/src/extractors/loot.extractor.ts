@@ -122,3 +122,35 @@ export async function extractCreatureLoot(worldDb: WorldDbClient): Promise<LootE
     disenchantLootById: groupLootRows(disenchantRows),
   };
 }
+
+export interface ObjectLootExtractionResult {
+  readonly referenceLootById: Map<number, LootTemplateEntry[]>;
+  /** Entry = CHEST / FISHINGHOLE 的 Data1 */
+  readonly gameobjectLootByLootId: Map<number, LootTemplateEntry[]>;
+  /** Entry = 容器物品 ID（锁盒 / 包裹） */
+  readonly itemLootById: Map<number, LootTemplateEntry[]>;
+  /** Entry = 区域 ID（AreaTable） */
+  readonly fishingLootByZoneId: Map<number, LootTemplateEntry[]>;
+}
+
+const LOOT_TEMPLATE_COLUMNS =
+  'Entry, Item, Reference, Chance, QuestRequired, LootMode, GroupId, MinCount, MaxCount';
+
+/** 物体侧三类掉落模板 + 引用模板（箱子 / 钓鱼池 / 容器物品 / 区域钓鱼） */
+export async function extractObjectLoot(
+  worldDb: WorldDbClient,
+): Promise<ObjectLootExtractionResult> {
+  const [gameobjectRows, itemRows, fishingRows, referenceRows] = await Promise.all([
+    worldDb.query<RawLootSqlRow>(`SELECT ${LOOT_TEMPLATE_COLUMNS} FROM gameobject_loot_template`),
+    worldDb.query<RawLootSqlRow>(`SELECT ${LOOT_TEMPLATE_COLUMNS} FROM item_loot_template`),
+    worldDb.query<RawLootSqlRow>(`SELECT ${LOOT_TEMPLATE_COLUMNS} FROM fishing_loot_template`),
+    worldDb.query<RawLootSqlRow>(`SELECT ${LOOT_TEMPLATE_COLUMNS} FROM reference_loot_template`),
+  ]);
+
+  return {
+    referenceLootById: groupLootRows(referenceRows),
+    gameobjectLootByLootId: groupLootRows(gameobjectRows),
+    itemLootById: groupLootRows(itemRows),
+    fishingLootByZoneId: groupLootRows(fishingRows),
+  };
+}

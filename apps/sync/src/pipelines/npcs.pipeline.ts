@@ -8,9 +8,10 @@ import type { DbcSource } from '../extractors/dbc/dbc-source.js';
 import { extractCreatures } from '../extractors/creature.extractor.js';
 import { extractSpawns } from '../extractors/spawn.extractor.js';
 import type { WorldDbClient } from '../extractors/world-db.js';
+import { extractZoneProjector } from '../extractors/zone.extractor.js';
 import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
-import { readSearchIndexCarryOver } from '../loaders/search-carry-over.js';
-import { NPC_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
+import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
+import { NPC_CARRY_OVER_OWNERS, NPC_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
 import { dropShadowTables, recreateShadowTables } from '../loaders/shadow-tables.js';
 import {
   buildSyncVersion,
@@ -37,6 +38,7 @@ const CREATURE_COLUMNS: readonly (keyof CreaturesTable)[] = [
   'creature_type',
   'family_id',
   'faction_id',
+  'side',
   'npc_flags',
   'zone_id',
   'base_creature_id',
@@ -137,8 +139,12 @@ export async function runNpcsSync(
       maxCreatureId: limited ? maxFetchedId : undefined,
     });
 
+    const projector = await extractZoneProjector(dbcSource);
     const validCreatureIds = new Set(extraction.creatures.map((row) => row.entry));
-    const spawns = buildSpawnRecords(spawnExtraction.rows, validCreatureIds);
+    const spawns = buildSpawnRecords(spawnExtraction.rows, validCreatureIds, {
+      entityType: 'creature',
+      projector,
+    });
     const creatures = buildCreatureRecords(extraction.creatures, {
       locales: extraction.locales,
       displayIdByCreatureId: extraction.displayIdByCreatureId,
@@ -157,8 +163,8 @@ export async function runNpcsSync(
       'NPC 构建完成',
     );
 
-    // 检索表整表重建：物品等本次不重建的 entity_type 必须 carry-over
-    const carryOver = await readSearchIndexCarryOver(wowDb, ['npc']);
+    // 共享表整表重建：物品等其余 entity_type 的检索行与 gameobject 刷新点必须 carry-over
+    const carryOver = await readCarryOver(wowDb, NPC_CARRY_OVER_OWNERS);
 
     await recreateShadowTables(wowDb, NPC_SCOPE_TABLES);
     const insertedCreatures = await wowDb.insertMany(
@@ -174,14 +180,19 @@ export async function runNpcsSync(
     const insertedSearch = await wowDb.insertMany(
       shadowName('wowdb_search_index'),
       SEARCH_INDEX_COLUMNS,
-      [...searchIndex, ...carryOver.rows],
+      searchIndex,
+    );
+    await insertCarryOver(wowDb, carryOver);
+    const carryOverRows = Object.values(carryOver).reduce(
+      (sum, result) => sum + result.rows.length,
+      0,
     );
     log.info(
       {
         creatures: insertedCreatures,
         spawns: insertedSpawns,
         searchIndex: insertedSearch,
-        searchCarryOver: carryOver.rows.length,
+        carryOver: carryOverRows,
       },
       '影子表写入完成',
     );
@@ -190,7 +201,7 @@ export async function runNpcsSync(
       expectedItems: null,
       expectedCreatures: limited ? null : extraction.totalSourceCount,
       tables: NPC_SCOPE_TABLES,
-      carryOverCounts: carryOver.countsByType,
+      carryOverCounts: carryOverCounts(carryOver),
     });
     for (const warning of gate.warnings) log.warn(warning);
     if (!gate.passed) throw new QualityGateError(gate.errors);

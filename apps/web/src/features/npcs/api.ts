@@ -2,6 +2,7 @@ import type {
   NpcDetail,
   NpcDrop,
   NpcListQuery,
+  NpcSell,
   NpcSpawn,
   NpcSummary,
   PaginatedResult,
@@ -21,6 +22,7 @@ export function fetchNpcs(params: NpcListParams = {}): Promise<PaginatedResult<N
     minLevel: params.minLevel,
     maxLevel: params.maxLevel,
     isBoss: params.isBoss,
+    side: params.side,
     sort: params.sort,
     page: params.page,
     pageSize: params.pageSize,
@@ -46,6 +48,16 @@ export function fetchNpcSpawns(
   pagination: Partial<PaginationQuery> = {},
 ): Promise<PaginatedResult<NpcSpawn>> {
   return apiGet<PaginatedResult<NpcSpawn>>(`/npcs/${id}/spawns`, {
+    page: pagination.page,
+    pageSize: pagination.pageSize,
+  });
+}
+
+export function fetchNpcSells(
+  id: number,
+  pagination: Partial<PaginationQuery> = {},
+): Promise<PaginatedResult<NpcSell>> {
+  return apiGet<PaginatedResult<NpcSell>>(`/npcs/${id}/sells`, {
     page: pagination.page,
     pageSize: pagination.pageSize,
   });

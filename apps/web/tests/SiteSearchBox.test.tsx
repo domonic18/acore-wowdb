@@ -21,6 +21,8 @@ function renderBox(entry = '/') {
           <Routes>
             <Route path="/item/:id" element={<LocationProbe />} />
             <Route path="/npc/:id" element={<LocationProbe />} />
+            <Route path="/object/:id" element={<LocationProbe />} />
+            <Route path="/zone/:id" element={<LocationProbe />} />
             <Route path="/search" element={<LocationProbe />} />
           </Routes>
         </LocaleProvider>
@@ -120,6 +122,52 @@ describe('SiteSearchBox 联想', () => {
     fireEvent.click(npc);
 
     expect(screen.getByTestId('location').textContent).toBe('/npc/30641');
+  });
+
+  it('当联想命中为物体 / 区域时应直达对应实体页', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          ({
+            ok: true,
+            json: async () => ({
+              suggestions: [
+                {
+                  entityType: 'object',
+                  entityId: 1731,
+                  nameZh: '牢狱大门',
+                  nameEn: 'Doodad',
+                  subTextZh: '',
+                  icon: '',
+                  quality: -1,
+                  itemLevel: 0,
+                  reqLevel: 0,
+                },
+                {
+                  entityType: 'zone',
+                  entityId: 1519,
+                  nameZh: '艾尔文森林',
+                  nameEn: 'Elwynn Forest',
+                  subTextZh: '',
+                  icon: '',
+                  quality: -1,
+                  itemLevel: 0,
+                  reqLevel: 0,
+                },
+              ],
+            }),
+          }) as unknown as Response,
+      ),
+    );
+
+    renderBox();
+    const input = screen.getByRole('searchbox', { name: '全站搜索' });
+    fireEvent.change(input, { target: { value: '艾尔文' } });
+
+    fireEvent.click(await screen.findByRole('option', { name: /艾尔文森林/ }));
+
+    expect(screen.getByTestId('location').textContent).toBe('/zone/1519');
   });
 
   it('当按 Esc 时应收起联想且不改变 URL', async () => {

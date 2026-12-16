@@ -53,6 +53,60 @@ const DBC: CreatureDbcData = {
     [1, '野兽'],
     [9, '机械'],
   ]),
+  factionTemplates: new Map([
+    [
+      1,
+      {
+        id: 1,
+        factionId: 1,
+        ourMask: 0b011,
+        friendlyMask: 0b010,
+        hostileMask: 0b1100,
+        enemyFactions: [],
+        friendFactions: [],
+      },
+    ],
+    [
+      2,
+      {
+        id: 2,
+        factionId: 2,
+        ourMask: 0b101,
+        friendlyMask: 0b100,
+        hostileMask: 0b1010,
+        enemyFactions: [],
+        friendFactions: [],
+      },
+    ],
+    [
+      11,
+      {
+        id: 11,
+        factionId: 72,
+        ourMask: 0b011,
+        friendlyMask: 0b010,
+        hostileMask: 0b1100,
+        enemyFactions: [],
+        friendFactions: [],
+      },
+    ],
+    [
+      20,
+      {
+        id: 20,
+        factionId: 16,
+        ourMask: 0b1000,
+        friendlyMask: 0,
+        hostileMask: 0b0001,
+        enemyFactions: [],
+        friendFactions: [16],
+      },
+    ],
+  ]),
+  factionNameById: new Map([
+    [16, '河爪豺狼人'],
+    [72, '暴风城'],
+  ]),
 };
 
 function makeContext(overrides: Partial<CreatureBuildContext> = {}): CreatureBuildContext {
@@ -169,6 +223,23 @@ describe('buildCreatureRecord', () => {
     const record = buildCreatureRecord(makeRow({ type: 0 }), makeContext());
     expect((record.detail_json as { typeNameZh: string }).typeNameZh).toBe('');
   });
+
+  it.each([
+    ['暴风城卫兵（模板 11）', 11, 1, 'friendly', 'hostile', '暴风城'],
+    ['霍格（模板 20，野兽组）', 20, 0, 'hostile', 'hostile', '河爪豺狼人'],
+    ['FactionTemplate 中不存在的模板', 1732, 0, 'neutral', 'neutral', ''],
+    ['faction 为 0', 0, 0, 'neutral', 'neutral', ''],
+  ])(
+    '当 faction 为 %s 时 side 应为 %i 且反应为 %s / %s',
+    (_case, faction, side, alliance, horde, factionNameZh) => {
+      const record = buildCreatureRecord(makeRow({ faction }), makeContext());
+      expect(record.side).toBe(side);
+      expect(record.detail_json).toMatchObject({
+        factionNameZh,
+        reaction: { alliance, horde },
+      });
+    },
+  );
 });
 
 describe('buildBaseCreatureIdMap', () => {
