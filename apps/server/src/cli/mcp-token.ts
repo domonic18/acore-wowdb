@@ -45,13 +45,15 @@ export interface ParsedArgv {
 }
 
 export function parseArgv(argv: readonly string[]): ParsedArgv {
+  // pnpm / make 转发参数时常带一个前导 `--`，直接忽略以兼容两种调用形式
+  const args = argv[0] === '--' ? argv.slice(1) : argv;
   const positionals: string[] = [];
   const values: Record<string, string> = {};
   let json = false;
   let help = false;
 
-  for (let i = 0; i < argv.length; i += 1) {
-    const token = argv[i];
+  for (let i = 0; i < args.length; i += 1) {
+    const token = args[i];
     if (token === undefined) continue;
     if (!token.startsWith('-') || token === '-') {
       positionals.push(token);
@@ -70,7 +72,7 @@ export function parseArgv(argv: readonly string[]): ParsedArgv {
     if (!VALUE_FLAGS.has(key)) {
       throw AppError.badRequest(`未知参数：${token}`);
     }
-    const value = inlineValue ?? argv[i + 1];
+    const value = inlineValue ?? args[i + 1];
     if (value === undefined || (inlineValue === undefined && value.startsWith('--'))) {
       throw AppError.badRequest(`参数 --${key} 缺少取值`);
     }

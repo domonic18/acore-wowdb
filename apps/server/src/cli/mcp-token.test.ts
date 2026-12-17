@@ -83,6 +83,12 @@ describe('parseArgv', () => {
     expect(parsed.help).toBe(true);
   });
 
+  it('当传入前导 -- 时应忽略该分隔符并正常解析', () => {
+    const parsed = parseArgv(['--', 'list', '--json']);
+    expect(parsed.command).toBe('list');
+    expect(parsed.json).toBe(true);
+  });
+
   it('当传入未知参数或缺失取值时应抛 BAD_REQUEST', () => {
     expect(() => parseArgv(['list', '--unknown', 'x'])).toThrowError(AppError);
     expect(() => parseArgv(['create', '--name'])).toThrowError(AppError);
