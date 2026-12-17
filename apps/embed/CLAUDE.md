@@ -52,7 +52,7 @@ tests/                 # jsdom 集成测试（扫描、批处理、渲染、boot
 1. **禁止 `innerHTML` / `outerHTML` / `document.write`**（ESLint 静态拦截）：所有文本走 `textContent`，所有结构走 `createElement`。
 2. **绝不向宿主页面抛错**：网络失败、JSON 异常、接口 4xx/5xx 一律静默降级（返回 `null` / 空数组），Tooltip 不显示即可。
 3. **只扫本服链接**：`baseUrl` 由 `document.currentScript.src` 推导（或显式覆写）；未推导成功时只认显式 `data-wowdb`，避免误增强宿主自身链接。
-4. **图标 URL 只接受宿主显式配置的 `iconBaseUrl` 前缀**，未配置则不渲染任何图标（拼装 `iconBaseUrl.replace(/\/+$/, '') + '/' + encodeURIComponent(icon) + '.webp'`）。图标源与主站同一份 COS 资产（`wowdb-sync assets upload` 同步 acore-resouces 整库，公共读、一年 immutable 缓存，**不开 Referer 防盗链**以便第三方站点渲染），接入方配置 `iconBaseUrl: 'https://acore-wowdb-assets-1259353115.cos.ap-beijing.myqcloud.com/wowdb/icons'`（基址须含 `/icons`）；将来切 CDN 域名 `assets.lokta.cn` 只需接入方改此配置，SDK 不发版。
+4. **图标 URL 只接受宿主显式配置的 `iconBaseUrl` 前缀**，未配置则不渲染任何图标（拼装 `iconBaseUrl.replace(/\/+$/, '') + '/' + encodeURIComponent(icon) + '.webp'`）。图标源与主站同一份 COS 资产（`wowdb-sync assets upload` 同步 acore-resouces 整库，公共读、一年 immutable 缓存，**不开 Referer 防盗链**以便第三方站点渲染），接入方配置 `iconBaseUrl: 'https://assets.lokta.cn/wowdb/icons'`（基址须含 `/icons`），只需改此配置，SDK 不发版。
 5. **幂等**：重复 `refreshLinks()`、多次批量返回都不得重复插图标 / 重复改名 / 重复着色（靠 `data-wowdb-*` 标记位保证）。
 6. **体积敏感**：不得引入 polyfill、不得引入 zod / 框架；新增逻辑前先看 gzip 余量。
 
