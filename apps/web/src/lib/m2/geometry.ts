@@ -110,7 +110,7 @@ export function buildSubmeshGeometry(
   if (indices.length > 0) {
     geometry.setIndex(indices);
   }
-  geometry.computeVertexNormals();
 
+  // M2 顶点自带法线；computeVertexNormals 会抹平武器硬边与蒙皮平滑组
   return { geometry, hasSkinning: hasSkinBones };
 }

@@ -2,6 +2,7 @@ import type { EntityModel } from '@acore-wowdb/shared';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import { env } from '../lib/env';
 import { useLocale } from '../lib/i18n';
@@ -15,13 +16,33 @@ import {
 } from '../lib/m2/animationIds';
 import { decodeBlp } from '../lib/m2/blp';
 import { buildSubmeshGeometry } from '../lib/m2/geometry';
+import {
+  createBatchMaterial,
+  describeBatchMaterial,
+  isEnvironmentReflectLayer,
+  resolveBatchTexture,
+} from '../lib/m2/material';
 import { parseM2WithSkin } from '../lib/m2/parser';
 import { buildSkeleton } from '../lib/m2/skeleton';
 
-const CAMERA_FOV = 50;
-const AMBIENT_LIGHT_INTENSITY = 0.8;
-const DIRECTIONAL_LIGHT_INTENSITY = 1.2;
+const CAMERA_FOV = 45;
+const CAMERA_FIT_MARGIN = 1.15;
+const VIEW_DIRECTION = new THREE.Vector3(0.8, 0.45, 1).normalize();
+const TONE_MAPPING_EXPOSURE = 1.1;
+const MAX_ANISOTROPY = 8;
 const AUTO_ROTATE_SPEED = 1.5;
+
+const HEMISPHERE_SKY_COLOR = 0xfff4e2;
+const HEMISPHERE_GROUND_COLOR = 0x1b2230;
+const HEMISPHERE_INTENSITY = 0.6;
+
+const DIRECTIONAL_LIGHTS = [
+  { color: 0xfff1dc, intensity: 2.4, offset: new THREE.Vector3(3, 4.5, 5) },
+  { color: 0x9db8ff, intensity: 0.9, offset: new THREE.Vector3(-4, 1.5, 2) },
+  { color: 0xffffff, intensity: 1.1, offset: new THREE.Vector3(-1, 3, -5) },
+] as const;
+
+const CONTACT_SHADOW_SIZE = 256;
 
 const ANIMATION_STATES: readonly AnimationState[] = ['stand', 'walk', 'run'];
 
@@ -60,6 +81,7 @@ function isWebGLAvailable(): boolean {
 async function loadTextures(
   model: EntityModel,
   base: string,
+  anisotropy: number,
 ): Promise<Record<number, THREE.DataTexture>> {
   const result: Record<number, THREE.DataTexture> = {};
   await Promise.all(
@@ -78,8 +100,9 @@ async function loadTextures(
         texture.wrapS = THREE.RepeatWrapping;
         texture.wrapT = THREE.RepeatWrapping;
         texture.magFilter = THREE.LinearFilter;
-        texture.minFilter = THREE.LinearFilter;
-        texture.generateMipmaps = false;
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.generateMipmaps = true;
+        texture.anisotropy = anisotropy;
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.needsUpdate = true;
         result[slot] = texture;
@@ -89,6 +112,22 @@ async function loadTextures(
     }),
   );
   return result;
+}
+
+function createContactShadowTexture(): THREE.CanvasTexture | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = CONTACT_SHADOW_SIZE;
+  canvas.height = CONTACT_SHADOW_SIZE;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  const half = CONTACT_SHADOW_SIZE / 2;
+  const gradient = context.createRadialGradient(half, half, 0, half, half, half);
+  gradient.addColorStop(0, 'rgba(0, 0, 0, 0.7)');
+  gradient.addColorStop(0.55, 'rgba(0, 0, 0, 0.3)');
+  gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, CONTACT_SHADOW_SIZE, CONTACT_SHADOW_SIZE);
+  return new THREE.CanvasTexture(canvas);
 }
 
 async function createViewer(
@@ -104,231 +143,314 @@ async function createViewer(
     fetchBinary(`${base}/models/${model.m2Key}.m2`),
     fetchBinary(`${base}/models/${model.skinKey}.skin`),
   ]);
-  const parsed = await parseM2WithSkin(m2Buffer, skinBuffer);
-  const textures = await loadTextures(model, base);
-  const { m2, skin } = parsed;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  const width = container.clientWidth || 480;
-  const height = container.clientHeight || 320;
-  renderer.setSize(width, height);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.style.display = 'block';
-  renderer.domElement.style.width = '100%';
-  renderer.domElement.style.height = '100%';
-  container.appendChild(renderer.domElement);
+  let environmentTarget: THREE.WebGLRenderTarget | null = null;
+  let shadowTexture: THREE.CanvasTexture | null = null;
 
-  const scene = new THREE.Scene();
-  scene.add(new THREE.AmbientLight(0xffffff, AMBIENT_LIGHT_INTENSITY));
-  const directional = new THREE.DirectionalLight(0xffffff, DIRECTIONAL_LIGHT_INTENSITY);
-  directional.position.set(5, 5, 5);
-  scene.add(directional);
+  try {
+    const width = container.clientWidth || 480;
+    const height = container.clientHeight || 320;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = TONE_MAPPING_EXPOSURE;
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
 
-  const camera = new THREE.PerspectiveCamera(CAMERA_FOV, width / height, 0.01, 1000);
-
-  const materials: THREE.MeshStandardMaterial[] = [];
-  const geometries: THREE.BufferGeometry[] = [];
-  const meshes: THREE.Mesh[] = [];
-  const skinnedMeshes: THREE.SkinnedMesh[] = [];
-  const skeletonResult = buildSkeleton(m2.bones);
-  const skeleton = skeletonResult?.skeleton ?? null;
-  const rootBone = skeletonResult?.rootBone ?? null;
-
-  if (rootBone) scene.add(rootBone);
-
-  for (let index = 0; index < skin.submeshes.length; index++) {
-    let built;
-    try {
-      built = buildSubmeshGeometry(m2, skin, index);
-    } catch {
-      continue;
-    }
-    if (!built || (built.geometry.attributes.position?.count ?? 0) === 0) {
-      built?.geometry.dispose();
-      continue;
-    }
-
-    let texture: THREE.DataTexture | null = null;
-    const batch = skin.batches.find(
-      (item) => item.submeshIndex === index || item.submeshIndex2 === index,
+    const parsed = await parseM2WithSkin(m2Buffer, skinBuffer);
+    const textures = await loadTextures(
+      model,
+      base,
+      Math.min(MAX_ANISOTROPY, renderer.capabilities.getMaxAnisotropy()),
     );
-    if (batch) {
-      const lookupIndex = batch.textureLookup;
-      if (lookupIndex >= 0 && lookupIndex < m2.textureLookups.length) {
-        const textureIndex = m2.textureLookups[lookupIndex];
-        if (textureIndex !== undefined && textureIndex >= 0) {
-          texture = textures[textureIndex] ?? null;
+    const { m2, skin } = parsed;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(CAMERA_FOV, width / height, 0.01, 1000);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const environmentScene = new RoomEnvironment(renderer);
+    environmentTarget = pmrem.fromScene(environmentScene, 0.04);
+    environmentScene.dispose();
+    pmrem.dispose();
+    scene.environment = environmentTarget.texture;
+
+    const materials: (THREE.MeshBasicMaterial | THREE.MeshStandardMaterial)[] = [];
+    const geometries: THREE.BufferGeometry[] = [];
+    const meshes: THREE.Mesh[] = [];
+    const skinnedMeshes: THREE.SkinnedMesh[] = [];
+    const skeletonResult = buildSkeleton(m2.bones);
+    const skeleton = skeletonResult?.skeleton ?? null;
+    const rootBone = skeletonResult?.rootBone ?? null;
+
+    if (rootBone) scene.add(rootBone);
+
+    const submeshGeometries = new Map<number, ReturnType<typeof buildSubmeshGeometry>>();
+    for (let index = 0; index < skin.submeshes.length; index++) {
+      const built = buildSubmeshGeometry(m2, skin, index);
+      submeshGeometries.set(index, built);
+      if (built) geometries.push(built.geometry);
+    }
+
+    const attachMesh = (
+      built: NonNullable<ReturnType<typeof buildSubmeshGeometry>>,
+      material: THREE.Material,
+      renderOrder: number,
+    ) => {
+      const mesh =
+        built.hasSkinning && skeleton
+          ? new THREE.SkinnedMesh(built.geometry, material)
+          : new THREE.Mesh(built.geometry, material);
+      mesh.renderOrder = renderOrder;
+      scene.add(mesh);
+      meshes.push(mesh);
+      if (mesh instanceof THREE.SkinnedMesh) skinnedMeshes.push(mesh);
+    };
+
+    const renderedSubmeshes = new Set<number>();
+    for (const batch of skin.batches) {
+      const built = submeshGeometries.get(batch.submeshIndex);
+      if (!built || (built.geometry.attributes.position?.count ?? 0) === 0) continue;
+      if (isEnvironmentReflectLayer(m2, batch)) continue;
+
+      const resolved = resolveBatchTexture(m2, batch);
+      const texture = resolved ? (textures[resolved.index] ?? null) : null;
+      const descriptor = describeBatchMaterial(m2.materials[batch.materialIndex], batch);
+      const material = createBatchMaterial(descriptor, texture);
+      materials.push(material);
+      renderedSubmeshes.add(batch.submeshIndex);
+      attachMesh(built, material, batch.layer);
+    }
+
+    for (let index = 0; index < skin.submeshes.length; index++) {
+      if (renderedSubmeshes.has(index)) continue;
+      const built = submeshGeometries.get(index);
+      if (!built || (built.geometry.attributes.position?.count ?? 0) === 0) continue;
+      const material = createBatchMaterial(describeBatchMaterial(undefined, { layer: 0 }), null);
+      materials.push(material);
+      attachMesh(built, material, 0);
+    }
+
+    if (rootBone && skeleton) {
+      rootBone.updateMatrixWorld(true);
+      skeleton.calculateInverses();
+      for (const mesh of skinnedMeshes) {
+        mesh.bind(skeleton);
+      }
+    }
+
+    const bounds = new THREE.Box3();
+    for (const geometry of geometries) {
+      geometry.computeBoundingBox();
+      if (geometry.boundingBox) bounds.union(geometry.boundingBox);
+    }
+    if (bounds.isEmpty()) {
+      bounds.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(1, 1, 1));
+    }
+    const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+    const center = sphere.center.clone();
+    const radius = Math.max(sphere.radius, 0.01);
+
+    scene.add(
+      new THREE.HemisphereLight(
+        HEMISPHERE_SKY_COLOR,
+        HEMISPHERE_GROUND_COLOR,
+        HEMISPHERE_INTENSITY,
+      ),
+    );
+    for (const light of DIRECTIONAL_LIGHTS) {
+      const directional = new THREE.DirectionalLight(light.color, light.intensity);
+      directional.position
+        .copy(center)
+        .addScaledVector(light.offset.clone().normalize(), radius * 4);
+      directional.target.position.copy(center);
+      scene.add(directional);
+      scene.add(directional.target);
+    }
+
+    shadowTexture = createContactShadowTexture();
+    const shadowSize = radius * 2.6;
+    const shadowMaterial = new THREE.MeshBasicMaterial({
+      ...(shadowTexture ? { map: shadowTexture } : {}),
+      color: 0x000000,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.8,
+    });
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(shadowSize, shadowSize), shadowMaterial);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.set(center.x, bounds.min.y + radius * 0.002, center.z);
+    shadow.renderOrder = -1;
+    scene.add(shadow);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.autoRotateSpeed = AUTO_ROTATE_SPEED;
+
+    const fitCamera = () => {
+      const halfVerticalFov = THREE.MathUtils.degToRad(CAMERA_FOV) / 2;
+      const tanVertical = Math.tan(halfVerticalFov);
+      const tanHorizontal = tanVertical * camera.aspect;
+      const right = new THREE.Vector3()
+        .crossVectors(new THREE.Vector3(0, 1, 0), VIEW_DIRECTION)
+        .normalize();
+      const up = new THREE.Vector3().crossVectors(VIEW_DIRECTION, right).normalize();
+      const corner = new THREE.Vector3();
+      const relative = new THREE.Vector3();
+      let distance = 0;
+      for (const x of [bounds.min.x, bounds.max.x]) {
+        for (const y of [bounds.min.y, bounds.max.y]) {
+          for (const z of [bounds.min.z, bounds.max.z]) {
+            corner.set(x, y, z);
+            relative.subVectors(corner, center);
+            const depthOffset = relative.dot(VIEW_DIRECTION);
+            distance = Math.max(
+              distance,
+              Math.abs(relative.dot(right)) / tanHorizontal + depthOffset,
+              Math.abs(relative.dot(up)) / tanVertical + depthOffset,
+            );
+          }
         }
       }
-    }
+      distance = Math.max(distance * CAMERA_FIT_MARGIN, radius * 0.5);
+      camera.near = Math.max(radius / 100, 0.001);
+      camera.far = Math.max(radius * 100, 10);
+      camera.position.copy(center).addScaledVector(VIEW_DIRECTION, distance);
+      camera.updateProjectionMatrix();
+      controls.target.copy(center);
+      controls.update();
+    };
+    fitCamera();
 
-    const material = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.7,
-      metalness: 0.1,
-      side: THREE.DoubleSide,
-      wireframe: false,
-      map: texture,
-      transparent: texture !== null,
+    const mixer = rootBone ? new THREE.AnimationMixer(rootBone) : null;
+    const availableIds = new Set<number>();
+    m2.animationLookup.forEach((sequenceIndex, animId) => {
+      if (sequenceIndex >= 0 && sequenceIndex < m2.sequences.length) {
+        availableIds.add(animId);
+      }
     });
-    materials.push(material);
-    geometries.push(built.geometry);
+    m2.sequences.forEach((sequence) => availableIds.add(sequence.id));
 
-    if (built.hasSkinning && skeleton) {
-      const mesh = new THREE.SkinnedMesh(built.geometry, material);
-      scene.add(mesh);
-      meshes.push(mesh);
-      skinnedMeshes.push(mesh);
-    } else {
-      const mesh = new THREE.Mesh(built.geometry, material);
-      scene.add(mesh);
-      meshes.push(mesh);
-    }
-  }
-
-  if (rootBone && skeleton) {
-    rootBone.updateMatrixWorld(true);
-    skeleton.calculateInverses();
-    for (const mesh of skinnedMeshes) {
-      mesh.bind(skeleton);
-    }
-  }
-
-  const bounds = new THREE.Box3();
-  for (const geometry of geometries) {
-    geometry.computeBoundingBox();
-    if (geometry.boundingBox) bounds.union(geometry.boundingBox);
-  }
-  if (bounds.isEmpty()) {
-    bounds.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(1, 1, 1));
-  }
-  const center = bounds.getCenter(new THREE.Vector3());
-  const size = bounds.getSize(new THREE.Vector3());
-  const maxDim = Math.max(size.x, size.y, size.z, 0.01);
-
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.08;
-  controls.autoRotateSpeed = AUTO_ROTATE_SPEED;
-
-  const frameModel = () => {
-    camera.near = maxDim / 100;
-    camera.far = maxDim * 100;
-    camera.position.set(center.x + maxDim, center.y + maxDim, center.z + maxDim);
-    camera.updateProjectionMatrix();
-    controls.target.copy(center);
-    controls.update();
-  };
-  frameModel();
-
-  const mixer = rootBone ? new THREE.AnimationMixer(rootBone) : null;
-  const availableIds = new Set<number>();
-  m2.animationLookup.forEach((sequenceIndex, animId) => {
-    if (sequenceIndex >= 0 && sequenceIndex < m2.sequences.length) {
-      availableIds.add(animId);
-    }
-  });
-  m2.sequences.forEach((sequence) => availableIds.add(sequence.id));
-
-  const animationStates = ANIMATION_STATES.filter(
-    (state) => resolveAnimationId(state, availableIds) !== null,
-  );
-
-  const buildClipForState = (state: AnimationState): THREE.AnimationClip | null => {
-    const resolved = resolveAnimationId(state, availableIds);
-    const candidates = [ANIMATION_CANONICAL[state], ANIMATION_RETRO_PORT[state], resolved].filter(
-      (id): id is number => id !== undefined && id !== null && availableIds.has(id),
+    const animationStates = ANIMATION_STATES.filter(
+      (state) => resolveAnimationId(state, availableIds) !== null,
     );
-    let sparse: THREE.AnimationClip | null = null;
-    for (const id of new Set(candidates)) {
-      const clip = buildAnimationClip(parsed, m2Buffer, id);
-      if (!clip) continue;
-      if (clip.tracks.length >= 3) return clip;
-      sparse ??= clip;
-    }
-    return sparse;
-  };
 
-  const clipCache = new Map<AnimationState, THREE.AnimationClip | null>();
-  const getClip = (state: AnimationState): THREE.AnimationClip | null => {
-    if (!clipCache.has(state)) {
-      clipCache.set(state, buildClipForState(state));
-    }
-    return clipCache.get(state) ?? null;
-  };
+    const buildClipForState = (state: AnimationState): THREE.AnimationClip | null => {
+      const resolved = resolveAnimationId(state, availableIds);
+      const candidates = [ANIMATION_CANONICAL[state], ANIMATION_RETRO_PORT[state], resolved].filter(
+        (id): id is number => id !== undefined && id !== null && availableIds.has(id),
+      );
+      let sparse: THREE.AnimationClip | null = null;
+      for (const id of new Set(candidates)) {
+        const clip = buildAnimationClip(parsed, m2Buffer, id);
+        if (!clip) continue;
+        if (clip.tracks.length >= 3) return clip;
+        sparse ??= clip;
+      }
+      return sparse;
+    };
 
-  const playAnimation = (state: AnimationState) => {
-    if (!mixer) return;
-    mixer.stopAllAction();
-    const clip = getClip(state);
-    if (!clip) return;
-    const action = mixer.clipAction(clip);
-    action.reset();
-    action.setLoop(THREE.LoopRepeat, Infinity);
-    action.play();
-  };
-  playAnimation('stand');
+    const clipCache = new Map<AnimationState, THREE.AnimationClip | null>();
+    const getClip = (state: AnimationState): THREE.AnimationClip | null => {
+      if (!clipCache.has(state)) {
+        clipCache.set(state, buildClipForState(state));
+      }
+      return clipCache.get(state) ?? null;
+    };
 
-  let disposed = false;
-  let frameId = 0;
-  const clock = new THREE.Clock();
-  const renderFrame = () => {
-    if (disposed) return;
-    frameId = requestAnimationFrame(renderFrame);
-    mixer?.update(clock.getDelta());
-    controls.update();
-    renderer.render(scene, camera);
-  };
-  renderFrame();
+    const playAnimation = (state: AnimationState) => {
+      if (!mixer) return;
+      mixer.stopAllAction();
+      const clip = getClip(state);
+      if (!clip) return;
+      const action = mixer.clipAction(clip);
+      action.reset();
+      action.setLoop(THREE.LoopRepeat, Infinity);
+      action.play();
+    };
+    playAnimation('stand');
 
-  const resize = () => {
-    const nextWidth = container.clientWidth;
-    const nextHeight = container.clientHeight;
-    if (nextWidth <= 0 || nextHeight <= 0) return;
-    renderer.setSize(nextWidth, nextHeight);
-    camera.aspect = nextWidth / nextHeight;
-    camera.updateProjectionMatrix();
-  };
-  const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
-  resizeObserver?.observe(container);
+    container.appendChild(renderer.domElement);
 
-  return {
-    states: animationStates,
-    setWireframe(value) {
-      for (const material of materials) material.wireframe = value;
-    },
-    setAutoRotate(value) {
-      controls.autoRotate = value;
-    },
-    playAnimation(state) {
-      playAnimation(state);
-    },
-    resetCamera() {
-      frameModel();
-    },
-    dispose() {
+    let disposed = false;
+    let frameId = 0;
+    const clock = new THREE.Clock();
+    const renderFrame = () => {
       if (disposed) return;
-      disposed = true;
-      cancelAnimationFrame(frameId);
-      resizeObserver?.disconnect();
-      controls.dispose();
-      mixer?.stopAllAction();
-      for (const mesh of meshes) {
-        scene.remove(mesh);
+      frameId = requestAnimationFrame(renderFrame);
+      mixer?.update(clock.getDelta());
+      controls.update();
+      renderer.render(scene, camera);
+    };
+    renderFrame();
+
+    let framed = container.clientWidth > 0 && container.clientHeight > 0;
+    const resize = () => {
+      const nextWidth = container.clientWidth;
+      const nextHeight = container.clientHeight;
+      if (nextWidth <= 0 || nextHeight <= 0) return;
+      renderer.setSize(nextWidth, nextHeight);
+      camera.aspect = nextWidth / nextHeight;
+      camera.updateProjectionMatrix();
+      if (!framed) {
+        framed = true;
+        fitCamera();
       }
-      if (rootBone) scene.remove(rootBone);
-      skeleton?.dispose();
-      for (const geometry of geometries) geometry.dispose();
-      for (const material of materials) {
-        material.map?.dispose();
-        material.dispose();
-      }
-      for (const texture of Object.values(textures)) texture.dispose();
-      renderer.dispose();
-      renderer.domElement.remove();
-    },
-  };
+    };
+    const resizeObserver =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
+    resizeObserver?.observe(container);
+
+    return {
+      states: animationStates,
+      setWireframe(value) {
+        for (const material of materials) material.wireframe = value;
+      },
+      setAutoRotate(value) {
+        controls.autoRotate = value;
+      },
+      playAnimation(state) {
+        playAnimation(state);
+      },
+      resetCamera() {
+        fitCamera();
+      },
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        cancelAnimationFrame(frameId);
+        resizeObserver?.disconnect();
+        controls.dispose();
+        mixer?.stopAllAction();
+        for (const mesh of meshes) {
+          scene.remove(mesh);
+        }
+        if (rootBone) scene.remove(rootBone);
+        skeleton?.dispose();
+        for (const geometry of geometries) geometry.dispose();
+        shadow.geometry.dispose();
+        shadowMaterial.dispose();
+        shadowTexture?.dispose();
+        for (const material of materials) {
+          material.map?.dispose();
+          material.dispose();
+        }
+        for (const texture of Object.values(textures)) texture.dispose();
+        renderer.dispose();
+        renderer.domElement.remove();
+        environmentTarget?.dispose();
+      },
+    };
+  } catch (error) {
+    shadowTexture?.dispose();
+    environmentTarget?.dispose();
+    renderer.dispose();
+    throw error;
+  }
 }
 
 export default function ModelViewer({ model }: { readonly model: EntityModel }) {
@@ -420,7 +542,7 @@ export default function ModelViewer({ model }: { readonly model: EntityModel }) 
       )}
       <div
         ref={containerRef}
-        className={`h-80 w-full overflow-hidden rounded border border-[#2a2d33] bg-[#0b0d10] ${status === 'ready' ? '' : 'hidden'}`}
+        className={`h-80 w-full overflow-hidden rounded border border-[#2a2d33] bg-[#0b0d10] bg-[radial-gradient(ellipse_at_50%_38%,#1b2230_0%,#0b0d10_72%)] ${status === 'ready' ? '' : 'hidden'}`}
       />
       {status === 'ready' && (
         <div className="flex flex-wrap items-center gap-3 text-xs text-[#a39f93]">
