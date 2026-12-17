@@ -7,8 +7,10 @@ export type ErrorCode =
   | 'NOT_FOUND'
   | 'METHOD_NOT_ALLOWED'
   | 'PAYLOAD_TOO_LARGE'
+  | 'UNPROCESSABLE_ENTITY'
   | 'RATE_LIMITED'
   | 'RATE_LIMIT_UNAVAILABLE'
+  | 'SERVICE_UNAVAILABLE'
   | 'INTERNAL';
 
 /** 业务错误码 → JSON-RPC 2.0 数值错误码（-32700..-32603 保留段 + -320xx 服务端自定义段） */
@@ -21,8 +23,10 @@ export const JSON_RPC_ERROR_CODES: Record<ErrorCode, number> = {
   NOT_FOUND: -32004,
   METHOD_NOT_ALLOWED: -32005,
   PAYLOAD_TOO_LARGE: -32013,
+  UNPROCESSABLE_ENTITY: -32022,
   RATE_LIMITED: -32029,
   RATE_LIMIT_UNAVAILABLE: -32031,
+  SERVICE_UNAVAILABLE: -32032,
   INTERNAL: -32603,
 };
 
@@ -70,6 +74,10 @@ export class AppError extends Error {
     return new AppError('PAYLOAD_TOO_LARGE', 413, message);
   }
 
+  static unprocessableEntity(message: string): AppError {
+    return new AppError('UNPROCESSABLE_ENTITY', 422, message);
+  }
+
   static rateLimited(message = '请求过于频繁', retryAfterSec?: number): AppError {
     return new AppError(
       'RATE_LIMITED',
@@ -81,5 +89,9 @@ export class AppError extends Error {
 
   static rateLimitUnavailable(message = '限流服务暂不可用，请稍后再试'): AppError {
     return new AppError('RATE_LIMIT_UNAVAILABLE', 503, message);
+  }
+
+  static serviceUnavailable(message = '服务暂不可用，请稍后再试'): AppError {
+    return new AppError('SERVICE_UNAVAILABLE', 503, message);
   }
 }

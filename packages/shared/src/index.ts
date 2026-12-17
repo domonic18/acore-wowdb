@@ -21,6 +21,7 @@ export * from './contracts/skill.js';
 export * from './contracts/spell.js';
 export * from './contracts/title.js';
 export * from './contracts/tooltip.js';
+export * from './contracts/traffic.js';
 export * from './contracts/zone.js';
 export * from './utils/creature.js';
 export * from './utils/format.js';

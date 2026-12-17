@@ -30,6 +30,7 @@ import { QuestListPage } from '../features/quests/pages/QuestListPage';
 import { SearchPage } from '../features/search/pages/SearchPage';
 import { SpellDetailPage } from '../features/spells/pages/SpellDetailPage';
 import { SpellListPage } from '../features/spells/pages/SpellListPage';
+import { TrafficAdminPage } from '../features/traffic/pages/TrafficAdminPage';
 import { ZoneDetailPage } from '../features/zones/pages/ZoneDetailPage';
 import { ZoneListPage } from '../features/zones/pages/ZoneListPage';
 import { AppShell } from './AppShell';
@@ -75,6 +76,8 @@ export function App() {
               <Route path="/currencies" element={<CurrencyListPage />} />
               <Route path="/currency/:id" element={<CurrencyDetailPage />} />
               <Route path="/search" element={<SearchPage />} />
+              {/* 运营后台：令牌门禁的访问统计，不进导航 */}
+              <Route path="/admin/traffic" element={<TrafficAdminPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </AppShell>

@@ -10,9 +10,11 @@ import { assetOrigin, corsAllowedOrigins } from './config/env.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { httpLogger } from './middleware/logger.js';
 import { requestId } from './middleware/request-id.js';
+import { trafficTracker } from './middleware/traffic.js';
 import { apiRouter } from './routes/api.route.js';
 import { compatRouter } from './routes/compat.route.js';
 import { healthzRouter } from './routes/healthz.route.js';
+import { internalTrafficRouter } from './routes/internal-traffic.route.js';
 import { mcpRouter } from './routes/mcp.route.js';
 
 export interface CreateAppOptions {
@@ -63,12 +65,16 @@ export function createApp(options?: CreateAppOptions): Express {
     }),
   );
   app.use(cors({ origin: corsAllowedOrigins.length > 0 ? corsAllowedOrigins : false }));
+  // 流量计数必须先于一切业务路由（含 MCP），才能覆盖 API / 静态 / SPA 全部出口
+  app.use(trafficTracker);
   // MCP 端点自带 64 KiB 原始体解析与五重安全闸门（含分域 IP 限流），必须挂在全局 express.json 之前
   app.use('/api', mcpRouter);
   app.use(express.json({ limit: '64kb' }));
 
   app.use(healthzRouter);
   app.use('/api/v1', apiRouter);
+  // 服务流量导出（契约 v1）：令牌未配置时 next() 落到下方 /api JSON 404，等价于功能关闭
+  app.use('/api/internal', internalTrafficRouter);
 
   // 未命中的 API 路径始终返回 JSON 404，绝不回落到 SPA HTML
   app.use('/api', (_req, res) => {

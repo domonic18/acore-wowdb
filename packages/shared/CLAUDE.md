@@ -20,7 +20,7 @@ pnpm --filter @acore-wowdb/shared test       # vitest run
 ```
 src/
 ├── constants/   # 3.3.5a 位掩码、品质色、精英类型名/色、单位职业、NPC 职能位标签、实体类型、物品大类 / 子类 / 槽位、生物类型 / 家族、物体类型、区域类型 / 资料片 / 阵营等跨端常量与中英名表（game.ts）；法术学派 / 资源 / 分类 / 坐骑类型 / 效果 / 光环名表（spell.ts）；locale.ts（Locale / LOCALES / LocaleText）
-├── contracts/   # Zod Schema + z.infer DTO（REST / Tooltip / MCP 共用）：item / creature / zone / object / quest / spell / item-set / achievement / faction / skill / event / title / currency / model / preview / site / search / tooltip / mcp（令牌信息 / 工具名 / 作用域 / 审计记录 / 配额判定）/ common；列表 Query Schema 的多值参数用 `optionalIntCsv`（单值兼容）
+├── contracts/   # Zod Schema + z.infer DTO（REST / Tooltip / MCP 共用）：item / creature / zone / object / quest / spell / item-set / achievement / faction / skill / event / title / currency / model / preview / site / search / tooltip / mcp（令牌信息 / 工具名 / 作用域 / 审计记录 / 配额判定）/ traffic（访问统计导出契约 v1）/ common；列表 Query Schema 的多值参数用 `optionalIntCsv`（单值兼容）
 ├── utils/       # 纯函数（货币、时长、百分比格式化；物品 / NPC / 法术静态名取值与施法 / 消耗 / 距离文案（item.ts / creature.ts / spell.ts）、区域类型 / 资料片 / 物体类型 / 阵营 / 反应名（world.ts）、职业 / 种族位掩码标签（player.ts）、任务文本占位符渲染（quest-text.ts）——取值函数均带必填 locale 参数）
 ├── blp.ts        # BLP2 解码器 `decodeBlp`（调色板 / DXT1·DXT3·DXT5 / BGRA → RGBA，`DecodedBlp`），零框架依赖：web `lib/m2/blp.ts` re-export + DataTexture 封装，sync `assets maps upload` 的地图瓦片解码共用
 └── index.ts     # 唯一对外出口（export *）
@@ -54,6 +54,7 @@ src/
 8. **3D 模型契约**（`contracts/model.ts`）：`modelTextureSchema { slot: 0..31, key: 1..255 }`、`modelTexturesSchema` 最多 32 条、`entityModelSchema { m2Key, skinKey, textures }`；`itemDetailSchema` / `npcDetailSchema` 均内嵌 `model: entityModelSchema.nullable().default(null)`（无模型 / 资产缺失时为 null）；key 一律为不带扩展名的 COS 路径键，客户端拼 `.m2` / `.skin` / `.blp`。
 9. **生态预览图契约**（`contracts/preview.ts`）：`entityPreviewSchema { key, mediaType ∈ image/png|gif|jpeg|webp, label }`、`entityPreviewsSchema` 最多 40 条；`itemDetailSchema` / `npcDetailSchema` / `spellDetailSchema` 均内嵌 `previews: entityPreviewsSchema.default([])`；key 为不带前导斜杠的 COS 路径键（`<source_kind>/<sha1(relative_path)[0:20]><ext>`），客户端拼 `${ASSET_BASE}/previews/${key}`；`PREVIEW_ENTITY_KINDS` = `item|npc|spell`、`PREVIEW_SOURCE_KINDS` = `mount|pet|npc`。
 10. **地图投影契约**：`npcSpawnSchema` / `objectSpawnSchema` 带 `areaX / areaY`（0~100 百分比贴图坐标，缺失 null，永不以 0 代替）；`zoneDetailJsonSchema` 的 `floorCount`（唯一楼层数）/ `worldMapAreaIds` / `bounds` / `floorBounds` 与 `questPoiJsonSchema` 的 `zoneId` + 每点 `areaX / areaY` 由同步器写入、服务端只透传——客户端只认百分比坐标，不再向用户展示世界坐标。
+11. **访问统计导出契约 v1**（`contracts/traffic.ts`）：`trafficExportSchema { version: 1, service, generatedAt, range { from, to }, hours[] { hour, partial, rows[] { kind, route ≤32, status 1..5, bot, pv } }, days[] { day 'YYYY-MM-DD', kind, route '*', bot, uv } }`，`TRAFFIC_EXPORT_MAX_SPAN_MS` = 7 天、`TRAFFIC_KINDS` = `page|api|tooltip|embed|mcp|static|other`。生产者是 `apps/server` 的 `GET /api/internal/traffic`，消费者是 `apps/web` 后台页与 acore-portal（外部仓库按此文档自行复制 zod 结构）；**`kind` 是 `string` 而非枚举——消费者必须容忍未知值**，新增 kind 不升 version，只有破坏性结构变更才升 `version`。
 
 ## 5. 测试规范
 

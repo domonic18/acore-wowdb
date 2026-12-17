@@ -27,6 +27,13 @@ const envSchema = z.object({
   MCP_IP_RPM: z.coerce.number().int().positive().default(120),
   MCP_AUDIT_TIMEOUT_MS: z.coerce.number().int().positive().default(500),
 
+  // 服务流量导出（契约 v1）：令牌为空 = 功能关闭（端点与不存在路径同为 404）；统计开关供 Redis 吃紧时一键停采
+  TRAFFIC_EXPORT_TOKEN: z.string().default(''),
+  TRAFFIC_TRACK_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+
   APP_VERSION: z.string().min(1).default('0.1.0'),
   BUILD_SHA: z.string().min(1).default('dev'),
   BUILD_TIME: z.string().default(''),

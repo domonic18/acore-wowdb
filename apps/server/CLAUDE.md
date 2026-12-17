@@ -25,10 +25,10 @@ src/
 ├── config/        # env.ts（Zod fail-fast，唯一 process.env 读取点，含 CSP assetOrigin）
 ├── db/            # kysely.ts（mysql2 连接池，惰性建连）、redis.ts
 ├── errors/        # AppError 体系（code → HTTP 状态码 / JSON-RPC 错误码唯一映射）
-├── middleware/    # request-id、pino-http 日志、error-handler、rate-limit（分域 IP 固定窗口 60s 兜底，Redis fail-open，超限 429 RATE_LIMITED + retryAfterSec）
+├── middleware/    # request-id、pino-http 日志、error-handler、rate-limit（分域 IP 固定窗口 60s 兜底，Redis fail-open，超限 429 RATE_LIMITED + retryAfterSec）、traffic（响应完成后 Redis 计数，见 §4.11）
 ├── repositories/  # Kysely 参数化查询与 DTO 映射（item / npc / loot / search / tooltip / site / zone / object / vendor / quest / spell / dict / model / preview）+ 就近单测；列表过滤参数与 spawn 投影见 §4.8
-├── services/      # 领域服务 + 版本化 Redis 缓存 + 动态 Tooltip 拼装（LRU ≤500，含 quest 分支）+ 站点元信息（site，数据侧失败静默降级）+ 搜索联想 / 总览（search）+ 区域 / 物体（zone / object）+ 商人读路径（`/npcs/:id/sells`、`/items/:id/vendors|contained-in` 分别挂 npc / item service）+ 任务（quest：列表 / 分类 / 详情与实体反链 `/items|npcs|objects/:id/quests`）+ 法术（spell：列表 / 详情 / 关联 / 坐骑列表 / 训练师法术 / 物品法术槽 / 配方）+ 字典（dict：套装列表 / 详情与 `/items/:id/item-set`、成就列表 / 详情 / 分类树、阵营 / 专业 / 事件 / 头衔 / 货币列表与详情，专业 / 货币分类聚合）+ 3D 模型（model：`getEntityModel(kind, displayId)` 读 `wowdb_models`，NPC / 物品详情服务按 `displayId` 合并内嵌 `model`，缓存键 `model:${kind}:${displayId}`）+ 生态预览图（preview：`getEntityPreviews(kind, id)` 读 `wowdb_previews`，物品 / NPC / 法术详情服务合并内嵌 `previews`，缓存键 `previews:${kind}:${id}`）+ 就近单测
-├── routes/        # Express 薄路由：/healthz、/api/v1/{site,items,npcs,zones,objects,quests,spells,mounts,item-sets,achievements,factions,skills,events,titles,currencies,search,tooltip}、/api/mcp（自带 64 KiB 原始体解析与路由级 JSON-RPC 错误出口，挂载在全局 express.json 之前）、compat（AoWoW 兼容重定向，挂载在静态 SPA 之前）
+├── services/      # 领域服务 + 版本化 Redis 缓存 + 动态 Tooltip 拼装（LRU ≤500，含 quest 分支）+ 站点元信息（site，数据侧失败静默降级）+ 搜索联想 / 总览（search）+ 区域 / 物体（zone / object）+ 商人读路径（`/npcs/:id/sells`、`/items/:id/vendors|contained-in` 分别挂 npc / item service）+ 任务（quest：列表 / 分类 / 详情与实体反链 `/items|npcs|objects/:id/quests`）+ 法术（spell：列表 / 详情 / 关联 / 坐骑列表 / 训练师法术 / 物品法术槽 / 配方）+ 字典（dict：套装列表 / 详情与 `/items/:id/item-set`、成就列表 / 详情 / 分类树、阵营 / 专业 / 事件 / 头衔 / 货币列表与详情，专业 / 货币分类聚合）+ 3D 模型（model：`getEntityModel(kind, displayId)` 读 `wowdb_models`，NPC / 物品详情服务按 `displayId` 合并内嵌 `model`，缓存键 `model:${kind}:${displayId}`）+ 生态预览图（preview：`getEntityPreviews(kind, id)` 读 `wowdb_previews`，物品 / NPC / 法术详情服务合并内嵌 `previews`，缓存键 `previews:${kind}:${id}`）+ 访问统计（traffic：请求分类 / Redis 小时桶与日 UV 写入 / 令牌鉴权 / 契约 v1 导出，见 §4.11）+ 就近单测
+├── routes/        # Express 薄路由：/healthz、/api/v1/{site,items,npcs,zones,objects,quests,spells,mounts,item-sets,achievements,factions,skills,events,titles,currencies,search,tooltip}、/api/mcp（自带 64 KiB 原始体解析与路由级 JSON-RPC 错误出口，挂载在全局 express.json 之前）、/api/internal/traffic（运营导出，Bearer 令牌，见 §4.11）、compat（AoWoW 兼容重定向，挂载在静态 SPA 之前）
 ├── mcp/           # 无状态 Streamable HTTP MCP：gate.ts（五重安全闸门：JSON-RPC 体解析 / IP 限流 / 令牌恒定时间鉴权 / 工具白名单 · scope · allowedTools · Zod 预校验 / 令牌 QPS + 日配额）、handler.ts（每请求新建 McpServer + StreamableHTTPServerTransport，同步审计）、tools.ts（18 个只读工具注册表，只调用 services/）、error.ts、context.ts、tool-schemas.ts
 ├── cli/           # MCP 令牌生命周期 CLI（create/list/rotate/revoke/stats/cleanup，`make mcp-token ARGS="..."`）
 ├── app.ts         # Express 组装工厂（不 listen，含 Helmet CSP：`img-src` + `connect-src` 放行资产域，与静态 SPA 托管）
@@ -38,6 +38,7 @@ tests/
 ├── healthz.test.ts           # 无 DB 轻量端点测试
 ├── site.test.ts              # 站点元信息降级路径（vi.mock 掉 DB / Redis，仍返回构建三元组）
 ├── compat.test.ts            # AoWoW 兼容重定向：/?item= /?npc= /?object= /?zone= /?quest= /?spell= /?itemset= /?achievement= /?faction= /?skill= /?event= /?title= /?currency= 与 /?items= /?npcs= /?objects= /?zones= /?quests= /?spells= /?itemsets= /?achievements= /?factions= /?skills= /?events= /?titles= /?currencies= → 301/302 与 Location，/?search= → 302，非法参数放行到 SPA
+├── internal-traffic.test.ts  # 访问统计导出端点（vi.mock 掉 Redis：200 no-store / 401 / 未配置令牌 404 / 400 / 422 / 默认 24h）
 └── *.integration.test.ts     # 真实 acore_wowdb_test + Redis 集成测试（独立 vitest.integration.config.ts；文件串行，共用同一测试库与 Redis 前缀；各文件 beforeAll 自行清库并 seed 所需实体——重建实体表时必须连带清空 `wowdb_search_index` / `wowdb_spawns`，否则会给全站搜索断言与 sync 集成测试的质量守卫留下悬空行；`dicts-api` 覆盖套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币与 `/items/:id/item-set`）
 ```
 
@@ -73,6 +74,9 @@ tests/
     - 工具：`mcp/tools.ts` 注册表 18 个只读工具，只调用 `services/`（与 REST/Tooltip 同源）；`tools/list` 按令牌可见性隐藏 `read_full` 工具（`read_public` 17 个、`read_full` 18 个）；业务未命中返回工具结果 `{ isError: true, content: [{ type: 'text', text: '<CODE>: <message>' }] }`，协议级错误走 JSON-RPC error envelope（`error.data.code` 为字符串错误码）。
     - 审计：`services/mcp-audit.service.ts` 同步 `await` 写 `wowdb_sys_mcp_audit`（`env.MCP_AUDIT_TIMEOUT_MS` 默认 500ms 超时；失败 / 超时降级 pino stdout JSON，绝不向调用方抛错）；入参摘要经 `summarizeArgs` 剔除敏感键并截断 255 字符；只在工具实际执行时写审计行（被闸门 ④ 拦截的调用不写）；留存 90 天，由 CLI `cleanup` 清理。
     - 令牌：`acwdb_mcp_` + 24 字节 base64url（32 字符），库中只存 SHA-256 哈希与掩码前缀；明文仅 `create` / `rotate` 输出一次；`last_used_at` 经 Redis `SET NX EX 300` 节流回写，Redis 不可用降级直接写库；生命周期全程走 CLI `make mcp-token ARGS="create|list|rotate|revoke|stats|cleanup ..."`（`src/cli/mcp-token.ts`，无 Web 后台）。
+11. **访问统计导出（`middleware/traffic.ts` + `services/traffic.service.ts` + `routes/internal-traffic.route.ts`）**：面向 acore-portal 等外部看板的**通用只读导出**，与消费方零运行时依赖，两者可独立部署。
+    - 采集：`trafficTracker` 挂在 cors 之后、所有路由之前（`env.TRAFFIC_TRACK_ENABLED` 默认 true，false 整体旁路）；`/healthz` 与 `/api/internal/*` 不计数；响应 `finish` 后 fire-and-forget 写 Redis（失败只记 60s 节流的 warn，绝不影响响应）。分类 `classifyRequest`：`/api/mcp` → `mcp/*`、`/api/v1/tooltip/<type>/…` → `tooltip/<type>`、`/api/v1/<seg>` → `api/<seg>`、`/embed/` → `embed/*`、末段带扩展名 → `static/<ext>`、`/` → `page/home`、`lib` 已知页面首段 → `page/<seg>`、其余 `other/*`；爬虫 = UA 命中正则或 UA 为空。Redis 键：小时哈希 `<prefix>traffic:h:<YYYYMMDDHH>`（字段 `kind|route|statusClass|bot`，HINCRBY）+ 日 HyperLogLog `<prefix>traffic:uv:<YYYY-MM-DD>:<kind>:<bot>`（PFADD `sha256(day|ip)` 的 base64，不存原始 IP），TTL 35 天；SCF 多实例依赖 Redis 汇总，禁止进程内计数。
+    - 导出：`GET /api/internal/traffic?from&to`，Bearer `env.TRAFFIC_EXPORT_TOKEN`（SHA-256 + `timingSafeEqual`）；**令牌为空 = 功能关闭 → `next()` 落到 `/api` 通用 404**（不暴露端点存在），错误令牌 401 + `Cache-Control: no-store`；区间按整点取 floor、左闭右开，`to <= from` → 400，跨度 > 7 天 → 422 `UNPROCESSABLE_ENTITY`，缺省最近 24 个完整小时；Redis 不可用 → 503 `SERVICE_UNAVAILABLE`。载荷走 `@acore-wowdb/shared` 的 `trafficExportSchema`（契约 v1：`hours[]` 每桶 `partial` 标记当前小时、`days[]` 为按日 × kind × bot 的 UV），改字段先改 shared 契约。
 
 ## 5. 测试规范
 
