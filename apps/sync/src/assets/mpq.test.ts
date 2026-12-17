@@ -79,6 +79,26 @@ describe('MpqArchive', () => {
     expect(await archive.readFile('sound/test/HELLO.WAV')).toEqual(payload);
   });
 
+  it('当多个文件名哈希到同一初始槽位时应按线性探测读回全部文件', async () => {
+    // 2 个文件 → 哈希表 16 槽；挑出初始槽位相同的两个名字，验证冲突探测路径
+    const bySlot = new Map<number, string[]>();
+    for (
+      let i = 0;
+      bySlot.size < 2 || ![...bySlot.values()].some((names) => names.length > 1);
+      i++
+    ) {
+      const name = `Sound\\Test\\collide${i}.wav`;
+      const slot = hashString(name, 0) % 16;
+      bySlot.set(slot, [...(bySlot.get(slot) ?? []), name]);
+      if (i > 500) throw new Error('未找到哈希冲突用例');
+    }
+    const names = [...bySlot.values()].flat();
+    const archive = await openFixture(names.map((name) => ({ name, data: Buffer.from(name) })));
+    for (const name of names) {
+      expect((await archive.readFile(name))?.toString()).toBe(name);
+    }
+  });
+
   it('当文件名不存在时应返回 null', async () => {
     const archive = await openFixture([{ name: 'Sound\\Test\\hello.wav', data: payload }]);
     expect(await archive.readFile('Sound\\Test\\missing.wav')).toBeNull();

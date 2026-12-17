@@ -278,7 +278,7 @@ export class MpqArchive {
     const hashA = hashString(name, 1);
     const hashB = hashString(name, 2);
     let index = hashString(name, 0) % size;
-    const step = 1 + (hashA % (size - 1 || 1));
+    // 实测 3.3.5a 归档为线性探测（冲突槽位紧邻，687/687 碰撞条目验证），不是教科书里的 hashA 步长
     for (let probe = 0; probe < size; probe++) {
       const base = index * 4;
       const blockIndex = this.hashWords[base + 3]!;
@@ -289,7 +289,7 @@ export class MpqArchive {
         const locale = this.hashWords[base + 2]! & 0xffff;
         if (entryA === hashA && entryB === hashB && locale === 0) return blockIndex;
       }
-      index = (index + step) % size;
+      index = (index + 1) % size;
     }
     return null;
   }

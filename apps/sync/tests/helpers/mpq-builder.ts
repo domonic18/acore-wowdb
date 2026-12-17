@@ -135,9 +135,8 @@ export function buildMpq(
     const hashA = hashString(file.name, 1);
     const hashB = hashString(file.name, 2);
     let slot = hashString(file.name, 0) % hashTableSize;
-    const step = 1 + (hashA % (hashTableSize - 1));
     while (hashWords[slot * 4 + 3] !== FLAG_FREE) {
-      slot = (slot + step) % hashTableSize;
+      slot = (slot + 1) % hashTableSize;
     }
     hashWords[slot * 4] = hashA;
     hashWords[slot * 4 + 1] = hashB;
