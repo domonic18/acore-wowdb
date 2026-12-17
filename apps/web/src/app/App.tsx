@@ -16,6 +16,7 @@ import { SkillListPage } from '../features/dicts/pages/SkillListPage';
 import { TitleDetailPage } from '../features/dicts/pages/TitleDetailPage';
 import { TitleListPage } from '../features/dicts/pages/TitleListPage';
 import { HomePage } from '../features/home/pages/HomePage';
+import { ItemComparePage } from '../features/items/pages/ItemComparePage';
 import { ItemDetailPage } from '../features/items/pages/ItemDetailPage';
 import { ItemListPage } from '../features/items/pages/ItemListPage';
 import { MountListPage } from '../features/mounts/pages/MountListPage';
@@ -47,6 +48,7 @@ export function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/items" element={<ItemListPage />} />
               <Route path="/item/:id" element={<ItemDetailPage />} />
+              <Route path="/compare" element={<ItemComparePage />} />
               <Route path="/item-sets" element={<ItemSetListPage />} />
               <Route path="/item-set/:id" element={<ItemSetDetailPage />} />
               <Route path="/npcs" element={<NpcListPage />} />

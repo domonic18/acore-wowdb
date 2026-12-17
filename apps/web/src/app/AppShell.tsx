@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 
+import { CompareTray } from '../components/CompareTray';
 import { LocaleMenu } from '../components/LocaleMenu';
 import { MobileNav } from '../components/MobileNav';
 import { NavMenu } from '../components/NavMenu';
 import { SiteLogo } from '../components/SiteLogo';
 import { SiteSearchBox } from '../components/SiteSearchBox';
+import { useCompareItems } from '../lib/compare';
 import { getNavEntries, SITE_NAME_EN, SITE_NAME_ZH } from '../lib/site';
 import { SiteFooter } from './SiteFooter';
 
@@ -14,6 +16,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [params] = useSearchParams();
   const location = useLocation();
   const embedded = params.get('embed') === '1';
+  const hasCompareItems = useCompareItems().length > 0;
+  const hasCompareTray = !embedded && hasCompareItems;
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
@@ -51,8 +55,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
       )}
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      <main
+        className={`mx-auto w-full max-w-7xl flex-1 px-4 pt-6 sm:px-6 sm:pt-8 ${
+          hasCompareTray ? 'pb-28' : 'pb-6 sm:pb-8'
+        }`}
+      >
+        {children}
+      </main>
 
+      {!embedded && <CompareTray />}
       {!embedded && <SiteFooter />}
     </div>
   );

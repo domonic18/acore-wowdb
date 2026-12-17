@@ -21,6 +21,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { ClassIconRow } from '../../../components/ClassIcons';
+import { CompareToggleButton } from '../../../components/CompareToggleButton';
 import { DictLink } from '../../../components/DictLink';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { EntityModelPanel } from '../../../components/EntityModelPanel';
@@ -430,13 +431,25 @@ export function ItemDetailPage() {
           </>
         }
         actions={
-          <EntityLinks
-            type="item"
-            id={item.id}
-            nameZh={item.nameZh}
-            nameEn={item.nameEn}
-            quality={item.quality}
-          />
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <CompareToggleButton
+              item={{
+                id: item.id,
+                nameZh: item.nameZh,
+                nameEn: item.nameEn,
+                icon: item.icon,
+                quality: item.quality,
+                inventoryType: item.inventoryType,
+              }}
+            />
+            <EntityLinks
+              type="item"
+              id={item.id}
+              nameZh={item.nameZh}
+              nameEn={item.nameEn}
+              quality={item.quality}
+            />
+          </div>
         }
       />
 

@@ -9,6 +9,7 @@ import {
 } from '@acore-wowdb/shared';
 import { useSearchParams } from 'react-router';
 
+import { CompareToggleButton } from '../../../components/CompareToggleButton';
 import { ListPageLayout } from '../../../components/ListPageLayout';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
@@ -161,6 +162,7 @@ export function ItemListPage() {
             { label: t('items.col.ilvl'), align: 'right' },
             { label: t('items.col.reqLevel'), align: 'right' },
             { label: t('items.col.quality') },
+            { label: t('compare.col.compare'), align: 'center' },
           ]}
         >
           {data.items.map((item) => {
@@ -187,6 +189,18 @@ export function ItemListPage() {
                 </td>
                 <td className={TD_CLASS} style={{ color: qualityColor(item.quality) }}>
                   {getQualityName(item.quality, locale)}
+                </td>
+                <td className={TD_CLASS}>
+                  <CompareToggleButton
+                    item={{
+                      id: item.id,
+                      nameZh: item.nameZh,
+                      nameEn: item.nameEn,
+                      icon: item.icon,
+                      quality: item.quality,
+                      inventoryType: item.inventoryType,
+                    }}
+                  />
                 </td>
               </tr>
             );
