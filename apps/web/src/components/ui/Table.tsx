@@ -4,7 +4,8 @@ import { cn } from '../../lib/cn';
 
 export const TABLE_WRAPPER_CLASS =
   'overflow-x-auto rounded-panel border border-edge bg-panel shadow-panel';
-export const TABLE_CLASS = 'w-full border-collapse text-sm';
+// lg 以下不压缩列宽（否则中文名被挤成一字一行），超出面板宽度时靠外层 overflow-x 横向滚动；lg 及以上保持拉伸换行的桌面行为
+export const TABLE_CLASS = 'w-full min-w-max border-collapse text-sm lg:min-w-0';
 export const THEAD_ROW_CLASS =
   'border-b border-edge bg-panel-raised text-left text-xs text-ink-soft';
 export const TH_CLASS = 'px-3 py-2.5 font-semibold whitespace-nowrap';
