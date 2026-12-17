@@ -16,6 +16,15 @@ export function getRedis(): Redis {
   return client;
 }
 
+/** 惰性建连并确保可用：enableOfflineQueue=false 下首次命令前必须先显式 connect */
+export async function getReadyRedis(): Promise<Redis> {
+  const redis = getRedis();
+  if (redis.status === 'wait') {
+    await redis.connect();
+  }
+  return redis;
+}
+
 export async function closeRedis(): Promise<void> {
   if (!client) return;
   await client.quit();

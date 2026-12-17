@@ -135,6 +135,38 @@ export async function listQuests(
   if (zoneIds !== null) base = base.where('quest.zone_or_sort', 'in', [...zoneIds]);
   if (query.side !== undefined) base = base.where('quest.side', '=', query.side);
   if (query.type !== undefined) base = base.where('quest.quest_type', '=', query.type);
+  if (query.typeName && query.typeName.length > 0) {
+    const likePattern = `%${escapeLike(query.typeName)}%`;
+    base = base.where(
+      sql<boolean>`(JSON_UNQUOTE(JSON_EXTRACT(quest.detail_json, '$.typeNameZh')) LIKE ${likePattern} OR JSON_UNQUOTE(JSON_EXTRACT(quest.detail_json, '$.typeNameEn')) LIKE ${likePattern})`,
+    );
+  }
+  if (query.starterNpcId !== undefined) {
+    const starterNpcId = query.starterNpcId;
+    base = base.where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom('wowdb_quest_relations as rel')
+          .select(sql<number>`1`.as('hit'))
+          .whereRef('rel.quest_id', '=', 'quest.id')
+          .where('rel.relation_type', '=', 'starter_npc')
+          .where('rel.ref_id', '=', starterNpcId),
+      ),
+    );
+  }
+  if (query.rewardItemId !== undefined) {
+    const rewardItemId = query.rewardItemId;
+    base = base.where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom('wowdb_quest_relations as rel')
+          .select(sql<number>`1`.as('hit'))
+          .whereRef('rel.quest_id', '=', 'quest.id')
+          .where('rel.relation_type', 'in', ['reward_item', 'reward_choice_item'])
+          .where('rel.ref_id', '=', rewardItemId),
+      ),
+    );
+  }
   if (query.minQuestLevel !== undefined) {
     base = base.where('quest.quest_level', '>=', query.minQuestLevel);
   }

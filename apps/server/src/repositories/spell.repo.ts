@@ -1,6 +1,7 @@
 import type { JsonValue, SpellRelationType, SpellsTable } from '@acore-wowdb/db';
 import {
   CU_FLAGS,
+  MOUNT_SOURCE_TYPE_MASKS,
   RACE_MASK_ALLIANCE,
   RACE_MASK_HORDE,
   getItemSide,
@@ -9,6 +10,7 @@ import {
   type MountSort,
   type MountSummary,
   type PaginatedResult,
+  type PaginationQuery,
   type RecipeReagent,
   type SpellDetailJson,
   type SpellListQuery,
@@ -603,6 +605,128 @@ export async function findReagentsOfRecipes(
   return result;
 }
 
+export interface RecipeSearchInput {
+  /** 专业技能名关键字（匹配 skill_lines.name_zh / name_en） */
+  readonly skillLine?: string;
+  /** 产物关键字（匹配产物 name_zh / name_en 或精确 ID） */
+  readonly productQ?: string;
+  /** 作为材料反查某材料能做什么 */
+  readonly reagentItemId?: number;
+  readonly minSkill?: number;
+  readonly maxSkill?: number;
+  readonly minItemLevel?: number;
+}
+
+export interface RecipeSearchRow extends RecipeRow {
+  readonly product_name_zh: string;
+  readonly product_name_en: string;
+  readonly product_icon: string;
+  readonly product_quality: number;
+  readonly product_item_level: number;
+}
+
+export async function searchRecipes(
+  input: RecipeSearchInput,
+  pagination: PaginationQuery,
+): Promise<PaginatedResult<RecipeSearchRow>> {
+  const db = getDb();
+  let base = db
+    .selectFrom('wowdb_recipes as recipe')
+    .innerJoin('wowdb_spells as spell', 'spell.id', 'recipe.spell_id')
+    .innerJoin('wowdb_items as product', 'product.id', 'recipe.product_item_id')
+    .leftJoin('wowdb_skill_lines as skill', 'skill.id', 'recipe.skill_line_id');
+
+  if (input.skillLine && input.skillLine.length > 0) {
+    const likePattern = `%${escapeLike(input.skillLine)}%`;
+    base = base.where((eb) =>
+      eb.or([eb('skill.name_zh', 'like', likePattern), eb('skill.name_en', 'like', likePattern)]),
+    );
+  }
+  if (input.productQ && input.productQ.length > 0) {
+    const keyword = input.productQ;
+    const likePattern = `%${escapeLike(keyword)}%`;
+    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
+    base = base.where((eb) => {
+      const conditions = [
+        eb('product.name_zh', 'like', likePattern),
+        eb('product.name_en', 'like', likePattern),
+      ];
+      if (numericId !== null && Number.isSafeInteger(numericId)) {
+        conditions.push(eb('product.id', '=', numericId));
+      }
+      return eb.or(conditions);
+    });
+  }
+  if (input.reagentItemId !== undefined) {
+    const reagentItemId = input.reagentItemId;
+    base = base.where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom('wowdb_recipe_reagents as reagent')
+          .select(sql<number>`1`.as('hit'))
+          .whereRef('reagent.recipe_spell_id', '=', 'recipe.spell_id')
+          .where('reagent.reagent_item_id', '=', reagentItemId),
+      ),
+    );
+  }
+  if (input.minSkill !== undefined)
+    base = base.where('recipe.req_skill_value', '>=', input.minSkill);
+  if (input.maxSkill !== undefined)
+    base = base.where('recipe.req_skill_value', '<=', input.maxSkill);
+  if (input.minItemLevel !== undefined) {
+    base = base.where('product.item_level', '>=', input.minItemLevel);
+  }
+
+  const offset = (pagination.page - 1) * pagination.pageSize;
+  const [countRow, rows] = await Promise.all([
+    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
+    base
+      .select([
+        ...RECIPE_COLUMNS,
+        'product.name_zh as product_name_zh',
+        'product.name_en as product_name_en',
+        'product.icon as product_icon',
+        'product.quality as product_quality',
+        'product.item_level as product_item_level',
+      ])
+      .orderBy('recipe.skill_line_id', 'asc')
+      .orderBy('recipe.req_skill_value', 'asc')
+      .orderBy('recipe.spell_id', 'asc')
+      .limit(pagination.pageSize)
+      .offset(offset)
+      .execute(),
+  ]);
+
+  return {
+    total: Number(countRow?.total ?? 0),
+    page: pagination.page,
+    pageSize: pagination.pageSize,
+    items: rows,
+  };
+}
+
+/** NPC 可施放法术：spell_relations relation_type='npc_cast' 且 ref_id = creatureId */
+export async function findNpcCastSpells(creatureId: number): Promise<SpellRef[]> {
+  const rows = await getDb()
+    .selectFrom('wowdb_spell_relations as rel')
+    .innerJoin('wowdb_spells as spell', 'spell.id', 'rel.spell_id')
+    .select([
+      'spell.id',
+      'spell.name_zh',
+      'spell.name_en',
+      'spell.rank_zh',
+      'spell.icon',
+      'spell.category_type',
+      'spell.school_mask',
+      'spell.spell_level',
+    ])
+    .where('rel.relation_type', '=', 'npc_cast')
+    .where('rel.ref_id', '=', creatureId)
+    .orderBy('spell.id', 'asc')
+    .execute();
+  return rows.map(toSpellRef);
+}
+
 export interface ItemSpellRelationRow {
   readonly relation_type: SpellRelationType;
   readonly extra_json: JsonValue | null;
@@ -650,7 +774,7 @@ export async function findItemSpellRelations(itemId: number): Promise<ItemSpellR
   }));
 }
 
-interface MountRow {
+export interface MountRow {
   readonly spell_id: number;
   readonly name_zh: string;
   readonly name_en: string;
@@ -749,6 +873,10 @@ export async function listMounts(query: MountListQuery): Promise<PaginatedResult
   }
 
   if (query.mountType !== undefined) base = base.where('mount.mount_type', '=', query.mountType);
+  if (query.sourceType !== undefined) {
+    const sourceMask = MOUNT_SOURCE_TYPE_MASKS[query.sourceType];
+    base = base.where(sql<boolean>`(mount.source_mask & ${sourceMask}) <> 0`);
+  }
   if (query.side !== undefined) base = base.where(mountSideCondition(query.side));
 
   const offset = (query.page - 1) * query.pageSize;
@@ -777,4 +905,25 @@ export async function listMounts(query: MountListQuery): Promise<PaginatedResult
     pageSize: query.pageSize,
     items: rows.map(toMountSummary),
   };
+}
+
+export interface MountLookup {
+  readonly itemId?: number;
+  readonly spellId?: number;
+}
+
+/** get_mount 定位：按 spellId 或缰绳 itemId 取坐骑行（直达详情不禁用隐藏行） */
+export async function findMountRow(lookup: MountLookup): Promise<MountRow | null> {
+  let qb = getDb()
+    .selectFrom('wowdb_mounts as mount')
+    .leftJoin('wowdb_items as item', 'item.id', 'mount.item_id')
+    .leftJoin('wowdb_creatures as creature', 'creature.id', 'mount.creature_id')
+    .select([...MOUNT_COLUMNS]);
+  if (lookup.spellId !== undefined) {
+    qb = qb.where('mount.spell_id', '=', lookup.spellId);
+  } else if (lookup.itemId !== undefined) {
+    qb = qb.where('mount.item_id', '=', lookup.itemId);
+  }
+  const row = await qb.orderBy('mount.spell_id', 'asc').executeTakeFirst();
+  return row ?? null;
 }

@@ -2,6 +2,8 @@ import { Redis } from 'ioredis';
 import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { ALL_TABLES } from '@acore-wowdb/db';
+
 import { env } from '../src/config/env.js';
 import { FileDbcSource } from '../src/extractors/dbc/dbc-source.js';
 import { createWorldDb, type WorldDbClient } from '../src/extractors/world-db.js';
@@ -73,7 +75,7 @@ describe('spells 管道真实库集成测试', () => {
   // 本用例不改写他方共享行（carry-over 核对），真实 DBC 经 FileDbcSource 读取（Spell.dbc 234 字段不适合迷你编码）
   it('当执行法术同步时应组装法术域十二张表、保留他方共享行并原子切表', async () => {
     const migrateResult = await migrateWowDb(wowDb);
-    expect(migrateResult.tableCount).toBe(36);
+    expect(migrateResult.tableCount).toBe(ALL_TABLES.length);
 
     const before = await readSharedCounts(wowDb);
     expect(before.get('search:item') ?? 0).toBeGreaterThan(0);

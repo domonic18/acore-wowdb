@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { ITEM_SIDES } from '../constants/game.js';
-import { MOUNT_TYPES } from '../constants/spell.js';
+import { MOUNT_SOURCE_TYPES, MOUNT_TYPES } from '../constants/spell.js';
 import { optionalInt, optionalIntCsv, paginationQuerySchema } from './common.js';
 import { entityPreviewsSchema } from './preview.js';
 
@@ -388,6 +388,8 @@ export type MountSort = (typeof MOUNT_SORT_VALUES)[number];
 export const mountListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),
   mountType: z.enum(MOUNT_TYPES).optional(),
+  /** 来源分组（映射 source_mask 位，任一位命中即匹配） */
+  sourceType: z.enum(MOUNT_SOURCE_TYPES).optional(),
   /** 按缰绳物品的 allowable_race_mask 推导 */
   side: z.enum(ITEM_SIDES).optional(),
   sort: z.enum(MOUNT_SORT_VALUES).default('id'),

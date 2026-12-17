@@ -1,5 +1,5 @@
 import { env } from '../config/env.js';
-import { getRedis } from '../db/redis.js';
+import { getReadyRedis } from '../db/redis.js';
 import { logger } from '../middleware/logger.js';
 
 export const DEFAULT_CACHE_TTL_SEC = 600;
@@ -40,14 +40,6 @@ export class LruCache<K, V> {
   get size(): number {
     return this.store.size;
   }
-}
-
-async function getReadyRedis() {
-  const redis = getRedis();
-  if (redis.status === 'wait') {
-    await redis.connect();
-  }
-  return redis;
 }
 
 /** 进程内每 5s 拉取一次 Redis 版本键；Redis 不可用时降级为 "0" 不阻塞主链路 */

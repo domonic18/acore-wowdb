@@ -2,6 +2,8 @@ import { Redis } from 'ioredis';
 import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { ALL_TABLES } from '@acore-wowdb/db';
+
 import { env } from '../src/config/env.js';
 import { InMemoryDbcSource } from '../src/extractors/dbc/dbc-source.js';
 import { extractZoneCreatureLevels } from '../src/extractors/zone.extractor.js';
@@ -156,7 +158,7 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
   // 既作为共享表 carry-over 的真实来源，也作为区域等级区间与商人「线上实体」过滤的输入。
   it('当依次执行区域、物体、商人同步时应按 DBC 组装实体、保留他方共享行并原子切表', async () => {
     const migrateResult = await migrateWowDb(wowDb);
-    expect(migrateResult.tableCount).toBe(36);
+    expect(migrateResult.tableCount).toBe(ALL_TABLES.length);
 
     const before = await readLiveCounts(wowDb);
     expect(before.search_item).toBeGreaterThan(0);

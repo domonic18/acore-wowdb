@@ -700,6 +700,22 @@ export const SOURCE_TYPES = [
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
 /** 来源位掩码：第 i 位对应 SOURCE_TYPES[i]，存 wowdb_items.source_mask */
+/** wowdb_loot_index.loot_type：11 类预展开掉落来源 */
+export const LOOT_TYPES = [
+  'creature',
+  'gameobject',
+  'item',
+  'fishing',
+  'skinning',
+  'disenchant',
+  'prospecting',
+  'milling',
+  'pickpocketing',
+  'mail',
+  'spell',
+] as const;
+export type LootType = (typeof LOOT_TYPES)[number];
+
 export const SOURCE_MASK = {
   DROP: 1 << 0,
   VENDOR: 1 << 1,

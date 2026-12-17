@@ -27,7 +27,7 @@ make check             # 唯一质量闸门：类型检查 + Lint/格式 + 单�
 make build             # 全仓构建（含 apps/embed power.js gzip ≤ 15KB 门禁）
 ```
 
-当前进度（M0 工程骨架已完成；M1a / M1b 已交付物品、套装、NPC、区域、物体、任务、法术 / 坐骑、成就、阵营、专业、事件、头衔、货币等资料库页面与全站图标 / 地图贴图 / 3D 模型 / 生态预览图资产，详情页内嵌游戏内地图标注、WebGL 3D 模型预览与生态预览图，MCP 待后续里程碑）与里程碑状态见 [`docs/plan/development-plan.md`](./docs/plan/development-plan.md)。
+当前进度（M0 工程骨架已完成；M1a / M1b 已交付物品、套装、NPC、区域、物体、任务、法术 / 坐骑、成就、阵营、专业、事件、头衔、货币等资料库页面与全站图标 / 地图贴图 / 3D 模型 / 生态预览图资产，详情页内嵌游戏内地图标注、WebGL 3D 模型预览与生态预览图，以及鉴权 MCP 服务与令牌 CLI）与里程碑状态见 [`docs/plan/development-plan.md`](./docs/plan/development-plan.md)。
 
 ## 文档导航
 

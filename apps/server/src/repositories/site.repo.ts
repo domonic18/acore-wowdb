@@ -36,3 +36,41 @@ export async function findRecentSucceededRuns(
         ],
   );
 }
+
+export interface SyncRunDetailRow extends SiteSyncRunRow {
+  readonly startedAt: Date;
+  readonly durationMs: number | null;
+  readonly sourceWorldAnchor: string;
+  readonly dbcFingerprint: string;
+}
+
+/** MCP get_sync_status：该环境最近一条成功同步记录的完整元信息 */
+export async function findLatestSucceededRun(
+  targetEnv: SyncTargetEnv,
+): Promise<SyncRunDetailRow | null> {
+  const row = await getDb()
+    .selectFrom('wowdb_sys_sync_runs')
+    .select([
+      'sync_version',
+      'stats_json',
+      'finished_at',
+      'started_at',
+      'duration_ms',
+      'source_world_anchor',
+      'dbc_fingerprint',
+    ])
+    .where('status', '=', 'succeeded')
+    .where('target_env', '=', targetEnv)
+    .orderBy('id', 'desc')
+    .executeTakeFirst();
+  if (!row || row.finished_at === null) return null;
+  return {
+    syncVersion: row.sync_version,
+    stats: parseJsonColumn(row.stats_json),
+    finishedAt: row.finished_at,
+    startedAt: row.started_at,
+    durationMs: row.duration_ms,
+    sourceWorldAnchor: row.source_world_anchor,
+    dbcFingerprint: row.dbc_fingerprint,
+  };
+}

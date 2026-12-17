@@ -21,6 +21,12 @@ export const questListQuerySchema = paginationQuerySchema.extend({
   maxQuestLevel: optionalInt(0, 80),
   /** QuestInfo.dbc 类型 ID（1 组队 / 62 团队 / 81 地下城 …） */
   type: optionalInt(1, 255),
+  /** QuestInfo 类型名关键字（匹配 detail_json.typeNameZh / typeNameEn，供 MCP 文本型 questType 过滤） */
+  typeName: z.string().trim().max(30).optional(),
+  /** 身为起始 NPC 的任务（wowdb_quest_relations relation_type='starter_npc'） */
+  starterNpcId: optionalInt(1, 999999),
+  /** 奖励或可选奖励含该物品的任务（reward_item / reward_choice_item） */
+  rewardItemId: optionalInt(1, 999999),
   sort: z.enum(QUEST_SORT_VALUES).default('id'),
 });
 export type QuestListQuery = z.infer<typeof questListQuerySchema>;

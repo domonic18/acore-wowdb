@@ -6,6 +6,7 @@ import type {
   MountSummary,
   NpcTrains,
   PaginatedResult,
+  PaginationQuery,
   Recipe,
   RecipeReagent,
   RecipeRef,
@@ -28,8 +29,11 @@ import {
   toSpellRef,
   toSpellSummary,
   type ItemSpellRelationRow,
+  type MountLookup,
   type NpcTrainRow,
   type RecipeRow,
+  type RecipeSearchInput,
+  type RecipeSearchRow,
   type SpellDetailParts,
   type SpellRelatedParts,
 } from '../repositories/spell.repo.js';
@@ -327,6 +331,55 @@ export async function getSpellRelated(id: number): Promise<SpellRelated> {
 
 export async function listMounts(query: MountListQuery): Promise<PaginatedResult<MountSummary>> {
   return spellRepo.listMounts(query);
+}
+
+/** MCP get_mount 定位：按 spellId 或缰绳 itemId 取单条坐骑摘要 */
+export async function getMountByCriteria(lookup: MountLookup): Promise<MountSummary> {
+  const cacheKey =
+    lookup.spellId !== undefined ? `mount:spell:${lookup.spellId}` : `mount:item:${lookup.itemId}`;
+  const row = await getOrSetCached(cacheKey, () => spellRepo.findMountRow(lookup));
+  if (!row) {
+    throw AppError.notFound(
+      `未找到对应坐骑（${
+        lookup.spellId !== undefined ? `spellId=${lookup.spellId}` : `itemId=${lookup.itemId}`
+      }）`,
+    );
+  }
+  return spellRepo.toMountSummary(row);
+}
+
+export type RecipeSearchItem = RecipeSearchRow & { readonly reagents: RecipeReagent[] };
+
+/** MCP list_recipes：配方检索并在服务层拼齐材料清单 */
+export async function listRecipes(
+  input: RecipeSearchInput,
+  pagination: PaginationQuery,
+): Promise<PaginatedResult<RecipeSearchItem>> {
+  if (
+    input.minSkill !== undefined &&
+    input.maxSkill !== undefined &&
+    input.minSkill > input.maxSkill
+  ) {
+    throw AppError.badRequest('minSkill 不能大于 maxSkill');
+  }
+  const result = await spellRepo.searchRecipes(input, pagination);
+  const reagentsBySpell = await spellRepo.findReagentsOfRecipes(result.items.map((row) => row.id));
+  return {
+    ...result,
+    items: result.items.map((row) => ({
+      ...row,
+      reagents: reagentsBySpell.get(row.id) ?? [],
+    })),
+  };
+}
+
+/** MCP get_npc 展开项：NPC 可施放法术（npc_cast 关系） */
+export async function getNpcCastSpells(id: number): Promise<SpellRef[]> {
+  await getNpcDetail(id);
+  const spells = await getOrSetCached(`npc:${id}:cast-spells`, () =>
+    spellRepo.findNpcCastSpells(id),
+  );
+  return spells ?? [];
 }
 
 const EMPTY_NPC_TRAINS: NpcTrains = {

@@ -34,6 +34,10 @@ export const npcListQuerySchema = paginationQuerySchema.extend({
   isBoss: optionalBoolean,
   /** 阵营归属：1 联盟 / 2 部落 / 3 双方；0 中立不作为筛选项 */
   side: optionalInt(1, 3),
+  /** 主区域 ID（wowdb_creatures.zone_id） */
+  zoneId: optionalInt(1, 65535),
+  /** NPC 职能位掩码，任一位命中即匹配（npc_flags & mask <> 0，bit 见 NPC_FLAGS） */
+  npcFlags: optionalInt(0, 4294967295),
   sort: z.enum(NPC_SORT_VALUES).default('-level'),
 });
 export type NpcListQuery = z.infer<typeof npcListQuerySchema>;

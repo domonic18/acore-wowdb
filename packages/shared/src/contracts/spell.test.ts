@@ -375,6 +375,13 @@ describe('mountListQuerySchema / mountSummarySchema', () => {
     expect(() => mountListQuerySchema.parse({ side: 'neutral' })).toThrow();
   });
 
+  it('当传入 sourceType 时应解析，未知来源分组应拒绝', () => {
+    expect(mountListQuerySchema.parse({ sourceType: 'achievement' }).sourceType).toBe(
+      'achievement',
+    );
+    expect(() => mountListQuerySchema.parse({ sourceType: 'mail' })).toThrow();
+  });
+
   it('当坐骑无缰绳物品或无生物时应允许 null 并补默认值', () => {
     const parsed = mountSummarySchema.parse({
       spellId: 458,

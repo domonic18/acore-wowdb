@@ -2,6 +2,8 @@ import { Redis } from 'ioredis';
 import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { ALL_TABLES } from '@acore-wowdb/db';
+
 import { env } from '../src/config/env.js';
 import { DUNGEON_MAP_LAYOUT } from '../src/extractors/dbc/layouts.js';
 import { InMemoryDbcSource } from '../src/extractors/dbc/dbc-source.js';
@@ -78,7 +80,7 @@ describe('npcs.pipeline 真实库集成测试', () => {
 
   it('当先物品后 NPC 各执行限量同步时应保留另一实体检索行、解析 DBC 名称与图标并原子切表', async () => {
     const migrateResult = await migrateWowDb(wowDb);
-    expect(migrateResult.tableCount).toBe(36);
+    expect(migrateResult.tableCount).toBe(ALL_TABLES.length);
 
     // 物品先行：为 NPC 管道制造真实的 carry-over 来源（item 检索行）
     const sampleDisplays = await worldDb.query<{ displayid: number }>(

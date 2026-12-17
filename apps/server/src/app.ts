@@ -13,6 +13,7 @@ import { requestId } from './middleware/request-id.js';
 import { apiRouter } from './routes/api.route.js';
 import { compatRouter } from './routes/compat.route.js';
 import { healthzRouter } from './routes/healthz.route.js';
+import { mcpRouter } from './routes/mcp.route.js';
 
 export interface CreateAppOptions {
   /** 静态 SPA 目录覆写（生产容器默认 ./dist/public，测试可按需指定） */
@@ -62,9 +63,9 @@ export function createApp(options?: CreateAppOptions): Express {
     }),
   );
   app.use(cors({ origin: corsAllowedOrigins.length > 0 ? corsAllowedOrigins : false }));
+  // MCP 端点自带 64 KiB 原始体解析与五重安全闸门（含分域 IP 限流），必须挂在全局 express.json 之前
+  app.use('/api', mcpRouter);
   app.use(express.json({ limit: '64kb' }));
-
-  // TODO(M1a 后续): 挂载分域 IP 限流中间件（Tooltip / MCP）
 
   app.use(healthzRouter);
   app.use('/api/v1', apiRouter);

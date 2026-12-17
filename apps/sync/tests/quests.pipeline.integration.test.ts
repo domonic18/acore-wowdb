@@ -3,6 +3,8 @@ import pino from 'pino';
 import { CU_FLAGS, QUEST_EXCLUDE_FLAGS } from '@acore-wowdb/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { ALL_TABLES } from '@acore-wowdb/db';
+
 import { env } from '../src/config/env.js';
 import { InMemoryDbcSource } from '../src/extractors/dbc/dbc-source.js';
 import { createWorldDb, type WorldDbClient } from '../src/extractors/world-db.js';
@@ -149,7 +151,7 @@ describe('quests 管道真实库集成测试', () => {
   // 作为关系外键过滤与任务奖励来源「线上实体」判定的输入；区域 / 物体可能来自上一轮用例，期望值按线上状态推导。
   it('当执行任务同步时应按源库组装宽表、关系与来源，保留他方共享行并原子切表', async () => {
     const migrateResult = await migrateWowDb(wowDb);
-    expect(migrateResult.tableCount).toBe(36);
+    expect(migrateResult.tableCount).toBe(ALL_TABLES.length);
 
     const before = await readSharedCounts(wowDb);
     expect(before.get('search:item') ?? 0).toBeGreaterThan(0);
@@ -460,7 +462,11 @@ describe('quests 管道真实库集成测试', () => {
       objectives: { type: string; id: number; count: number; textZh: string }[];
       rewards: { moneyMaxLevel: number; moneyBase: number };
       repRewards: { factionId: number; factionNameZh: string; value: number; valueId: number }[];
-      poi: { objectiveIndex: number; worldMapAreaId: number; points: { x: number; y: number }[] }[];
+      poi: {
+        objectiveIndex: number;
+        worldMapAreaId: number;
+        points: { x: number; y: number; areaX: number | null; areaY: number | null }[];
+      }[];
     };
     expect(detail7.text.zh.objectives).toBe('杀死8只狗头人歹徒，然后向治安官玛克布莱德复命。');
     expect(detail7.text.zh.details).toMatch(/^你的第一个任务是清剿工作/);
@@ -476,13 +482,13 @@ describe('quests 管道真实库集成测试', () => {
     expect(detail7.poi).toHaveLength(2);
     expect(detail7.poi[0]).toMatchObject({ objectiveIndex: 0, worldMapAreaId: 30 });
     expect(detail7.poi[0]?.points).toHaveLength(10);
-    expect(detail7.poi[0]?.points.slice(0, 3)).toEqual([
+    expect(detail7.poi[0]?.points.slice(0, 3)).toMatchObject([
       { x: -8797, y: -259 },
       { x: -8766, y: -253 },
       { x: -8754, y: -193 },
     ]);
     expect(detail7.poi[1]).toMatchObject({ objectiveIndex: -1 });
-    expect(detail7.poi[1]?.points).toEqual([{ x: -8903, y: -163 }]);
+    expect(detail7.poi[1]?.points).toMatchObject([{ x: -8903, y: -163 }]);
 
     const [search7] = await wowDb.query<{
       sub_text_zh: string;

@@ -1,6 +1,7 @@
 import type { Database, SearchIndexTable } from '@acore-wowdb/db';
 import {
   CU_FLAGS,
+  type McpSearchType,
   type PaginatedResult,
   type SearchHit,
   type SearchKeywordQuery,
@@ -131,6 +132,49 @@ export async function searchEntities(query: SearchQuery): Promise<PaginatedResul
     total: Number(countRow?.total ?? 0),
     page: query.page,
     pageSize: query.pageSize,
+    items: rows.map(toSearchHit),
+  };
+}
+
+/** MCP search_database 入参：类型子集（空 = 全部）与 includeHidden 仅 read_full 可置 true */
+export interface McpSearchInput {
+  readonly q: string;
+  readonly types?: readonly McpSearchType[];
+  readonly includeHidden: boolean;
+  readonly limit: number;
+}
+
+export interface McpSearchResult {
+  readonly total: number;
+  readonly items: SearchHit[];
+}
+
+/** MCP 跨类型检索：口径与 searchEntities 一致，区别是支持多类型子集与 read_full 的隐藏行 */
+export async function searchMcpRows(input: McpSearchInput): Promise<McpSearchResult> {
+  const db = getDb();
+  const plan = buildKeywordPlan(input.q);
+
+  let base = db.selectFrom('wowdb_search_index');
+  if (!input.includeHidden) base = base.where(visibleOnly());
+  if (input.types !== undefined && input.types.length > 0) {
+    base = base.where('entity_type', 'in', [...input.types]);
+  }
+  base = base.where(plan.where);
+
+  const [countRow, rows] = await Promise.all([
+    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
+    base
+      .selectAll()
+      .orderBy(plan.relevance, 'asc')
+      .orderBy('popularity', 'desc')
+      .orderBy('item_level', 'desc')
+      .orderBy('entity_id', 'asc')
+      .limit(input.limit)
+      .execute(),
+  ]);
+
+  return {
+    total: Number(countRow?.total ?? 0),
     items: rows.map(toSearchHit),
   };
 }

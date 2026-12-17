@@ -16,6 +16,7 @@
   "dependencies": {
     "@acore-wowdb/db": "workspace:*",
     "@acore-wowdb/shared": "workspace:*",
+    "@modelcontextprotocol/sdk": "catalog:",
     "cors": "catalog:",
     "express": "catalog:",
     "helmet": "catalog:",

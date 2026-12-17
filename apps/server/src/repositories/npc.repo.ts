@@ -150,6 +150,10 @@ export async function listNpcs(query: NpcListQuery): Promise<PaginatedResult<Npc
   if (query.maxLevel !== undefined) base = base.where('min_level', '<=', query.maxLevel);
   if (query.isBoss !== undefined) base = base.where('is_boss', '=', query.isBoss ? 1 : 0);
   if (query.side !== undefined) base = base.where('side', '=', query.side);
+  if (query.zoneId !== undefined) base = base.where('zone_id', '=', query.zoneId);
+  if (query.npcFlags !== undefined) {
+    base = base.where(sql<boolean>`(npc_flags & ${query.npcFlags}) <> 0`);
+  }
 
   const sortSpec = SORT_COLUMNS[query.sort];
   const offset = (query.page - 1) * query.pageSize;

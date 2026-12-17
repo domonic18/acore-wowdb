@@ -1,6 +1,7 @@
 import { siteMetaSchema, type SiteMeta, type SiteStats } from '@acore-wowdb/shared';
 
 import { env } from '../config/env.js';
+import { AppError } from '../errors/app-error.js';
 import { logger } from '../middleware/logger.js';
 import type { SiteSyncRunRow, SyncTargetEnv } from '../repositories/site.repo.js';
 import * as siteRepo from '../repositories/site.repo.js';
@@ -152,4 +153,52 @@ export async function getSiteMeta(): Promise<SiteMeta> {
     dataVersion: data?.dataVersion ?? null,
     stats: data?.stats ?? EMPTY_STATS,
   });
+}
+
+export interface SyncStatusData {
+  readonly syncVersion: string;
+  readonly finishedAt: string;
+  readonly startedAt: string;
+  readonly durationMs: number | null;
+  readonly sourceWorldAnchor: string;
+  readonly dbcFingerprint: string;
+  readonly stats: SiteStats;
+}
+
+const SYNC_STATUS_CACHE_SEGMENT = 'site:sync-status';
+const SYNC_STATUS_TTL_SEC = 300;
+
+/** MCP get_sync_status：最新成功同步的版本 / 时间 / 锚点 + 各实体计数（口径与站点元信息一致） */
+export async function getSyncStatus(): Promise<SyncStatusData> {
+  const cached = await getOrSetCached<SyncStatusData>(
+    SYNC_STATUS_CACHE_SEGMENT,
+    async () => {
+      try {
+        const targetEnv = resolveTargetEnv();
+        const [latest, recent] = await Promise.all([
+          siteRepo.findLatestSucceededRun(targetEnv),
+          siteRepo.findRecentSucceededRuns(targetEnv),
+        ]);
+        if (!latest) return null;
+        const merged = mergeSiteData(recent);
+        return {
+          syncVersion: latest.syncVersion,
+          finishedAt: latest.finishedAt.toISOString(),
+          startedAt: latest.startedAt.toISOString(),
+          durationMs: latest.durationMs,
+          sourceWorldAnchor: latest.sourceWorldAnchor,
+          dbcFingerprint: latest.dbcFingerprint,
+          stats: merged?.stats ?? EMPTY_STATS,
+        };
+      } catch (error) {
+        logger.warn({ err: error }, '读取 MCP 同步状态失败');
+        return null;
+      }
+    },
+    SYNC_STATUS_TTL_SEC,
+  );
+  if (!cached) {
+    throw AppError.notFound('暂无同步记录');
+  }
+  return cached;
 }

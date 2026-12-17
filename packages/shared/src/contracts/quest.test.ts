@@ -82,6 +82,11 @@ describe('questListQuerySchema', () => {
     expect(parsed.type).toBeUndefined();
   });
 
+  it('当传入 typeName 时应去除首尾空白并拒绝超长值', () => {
+    expect(questListQuerySchema.parse({ typeName: ' 地下城 ' }).typeName).toBe('地下城');
+    expect(questListQuerySchema.safeParse({ typeName: 'x'.repeat(31) }).success).toBe(false);
+  });
+
   it('当筛选值为合法数字串时应转为整数', () => {
     const parsed = questListQuerySchema.parse({
       category: '344',
@@ -90,6 +95,8 @@ describe('questListQuerySchema', () => {
       minQuestLevel: '10',
       maxQuestLevel: '30',
       type: '81',
+      starterNpcId: '1234',
+      rewardItemId: '49623',
     });
     expect(parsed).toMatchObject({
       category: 344,
@@ -98,6 +105,8 @@ describe('questListQuerySchema', () => {
       minQuestLevel: 10,
       maxQuestLevel: 30,
       type: 81,
+      starterNpcId: 1234,
+      rewardItemId: 49623,
     });
   });
 
@@ -105,6 +114,8 @@ describe('questListQuerySchema', () => {
     ['side 为 0', { side: 0 }],
     ['side 为 4', { side: 4 }],
     ['category 为 0', { category: 0 }],
+    ['starterNpcId 为 0', { starterNpcId: 0 }],
+    ['rewardItemId 为 0', { rewardItemId: 0 }],
     ['minQuestLevel 越界', { minQuestLevel: 81 }],
     ['q 超长', { q: 'x'.repeat(51) }],
     ['sort 不在枚举内', { sort: 'quality' }],

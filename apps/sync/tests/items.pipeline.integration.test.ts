@@ -2,6 +2,8 @@ import { Redis } from 'ioredis';
 import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { ALL_TABLES } from '@acore-wowdb/db';
+
 import { env } from '../src/config/env.js';
 import { InMemoryDbcSource } from '../src/extractors/dbc/dbc-source.js';
 import { createWorldDb, type WorldDbClient } from '../src/extractors/world-db.js';
@@ -65,7 +67,7 @@ describe('items.pipeline 真实库集成测试', () => {
 
   it('当对真实 acore_world 前 200 件物品执行迁移与两次全流程切表时应原子切换、展开掉落并更新版本键', async () => {
     const migrateResult = await migrateWowDb(wowDb);
-    expect(migrateResult.tableCount).toBe(36);
+    expect(migrateResult.tableCount).toBe(ALL_TABLES.length);
 
     const sampleDisplays = await worldDb.query<{ displayid: number }>(
       'SELECT DISTINCT displayid FROM (SELECT displayid FROM item_template ORDER BY entry ASC LIMIT 200) t',

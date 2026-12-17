@@ -137,9 +137,17 @@ describe('npcListQuerySchema', () => {
     expect(npcListQuerySchema.safeParse({ isBoss: 'yes' }).success).toBe(false);
   });
 
+  it('当传入 zoneId 与 npcFlags 时应解析为整数', () => {
+    const parsed = npcListQuerySchema.parse({ zoneId: '12', npcFlags: '4096' });
+    expect(parsed.zoneId).toBe(12);
+    expect(parsed.npcFlags).toBe(4096);
+  });
+
   it.each([
     ['type 越界', { type: 14 }],
     ['rank 越界', { rank: 6 }],
+    ['zoneId 为 0', { zoneId: 0 }],
+    ['npcFlags 为负', { npcFlags: -1 }],
     ['sort 不在枚举内', { sort: 'quality' }],
     ['pageSize 超过硬上限', { pageSize: 51 }],
   ])('当 %s 时应拒绝', (_case, input) => {

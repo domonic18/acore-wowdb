@@ -87,6 +87,18 @@ export const SPELL_CATEGORY_NAMES_EN: Readonly<Record<SpellCategoryType, string>
 export const MOUNT_TYPES = ['ground', 'flying', 'aquatic', 'multi'] as const;
 export type MountType = (typeof MOUNT_TYPES)[number];
 
+/** 坐骑获取来源分组（MCP list_mounts.sourceType → wowdb_mounts.source_mask 位） */
+export const MOUNT_SOURCE_TYPES = ['drop', 'vendor', 'quest', 'achievement', 'craft'] as const;
+export type MountSourceType = (typeof MOUNT_SOURCE_TYPES)[number];
+
+export const MOUNT_SOURCE_TYPE_MASKS: Readonly<Record<MountSourceType, number>> = {
+  drop: 1 << 0,
+  vendor: 1 << 1,
+  quest: 1 << 2,
+  craft: 1 << 3,
+  achievement: 1 << 4,
+};
+
 export const MOUNT_TYPE_NAMES_ZH: Readonly<Record<MountType, string>> = {
   ground: '地面',
   flying: '飞行',

@@ -234,3 +234,85 @@ export async function findZoneObjects(
     })),
   };
 }
+
+/**
+ * MCP get_zone(mapId)：同一 map 下可能有多个 parent 为空的候选（实例入口 / 未启用区域等），
+ * 按子区域数 → 生物刷新点数 → id 升序取主区域（如 mapId=36 命中死亡矿井而非空旷海域）。
+ */
+export async function findMainZoneIdByMapId(mapId: number): Promise<number | null> {
+  const row = await getDb()
+    .selectFrom('wowdb_zones as zone')
+    .select([
+      'zone.id',
+      sql<number>`(SELECT COUNT(*) FROM wowdb_zones child WHERE child.parent_zone_id = zone.id)`.as(
+        'child_count',
+      ),
+      sql<number>`(SELECT COUNT(*) FROM wowdb_spawns spawn WHERE spawn.entity_type = 'creature' AND spawn.zone_id = zone.id)`.as(
+        'spawn_count',
+      ),
+    ])
+    .where('zone.map_id', '=', mapId)
+    .where('zone.parent_zone_id', 'is', null)
+    .orderBy('child_count', 'desc')
+    .orderBy('spawn_count', 'desc')
+    .orderBy('zone.id', 'asc')
+    .limit(1)
+    .executeTakeFirst();
+  return row === undefined ? null : row.id;
+}
+
+/** 副本 Boss（is_boss = 1）及其刷新点数，按刷新点数降序 */
+export async function findZoneBosses(
+  zoneIds: readonly number[],
+  limit: number,
+): Promise<ZoneCreature[]> {
+  const rows = await getDb()
+    .selectFrom('wowdb_spawns as spawn')
+    .innerJoin('wowdb_creatures as creature', 'creature.id', 'spawn.entity_id')
+    .select((eb) => [
+      'creature.id as id',
+      'creature.name_zh as name_zh',
+      'creature.name_en as name_en',
+      'creature.sub_name_zh as sub_name_zh',
+      'creature.min_level as min_level',
+      'creature.max_level as max_level',
+      'creature.rank_type as rank_type',
+      'creature.is_boss as is_boss',
+      eb.fn.count<number>('spawn.id').as('spawn_count'),
+    ])
+    .where('spawn.entity_type', '=', 'creature')
+    .where('spawn.zone_id', 'in', [...zoneIds])
+    .where('creature.is_boss', '=', 1)
+    .where(visibleCreature)
+    .groupBy('creature.id')
+    .orderBy('spawn_count', 'desc')
+    .orderBy('creature.id', 'asc')
+    .limit(limit)
+    .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    nameZh: row.name_zh,
+    nameEn: row.name_en,
+    subNameZh: row.sub_name_zh,
+    minLevel: row.min_level,
+    maxLevel: row.max_level,
+    rankType: row.rank_type,
+    isBoss: row.is_boss === 1,
+    spawnCount: Number(row.spawn_count),
+  }));
+}
+
+export interface ZoneName {
+  readonly nameZh: string;
+  readonly nameEn: string;
+}
+
+export async function findZoneNames(ids: readonly number[]): Promise<Map<number, ZoneName>> {
+  if (ids.length === 0) return new Map();
+  const rows = await getDb()
+    .selectFrom('wowdb_zones')
+    .select(['id', 'name_zh', 'name_en'])
+    .where('id', 'in', [...ids])
+    .execute();
+  return new Map(rows.map((row) => [row.id, { nameZh: row.name_zh, nameEn: row.name_en }]));
+}

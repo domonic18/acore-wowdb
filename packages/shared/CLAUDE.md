@@ -20,7 +20,7 @@ pnpm --filter @acore-wowdb/shared test       # vitest run
 ```
 src/
 ├── constants/   # 3.3.5a 位掩码、品质色、精英类型名/色、单位职业、NPC 职能位标签、实体类型、物品大类 / 子类 / 槽位、生物类型 / 家族、物体类型、区域类型 / 资料片 / 阵营等跨端常量与中英名表（game.ts）；法术学派 / 资源 / 分类 / 坐骑类型 / 效果 / 光环名表（spell.ts）；locale.ts（Locale / LOCALES / LocaleText）
-├── contracts/   # Zod Schema + z.infer DTO（REST / Tooltip / MCP 共用）：item / creature / zone / object / quest / spell / item-set / achievement / faction / skill / event / title / currency / model / preview / site / search / tooltip / common；列表 Query Schema 的多值参数用 `optionalIntCsv`（单值兼容）
+├── contracts/   # Zod Schema + z.infer DTO（REST / Tooltip / MCP 共用）：item / creature / zone / object / quest / spell / item-set / achievement / faction / skill / event / title / currency / model / preview / site / search / tooltip / mcp（令牌信息 / 工具名 / 作用域 / 审计记录 / 配额判定）/ common；列表 Query Schema 的多值参数用 `optionalIntCsv`（单值兼容）
 ├── utils/       # 纯函数（货币、时长、百分比格式化；物品 / NPC / 法术静态名取值与施法 / 消耗 / 距离文案（item.ts / creature.ts / spell.ts）、区域类型 / 资料片 / 物体类型 / 阵营 / 反应名（world.ts）、职业 / 种族位掩码标签（player.ts）、任务文本占位符渲染（quest-text.ts）——取值函数均带必填 locale 参数）
 ├── blp.ts        # BLP2 解码器 `decodeBlp`（调色板 / DXT1·DXT3·DXT5 / BGRA → RGBA，`DecodedBlp`），零框架依赖：web `lib/m2/blp.ts` re-export + DataTexture 封装，sync `assets maps upload` 的地图瓦片解码共用
 └── index.ts     # 唯一对外出口（export *）

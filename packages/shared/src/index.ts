@@ -10,6 +10,7 @@ export * from './contracts/event.js';
 export * from './contracts/faction.js';
 export * from './contracts/item.js';
 export * from './contracts/item-set.js';
+export * from './contracts/mcp.js';
 export * from './contracts/model.js';
 export * from './contracts/object.js';
 export * from './contracts/preview.js';
