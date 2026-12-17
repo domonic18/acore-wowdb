@@ -256,7 +256,7 @@ export function decodeBlp(buffer: ArrayBuffer | Uint8Array): DecodedBlp | null {
   }
 
   const fileType = view.getUint32(4, true);
-  if (fileType !== 0) {
+  if (fileType !== 0 && fileType !== 1) {
     return null;
   }
 

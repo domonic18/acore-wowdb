@@ -48,6 +48,24 @@ function makeDxtColorBlock(c0: number, c1: number, indices: number[]): number[] 
 }
 
 describe('decodeBlp', () => {
+  it('当 BLP2 头 type 为 1（BLP 数据区）时应按 colorEncoding 正常解码', () => {
+    const bytes = makeBlp({
+      colorEncoding: 1,
+      alphaDepth: 0,
+      alphaEncoding: 0,
+      width: 1,
+      height: 1,
+      palette: [[30, 20, 10, 255]],
+      data: new Uint8Array([0]),
+    });
+    new DataView(bytes.buffer).setUint32(4, 1, true);
+
+    const decoded = decodeBlp(bytes);
+
+    expect(decoded).not.toBeNull();
+    expect(pixelAt(decoded!.rgba, 1, 0, 0)).toEqual([10, 20, 30, 255]);
+  });
+
   it('当解码 2x2 调色板 8 位透明度贴图时应还原 BGRA 调色板与 alpha 平面', () => {
     const data = new Uint8Array([0, 1, 2, 0, 10, 20, 30, 255]);
     const decoded = decodeBlp(
@@ -219,7 +237,7 @@ describe('decodeBlp', () => {
       }),
     ],
     [
-      '数据类型为 JPEG',
+      '数据类型未知',
       (() => {
         const bytes = makeBlp({
           colorEncoding: 1,
@@ -229,7 +247,7 @@ describe('decodeBlp', () => {
           height: 1,
           data: new Uint8Array(1),
         });
-        new DataView(bytes.buffer).setUint32(4, 1, true);
+        new DataView(bytes.buffer).setUint32(4, 2, true);
         return bytes;
       })(),
     ],
