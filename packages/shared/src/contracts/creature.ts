@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { REACTION_VALUES } from '../constants/game.js';
 import { paginationQuerySchema } from './common.js';
+import { entityModelSchema } from './model.js';
 import { entitySoundSchema } from './sound.js';
 
 /** 列表筛选的整型入参：空串视为未传（URL Query 分享残留 `&type=&` 不得被强转成 0） */
@@ -109,6 +110,7 @@ export type NpcDetailJson = z.infer<typeof npcDetailJsonSchema>;
 export const npcDetailSchema = npcSummarySchema.extend({
   detail: npcDetailJsonSchema,
   sounds: z.array(entitySoundSchema).max(300).default([]),
+  model: entityModelSchema.nullable().default(null),
   spawnZones: z
     .array(
       z.object({

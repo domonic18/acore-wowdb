@@ -22,6 +22,7 @@ import { Link, useParams } from 'react-router';
 import { DictLink } from '../../../components/DictLink';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { ItemQuestsPanel } from '../../../components/EntityQuests';
+import { EntityModelPanel } from '../../../components/EntityModelPanel';
 import { EntitySoundsPanel } from '../../../components/EntitySounds';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemSetBonusList } from '../../../components/ItemSetBonusList';
@@ -446,6 +447,8 @@ export function ItemDetailPage() {
           className="ml-auto self-start"
         />
       </header>
+
+      <EntityModelPanel model={item.model} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
         <div>

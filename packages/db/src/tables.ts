@@ -1,7 +1,7 @@
 import type { Database } from './schema.js';
 
 /**
- * 参与原子 RENAME TABLE 切换的 37 张业务表（权威清单）。
+ * 参与原子 RENAME TABLE 切换的 38 张业务表（权威清单）。
  * 同步器建影子表、切换与质量守卫都必须以本清单为准，杜绝漏表或误覆盖控制表。
  */
 export const CONTENT_TABLES = [
@@ -45,7 +45,9 @@ export const CONTENT_TABLES = [
   'wowdb_creature_sounds',
   'wowdb_spell_sounds',
   'wowdb_item_sounds',
-  // E. 全站统一检索表（1）
+  // E. 3D 模型表（1）
+  'wowdb_models',
+  // F. 全站统一检索表（1）
   'wowdb_search_index',
 ] as const satisfies readonly (keyof Database)[];
 

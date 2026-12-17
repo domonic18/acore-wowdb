@@ -91,6 +91,7 @@ export function toItemDetail(row: Selectable<ItemsTable>): ItemDetail {
     descriptionEn: row.description_en ?? '',
     detail: itemDetailJsonSchema.parse(parseJsonColumn(row.detail_json)),
     sounds: [],
+    model: null,
   };
 }
 

@@ -471,6 +471,10 @@ export async function runQualityGate(
     );
   }
 
+  if (includes('wowdb_models')) {
+    await checkKeyedTable('wowdb_models', ['kind', 'display_id'], []);
+  }
+
   if (includes('wowdb_spell_relations')) {
     const spellRelations = shadowName('wowdb_spell_relations');
     const relationCount = await count(`SELECT COUNT(*) AS cnt FROM \`${spellRelations}\``);

@@ -15,7 +15,7 @@ const envSchema = z.object({
   ACORE_WORLD_MYSQL_PASSWORD: z.string().default(''),
   ACORE_WORLD_MYSQL_DATABASE: z.string().min(1),
 
-  // 目标库：派生库 acore_wowdb（37 张业务表原子切换 + 3 张控制表）
+  // 目标库：派生库 acore_wowdb（38 张业务表原子切换 + 3 张控制表）
   WOWDB_MYSQL_HOST: z.string().min(1),
   WOWDB_MYSQL_PORT: z.coerce.number().int().min(1).max(65535).default(3306),
   WOWDB_MYSQL_USER: z.string().min(1),

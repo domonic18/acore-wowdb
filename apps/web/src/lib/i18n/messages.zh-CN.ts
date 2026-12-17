@@ -911,6 +911,21 @@ export const zhCN = {
   'items.detail.itemSetView': '查看套装 »',
   'items.detail.itemSetBonuses': '套装效果',
 
+  // ---------- 3D 模型预览 ----------
+  'models.title': '3D 模型',
+  'models.loading': '正在加载 3D 模型…',
+  'models.error': '3D 模型加载失败，请稍后重试。',
+  'models.retry': '重试',
+  'models.webglUnavailable': '当前浏览器不支持 WebGL，无法显示 3D 模型。',
+  'models.controls.animation': '动作',
+  'models.controls.autoRotate': '自动旋转',
+  'models.controls.wireframe': '线框',
+  'models.controls.reset': '重置视角',
+  'models.animation.stand': '站立',
+  'models.animation.walk': '行走',
+  'models.animation.run': '奔跑',
+  'models.degraded': '3D 预览资产未配置（VITE_ASSET_BASE_URL），模型文件：{m2} / {skin}',
+
   // ---------- 详情外链小件 ----------
   'links.button': '链接',
   'links.dialogTitle': '链接与代码',

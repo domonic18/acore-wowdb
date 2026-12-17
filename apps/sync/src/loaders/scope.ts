@@ -171,6 +171,16 @@ export const SOUND_CARRY_OVER_OWNERS: CarryOverOwners = {};
 
 export type SoundScopeTable = (typeof SOUND_SCOPE_TABLES)[number];
 
+/**
+ * 3D 模型闭环（阶段 8）：物品 / 生物 display → M2 + SKIN + 纹理的 COS 对象键。
+ * 表为模型管道独占，无共享表，carry-over 为空。
+ */
+export const MODEL_SCOPE_TABLES = ['wowdb_models'] as const satisfies readonly ContentTable[];
+
+export const MODEL_CARRY_OVER_OWNERS: CarryOverOwners = {};
+
+export type ModelScopeTable = (typeof MODEL_SCOPE_TABLES)[number];
+
 export function shadowName(table: string): string {
   return `${table}__next`;
 }

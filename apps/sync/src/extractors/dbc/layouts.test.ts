@@ -15,6 +15,8 @@ import {
   CREATURE_DISPLAY_INFO_LAYOUT,
   CREATURE_FAMILY_FIELDS,
   CREATURE_FAMILY_LAYOUT,
+  CREATURE_MODEL_DATA_FIELDS,
+  CREATURE_MODEL_DATA_LAYOUT,
   CREATURE_SOUND_DATA_FIELDS,
   CREATURE_SOUND_DATA_LAYOUT,
   CREATURE_TYPE_FIELDS,
@@ -143,6 +145,18 @@ describe('ITEM_DISPLAY_INFO_LAYOUT', () => {
 
   it('当使用预计算索引常量时应与 getFieldIndex 一致', () => {
     expect(ITEM_DISPLAY_INFO_FIELDS.ID).toBe(getFieldIndex(ITEM_DISPLAY_INFO_LAYOUT, 'ID'));
+    expect(ITEM_DISPLAY_INFO_FIELDS.MODEL_NAME_1).toBe(
+      getFieldIndex(ITEM_DISPLAY_INFO_LAYOUT, 'ModelName_1'),
+    );
+    expect(ITEM_DISPLAY_INFO_FIELDS.MODEL_NAME_2).toBe(
+      getFieldIndex(ITEM_DISPLAY_INFO_LAYOUT, 'ModelName_2'),
+    );
+    expect(ITEM_DISPLAY_INFO_FIELDS.MODEL_TEXTURE_1).toBe(
+      getFieldIndex(ITEM_DISPLAY_INFO_LAYOUT, 'ModelTexture_1'),
+    );
+    expect(ITEM_DISPLAY_INFO_FIELDS.MODEL_TEXTURE_2).toBe(
+      getFieldIndex(ITEM_DISPLAY_INFO_LAYOUT, 'ModelTexture_2'),
+    );
     expect(ITEM_DISPLAY_INFO_FIELDS.INVENTORY_ICON_1).toBe(
       getFieldIndex(ITEM_DISPLAY_INFO_LAYOUT, 'InventoryIcon_1'),
     );
@@ -181,14 +195,59 @@ describe('CREATURE_DISPLAY_INFO_LAYOUT', () => {
 
   it('当使用预计算索引常量时应与 getFieldIndex 一致', () => {
     expect(CREATURE_DISPLAY_INFO_FIELDS.ID).toBe(getFieldIndex(CREATURE_DISPLAY_INFO_LAYOUT, 'ID'));
+    expect(CREATURE_DISPLAY_INFO_FIELDS.MODEL_ID).toBe(
+      getFieldIndex(CREATURE_DISPLAY_INFO_LAYOUT, 'ModelID'),
+    );
     expect(CREATURE_DISPLAY_INFO_FIELDS.SOUND_ID).toBe(
       getFieldIndex(CREATURE_DISPLAY_INFO_LAYOUT, 'SoundID'),
+    );
+    expect(CREATURE_DISPLAY_INFO_FIELDS.EXTENDED_DISPLAY_INFO_ID).toBe(
+      getFieldIndex(CREATURE_DISPLAY_INFO_LAYOUT, 'ExtendedDisplayInfoID'),
+    );
+    expect(CREATURE_DISPLAY_INFO_FIELDS.TEXTURE_VARIATION_1).toBe(
+      getFieldIndex(CREATURE_DISPLAY_INFO_LAYOUT, 'TextureVariation_1'),
+    );
+    expect(CREATURE_DISPLAY_INFO_FIELDS.TEXTURE_VARIATION_3).toBe(
+      getFieldIndex(CREATURE_DISPLAY_INFO_LAYOUT, 'TextureVariation_3'),
     );
     expect(CREATURE_DISPLAY_INFO_FIELDS.PORTRAIT_TEXTURE_NAME).toBe(
       getFieldIndex(CREATURE_DISPLAY_INFO_LAYOUT, 'PortraitTextureName'),
     );
     expect(CREATURE_DISPLAY_INFO_FIELDS.NPC_SOUND_ID).toBe(
       getFieldIndex(CREATURE_DISPLAY_INFO_LAYOUT, 'NPCSoundID'),
+    );
+  });
+});
+
+describe('CREATURE_MODEL_DATA_LAYOUT', () => {
+  it('当按声明核对结构时应与本服 DBC 文件头一致', () => {
+    expect(CREATURE_MODEL_DATA_LAYOUT.fieldCount).toBe(28);
+    expect(CREATURE_MODEL_DATA_LAYOUT.recordSize).toBe(112);
+    expect(CREATURE_MODEL_DATA_LAYOUT.fields).toHaveLength(28);
+  });
+
+  it('当检查字段名时应保持唯一且 recordSize 等于 fieldCount × 4', () => {
+    const names = CREATURE_MODEL_DATA_LAYOUT.fields.map((field) => field.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect(CREATURE_MODEL_DATA_LAYOUT.recordSize).toBe(CREATURE_MODEL_DATA_LAYOUT.fieldCount * 4);
+  });
+
+  it.each([
+    ['ID', 0],
+    ['ModelPath', 2],
+    ['ModelScale', 4],
+    ['MissileCollisionRaise', 27],
+  ])('当查询字段 %s 时应返回索引 %i', (fieldName, expected) => {
+    expect(getFieldIndex(CREATURE_MODEL_DATA_LAYOUT, fieldName)).toBe(expected);
+  });
+
+  it('当使用预计算索引常量时应与 getFieldIndex 一致', () => {
+    expect(CREATURE_MODEL_DATA_FIELDS.ID).toBe(getFieldIndex(CREATURE_MODEL_DATA_LAYOUT, 'ID'));
+    expect(CREATURE_MODEL_DATA_FIELDS.MODEL_PATH).toBe(
+      getFieldIndex(CREATURE_MODEL_DATA_LAYOUT, 'ModelPath'),
+    );
+    expect(CREATURE_MODEL_DATA_FIELDS.MODEL_SCALE).toBe(
+      getFieldIndex(CREATURE_MODEL_DATA_LAYOUT, 'ModelScale'),
     );
   });
 });

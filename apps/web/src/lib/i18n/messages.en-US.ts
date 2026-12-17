@@ -913,6 +913,23 @@ export const enUS: Record<MessageKey, string> = {
   'items.detail.itemSetView': 'View set »',
   'items.detail.itemSetBonuses': 'Set bonuses',
 
+  // ---------- 3D model preview ----------
+  'models.title': '3D Model',
+  'models.loading': 'Loading 3D model…',
+  'models.error': 'Failed to load the 3D model. Please try again later.',
+  'models.retry': 'Retry',
+  'models.webglUnavailable':
+    'WebGL is not available in this browser, so the 3D model cannot be displayed.',
+  'models.controls.animation': 'Animation',
+  'models.controls.autoRotate': 'Auto-rotate',
+  'models.controls.wireframe': 'Wireframe',
+  'models.controls.reset': 'Reset view',
+  'models.animation.stand': 'Stand',
+  'models.animation.walk': 'Walk',
+  'models.animation.run': 'Run',
+  'models.degraded':
+    '3D preview assets are not configured (VITE_ASSET_BASE_URL). Model files: {m2} / {skin}',
+
   // ---------- 详情外链小件 ----------
   'links.button': 'Links',
   'links.dialogTitle': 'Links & Codes',

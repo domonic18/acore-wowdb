@@ -66,6 +66,10 @@ export const ITEM_DISPLAY_INFO_LAYOUT: DbcLayout = {
 
 export const ITEM_DISPLAY_INFO_FIELDS = {
   ID: 0,
+  MODEL_NAME_1: 1,
+  MODEL_NAME_2: 2,
+  MODEL_TEXTURE_1: 3,
+  MODEL_TEXTURE_2: 4,
   INVENTORY_ICON_1: 5,
   INVENTORY_ICON_2: 6,
 } as const;
@@ -118,12 +122,67 @@ export const CREATURE_DISPLAY_INFO_LAYOUT: DbcLayout = {
 
 export const CREATURE_DISPLAY_INFO_FIELDS = {
   ID: 0,
+  MODEL_ID: 1,
   /** 指向 CreatureSoundData.dbc 的 ID（音效活动组），不是直接的声音 ID */
   SOUND_ID: 2,
+  /** 非 0 表示人形角色模型（character/<race>/<gender>，无纹理差异），3D 模型管道跳过 */
+  EXTENDED_DISPLAY_INFO_ID: 3,
+  TEXTURE_VARIATION_1: 6,
+  TEXTURE_VARIATION_2: 7,
+  TEXTURE_VARIATION_3: 8,
   /** 头像图标名（裸名，如 `Spell_Nature_Web`），本服仅 138 行非空 */
   PORTRAIT_TEXTURE_NAME: 9,
   /** 指向 NPCSounds.dbc 的 ID（greeting / farewell / angry） */
   NPC_SOUND_ID: 12,
+} as const;
+
+/**
+ * CreatureModelData.dbc（3.3.5.12340）列序。
+ * 来源：WoWDBDefs definitions/CreatureModelData.dbd（BUILD 3.0.1.8815-3.3.5.12340），许可 CC BY-SA 4.0。
+ */
+export const CREATURE_MODEL_DATA_LAYOUT: DbcLayout = {
+  name: 'CreatureModelData',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/CreatureModelData.dbd (BUILD 3.0.1.8815-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 28,
+  recordSize: 112,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'Flags', type: 'uint32' },
+    { name: 'ModelPath', type: 'string' },
+    { name: 'SizeClass', type: 'uint32' },
+    { name: 'ModelScale', type: 'float' },
+    { name: 'BloodID', type: 'uint32' },
+    { name: 'FootprintTextureID', type: 'uint32' },
+    { name: 'FootprintTextureLength', type: 'float' },
+    { name: 'FootprintTextureWidth', type: 'float' },
+    { name: 'FootprintParticleScale', type: 'float' },
+    { name: 'FoleyMaterialID', type: 'uint32' },
+    { name: 'FootstepShakeSize', type: 'uint32' },
+    { name: 'DeathThudShakeSize', type: 'uint32' },
+    { name: 'SoundID', type: 'uint32' },
+    { name: 'CollisionWidth', type: 'float' },
+    { name: 'CollisionHeight', type: 'float' },
+    { name: 'MountHeight', type: 'float' },
+    { name: 'GeoBoxMinX', type: 'float' },
+    { name: 'GeoBoxMinY', type: 'float' },
+    { name: 'GeoBoxMinZ', type: 'float' },
+    { name: 'GeoBoxMaxX', type: 'float' },
+    { name: 'GeoBoxMaxY', type: 'float' },
+    { name: 'GeoBoxMaxZ', type: 'float' },
+    { name: 'WorldEffectScale', type: 'float' },
+    { name: 'AttachedEffectScale', type: 'float' },
+    { name: 'MissileCollisionRadius', type: 'float' },
+    { name: 'MissileCollisionPush', type: 'float' },
+    { name: 'MissileCollisionRaise', type: 'float' },
+  ],
+};
+
+export const CREATURE_MODEL_DATA_FIELDS = {
+  ID: 0,
+  MODEL_PATH: 2,
+  MODEL_SCALE: 4,
 } as const;
 
 /**

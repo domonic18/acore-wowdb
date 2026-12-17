@@ -101,6 +101,33 @@ export async function extractLiveEntityIds(
   return new Set(rows.map((row) => Number(row.id)));
 }
 
+interface LiveDisplayIdRow extends RowDataPacket {
+  display_id: number;
+}
+
+export interface LiveDisplayIds {
+  /** 线上 wowdb_items.display_id 去重（> 0） */
+  readonly itemDisplayIds: ReadonlySet<number>;
+  /** 线上 wowdb_creatures.display_id 去重（非空且 > 0） */
+  readonly creatureDisplayIds: ReadonlySet<number>;
+}
+
+/** 3D 模型管道只物化线上已有物品 / 生物引用的 display */
+export async function extractLiveDisplayIds(wowDb: WowDbClient): Promise<LiveDisplayIds> {
+  const [itemRows, creatureRows] = await Promise.all([
+    wowDb.query<LiveDisplayIdRow>(
+      'SELECT DISTINCT display_id FROM wowdb_items WHERE display_id > 0 ORDER BY display_id ASC',
+    ),
+    wowDb.query<LiveDisplayIdRow>(
+      'SELECT DISTINCT display_id FROM wowdb_creatures WHERE display_id IS NOT NULL AND display_id > 0 ORDER BY display_id ASC',
+    ),
+  ]);
+  return {
+    itemDisplayIds: new Set(itemRows.map((row) => Number(row.display_id))),
+    creatureDisplayIds: new Set(creatureRows.map((row) => Number(row.display_id))),
+  };
+}
+
 export async function extractLiveCreatures(
   wowDb: WowDbClient,
 ): Promise<Map<number, LiveCreatureRef>> {

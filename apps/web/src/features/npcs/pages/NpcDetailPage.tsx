@@ -14,6 +14,7 @@ import { Link, useParams } from 'react-router';
 import { DropsTable } from '../../../components/DropsTable';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { EntityQuestsPanel } from '../../../components/EntityQuests';
+import { EntityModelPanel } from '../../../components/EntityModelPanel';
 import { EntitySoundsPanel } from '../../../components/EntitySounds';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
@@ -263,6 +264,8 @@ export function NpcDetailPage() {
           className="ml-auto self-start"
         />
       </header>
+
+      <EntityModelPanel model={npc.model} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
         <div>

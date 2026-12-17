@@ -62,6 +62,7 @@ export function toNpcDetail(
     detail: npcDetailJsonSchema.parse(parseJsonColumn(row.detail_json)),
     spawnZones,
     sounds: [],
+    model: null,
   };
 }
 

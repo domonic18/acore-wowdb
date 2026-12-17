@@ -1,7 +1,7 @@
 import type { Generated } from 'kysely';
 
 /**
- * 派生库 40 张表的 Kysely 强类型定义（37 张 wowdb_* 业务表 + 3 张 wowdb_sys_* 控制表）。
+ * 派生库 41 张表的 Kysely 强类型定义（38 张 wowdb_* 业务表 + 3 张 wowdb_sys_* 控制表）。
  * 与 migrations/*.sql 一一对应；字段命名严格 snake_case，主键统一 id（天然法术标识用 spell_id）。
  *
  * 类型映射约定（连接池须开启 `decimalNumbers: true`）：
@@ -544,7 +544,20 @@ export interface ItemSoundsTable {
 }
 
 // ============================================================
-// E. 全站统一检索表（1）
+// E. 3D 模型表（1）
+// ============================================================
+
+export interface ModelsTable {
+  id: Generated<number>;
+  kind: 'item' | 'creature';
+  display_id: number;
+  m2_key: string;
+  skin_key: string;
+  textures_json: Json;
+}
+
+// ============================================================
+// F. 全站统一检索表（1）
 // ============================================================
 
 export interface SearchIndexTable {
@@ -576,7 +589,7 @@ export interface SearchIndexTable {
 }
 
 // ============================================================
-// F. 系统控制表（3，不参与原子切表）
+// G. 系统控制表（3，不参与原子切表）
 // ============================================================
 
 export interface SysSyncRunsTable {
@@ -658,6 +671,7 @@ export interface Database {
   wowdb_creature_sounds: CreatureSoundsTable;
   wowdb_spell_sounds: SpellSoundsTable;
   wowdb_item_sounds: ItemSoundsTable;
+  wowdb_models: ModelsTable;
   wowdb_search_index: SearchIndexTable;
   wowdb_sys_sync_runs: SysSyncRunsTable;
   wowdb_sys_mcp_tokens: SysMcpTokensTable;

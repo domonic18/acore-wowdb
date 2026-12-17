@@ -20,7 +20,7 @@ pnpm --filter @acore-wowdb/shared test       # vitest run
 ```
 src/
 ├── constants/   # 3.3.5a 位掩码、品质色、精英类型名/色、单位职业、NPC 职能位标签、实体类型等跨端常量（game.ts）；locale.ts（Locale / LOCALES / LocaleText）；sound.ts（SoundType 与生物 / 法术 / 物品声音 activity / source 中英名表 + 取值函数）
-├── contracts/   # Zod Schema + z.infer DTO（REST / Tooltip / MCP 共用）：item / creature / zone / object / quest / spell / item-set / achievement / faction / skill / event / title / currency / sound / site / search / tooltip / common
+├── contracts/   # Zod Schema + z.infer DTO（REST / Tooltip / MCP 共用）：item / creature / zone / object / quest / spell / item-set / achievement / faction / skill / event / title / currency / sound / model / site / search / tooltip / common
 ├── utils/       # 纯函数（货币、时长、百分比格式化；物品 / NPC / 法术静态名取值与施法 / 消耗 / 距离文案（spell.ts）、任务文本占位符渲染（quest-text.ts）、声音音频键 soundAudioKey / 路径拼接 resolveSoundPath（sound.ts）——均带必填 locale 参数）
 └── index.ts     # 唯一对外出口（export *）
 ```
@@ -50,6 +50,7 @@ src/
 5. **客户端语义的静态表才进 `constants/`**（品质、精英类型、位掩码标签）；真相源在 DBC 的名称（生物类型 / 家族、地图 / 区域）一律由同步器解析入库（`detail_json` / 字典表），禁止在这里硬编码会漂移的副本。
 6. 静态名表中英成对（`*_NAMES_ZH` / `*_NAMES_EN`），取值函数必须带必填 `locale: Locale` 参数、不得默认中文；品牌 / 导航等不入字典的随语言短文案用 `LocaleText`（`{ zh, en }`）承载。
 7. **声音音频对象键全局唯一**：`soundAudioKey(path)` = 小写、`\\`→`/`、压缩斜杠、去扩展名（`wowdb_sounds.files_json[].key` 与 COS 对象键共用此口径）；`resolveSoundPath(directoryBase, fileName)` 只在 `fileName` 不含路径分隔符时拼接目录。
+8. **3D 模型契约**（`contracts/model.ts`）：`modelTextureSchema { slot: 0..31, key: 1..255 }`、`modelTexturesSchema` 最多 32 条、`entityModelSchema { m2Key, skinKey, textures }`；`itemDetailSchema` / `npcDetailSchema` 均内嵌 `model: entityModelSchema.nullable().default(null)`（无模型 / 资产缺失时为 null）；key 一律为不带扩展名的 COS 路径键，客户端拼 `.m2` / `.skin` / `.blp`。
 
 ## 5. 测试规范
 

@@ -99,6 +99,7 @@ function makeNpc(overrides: Partial<NpcDetail> = {}): NpcDetail {
       reaction: { alliance: 'neutral', horde: 'neutral' },
     },
     sounds: [],
+    model: null,
     ...overrides,
   };
 }

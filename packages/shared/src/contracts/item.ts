@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { ITEM_SIDES, SOURCE_TYPES } from '../constants/game.js';
 import { optionalInt, optionalIntCsv, paginationQuerySchema } from './common.js';
+import { entityModelSchema } from './model.js';
 import { entitySoundSchema } from './sound.js';
 
 /** `-` 前缀表示降序 */
@@ -180,6 +181,7 @@ export const itemDetailSchema = itemSummarySchema.extend({
   descriptionEn: z.string().default(''),
   detail: itemDetailJsonSchema,
   sounds: z.array(entitySoundSchema).max(100).default([]),
+  model: entityModelSchema.nullable().default(null),
 });
 export type ItemDetail = z.infer<typeof itemDetailSchema>;
 

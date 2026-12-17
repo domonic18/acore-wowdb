@@ -6,7 +6,7 @@ export default defineConfig({
   define: { 'import.meta.env.VITE_ASSET_BASE_URL': JSON.stringify('') },
   test: {
     environment: 'jsdom',
-    include: ['tests/**/*.test.tsx'],
+    include: ['tests/**/*.test.tsx', 'src/**/*.test.ts'],
     exclude: ['**/*.integration.test.ts', '**/*.integration.test.tsx'],
     setupFiles: ['tests/setup.ts'],
   },

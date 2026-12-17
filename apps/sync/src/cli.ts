@@ -1,10 +1,17 @@
 import { Redis } from 'ioredis';
+import { modelTexturesSchema } from '@acore-wowdb/shared';
 import { z } from 'zod';
 
 import { runAssetsUpload } from './assets/assets-pipeline.js';
 import { createFfmpegTranscoder } from './assets/audio-transcoder.js';
 import { createUploader } from './assets/cos-uploader.js';
 import { createIconSource } from './assets/icon-source.js';
+import { openMpqModelSource } from './assets/models-mpq.js';
+import {
+  buildModelCatalog,
+  runModelsUpload,
+  type ModelCatalogSourceRow,
+} from './assets/models-pipeline.js';
 import { openMpqSoundSource } from './assets/sound-extractor.js';
 import { buildSoundCatalog, runSoundsUpload } from './assets/sounds-pipeline.js';
 import { env } from './config/env.js';
@@ -22,6 +29,7 @@ import { VERSION_KEY_SUFFIX } from './loaders/version-key.js';
 import { logger } from './logger.js';
 import { runDictSync } from './pipelines/dict.pipeline.js';
 import { runItemsSync, runMigrate } from './pipelines/items.pipeline.js';
+import { runModelsSync } from './pipelines/models.pipeline.js';
 import { runNpcsSync } from './pipelines/npcs.pipeline.js';
 import { runObjectsSync } from './pipelines/objects.pipeline.js';
 import { runQuestsSync } from './pipelines/quests.pipeline.js';
@@ -39,28 +47,32 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 
 用法：
   wowdb-sync migrate                                   按序应用 packages/db/migrations/*.sql（幂等）
-  wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests,spells,dict,sounds] [--limit N] [--target staging|production]
+  wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests,spells,dict,sounds,models] [--limit N] [--target staging|production]
                                                        全量同步：影子表 → 质量守卫 → 原子切表 → 刷新版本
   wowdb-sync verify [--target staging|production]      只读校验派生库 / sync_runs / Redis 版本一致性
   wowdb-sync assets upload [--concurrency 8] [--limit N] [--force]
                                                        把 acore-resouces 图标库上传到 COS（按 manifest 增量，--force 全量重传）
   wowdb-sync assets sounds upload [--concurrency 8] [--limit N] [--force]
                                                        读 MPQ_DIR 归档 + DBC_DIR/SoundEntries.dbc，ffmpeg 转 OGG 上传 COS（按 manifest 增量）
+  wowdb-sync assets models upload [--concurrency 8] [--limit N] [--force]
+                                                       读派生库 wowdb_models 的键 + MPQ_DIR 归档，M2 / SKIN / BLP 上传 COS（按 manifest 增量）
   wowdb-sync help                                      显示本帮助
 
 --entities 按给定顺序逐实体执行，各自独立影子表 / 守卫 / 切表 / sync_run / 版本键；
 未重建的 entity_type 检索行与其他归属的共享表行由 carry-over 保留，单独跑一方不会清空另一方。
-全量口径固定 npcs,zones,objects,vendors,quests,spells,items,dict,sounds：区域等级区间读同轮生物，任务根区域读同轮区域，
+全量口径固定 npcs,zones,objects,vendors,quests,spells,items,dict,sounds,models：区域等级区间读同轮生物，任务根区域读同轮区域，
 法术读同轮生物与物品写 craft 来源，物体 / 商人 / 任务 / 法术写 item_sources，物品的 source_mask 由 items 管道最后叠加各来源，
 字典（套装 / 成就 / 阵营 / 头衔 / 货币 / 事件）读同轮物品 / 法术 / 专业并只物化线上已有实体，因此 items 与 dict 都排在最后；
-声音（SoundEntries + 生物 / 法术 / 物品关联）另读同轮生物 / 法术 / 物品的线上 ID 集合，排在最后。
+声音（SoundEntries + 生物 / 法术 / 物品关联）另读同轮生物 / 法术 / 物品的线上 ID 集合，排在最后；
+3D 模型（wowdb_models）读三个模型 DBC + 线上物品 / 生物 display 集合 + MPQ_DIR 文件索引，排在最后。
 
 --target 显式给出时，Redis 版本键前缀固定为 wowdb:<target>:（与该环境服务端 REDIS_KEY_PREFIX 对齐）；
 省略时 target 由 APP_ENV 推导、前缀取 REDIS_KEY_PREFIX（本地开发默认 wowdb:dev:）。
 
 环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_MYSQL_* / REDIS_URL / DBC_DIR；
 assets upload 另需 COS_* 与 ACORE_RES_*，进度记在 COS 的 <COS_PREFIX>/assets-manifest.json；
-assets sounds upload 另需 COS_* / MPQ_DIR / DBC_DIR / FFMPEG_PATH，进度记在 COS 的 <COS_PREFIX>/sounds-manifest.json）。
+assets sounds upload 另需 COS_* / MPQ_DIR / DBC_DIR / FFMPEG_PATH，进度记在 COS 的 <COS_PREFIX>/sounds-manifest.json；
+assets models upload 另需 COS_* / MPQ_DIR，进度记在 COS 的 <COS_PREFIX>/models-manifest.json）。
 `;
 
 const SUPPORTED_ENTITIES = [
@@ -73,6 +85,7 @@ const SUPPORTED_ENTITIES = [
   'spells',
   'dict',
   'sounds',
+  'models',
 ] as const;
 type SyncEntity = (typeof SUPPORTED_ENTITIES)[number];
 
@@ -209,6 +222,14 @@ async function cmdFull(args: readonly string[]): Promise<void> {
         case 'sounds':
           result = await runSoundsSync(worldDb, wowDb, dbcSource, syncOptions, logger);
           break;
+        case 'models':
+          result = await runModelsSync(
+            wowDb,
+            dbcSource,
+            { ...baseOptions, mpqDir: env.MPQ_DIR, limit: options.limit },
+            logger,
+          );
+          break;
       }
       console.log(
         JSON.stringify(
@@ -299,7 +320,13 @@ async function cmdAssets(args: readonly string[]): Promise<void> {
     await cmdAssetsSounds(args.slice(2));
     return;
   }
-  throw new Error(`assets 只支持 upload / sounds upload 子命令（收到：${args.join(' ') || '空'}）`);
+  if (args[0] === 'models' && args[1] === 'upload') {
+    await cmdAssetsModels(args.slice(2));
+    return;
+  }
+  throw new Error(
+    `assets 只支持 upload / sounds upload / models upload 子命令（收到：${args.join(' ') || '空'}）`,
+  );
 }
 
 async function cmdAssetsIcons(args: readonly string[]): Promise<void> {
@@ -388,6 +415,69 @@ async function cmdAssetsSounds(args: readonly string[]): Promise<void> {
     ),
   );
   if (summary.failed > 0) process.exitCode = 1;
+}
+
+/** 模型上传：COS_* 之外还需 MPQ_DIR；待传键集合来自派生库 wowdb_models（不读 DBC） */
+async function cmdAssetsModels(args: readonly string[]): Promise<void> {
+  const options = parseAssetsOptions(args);
+  const parsed = cosEnvSchema.safeParse(env);
+  if (!parsed.success) {
+    throw new Error(
+      `assets models upload 配置不全：${z.prettifyError(parsed.error)}（见 .env.example [COS 资产上传]）`,
+    );
+  }
+  const cosEnv = parsed.data;
+
+  const wowDb = createWowDb(wowDbConfig);
+  let rows: ModelCatalogSourceRow[];
+  try {
+    const raw = await wowDb.query<{
+      m2_key: string;
+      skin_key: string;
+      textures_json: unknown;
+    }>('SELECT m2_key, skin_key, textures_json FROM wowdb_models');
+    rows = raw.map((row) => {
+      const json: unknown =
+        typeof row.textures_json === 'string' ? JSON.parse(row.textures_json) : row.textures_json;
+      return {
+        m2Key: row.m2_key,
+        skinKey: row.skin_key,
+        textures: modelTexturesSchema.parse(json),
+      };
+    });
+  } finally {
+    await wowDb.close();
+  }
+  const catalog = buildModelCatalog(rows);
+
+  const modelSource = await openMpqModelSource(env.MPQ_DIR);
+  try {
+    const summary = await runModelsUpload({
+      catalog,
+      source: modelSource,
+      uploader: createUploader({
+        secretId: cosEnv.COS_SECRET_ID,
+        secretKey: cosEnv.COS_SECRET_KEY,
+        bucket: cosEnv.COS_BUCKET,
+        region: cosEnv.COS_REGION,
+      }),
+      keyPrefix: cosEnv.COS_PREFIX,
+      concurrency: options.concurrency,
+      force: options.force,
+      limit: options.limit,
+      log: logger,
+    });
+    console.log(
+      JSON.stringify(
+        { ok: summary.failed === 0, command: 'assets models upload', ...summary },
+        null,
+        2,
+      ),
+    );
+    if (summary.failed > 0) process.exitCode = 1;
+  } finally {
+    await modelSource.close();
+  }
 }
 
 interface VerifyCheck {
@@ -720,6 +810,23 @@ async function cmdVerify(args: readonly string[]): Promise<void> {
         Number(soundCounts?.spell_sounds ?? 0) > 0 &&
         Number(soundCounts?.item_sounds ?? 0) > 0,
       detail: `creature_sounds=${soundCounts?.creature_sounds} spell_sounds=${soundCounts?.spell_sounds} item_sounds=${soundCounts?.item_sounds}`,
+    });
+
+    const [modelCounts] = await wowDb.query<{
+      models: number;
+      item_models: number;
+      creature_models: number;
+    }>(
+      `SELECT
+         (SELECT COUNT(*) FROM wowdb_models) AS models,
+         (SELECT COUNT(*) FROM wowdb_models WHERE kind = 'item') AS item_models,
+         (SELECT COUNT(*) FROM wowdb_models WHERE kind = 'creature') AS creature_models`,
+    );
+    checks.push({
+      name: 'wowdb_models 物品 / 生物模型均非空',
+      ok:
+        Number(modelCounts?.item_models ?? 0) > 0 && Number(modelCounts?.creature_models ?? 0) > 0,
+      detail: `models=${modelCounts?.models} item=${modelCounts?.item_models} creature=${modelCounts?.creature_models}`,
     });
 
     if (env.REDIS_URL && run) {

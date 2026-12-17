@@ -5,7 +5,7 @@
 ## 1. 定位 / 技术栈
 
 - **定位**：`acore-wowdb` 主站 SPA（独立子域名根路径部署），仅深色魔兽主题；构建产物 `dist/` 由 `apps/server` 静态托管。
-- **技术栈**：React 19 + TypeScript 5.9 + Vite 6 + React Router 7 + Tailwind CSS v4 + TanStack Query v5；测试 Vitest + Testing Library（jsdom）。
+- **技术栈**：React 19 + TypeScript 5.9 + Vite 6 + React Router 7 + Tailwind CSS v4 + TanStack Query v5 + three.js（3D 模型查看器，懒加载）；测试 Vitest + Testing Library（jsdom）。
 
 ## 2. 开发命令
 
@@ -26,17 +26,17 @@ src/
 │                   #   EntityLinks（Wowhead 外链 + 「链接」对话框：页面 URL / BBCode / 游戏内代码 + 复制）、ItemIcon、Pager、ZoneLink（区域链接，无浮窗）、
 │                   #   DropsTable / SpawnsTable（掉落 / 刷新点表，NPC 与物体共用）、VendorCells（VendorPrice / VendorStock / VendorRestock）、
 │                   #   EntityQuests（EntityQuestsPanel：NPC / 物体「任务」区；ItemQuestsPanel：物品任务区）、
-│                   #   SoundLink（声音详情链接）、SoundPlayer（<audio controls preload="none">，assetBaseUrl 为空降级为路径文本、onError 显示「音频暂缺」）、EntitySounds（EntitySoundsPanel：NPC / 法术 / 物品详情的声音区）、tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink,NpcLink,ObjectLink,QuestLink,SpellLink}
+│                   #   SoundLink（声音详情链接）、SoundPlayer（<audio controls preload="none">，assetBaseUrl 为空降级为路径文本、onError 显示「音频暂缺」）、EntitySounds（EntitySoundsPanel：NPC / 法术 / 物品详情的声音区）、EntityModelPanel / ModelViewer（3D 模型预览：EntityModelPanel 在 model 为空时不渲染、assetBaseUrl 为空降级为模型路径文本、否则 React.lazy 加载 ModelViewer；ModelViewer 为 vanilla three + OrbitControls，支持 stand / walk / run 内嵌动画切换、自动旋转、线框、重置视角与 WebGL 不可用降级）、tooltip/{api,hooks,TooltipCard,TooltipTrigger,ItemLink,NpcLink,ObjectLink,QuestLink,SpellLink}
 ├── features/       # 业务域自治（每个域 api / hooks / components / pages）：home/、site/（站点元信息）、items/、npcs/、zones/（区域列表 + 详情：子区域 / 生物 / 物体）、
 │                   #   objects/（物体列表 + 详情：刷新点 / 掉落）、quests/（任务列表 + 详情：系列 / 目标 / 任务文本 / 奖励 / 发布者）、
 │                   #   spells/（法术列表 + 详情：基础信息 / 施法数据 / 效果 / 材料 / 关联 / 浮窗预览）、mounts/（坐骑列表）、search/（联想 + 按类型分 tab 的结果页）、
 │                   #   dicts/（七类字典：套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币的列表 + 详情——api / hooks / url-params（查询串解析）/ list-url-state（筛选只住 URL）/ item-set-utils / rep-rank / components（DictDetailFrame 骨架 + 三态 gate、DictListLayout、DictFilterBar、CategorySidebar 成就树 / 平铺分类、CategoryRef）/ pages）、
 │                   #   sounds/（声音列表 + 详情：关键词 / 类型 / 排序筛选只住 URL、详情基础信息 / 音频文件与 PlaySoundFile 代码复制 / 关联 NPC·法术·物品——api / hooks / list-url-state（本域自持，不跨域引用 dicts）/ pages）
-├── lib/            # env（VITE_*）、api（唯一 HTTP 出口；数组参数序列化为 CSV）、i18n/（index：LocaleProvider + useLocale + t / tn；messages.zh-CN 基准字典 + messages.en-US 同键字典）、site（站名 / 导航菜单 NAV_ENTRIES / 版权 / 分区入口等品牌常量，均为 LocaleText，经 getNavEntries(locale) 取值）、use-debounced-value、use-page-title（document.title）、quality（品质色 qualityColor / 精英类型色 rankColor / 法术学派色 schoolColor）
+├── lib/            # env（VITE_*）、api（唯一 HTTP 出口；数组参数序列化为 CSV）、i18n/（index：LocaleProvider + useLocale + t / tn；messages.zh-CN 基准字典 + messages.en-US 同键字典）、site（站名 / 导航菜单 NAV_ENTRIES / 版权 / 分区入口等品牌常量，均为 LocaleText，经 getNavEntries(locale) 取值）、use-debounced-value、use-page-title（document.title）、quality（品质色 qualityColor / 精英类型色 rankColor / 法术学派色 schoolColor）、m2/（3.3.5a M2 解析器：parser（MD20 v264 + SKIN）、geometry（子网格几何 / 蒙皮权重）、skeleton（骨架子节点）、animation（内嵌动画关键帧 → AnimationClip，外链 .anim 返回 null）、animationIds（动画 ID 查找表 stand / walk / run / flight）、material（纹理槽 → URL）、coordinates（M2 → three 坐标轴转换）、camera（模型包围盒 / 相机取景）、blp（BLP2 解码器：调色板 / DXT1·DXT3·DXT5 / BGRA → RGBA DataTexture））
 ├── main.tsx        # 入口
 └── vite-env.d.ts
 public/             # favicon.svg（单一图案来源，SiteLogo 与 <link rel="icon"> 共用）
-tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage / ZoneListPage / ZoneDetailPage / ObjectListPage / ObjectDetailPage / QuestListPage / QuestDetailPage / SpellListPage / SpellDetailPage / MountListPage / DictsPages / SoundsPages / SiteSearchBox / EntityLinks / i18n，RTL + jsdom；渲染一律包 MemoryRouter + LocaleProvider）
+tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / SearchPage / ItemListPage / ItemDetailPage / NpcListPage / NpcDetailPage / ZoneListPage / ZoneDetailPage / ObjectListPage / ObjectDetailPage / QuestListPage / QuestDetailPage / SpellListPage / SpellDetailPage / MountListPage / DictsPages / SoundsPages / SiteSearchBox / EntityLinks / EntityModelPanel / i18n，RTL + jsdom；渲染一律包 MemoryRouter + LocaleProvider）
 ```
 
 **实体链接约定**：跨页跳转一律用 `components/tooltip/` 的 `ItemLink` / `NpcLink` / `ObjectLink` / `QuestLink` / `SpellLink`（自带悬浮 Tooltip + 按品质 / 精英类型 / 学派着色）或 `components/ZoneLink`（区域无浮窗），业务页不得手写 `<Link to="/item/…">`；套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币一律用 `components/DictLink`（`type` 取 `DictEntityType`，套装的键是 `'item_set'`——与 `@acore-wowdb/shared` 的 `EntityType` 一致，路由却是 `/item-set/:id`）；声音一律用 `components/SoundLink`（无浮窗，路由 `/sound/:id`）；`NpcLink` 的 `rankType` 缺省 0（白），检索表命中行没有该字段时用缺省即可。区域名 DTO 同时带 `nameZh / nameEn`（`nameEn` 可能空），一律经 `ZoneLink` 内的 `useEntityName` 展示，不要在页面里拼接语言分支。
@@ -74,11 +74,13 @@ tests/              # 页面级 / 组件级集成测试（AppShell / HomePage / 
 2. **禁止 `dangerouslySetInnerHTML`**（ESLint 静态拦截）：Tooltip 等富文本一律结构化渲染。
 3. **只读展示，不做 SEO 专项**：不引入 SSR / 预渲染 / meta 注入。
 4. **`?embed=1` 必须隐藏导航与页脚**（iframe 嵌入协议，与同生态站点一致）。
-5. 密钥零容忍：`VITE_*` 变量会进浏览器产物，只允许公开配置（API 前缀、资产前缀、版本号）。`vite.config.ts` 的 `envDir: '../..'` 让 Vite 读**仓库根** `.env`（与 server / sync 同一份配置），但只向产物暴露 `VITE_*`。测试侧 `vitest.config.ts` 用 `define` 把 `import.meta.env.VITE_ASSET_BASE_URL` 钉死为空串（CI workflow 级 env 注入了同名变量，不钉死会本地 / CI 行为不一致）→ 测试里 `ItemIcon` 默认渲染首字母兜底；需要验证 `<img>` 分支的用例显式 `vi.mock('../src/lib/env')`。
+5. 密钥零容忍：`VITE_*` 变量会进浏览器产物，只允许公开配置（API 前缀、资产前缀、版本号）。`vite.config.ts` 的 `envDir: '../..'` 让 Vite 读**仓库根** `.env`（与 server / sync 同一份配置），但只向产物暴露 `VITE_*`。测试侧 `vitest.config.ts` 用 `define` 把 `import.meta.env.VITE_ASSET_BASE_URL` 钉死为空串（CI workflow 级 env 注入了同名变量，不钉死会本地 / CI 行为不一致）→ 测试里 `ItemIcon` 默认渲染首字母兜底、`EntityModelPanel` 走降级分支；需要验证 `<img>` 分支的用例显式 `vi.mock('../src/lib/env')`。
 6. 接口未就绪时必须给出**明确的里程碑提示**，禁止渲染空白页或吞掉错误（例外：站点外壳的版本 / 构建号 / 数据更新时间等非关键元信息允许静默降级为仅显示 `VITE_APP_VERSION`）。
 7. **页面不得暴露内部迭代状态**（里程碑清单、`docs/` 路径等）；首页分区入口以 `lib/site.ts` 的 `SITE_SECTIONS` 为准，未上线分区灰显「待上线」；每个页面必须调用 `usePageTitle` 设置浏览器标题。
 8. **新页面从第一行走 i18n**：界面文案禁止硬编码中文，一律 `t()` / `tn()` + `useEntityName`；新增文案先补 `messages.zh-CN.ts`（基准键）再补 `messages.en-US.ts`（`Record<MessageKey, string>`，缺键即类型报错）；品牌 / 导航等不入字典的短文案用 `LocaleText` 留在 `lib/site.ts`。
-9. **图标渲染只走 `components/ItemIcon`**（声音播放统一走 `components/SoundPlayer`，禁止页面手写 `<audio>`）：URL 拼装（`${env.assetBaseUrl}/icons/<icon>.webp`，`VITE_ASSET_BASE_URL` 编译期内联，图标源 = acore-resouces 整库经 `wowdb-sync assets upload` 同步到 COS）与失败兜底（首字母色块，色值来自 `quality` 或调用方传入的 `color`）只有这一处实现，任何列表 / 详情 / 搜索联想 / Tooltip 链接 / 首页分区卡**禁止各自手写 `<img>`**；`assetBaseUrl` 为空时直接走兜底不发请求。纯装饰场景（如首页分区卡）必须传 `decorative`（`alt=""` + `aria-hidden`，兜底色块不带 `role="img"`），避免图标首字母污染链接的可访问名称；`SiteSection.icon` 必须是图标库里确定存在的名字（新增前先对照 acore-resouces `/api/preview/icons`）。
+9. **3D 模型预览（`lib/m2` + `components/ModelViewer` + `components/EntityModelPanel`）**：物品详情页与 NPC 详情页的 3D 预览统一走 `EntityModelPanel`（`model === null` 整块不渲染；`assetBaseUrl === ''` 降级为模型路径文本不发请求；否则 `React.lazy` 懒加载 `ModelViewer`，three.js 主包留在独立异步 chunk）。`ModelViewer` 直接 fetch COS 二进制资产 `${env.assetBaseUrl}/models/<key>.{m2,skin,blp}`（不走 `lib/api.ts`，仅此组件豁免「UI 组件禁止裸调 fetch」），按 submesh 构建几何并绑定骨架，仅播放 M2 内嵌动画（stand 默认，可切 walk / run；外链 `.anim` 回退 bind pose）、纹理槽解码失败直接跳过不阻塞渲染，WebGL 不可用时展示降级文案、加载失败可重试。M2 解析沿用 `acore-resouces` 验证过的口径：M2→three 坐标轴转换、四元数 int16 解压、平移轨叠加 bind pose 骨骼局部位置；`blp.ts` 对未知编码 / 越界输入返回 null。`vitest.config.ts` 的 `include` 同时覆盖 `tests/**/*.test.tsx` 与 `src/**/*.test.ts`（`lib/m2/blp.test.ts` 就近单测），测试侧 `VITE_ASSET_BASE_URL` 为空串所以面板测试只断言降级分支、不加载 WebGL chunk。
+
+**图标渲染只走 `components/ItemIcon`**（声音播放统一走 `components/SoundPlayer`，禁止页面手写 `<audio>`）：URL 拼装（`${env.assetBaseUrl}/icons/<icon>.webp`，`VITE_ASSET_BASE_URL` 编译期内联，图标源 = acore-resouces 整库经 `wowdb-sync assets upload` 同步到 COS）与失败兜底（首字母色块，色值来自 `quality` 或调用方传入的 `color`）只有这一处实现，任何列表 / 详情 / 搜索联想 / Tooltip 链接 / 首页分区卡**禁止各自手写 `<img>`**；`assetBaseUrl` 为空时直接走兜底不发请求。纯装饰场景（如首页分区卡）必须传 `decorative`（`alt=""` + `aria-hidden`，兜底色块不带 `role="img"`），避免图标首字母污染链接的可访问名称；`SiteSection.icon` 必须是图标库里确定存在的名字（新增前先对照 acore-resouces `/api/preview/icons`）。
 
 ## 5. 测试规范
 
