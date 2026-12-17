@@ -58,7 +58,7 @@ export interface IconButtonProps extends Omit<ButtonProps, 'children'> {
   readonly children: ReactNode;
 }
 
-/** 只含图标的方形按钮：必须提供 aria-label */
+/** 只含图标的方形按钮：必须提供 aria-label；不叠加 SIZES 的内边距（cn 不做冲突合并，px-* / py-* 会压过 p-0 把图标挤成 2px） */
 export function IconButton({
   variant = 'ghost',
   size = 'sm',
@@ -70,7 +70,7 @@ export function IconButton({
   return (
     <button
       type="button"
-      className={buttonClass(variant, size, cn('p-0', dimension, className))}
+      className={cn(BASE, VARIANTS[variant], 'p-0', dimension, className)}
       {...rest}
     >
       {children}

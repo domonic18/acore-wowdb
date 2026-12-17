@@ -32,20 +32,25 @@ export function PageHeader({
       {breadcrumbs !== undefined && breadcrumbs.length > 0 && (
         <Breadcrumbs items={breadcrumbs} label={breadcrumbLabel} />
       )}
-      <div className="flex flex-wrap items-start gap-4">
+      <div className="flex items-start gap-4">
         {icon}
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <h1 className="font-display text-2xl font-bold leading-tight text-gold sm:text-3xl">
-            {title}
-          </h1>
-          {subtitle !== undefined && subtitle !== '' && (
-            <p className="text-sm text-ink-soft">{subtitle}</p>
-          )}
-          {meta !== undefined && (
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">{meta}</div>
-          )}
+        <div className="min-w-0 flex-1">
+          {/* flex-wrap 按 flex-basis 断行：标题块给 basis-48，窄屏放不下操作区时换到标题下方（仍在图标右侧），不把标题挤成一字一行 */}
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+            <div className="min-w-0 flex-1 basis-48 space-y-1.5">
+              <h1 className="font-display text-2xl font-bold leading-tight text-gold sm:text-3xl">
+                {title}
+              </h1>
+              {subtitle !== undefined && subtitle !== '' && (
+                <p className="text-sm text-ink-soft">{subtitle}</p>
+              )}
+              {meta !== undefined && (
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">{meta}</div>
+              )}
+            </div>
+            {actions !== undefined && <div className="self-start">{actions}</div>}
+          </div>
         </div>
-        {actions !== undefined && <div className="ml-auto self-start">{actions}</div>}
       </div>
     </header>
   );
