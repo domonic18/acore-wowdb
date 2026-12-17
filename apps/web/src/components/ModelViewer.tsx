@@ -14,7 +14,7 @@ import {
   resolveAnimationId,
   type AnimationState,
 } from '../lib/m2/animationIds';
-import { decodeBlp } from '../lib/m2/blp';
+import { decodeBlp, type DecodedBlp } from '../lib/m2/blp';
 import { buildSubmeshGeometry } from '../lib/m2/geometry';
 import {
   createBatchMaterial,
@@ -46,6 +46,40 @@ const DIRECTIONAL_LIGHTS = [
 
 const CONTACT_SHADOW_SIZE = 256;
 const ANIMATION_FADE_SECONDS = 0.2;
+const MAX_PIXEL_RATIO = 2;
+const FRAME_SAMPLE_COUNT = 60;
+const FRAME_SAMPLE_WARMUP = 60;
+const FRAME_TIME_BUDGET_SECONDS = 1 / 30;
+const PIXEL_RATIO_STEP = 0.25;
+const DECODED_TEXTURE_CACHE_BYTES = 32 * 1024 * 1024;
+
+const decodedTextureCache = new Map<string, DecodedBlp>();
+let decodedTextureCacheBytes = 0;
+
+function decodeTextureCached(url: string): Promise<DecodedBlp | null> {
+  const cached = decodedTextureCache.get(url);
+  if (cached) {
+    decodedTextureCache.delete(url);
+    decodedTextureCache.set(url, cached);
+    return Promise.resolve(cached);
+  }
+  return fetchBinary(url)
+    .then((buffer) => decodeBlp(buffer))
+    .catch(() => null)
+    .then((decoded) => {
+      if (!decoded) return null;
+      decodedTextureCache.set(url, decoded);
+      decodedTextureCacheBytes += decoded.rgba.byteLength;
+      while (decodedTextureCacheBytes > DECODED_TEXTURE_CACHE_BYTES) {
+        const oldest = decodedTextureCache.keys().next().value;
+        if (oldest === undefined) break;
+        const evicted = decodedTextureCache.get(oldest);
+        decodedTextureCache.delete(oldest);
+        decodedTextureCacheBytes -= evicted?.rgba.byteLength ?? 0;
+      }
+      return decoded;
+    });
+}
 
 const ANIMATION_STATES: readonly AnimationState[] = ['stand', 'walk', 'run'];
 
@@ -89,29 +123,24 @@ async function loadTextures(
   const result: Record<number, THREE.DataTexture> = {};
   await Promise.all(
     model.textures.map(async ({ slot, key }) => {
-      try {
-        const buffer = await fetchBinary(`${base}/models/${key}.blp`);
-        const decoded = decodeBlp(buffer);
-        if (!decoded) return;
-        const texture = new THREE.DataTexture(
-          decoded.rgba,
-          decoded.width,
-          decoded.height,
-          THREE.RGBAFormat,
-        );
-        texture.flipY = false;
-        texture.wrapS = THREE.RepeatWrapping;
-        texture.wrapT = THREE.RepeatWrapping;
-        texture.magFilter = THREE.LinearFilter;
-        texture.minFilter = THREE.LinearMipmapLinearFilter;
-        texture.generateMipmaps = true;
-        texture.anisotropy = anisotropy;
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.needsUpdate = true;
-        result[slot] = texture;
-      } catch {
-        // 单个纹理缺失 / 解码失败只跳过该槽位，不阻塞模型渲染
-      }
+      const decoded = await decodeTextureCached(`${base}/models/${key}.blp`);
+      if (!decoded) return;
+      const texture = new THREE.DataTexture(
+        decoded.rgba,
+        decoded.width,
+        decoded.height,
+        THREE.RGBAFormat,
+      );
+      texture.flipY = false;
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.magFilter = THREE.LinearFilter;
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.generateMipmaps = true;
+      texture.anisotropy = anisotropy;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.needsUpdate = true;
+      result[slot] = texture;
     }),
   );
   return result;
@@ -154,7 +183,8 @@ async function createViewer(
   try {
     const width = container.clientWidth || 480;
     const height = container.clientHeight || 320;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    let pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+    renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -398,15 +428,65 @@ async function createViewer(
 
     let disposed = false;
     let frameId = 0;
+    let running = false;
+    let onScreen = true;
     const clock = new THREE.Clock();
+    let warmupFrames = FRAME_SAMPLE_WARMUP;
+    let sampleFrames = 0;
+    let sampleSeconds = 0;
+
     const renderFrame = () => {
-      if (disposed) return;
+      if (disposed || !running) return;
       frameId = requestAnimationFrame(renderFrame);
-      mixer?.update(clock.getDelta());
+      const delta = clock.getDelta();
+      mixer?.update(delta);
       controls.update();
       renderer.render(scene, camera);
+
+      if (pixelRatio <= 1) return;
+      if (warmupFrames > 0) {
+        warmupFrames--;
+        return;
+      }
+      sampleFrames++;
+      sampleSeconds += Math.min(delta, 0.1);
+      if (sampleFrames < FRAME_SAMPLE_COUNT) return;
+      const average = sampleSeconds / sampleFrames;
+      sampleFrames = 0;
+      sampleSeconds = 0;
+      if (average > FRAME_TIME_BUDGET_SECONDS) {
+        pixelRatio = Math.max(1, pixelRatio - PIXEL_RATIO_STEP);
+        renderer.setPixelRatio(pixelRatio);
+      }
     };
-    renderFrame();
+    const pause = () => {
+      if (!running) return;
+      running = false;
+      cancelAnimationFrame(frameId);
+    };
+    const resume = () => {
+      if (disposed || running || document.hidden || !onScreen) return;
+      running = true;
+      clock.getDelta();
+      frameId = requestAnimationFrame(renderFrame);
+    };
+    const handleVisibilityChange = () => {
+      if (document.hidden) pause();
+      else resume();
+    };
+    const intersectionObserver =
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver((entries) => {
+            const entry = entries[entries.length - 1];
+            if (!entry) return;
+            onScreen = entry.isIntersecting;
+            if (onScreen) resume();
+            else pause();
+          });
+    intersectionObserver?.observe(container);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    resume();
 
     let framed = container.clientWidth > 0 && container.clientHeight > 0;
     const resize = () => {
@@ -442,7 +522,10 @@ async function createViewer(
       dispose() {
         if (disposed) return;
         disposed = true;
+        running = false;
         cancelAnimationFrame(frameId);
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+        intersectionObserver?.disconnect();
         resizeObserver?.disconnect();
         controls.dispose();
         mixer?.stopAllAction();
