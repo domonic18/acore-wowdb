@@ -78,14 +78,14 @@ export function TitleListPage() {
       >
         {data?.items.map((title) => (
           <tr key={title.id} className={TR_CLASS}>
-            <td className={`${TD_CLASS} text-[#e6e1d3]`}>
+            <td className={`${TD_CLASS} text-ink`}>
               <DictLink
                 type="title"
                 id={title.id}
                 nameZh={title.nameMaleZh}
                 nameEn={title.nameEn}
               />
-              <span className="ml-2 font-mono text-[#7d7a70]">#{title.id}</span>
+              <span className="ml-2 font-mono text-ink-muted">#{title.id}</span>
             </td>
             <td className={TD_CLASS}>
               {title.nameFemaleZh !== '' && title.nameFemaleZh !== title.nameMaleZh ? (

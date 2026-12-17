@@ -3,6 +3,7 @@ import { Suspense, lazy } from 'react';
 
 import { env } from '../lib/env';
 import { useLocale } from '../lib/i18n';
+import { Section } from './ui/Section';
 
 const ModelViewer = lazy(() => import('./ModelViewer'));
 
@@ -12,17 +13,16 @@ export function EntityModelPanel({ model }: { readonly model?: EntityModel | nul
   if (!model) return null;
 
   return (
-    <section className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-      <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('models.title')}</h2>
+    <Section title={t('models.title')}>
       {env.assetBaseUrl === '' ? (
-        <p className="text-xs text-[#7d7a70]">
+        <p className="text-xs text-ink-muted">
           {t('models.degraded', { m2: model.m2Key, skin: model.skinKey })}
         </p>
       ) : (
-        <Suspense fallback={<p className="text-sm text-[#a39f93]">{t('models.loading')}</p>}>
+        <Suspense fallback={<p className="text-sm text-ink-soft">{t('models.loading')}</p>}>
           <ModelViewer model={model} />
         </Suspense>
       )}
-    </section>
+    </Section>
   );
 }

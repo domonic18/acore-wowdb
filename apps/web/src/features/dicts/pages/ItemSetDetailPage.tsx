@@ -47,7 +47,7 @@ export function ItemSetDetailPage() {
             <span className="inline-flex flex-wrap items-baseline gap-x-1">
               <DictLink type="skill" id={skill.id} nameZh={skill.nameZh} nameEn={skill.nameEn} />
               {set.requiredSkillRank > 0 && (
-                <span className="text-xs text-[#7d7a70]">
+                <span className="text-xs text-ink-muted">
                   {t('dicts.itemSets.detail.skillRank', { rank: set.requiredSkillRank })}
                 </span>
               )}
@@ -87,7 +87,7 @@ export function ItemSetDetailPage() {
     >
       <DetailSection title={t('dicts.itemSets.detail.pieces')}>
         {set.pieces.length === 0 ? (
-          <p className="text-sm text-[#7d7a70]">
+          <p className="text-sm text-ink-muted">
             <Dash />
           </p>
         ) : (
@@ -105,7 +105,7 @@ export function ItemSetDetailPage() {
                   icon={piece.icon}
                   showIcon
                 />
-                <span className="text-xs text-[#7d7a70]">
+                <span className="text-xs text-ink-muted">
                   {piece.reqLevel > 0
                     ? t('dicts.itemSets.detail.pieceMeta', {
                         ilvl: piece.itemLevel,
@@ -120,7 +120,7 @@ export function ItemSetDetailPage() {
       </DetailSection>
       <DetailSection title={t('dicts.itemSets.detail.bonuses')}>
         {set.bonuses.length === 0 ? (
-          <p className="text-sm text-[#7d7a70]">{t('dicts.itemSets.detail.bonusEmpty')}</p>
+          <p className="text-sm text-ink-muted">{t('dicts.itemSets.detail.bonusEmpty')}</p>
         ) : (
           <ItemSetBonusList bonuses={set.bonuses} />
         )}

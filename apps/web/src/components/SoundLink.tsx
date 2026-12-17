@@ -10,7 +10,7 @@ export interface SoundLinkProps {
 /** 声音的站内链接（无 Tooltip） */
 export function SoundLink({ id, name, className = '' }: SoundLinkProps) {
   return (
-    <Link to={`/sound/${id}`} className={`text-[#ffd100] hover:underline ${className}`}>
+    <Link to={`/sound/${id}`} className={`text-gold hover:underline ${className}`}>
       {name || `#${id}`}
     </Link>
   );

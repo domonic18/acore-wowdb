@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -136,8 +136,9 @@ describe('AppShell', () => {
 
     renderShell('/');
 
-    expect(screen.getByRole('link', { name: '法术' }).getAttribute('href')).toBe('/spells');
-    expect(screen.getByRole('link', { name: '坐骑' }).getAttribute('href')).toBe('/mounts');
+    const banner = screen.getByRole('banner');
+    expect(within(banner).getByRole('link', { name: '法术' }).getAttribute('href')).toBe('/spells');
+    expect(within(banner).getByRole('link', { name: '坐骑' }).getAttribute('href')).toBe('/mounts');
 
     fireEvent.click(screen.getByRole('button', { name: '法术子菜单' }));
     expect(screen.getByRole('menuitem', { name: '其他' }).getAttribute('href')).toBe(
@@ -159,7 +160,9 @@ describe('AppShell', () => {
 
     renderShell('/');
 
-    expect(screen.getByRole('link', { name: '套装' }).getAttribute('href')).toBe('/item-sets');
+    expect(
+      within(screen.getByRole('banner')).getByRole('link', { name: '套装' }).getAttribute('href'),
+    ).toBe('/item-sets');
     // 「更多」没有一级页面：标签本身是展开按钮，不是链接
     expect(screen.queryByRole('link', { name: '更多' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '更多子菜单' }));
@@ -235,13 +238,20 @@ describe('AppShell', () => {
     fireEvent.click(screen.getByRole('button', { name: '语言' }));
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'English' }));
 
-    expect(screen.queryByRole('link', { name: '物品' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Items' }).getAttribute('href')).toBe('/items');
-    expect(screen.getByRole('link', { name: 'NPCs' }).getAttribute('href')).toBe('/npcs');
-    expect(screen.getByRole('link', { name: 'Zones' }).getAttribute('href')).toBe('/zones');
-    expect(screen.getByRole('link', { name: 'Objects' }).getAttribute('href')).toBe('/objects');
-    expect(screen.getByRole('link', { name: 'Spells' }).getAttribute('href')).toBe('/spells');
-    expect(screen.getByRole('link', { name: 'Mounts' }).getAttribute('href')).toBe('/mounts');
+    const banner = screen.getByRole('banner');
+    expect(within(banner).queryByRole('link', { name: '物品' })).toBeNull();
+    expect(within(banner).getByRole('link', { name: 'Items' }).getAttribute('href')).toBe('/items');
+    expect(within(banner).getByRole('link', { name: 'NPCs' }).getAttribute('href')).toBe('/npcs');
+    expect(within(banner).getByRole('link', { name: 'Zones' }).getAttribute('href')).toBe('/zones');
+    expect(within(banner).getByRole('link', { name: 'Objects' }).getAttribute('href')).toBe(
+      '/objects',
+    );
+    expect(within(banner).getByRole('link', { name: 'Spells' }).getAttribute('href')).toBe(
+      '/spells',
+    );
+    expect(within(banner).getByRole('link', { name: 'Mounts' }).getAttribute('href')).toBe(
+      '/mounts',
+    );
     expect(screen.queryByRole('searchbox', { name: 'Site search' })).toBeTruthy();
 
     const trigger = screen.getByRole('button', { name: 'Items submenu' });

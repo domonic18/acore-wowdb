@@ -75,9 +75,7 @@ export function AchievementDetailPage() {
     >
       {description !== '' && (
         <DetailSection title={t('dicts.achievements.detail.description')}>
-          <p className="whitespace-pre-line text-sm leading-relaxed text-[#e6e1d3]">
-            {description}
-          </p>
+          <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{description}</p>
         </DetailSection>
       )}
 
@@ -91,7 +89,7 @@ export function AchievementDetailPage() {
             icon={achievement.prevAchievement.icon}
             showIcon
           />
-          <span className="ml-2 text-xs text-[#7d7a70]">
+          <span className="ml-2 text-xs text-ink-muted">
             {t('dicts.achievements.col.points')}: {achievement.prevAchievement.points}
           </span>
         </DetailSection>
@@ -99,14 +97,14 @@ export function AchievementDetailPage() {
 
       <DetailSection title={t('dicts.achievements.detail.criteria')}>
         {achievement.criteria.length === 0 ? (
-          <p className="text-sm text-[#7d7a70]">{t('dicts.achievements.detail.criteriaEmpty')}</p>
+          <p className="text-sm text-ink-muted">{t('dicts.achievements.detail.criteriaEmpty')}</p>
         ) : (
           <ul className="space-y-1.5 text-sm">
             {achievement.criteria.map((criterion) => (
               <li key={criterion.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="text-[#e6e1d3]">{criterion.descriptionZh || '—'}</span>
+                <span className="text-ink">{criterion.descriptionZh || '—'}</span>
                 {criterion.quantity > 1 && (
-                  <span className="text-xs text-[#7d7a70]">
+                  <span className="text-xs text-ink-muted">
                     {t('dicts.achievements.detail.criteriaQuantity', { count: criterion.quantity })}
                   </span>
                 )}

@@ -11,6 +11,8 @@ import {
 import { useLocale } from '../lib/i18n';
 import { SoundLink } from './SoundLink';
 import { SoundPlayer } from './SoundPlayer';
+import { Badge } from './ui/Badge';
+import { Section } from './ui/Section';
 
 export type SoundEntityKind = 'npc' | 'spell' | 'item';
 
@@ -32,13 +34,10 @@ export function EntitySoundsPanel({
   if (sounds.length === 0) return null;
 
   return (
-    <section className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-      <div className="mb-3 flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-bold text-[#ffd100]">{t('sounds.entity.title')}</h2>
-        <span className="text-xs text-[#a39f93]">
-          {t('sounds.entity.total', { count: sounds.length })}
-        </span>
-      </div>
+    <Section
+      title={t('sounds.entity.title')}
+      count={t('sounds.entity.total', { count: sounds.length })}
+    >
       <ul className="space-y-2">
         {sounds.map((sound, idx) => {
           const activity = activityName(kind, sound.activity, locale);
@@ -46,29 +45,23 @@ export function EntitySoundsPanel({
           return (
             <li
               key={`${sound.soundId}-${sound.activity}-${sound.source}-${idx}`}
-              className="rounded border border-[#2a2d33] bg-[#0b0d10] p-3"
+              className="rounded-md border border-edge-subtle bg-canvas p-3"
             >
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <SoundLink id={sound.soundId} name={sound.name} />
-                <span className="font-mono text-xs text-[#7d7a70]">#{sound.soundId}</span>
-                <span className="rounded border border-[#4a4d55] bg-[#1e2127] px-1.5 py-0.5 text-[10px] text-[#a39f93]">
-                  {getSoundTypeName(sound.soundType, locale)}
-                </span>
-                {activity !== '' && (
-                  <span className="rounded border border-[#4a4d55] bg-[#1e2127] px-1.5 py-0.5 text-[10px] text-[#a39f93]">
-                    {activity}
-                  </span>
-                )}
+                <span className="font-mono text-xs text-ink-muted">#{sound.soundId}</span>
+                <Badge>{getSoundTypeName(sound.soundType, locale)}</Badge>
+                {activity !== '' && <Badge>{activity}</Badge>}
                 {source !== '' && (
-                  <span className="text-xs text-[#7d7a70]">
+                  <span className="text-xs text-ink-muted">
                     {t('sounds.entity.source', { name: source })}
                   </span>
                 )}
               </div>
               {sound.files.length === 0 ? (
-                <p className="mt-1 text-xs text-[#7d7a70]">{t('sounds.player.unavailable')}</p>
+                <p className="mt-1 text-xs text-ink-muted">{t('sounds.player.unavailable')}</p>
               ) : (
-                <div className="mt-2 space-y-1">
+                <div className="mt-2 space-y-2">
                   {sound.files.map((file) => (
                     <SoundPlayer key={file.slot} file={file} name={sound.name} />
                   ))}
@@ -78,6 +71,6 @@ export function EntitySoundsPanel({
           );
         })}
       </ul>
-    </section>
+    </Section>
   );
 }

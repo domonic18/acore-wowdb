@@ -9,9 +9,11 @@ import {
 } from '@acore-wowdb/shared';
 import { useSearchParams } from 'react-router';
 
+import { ListPageLayout } from '../../../components/ListPageLayout';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { SpellLink } from '../../../components/tooltip/SpellLink';
+import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { MountFilterBar, type MountFilterValues } from '../components/MountFilterBar';
@@ -74,7 +76,7 @@ export function MountListPage() {
     pageSize: PAGE_SIZE,
   };
 
-  const { data, isPending, isError } = useMounts(queryParams);
+  const { data, isPending, isError, refetch } = useMounts(queryParams);
 
   function updateFilters(patch: Partial<MountFilterValues>) {
     const merged: MountFilterValues = { ...filterValues, ...patch };
@@ -103,134 +105,88 @@ export function MountListPage() {
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-bold text-[#ffd100]">{t('mounts.dbTitle')}</h1>
-        {data && (
-          <span className="text-xs text-[#a39f93]">
-            {tn('mounts.summary', data.total, { page: data.page, pages: totalPages })}
-          </span>
-        )}
-      </div>
-
-      <MountFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
-
-      {isPending && <p className="py-6 text-sm text-[#a39f93]">{t('mounts.loading')}</p>}
-
-      {isError && (
-        <p className="rounded border border-[#5a2424] bg-[#241212] p-3 text-sm text-[#ff8a8a]">
-          {t('mounts.loadFailed')}
-        </p>
-      )}
-
-      {data && data.items.length === 0 && (
-        <p className="rounded border border-[#2a2d33] bg-[#12151a] p-6 text-center text-sm text-[#a39f93]">
-          {t('mounts.empty')}
-        </p>
-      )}
-
+    <ListPageLayout
+      title={t('mounts.dbTitle')}
+      summary={
+        data ? tn('mounts.summary', data.total, { page: data.page, pages: totalPages }) : undefined
+      }
+      filter={
+        <MountFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
+      }
+      isPending={isPending}
+      isError={isError}
+      isEmpty={data !== undefined && data.items.length === 0}
+      loadingText={t('mounts.loading')}
+      errorText={t('mounts.loadFailed')}
+      emptyText={t('mounts.empty')}
+      onRetry={() => void refetch()}
+      onClearFilters={resetFilters}
+      page={page}
+      totalPages={totalPages}
+      onPageChange={goToPage}
+    >
       {data && data.items.length > 0 && (
-        <>
-          <div className="overflow-x-auto rounded border border-[#2a2d33] bg-[#12151a]">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[#2a2d33] bg-[#161920] text-left text-xs text-[#a39f93]">
-                  <th className="px-3 py-2.5">{t('mounts.col.name')}</th>
-                  <th className="px-3 py-2.5">{t('mounts.col.type')}</th>
-                  <th className="px-3 py-2.5">{t('mounts.col.side')}</th>
-                  <th className="px-3 py-2.5">{t('mounts.col.speed')}</th>
-                  <th className="px-3 py-2.5">{t('mounts.col.item')}</th>
-                  <th className="px-3 py-2.5">{t('mounts.col.creature')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((mount) => {
-                  const speeds: string[] = [];
-                  if (mount.speedGround > 0) {
-                    speeds.push(t('mounts.speed.ground', { pct: mount.speedGround }));
-                  }
-                  if (mount.speedFlying > 0) {
-                    speeds.push(t('mounts.speed.flying', { pct: mount.speedFlying }));
-                  }
-                  return (
-                    <tr
-                      key={mount.spellId}
-                      className="border-b border-[#1b1e23] last:border-b-0 hover:bg-[#181c23]"
-                    >
-                      <td className="px-3 py-2">
-                        <SpellLink
-                          id={mount.spellId}
-                          nameZh={mount.nameZh}
-                          nameEn={mount.nameEn}
-                          icon={mount.icon}
-                          showIcon
-                        />
-                        <span className="ml-2 font-mono text-xs text-[#7d7a70]">
-                          #{mount.spellId}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-xs text-[#a39f93]">
-                        {getMountTypeName(mount.mountType, locale)}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-[#a39f93]">
-                        {t(SIDE_LABEL_KEYS[mount.side])}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-[#a39f93]">
-                        {speeds.length > 0 ? speeds.join(' · ') : '—'}
-                      </td>
-                      <td className="px-3 py-2 text-xs">
-                        {mount.itemId !== null ? (
-                          <ItemLink
-                            id={mount.itemId}
-                            nameZh={mount.itemNameZh || `#${mount.itemId}`}
-                            nameEn={mount.itemNameEn}
-                            quality={mount.itemQuality}
-                            showIcon
-                          />
-                        ) : (
-                          <span className="text-[#7d7a70]">—</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 text-xs">
-                        {mount.creatureId !== null ? (
-                          <NpcLink
-                            id={mount.creatureId}
-                            nameZh={mount.creatureNameZh || `#${mount.creatureId}`}
-                          />
-                        ) : (
-                          <span className="text-[#7d7a70]">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex items-center justify-between text-sm">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => goToPage(page - 1)}
-              className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {t('common.prevPage')}
-            </button>
-            <span className="text-xs text-[#a39f93]">
-              {t('common.pageStatus', { page: data.page, pages: totalPages })}
-            </span>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => goToPage(page + 1)}
-              className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {t('common.nextPage')}
-            </button>
-          </div>
-        </>
+        <DataTable
+          columns={[
+            { label: t('mounts.col.name') },
+            { label: t('mounts.col.type') },
+            { label: t('mounts.col.side') },
+            { label: t('mounts.col.speed') },
+            { label: t('mounts.col.item') },
+            { label: t('mounts.col.creature') },
+          ]}
+        >
+          {data.items.map((mount) => {
+            const speeds: string[] = [];
+            if (mount.speedGround > 0) {
+              speeds.push(t('mounts.speed.ground', { pct: mount.speedGround }));
+            }
+            if (mount.speedFlying > 0) {
+              speeds.push(t('mounts.speed.flying', { pct: mount.speedFlying }));
+            }
+            return (
+              <tr key={mount.spellId} className={TR_CLASS}>
+                <td className={TD_NAME_CLASS}>
+                  <SpellLink
+                    id={mount.spellId}
+                    nameZh={mount.nameZh}
+                    nameEn={mount.nameEn}
+                    icon={mount.icon}
+                    showIcon
+                  />
+                  <span className="ml-2 font-mono text-xs text-ink-muted">#{mount.spellId}</span>
+                </td>
+                <td className={TD_CLASS}>{getMountTypeName(mount.mountType, locale)}</td>
+                <td className={TD_CLASS}>{t(SIDE_LABEL_KEYS[mount.side])}</td>
+                <td className={TD_CLASS}>{speeds.length > 0 ? speeds.join(' · ') : '—'}</td>
+                <td className={TD_CLASS}>
+                  {mount.itemId !== null ? (
+                    <ItemLink
+                      id={mount.itemId}
+                      nameZh={mount.itemNameZh || `#${mount.itemId}`}
+                      nameEn={mount.itemNameEn}
+                      quality={mount.itemQuality}
+                      showIcon
+                    />
+                  ) : (
+                    <span className="text-ink-muted">—</span>
+                  )}
+                </td>
+                <td className={TD_CLASS}>
+                  {mount.creatureId !== null ? (
+                    <NpcLink
+                      id={mount.creatureId}
+                      nameZh={mount.creatureNameZh || `#${mount.creatureId}`}
+                    />
+                  ) : (
+                    <span className="text-ink-muted">—</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </DataTable>
       )}
-    </section>
+    </ListPageLayout>
   );
 }

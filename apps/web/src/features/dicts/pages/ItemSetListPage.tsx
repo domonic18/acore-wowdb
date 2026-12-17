@@ -123,9 +123,9 @@ export function ItemSetListPage() {
       >
         {data?.items.map((set) => (
           <tr key={set.id} className={TR_CLASS}>
-            <td className={`${TD_CLASS} text-[#e6e1d3]`}>
+            <td className={`${TD_CLASS} text-ink`}>
               <DictLink id={set.id} nameEn={set.nameEn} nameZh={set.nameZh} type="item_set" />
-              <span className="ml-2 font-mono text-[#7d7a70]">#{set.id}</span>
+              <span className="ml-2 font-mono text-ink-muted">#{set.id}</span>
             </td>
             <td className={TD_CLASS}>{getItemSetTypeName(set.setType, locale)}</td>
             <td className={TD_CLASS}>{classMaskText(set.classMask, locale, allClasses)}</td>

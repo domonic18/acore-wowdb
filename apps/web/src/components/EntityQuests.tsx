@@ -2,8 +2,9 @@ import type { EntityQuests, ItemQuests, QuestRef } from '@acore-wowdb/shared';
 
 import { type MessageKey, useLocale } from '../lib/i18n';
 import { QuestLink } from './tooltip/QuestLink';
-
-const PANEL_CLASS = 'rounded border border-[#2a2d33] bg-[#12151a] p-4';
+import { Badge } from './ui/Badge';
+import { SubHead } from './ui/Detail';
+import { Section } from './ui/Section';
 
 function QuestRefList({
   labelKey,
@@ -16,23 +17,17 @@ function QuestRefList({
   if (quests.length === 0) return null;
   return (
     <div>
-      <h3 className="mb-1.5 text-xs font-bold tracking-wider text-[#a39f93] uppercase">
-        {t(labelKey)}
-      </h3>
-      <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+      <SubHead>{t(labelKey)}</SubHead>
+      <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
         {quests.map((quest) => (
           <li key={quest.id} className="flex items-center gap-1.5">
             <QuestLink id={quest.id} nameZh={quest.titleZh} nameEn={quest.titleEn} />
-            <span className="font-mono text-xs text-[#7d7a70]">
+            <span className="font-mono text-xs text-ink-muted">
               {quest.questLevel.toLocaleString(locale)}
             </span>
-            {quest.choice && (
-              <span className="rounded border border-[#664d1f] bg-[#2a2110] px-1.5 py-0.5 text-[10px] text-[#ffd100]">
-                {t('quests.item.choice')}
-              </span>
-            )}
+            {quest.choice && <Badge tone="gold">{t('quests.item.choice')}</Badge>}
             {quest.count !== undefined && quest.count > 0 && (
-              <span className="font-mono text-xs text-[#a39f93]">×{quest.count}</span>
+              <span className="font-mono text-xs text-ink-soft">×{quest.count}</span>
             )}
           </li>
         ))}
@@ -56,9 +51,8 @@ export function EntityQuestsPanel({
   const { t } = useLocale();
   if (!pending && (quests === undefined || !hasAny(quests))) return null;
   return (
-    <section className={PANEL_CLASS}>
-      <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('quests.related.title')}</h2>
-      {pending && <p className="text-sm text-[#a39f93]">{t('quests.related.loading')}</p>}
+    <Section title={t('quests.related.title')}>
+      {pending && <p className="text-sm text-ink-soft">{t('quests.related.loading')}</p>}
       {quests && (
         <div className="space-y-3">
           <QuestRefList labelKey="quests.related.starts" quests={quests.starts} />
@@ -66,7 +60,7 @@ export function EntityQuestsPanel({
           <QuestRefList labelKey="quests.related.objectiveOf" quests={quests.objectiveOf} />
         </div>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -81,9 +75,8 @@ export function ItemQuestsPanel({
   const { t } = useLocale();
   if (!pending && (quests === undefined || !hasAny(quests))) return null;
   return (
-    <section className={PANEL_CLASS}>
-      <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('quests.related.title')}</h2>
-      {pending && <p className="text-sm text-[#a39f93]">{t('quests.related.loading')}</p>}
+    <Section title={t('quests.related.title')}>
+      {pending && <p className="text-sm text-ink-soft">{t('quests.related.loading')}</p>}
       {quests && (
         <div className="space-y-3">
           <QuestRefList labelKey="quests.item.starts" quests={quests.starts} />
@@ -92,6 +85,6 @@ export function ItemQuestsPanel({
           <QuestRefList labelKey="quests.item.providedFor" quests={quests.providedFor} />
         </div>
       )}
-    </section>
+    </Section>
   );
 }

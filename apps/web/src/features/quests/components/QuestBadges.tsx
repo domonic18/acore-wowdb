@@ -1,9 +1,7 @@
 import { QUEST_FLAGS, QUEST_SPECIAL_FLAGS, type QuestSummary } from '@acore-wowdb/shared';
 
+import { Badge } from '../../../components/ui/Badge';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
-
-const BADGE_CLASS =
-  'rounded border border-[#4a4d55] bg-[#1e2127] px-1.5 py-0.5 text-[10px] text-[#a39f93]';
 
 export interface QuestBadgesProps {
   readonly isDaily: boolean;
@@ -39,9 +37,9 @@ export function QuestBadges({
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       {badges.map((key) => (
-        <span key={key} className={BADGE_CLASS}>
+        <Badge key={key} tone={key === 'quests.badge.excluded' ? 'danger' : 'neutral'}>
           {t(key)}
-        </span>
+        </Badge>
       ))}
     </span>
   );

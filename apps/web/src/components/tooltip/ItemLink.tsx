@@ -35,7 +35,7 @@ export function ItemLink({
       >
         {showIcon && <ItemIcon icon={icon} name={name.primary} quality={quality} size="sm" />}
         <span>{name.primary}</span>
-        {name.secondary !== '' && <span className="text-xs text-[#7d7a70]">{name.secondary}</span>}
+        {name.secondary !== '' && <span className="text-xs text-ink-muted">{name.secondary}</span>}
       </Link>
     </TooltipTrigger>
   );

@@ -59,17 +59,12 @@ export function SkillDetailPage() {
     >
       {description !== '' && (
         <DetailSection title={t('dicts.skills.detail.description')}>
-          <p className="whitespace-pre-line text-sm leading-relaxed text-[#e6e1d3]">
-            {description}
-          </p>
+          <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{description}</p>
         </DetailSection>
       )}
 
       <DetailSection title={t('dicts.skills.detail.spells')}>
-        <Link
-          to={`/spells?skillLineId=${skill.id}`}
-          className="text-sm text-[#ffd100] hover:underline"
-        >
+        <Link to={`/spells?skillLineId=${skill.id}`} className="text-sm text-gold hover:underline">
           {t('dicts.skills.detail.viewSpells')}
         </Link>
       </DetailSection>

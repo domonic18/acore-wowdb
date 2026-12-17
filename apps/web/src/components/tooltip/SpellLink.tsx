@@ -40,8 +40,8 @@ export function SpellLink({
       >
         {showIcon && <ItemIcon icon={icon} name={name.primary} color={color} size="sm" />}
         <span>{name.primary}</span>
-        {name.secondary !== '' && <span className="text-xs text-[#7d7a70]">{name.secondary}</span>}
-        {rankZh !== '' && <span className="text-xs text-[#7d7a70]">{rankZh}</span>}
+        {name.secondary !== '' && <span className="text-xs text-ink-muted">{name.secondary}</span>}
+        {rankZh !== '' && <span className="text-xs text-ink-muted">{rankZh}</span>}
       </Link>
     </TooltipTrigger>
   );

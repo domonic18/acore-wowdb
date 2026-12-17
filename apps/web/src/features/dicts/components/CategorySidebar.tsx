@@ -3,12 +3,12 @@ import { Link } from 'react-router';
 
 import { useEntityName, useLocale } from '../../../lib/i18n';
 
-const SIDEBAR_CLASS = 'rounded border border-[#2a2d33] bg-[#12151a] p-4 lg:sticky lg:top-4';
-const TITLE_CLASS = 'mb-2 text-xs font-bold uppercase tracking-wider text-[#a39f93]';
+const SIDEBAR_CLASS = 'rounded border border-edge bg-panel p-4 lg:sticky lg:top-4';
+const TITLE_CLASS = 'mb-2 text-xs font-bold uppercase tracking-wider text-ink-soft';
 const ITEM_CLASS =
-  'flex w-full cursor-pointer items-baseline justify-between gap-2 rounded px-2 py-1 text-left text-sm hover:bg-[#1e232b] hover:text-[#ffd100]';
-const ACTIVE_CLASS = 'bg-[#1e232b] font-medium text-[#ffd100]';
-const COUNT_CLASS = 'font-mono text-[11px] text-[#7d7a70]';
+  'flex w-full cursor-pointer items-baseline justify-between gap-2 rounded px-2 py-1 text-left text-sm hover:bg-panel-hover hover:text-gold';
+const ACTIVE_CLASS = 'bg-panel-hover font-medium text-gold';
+const COUNT_CLASS = 'font-mono text-[11px] text-ink-muted';
 
 export interface CategorySidebarProps {
   readonly title: string;
@@ -35,12 +35,12 @@ function CategoryRow({ id, nameZh, nameEn, count, activeId, onSelect, indent }: 
         type="button"
         onClick={() => onSelect(activeId === id ? null : id)}
         aria-pressed={activeId === id}
-        className={`${ITEM_CLASS} ${indent ? 'pl-5' : ''} ${activeId === id ? ACTIVE_CLASS : 'text-[#e6e1d3]'}`}
+        className={`${ITEM_CLASS} ${indent ? 'pl-5' : ''} ${activeId === id ? ACTIVE_CLASS : 'text-ink'}`}
       >
         <span className="min-w-0 flex-1 truncate">
           {name.primary}
           {name.secondary !== '' && (
-            <span className="ml-1.5 text-[11px] text-[#7d7a70]">{name.secondary}</span>
+            <span className="ml-1.5 text-[11px] text-ink-muted">{name.secondary}</span>
           )}
         </span>
         <span className={COUNT_CLASS}>{count.toLocaleString()}</span>
@@ -67,7 +67,7 @@ export function CategorySidebar({
             type="button"
             onClick={() => onSelect(null)}
             aria-pressed={activeId === null}
-            className={`${ITEM_CLASS} ${activeId === null ? ACTIVE_CLASS : 'text-[#e6e1d3]'}`}
+            className={`${ITEM_CLASS} ${activeId === null ? ACTIVE_CLASS : 'text-ink'}`}
           >
             <span className="flex-1">{t('dicts.categories.all')}</span>
             <span className={COUNT_CLASS}>
@@ -111,7 +111,7 @@ export function AchievementCategorySidebar({
             type="button"
             onClick={() => onSelect(null)}
             aria-pressed={activeId === null}
-            className={`${ITEM_CLASS} ${activeId === null ? ACTIVE_CLASS : 'text-[#e6e1d3]'}`}
+            className={`${ITEM_CLASS} ${activeId === null ? ACTIVE_CLASS : 'text-ink'}`}
           >
             <span className="flex-1">{t('dicts.categories.all')}</span>
           </button>
@@ -160,9 +160,9 @@ export function CategoryRef({
   readonly nameEn: string;
 }) {
   const name = useEntityName(nameZh, nameEn);
-  if (categoryId === null) return <span className="text-[#e6e1d3]">{name.primary || '—'}</span>;
+  if (categoryId === null) return <span className="text-ink">{name.primary || '—'}</span>;
   return (
-    <Link to={`${listPath}?category=${categoryId}`} className="text-[#ffd100] hover:underline">
+    <Link to={`${listPath}?category=${categoryId}`} className="text-gold hover:underline">
       {name.primary}
     </Link>
   );

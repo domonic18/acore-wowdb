@@ -18,10 +18,10 @@ export function QuestLink({ id, nameZh, nameEn = '', className = '' }: QuestLink
     <TooltipTrigger type="quest" id={id}>
       <Link
         to={`/quest/${id}`}
-        className={`inline-flex items-center gap-2 text-[#ffd100] hover:underline ${className}`}
+        className={`inline-flex items-center gap-2 text-gold hover:underline ${className}`}
       >
         <span>{name.primary}</span>
-        {name.secondary !== '' && <span className="text-xs text-[#7d7a70]">{name.secondary}</span>}
+        {name.secondary !== '' && <span className="text-xs text-ink-muted">{name.secondary}</span>}
       </Link>
     </TooltipTrigger>
   );

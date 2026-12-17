@@ -144,4 +144,20 @@ describe('HomePage', () => {
 
     expect(document.title).toBe('老克塔数据库 · LoktaDB');
   });
+
+  it('当站点元信息可用时应渲染物品 / NPC / 法术 / 任务 / 区域五项统计条', async () => {
+    stubFetch(SITE_META);
+
+    const { container } = renderPage();
+    expect(await screen.findByText('46,321')).toBeTruthy();
+
+    const strip = container.querySelector('dl');
+    expect(strip).not.toBeNull();
+    expect(within(strip!).getByText('物品')).toBeTruthy();
+    expect(within(strip!).getByText('NPC')).toBeTruthy();
+    expect(within(strip!).getByText('法术')).toBeTruthy();
+    expect(within(strip!).getByText('任务')).toBeTruthy();
+    expect(within(strip!).getByText('区域')).toBeTruthy();
+    expect(within(strip!).getByText('50,067')).toBeTruthy();
+  });
 });

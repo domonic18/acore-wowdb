@@ -19,6 +19,7 @@ import { HomePage } from '../features/home/pages/HomePage';
 import { ItemDetailPage } from '../features/items/pages/ItemDetailPage';
 import { ItemListPage } from '../features/items/pages/ItemListPage';
 import { MountListPage } from '../features/mounts/pages/MountListPage';
+import { NotFoundPage } from '../features/not-found/pages/NotFoundPage';
 import { NpcDetailPage } from '../features/npcs/pages/NpcDetailPage';
 import { NpcListPage } from '../features/npcs/pages/NpcListPage';
 import { ObjectDetailPage } from '../features/objects/pages/ObjectDetailPage';
@@ -33,6 +34,7 @@ import { SpellListPage } from '../features/spells/pages/SpellListPage';
 import { ZoneDetailPage } from '../features/zones/pages/ZoneDetailPage';
 import { ZoneListPage } from '../features/zones/pages/ZoneListPage';
 import { AppShell } from './AppShell';
+import { ScrollToTop } from './ScrollToTop';
 import { LocaleProvider } from '../lib/i18n';
 import { queryClient } from './query-client';
 
@@ -41,6 +43,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <LocaleProvider>
+          <ScrollToTop />
           <AppShell>
             <Routes>
               <Route path="/" element={<HomePage />} />
@@ -74,6 +77,7 @@ export function App() {
               <Route path="/sounds" element={<SoundListPage />} />
               <Route path="/sound/:id" element={<SoundDetailPage />} />
               <Route path="/search" element={<SearchPage />} />
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </AppShell>
         </LocaleProvider>

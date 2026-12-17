@@ -6,7 +6,13 @@ import {
   type Locale,
   type NpcSort,
 } from '@acore-wowdb/shared';
+import { Search } from 'lucide-react';
 
+import { Checkbox } from '../../../components/ui/Checkbox';
+import { Field } from '../../../components/ui/Field';
+import { FilterPanel } from '../../../components/ui/FilterPanel';
+import { SelectField } from '../../../components/ui/SelectField';
+import { TextInput } from '../../../components/ui/TextInput';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
 
 export interface NpcFilterValues {
@@ -46,34 +52,36 @@ function buildSideOptions(locale: Locale): { value: string; label: string }[] {
   return [1, 2, 3].map((side) => ({ value: String(side), label: table[side] ?? String(side) }));
 }
 
-const INPUT_CLASS =
-  'rounded border border-[#2a2d33] bg-[#0b0d10] px-2.5 py-1.5 text-sm text-[#e6e1d3] outline-none focus:border-[#ffd100]';
-
-const LABEL_CLASS = 'flex flex-col gap-1 text-xs text-[#a39f93]';
-
 export function NpcFilterBar({ values, onChange, onReset }: NpcFilterBarProps) {
   const { locale, t } = useLocale();
+  const activeCount =
+    (values.q.trim() !== '' ? 1 : 0) +
+    (values.rankValue !== '' ? 1 : 0) +
+    (values.isBoss ? 1 : 0) +
+    (values.minLevel !== '' ? 1 : 0) +
+    (values.maxLevel !== '' ? 1 : 0) +
+    (values.sideValue !== '' ? 1 : 0) +
+    (values.sort !== '-level' ? 1 : 0);
 
   return (
-    <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
+    <FilterPanel activeCount={activeCount} onReset={onReset} resetLabel={t('npcs.filter.reset')}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className={LABEL_CLASS}>
-          <span>{t('npcs.filter.keyword')}</span>
-          <input
+        <Field label={t('npcs.filter.keyword')}>
+          <TextInput
             type="search"
+            icon={<Search size={14} aria-hidden="true" />}
             value={values.q}
             onChange={(event) => onChange({ q: event.target.value })}
             placeholder={t('npcs.filter.keywordPlaceholder')}
-            className={INPUT_CLASS}
+            onClear={() => onChange({ q: '' })}
+            clearLabel={t('common.clear')}
           />
-        </label>
+        </Field>
 
-        <label className={LABEL_CLASS}>
-          <span>{t('npcs.filter.rank')}</span>
-          <select
+        <Field label={t('npcs.filter.rank')}>
+          <SelectField
             value={values.rankValue}
             onChange={(event) => onChange({ rankValue: event.target.value })}
-            className={INPUT_CLASS}
           >
             <option value="">{t('npcs.filter.rankAny')}</option>
             {buildRankOptions(locale).map((opt) => (
@@ -81,42 +89,36 @@ export function NpcFilterBar({ values, onChange, onReset }: NpcFilterBarProps) {
                 {opt.label}
               </option>
             ))}
-          </select>
-        </label>
+          </SelectField>
+        </Field>
 
         <div className="grid grid-cols-2 gap-2">
-          <label className={LABEL_CLASS}>
-            <span>{t('npcs.filter.minLevel')}</span>
-            <input
+          <Field label={t('npcs.filter.minLevel')}>
+            <TextInput
               type="number"
               min={1}
               max={255}
               value={values.minLevel}
               onChange={(event) => onChange({ minLevel: event.target.value })}
               placeholder="1"
-              className={INPUT_CLASS}
             />
-          </label>
-          <label className={LABEL_CLASS}>
-            <span>{t('npcs.filter.maxLevel')}</span>
-            <input
+          </Field>
+          <Field label={t('npcs.filter.maxLevel')}>
+            <TextInput
               type="number"
               min={1}
               max={255}
               value={values.maxLevel}
               onChange={(event) => onChange({ maxLevel: event.target.value })}
               placeholder="255"
-              className={INPUT_CLASS}
             />
-          </label>
+          </Field>
         </div>
 
-        <label className={LABEL_CLASS}>
-          <span>{t('npcs.filter.side')}</span>
-          <select
+        <Field label={t('npcs.filter.side')}>
+          <SelectField
             value={values.sideValue}
             onChange={(event) => onChange({ sideValue: event.target.value })}
-            className={INPUT_CLASS}
           >
             <option value="">{t('npcs.filter.sideAny')}</option>
             {buildSideOptions(locale).map((opt) => (
@@ -124,44 +126,30 @@ export function NpcFilterBar({ values, onChange, onReset }: NpcFilterBarProps) {
                 {opt.label}
               </option>
             ))}
-          </select>
-        </label>
+          </SelectField>
+        </Field>
 
-        <label className={LABEL_CLASS}>
-          <span>{t('npcs.filter.sort')}</span>
-          <select
+        <Field label={t('npcs.filter.sort')}>
+          <SelectField
             value={values.sort}
             onChange={(event) => onChange({ sort: event.target.value as NpcSort })}
-            className={INPUT_CLASS}
           >
             {SORT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {t(opt.labelKey)}
               </option>
             ))}
-          </select>
-        </label>
+          </SelectField>
+        </Field>
 
-        <label className="flex items-center gap-2 text-sm text-[#e6e1d3]">
-          <input
-            type="checkbox"
+        <div className="flex items-end pb-1.5">
+          <Checkbox
+            label={t('npcs.filter.bossOnly')}
             checked={values.isBoss}
             onChange={(event) => onChange({ isBoss: event.target.checked })}
-            className="accent-[#ffd100]"
           />
-          {t('npcs.filter.bossOnly')}
-        </label>
-
-        <div className="flex items-end sm:col-span-2 lg:col-span-2">
-          <button
-            type="button"
-            onClick={onReset}
-            className="w-full cursor-pointer rounded border border-[#2a2d33] bg-[#1a1e25] px-3 py-1.5 text-sm text-[#e6e1d3] hover:border-[#ffd100] hover:text-[#ffd100]"
-          >
-            {t('npcs.filter.reset')}
-          </button>
         </div>
       </div>
-    </div>
+    </FilterPanel>
   );
 }

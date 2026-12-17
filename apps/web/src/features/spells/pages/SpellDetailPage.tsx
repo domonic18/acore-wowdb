@@ -16,8 +16,7 @@ import {
   type SpellRef,
   type TrainerNpc,
 } from '@acore-wowdb/shared';
-import { type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
 import { EntityLinks } from '../../../components/EntityLinks';
 import { EntityPreviewsPanel } from '../../../components/EntityPreviewsPanel';
@@ -28,40 +27,18 @@ import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { SpellLink } from '../../../components/tooltip/SpellLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
+import { Badge } from '../../../components/ui/Badge';
+import { DetailSection, FactGrid, SubHead, factsOf } from '../../../components/ui/Detail';
+import { DetailLoading, DetailStatus } from '../../../components/ui/DetailStatus';
+import { PageHeader } from '../../../components/ui/PageHeader';
 import { ApiError } from '../../../lib/api';
 import { type MessageKey, LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
 import { schoolColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { useSpellDetail, useSpellRelated } from '../hooks';
 
-type Fact = readonly [labelKey: MessageKey, value: ReactNode];
-
-const SECTION_CLASS = 'rounded border border-[#2a2d33] bg-[#12151a] p-4';
-const SUBHEAD_CLASS = 'mb-1.5 text-xs font-bold tracking-wider text-[#a39f93] uppercase';
-
-function factsOf(entries: readonly (Fact | null)[]): Fact[] {
-  return entries.filter((entry): entry is Fact => entry !== null);
-}
-
 function formatEffectNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/\.?0+$/, '');
-}
-
-function FactGrid({ title, facts }: { readonly title: string; readonly facts: readonly Fact[] }) {
-  const { t } = useLocale();
-  return (
-    <div className={SECTION_CLASS}>
-      <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{title}</h2>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-        {facts.map(([labelKey, value]) => (
-          <div key={labelKey} className="flex flex-col">
-            <dt className="text-xs text-[#7d7a70]">{t(labelKey)}</dt>
-            <dd className="text-[#e6e1d3]">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
 }
 
 function SpellRefList({
@@ -75,7 +52,7 @@ function SpellRefList({
   if (spells.length === 0) return null;
   return (
     <div>
-      <h3 className={SUBHEAD_CLASS}>{t(labelKey)}</h3>
+      <SubHead>{t(labelKey)}</SubHead>
       <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
         {spells.map((spell) => (
           <li key={spell.id}>
@@ -106,7 +83,7 @@ function SpellItemList({
   if (items.length === 0) return null;
   return (
     <div>
-      <h3 className={SUBHEAD_CLASS}>{t(labelKey)}</h3>
+      <SubHead>{t(labelKey)}</SubHead>
       <ul className="flex flex-col gap-1.5 text-sm">
         {items.map((item, idx) => {
           const triggerName = getItemSpellTriggerName(item.trigger, locale);
@@ -123,11 +100,7 @@ function SpellItemList({
                 icon={item.icon}
                 showIcon
               />
-              {triggerName !== '' && (
-                <span className="rounded border border-[#4a4d55] bg-[#1e2127] px-1.5 py-0.5 text-[10px] text-[#a39f93]">
-                  {triggerName}
-                </span>
-              )}
+              {triggerName !== '' && <Badge>{triggerName}</Badge>}
             </li>
           );
         })}
@@ -141,15 +114,15 @@ function CastByNpcList({ npcs }: { readonly npcs: readonly SpellNpcRef[] }) {
   if (npcs.length === 0) return null;
   return (
     <div>
-      <h3 className={SUBHEAD_CLASS}>{t('spells.related.castByNpcs')}</h3>
+      <SubHead>{t('spells.related.castByNpcs')}</SubHead>
       <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
         {npcs.map((npc) => (
           <li key={npc.id} className="flex flex-wrap items-center gap-1.5">
             <NpcLink id={npc.id} nameZh={npc.nameZh} nameEn={npc.nameEn} rankType={npc.rankType} />
             {npc.subNameZh !== '' && (
-              <span className="text-xs text-[#ffd100]">&lt;{npc.subNameZh}&gt;</span>
+              <span className="text-xs text-gold">&lt;{npc.subNameZh}&gt;</span>
             )}
-            <span className="font-mono text-xs text-[#7d7a70]">
+            <span className="font-mono text-xs text-ink-muted">
               {npc.minLevel === npc.maxLevel ? npc.maxLevel : `${npc.minLevel} - ${npc.maxLevel}`}
             </span>
           </li>
@@ -164,7 +137,7 @@ function TrainerList({ trainers }: { readonly trainers: readonly TrainerNpc[] })
   if (trainers.length === 0) return null;
   return (
     <div>
-      <h3 className={SUBHEAD_CLASS}>{t('spells.related.taughtByTrainers')}</h3>
+      <SubHead>{t('spells.related.taughtByTrainers')}</SubHead>
       <ul className="flex flex-col gap-1.5 text-sm">
         {trainers.map((trainer, idx) => (
           <li key={`${trainer.id}-${idx}`} className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -175,15 +148,15 @@ function TrainerList({ trainers }: { readonly trainers: readonly TrainerNpc[] })
               rankType={trainer.rankType}
             />
             {trainer.subNameZh !== '' && (
-              <span className="text-xs text-[#ffd100]">&lt;{trainer.subNameZh}&gt;</span>
+              <span className="text-xs text-gold">&lt;{trainer.subNameZh}&gt;</span>
             )}
             {trainer.cost > 0 && (
-              <span className="text-xs text-[#a39f93]">
+              <span className="text-xs text-ink-soft">
                 {t('spells.related.trainerCost', { cost: formatMoney(trainer.cost, locale) })}
               </span>
             )}
             {trainer.reqLevel > 0 && (
-              <span className="text-xs text-[#a39f93]">
+              <span className="text-xs text-ink-soft">
                 {t('spells.related.trainerReqLevel', { level: trainer.reqLevel })}
               </span>
             )}
@@ -223,21 +196,21 @@ function EffectCard({ effect }: { readonly effect: SpellEffect }) {
   }
 
   return (
-    <div className="rounded border border-[#2a2d33] bg-[#0b0d10] p-3">
+    <div className="rounded-md border border-edge-subtle bg-canvas p-3">
       <div className="flex flex-wrap items-baseline gap-2">
-        <span className="text-xs font-bold text-[#ffd100]">
+        <span className="text-xs font-bold text-gold">
           {t('spells.detail.effect.title', { index: effect.index })}
         </span>
-        <span className="text-sm text-[#e6e1d3]">
+        <span className="text-sm text-ink">
           {[effectName, auraName].filter((name) => name !== '').join(' · ') || '—'}
         </span>
       </div>
-      {meta.length > 0 && <p className="mt-1 text-xs text-[#a39f93]">{meta.join(' · ')}</p>}
+      {meta.length > 0 && <p className="mt-1 text-xs text-ink-soft">{meta.join(' · ')}</p>}
       {(effect.item !== null || effect.creature !== null || effect.triggerSpell !== null) && (
         <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm">
           {effect.item && (
             <span className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-[#7d7a70]">{t('spells.detail.effect.item')}</span>
+              <span className="text-xs text-ink-muted">{t('spells.detail.effect.item')}</span>
               <ItemLink
                 id={effect.item.id}
                 nameZh={effect.item.nameZh}
@@ -250,7 +223,7 @@ function EffectCard({ effect }: { readonly effect: SpellEffect }) {
           )}
           {effect.creature && (
             <span className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-[#7d7a70]">{t('spells.detail.effect.creature')}</span>
+              <span className="text-xs text-ink-muted">{t('spells.detail.effect.creature')}</span>
               <NpcLink
                 id={effect.creature.id}
                 nameZh={effect.creature.nameZh}
@@ -260,7 +233,7 @@ function EffectCard({ effect }: { readonly effect: SpellEffect }) {
           )}
           {effect.triggerSpell && (
             <span className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-[#7d7a70]">{t('spells.detail.effect.trigger')}</span>
+              <span className="text-xs text-ink-muted">{t('spells.detail.effect.trigger')}</span>
               <SpellLink
                 id={effect.triggerSpell.id}
                 nameZh={effect.triggerSpell.nameZh}
@@ -292,30 +265,34 @@ export function SpellDetailPage() {
 
   if (id <= 0) {
     return (
-      <section className="space-y-3">
-        <p className="text-sm text-[#ff8a8a]">{t('spells.detail.invalidId')}</p>
-        <Link to="/spells" className="text-sm text-[#ffd100] hover:underline">
-          {t('spells.detail.back')}
-        </Link>
-      </section>
+      <DetailStatus
+        variant="invalid"
+        id={id}
+        listTo="/spells"
+        backLabelKey="spells.detail.back"
+        invalidKey="spells.detail.invalidId"
+        notFoundKey="spells.detail.notFound"
+        loadFailedKey="spells.detail.loadFailed"
+      />
     );
   }
 
   if (isPending) {
-    return <p className="py-6 text-sm text-[#a39f93]">{t('spells.detail.loading')}</p>;
+    return <DetailLoading loadingKey="spells.detail.loading" />;
   }
 
   if (isError || !spell) {
     const isNotFound = error instanceof ApiError && error.status === 404;
     return (
-      <section className="space-y-3">
-        <p className="text-sm text-[#ff8a8a]">
-          {isNotFound ? t('spells.detail.notFound', { id }) : t('spells.detail.loadFailed')}
-        </p>
-        <Link to="/spells" className="text-sm text-[#ffd100] hover:underline">
-          {t('spells.detail.back')}
-        </Link>
-      </section>
+      <DetailStatus
+        variant={isNotFound ? 'notFound' : 'error'}
+        id={id}
+        listTo="/spells"
+        backLabelKey="spells.detail.back"
+        invalidKey="spells.detail.invalidId"
+        notFoundKey="spells.detail.notFound"
+        loadFailedKey="spells.detail.loadFailed"
+      />
     );
   }
 
@@ -409,49 +386,28 @@ export function SpellDetailPage() {
 
   return (
     <section className="space-y-6">
-      <div className="text-xs text-[#a39f93]">
-        <Link to="/spells" className="hover:text-[#ffd100]">
-          {t('spells.dbTitle')}
-        </Link>
-        <span className="mx-2">/</span>
-        <span>#{spell.id}</span>
-      </div>
-
-      <header className="flex flex-wrap items-start gap-4">
-        <ItemIcon icon={spell.icon} name={name.primary} color={color} size="lg" />
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold leading-tight" style={{ color }}>
-              {name.primary}
-            </h1>
-            {spell.rankZh !== '' && (
-              <span className="rounded border border-[#4a4d55] bg-[#1e2127] px-2 py-0.5 text-xs text-[#e6e1d3]">
-                {spell.rankZh}
-              </span>
-            )}
-          </div>
-          {name.secondary !== '' && <p className="text-sm text-[#a39f93]">{name.secondary}</p>}
-        </div>
-        <EntityLinks
-          type="spell"
-          id={spell.id}
-          nameZh={spell.nameZh}
-          nameEn={spell.nameEn}
-          className="ml-auto self-start"
-        />
-      </header>
+      <PageHeader
+        breadcrumbs={[{ label: t('spells.dbTitle'), to: '/spells' }, { label: `#${spell.id}` }]}
+        icon={<ItemIcon icon={spell.icon} name={name.primary} color={color} size="lg" />}
+        title={<span style={{ color }}>{name.primary}</span>}
+        subtitle={name.secondary}
+        meta={spell.rankZh !== '' ? <Badge tone="gold">{spell.rankZh}</Badge> : undefined}
+        actions={
+          <EntityLinks type="spell" id={spell.id} nameZh={spell.nameZh} nameEn={spell.nameEn} />
+        }
+      />
 
       <EntityPreviewsPanel previews={spell.previews} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
         <div>
-          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#a39f93]">
+          <h2 className="mb-2 text-xs font-bold tracking-wider text-ink-soft uppercase">
             {t('spells.detail.tooltipPreview')}
           </h2>
           {tooltip ? (
             <TooltipCard payload={tooltip} />
           ) : (
-            <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4 text-xs text-[#7d7a70]">
+            <div className="rounded-panel border border-edge bg-panel p-4 text-xs text-ink-muted shadow-panel">
               {t('spells.detail.tooltipLoading')}
             </div>
           )}
@@ -464,41 +420,31 @@ export function SpellDetailPage() {
       </div>
 
       {description !== '' && (
-        <section className={SECTION_CLASS}>
-          <h2 className="mb-3 text-sm font-bold text-[#ffd100]">
-            {t('spells.detail.description')}
-          </h2>
-          <p className="whitespace-pre-line text-sm leading-relaxed text-[#e6e1d3]">
-            {description}
-          </p>
-        </section>
+        <DetailSection title={t('spells.detail.description')}>
+          <p className="text-sm leading-relaxed whitespace-pre-line text-ink">{description}</p>
+        </DetailSection>
       )}
 
       {spell.auraParsedZh !== '' && (
-        <section className={SECTION_CLASS}>
-          <h2 className="mb-3 text-sm font-bold text-[#ffd100]">
-            {t('spells.detail.auraDescription')}
-          </h2>
-          <p className="whitespace-pre-line text-sm leading-relaxed text-[#ffd100]">
+        <DetailSection title={t('spells.detail.auraDescription')}>
+          <p className="text-sm leading-relaxed whitespace-pre-line text-gold">
             {spell.auraParsedZh}
           </p>
-        </section>
+        </DetailSection>
       )}
 
       {spell.effects.length > 0 && (
-        <section className={SECTION_CLASS}>
-          <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('spells.detail.effects')}</h2>
+        <DetailSection title={t('spells.detail.effects')}>
           <div className="space-y-2">
             {spell.effects.map((effect) => (
               <EffectCard key={effect.index} effect={effect} />
             ))}
           </div>
-        </section>
+        </DetailSection>
       )}
 
       {spell.reagents.length > 0 && (
-        <section className={SECTION_CLASS}>
-          <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('spells.detail.reagents')}</h2>
+        <DetailSection title={t('spells.detail.reagents')}>
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
             {spell.reagents.map((reagent) => (
               <li key={reagent.itemId} className="flex items-center gap-1.5">
@@ -511,30 +457,29 @@ export function SpellDetailPage() {
                   showIcon
                 />
                 {reagent.count > 1 && (
-                  <span className="font-mono text-xs text-[#a39f93]">×{reagent.count}</span>
+                  <span className="font-mono text-xs text-ink-soft">×{reagent.count}</span>
                 )}
               </li>
             ))}
           </ul>
-        </section>
+        </DetailSection>
       )}
 
       {related && hasRelated && (
-        <section className={SECTION_CLASS}>
-          <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('spells.related.title')}</h2>
+        <DetailSection title={t('spells.related.title')}>
           <div className="space-y-4">
             {talent !== null && (
               <div>
-                <h3 className={SUBHEAD_CLASS}>{t('spells.related.talent')}</h3>
-                <p className="text-sm text-[#e6e1d3]">
+                <SubHead>{t('spells.related.talent')}</SubHead>
+                <p className="text-sm text-ink">
                   <span>{talentName.primary}</span>
                   {talentName.secondary !== '' && (
-                    <span className="ml-1.5 text-xs text-[#7d7a70]">{talentName.secondary}</span>
+                    <span className="ml-1.5 text-xs text-ink-muted">{talentName.secondary}</span>
                   )}
                   {talentTabName !== '' && (
-                    <span className="ml-2 text-xs text-[#a39f93]">{talentTabName}</span>
+                    <span className="ml-2 text-xs text-ink-soft">{talentTabName}</span>
                   )}
-                  <span className="ml-2 text-xs text-[#7d7a70]">
+                  <span className="ml-2 text-xs text-ink-muted">
                     {t('spells.related.talentMeta', {
                       tier: talent.tier,
                       column: talent.column,
@@ -559,7 +504,7 @@ export function SpellDetailPage() {
             <CastByNpcList npcs={related.castByNpcs} />
             <TrainerList trainers={related.taughtByTrainers} />
           </div>
-        </section>
+        </DetailSection>
       )}
 
       <EntitySoundsPanel kind="spell" sounds={spell.sounds ?? []} />

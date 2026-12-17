@@ -1,5 +1,5 @@
 import type { EntityPreview } from '@acore-wowdb/shared';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -48,5 +48,29 @@ describe('EntityPreviewsPanel（已配置资产域）', () => {
       `${ASSET_BASE}/previews/spell/bbbbbbbbbbbbbbbbbbbb.gif`,
     );
     expect(document.querySelectorAll('figcaption')).toHaveLength(1);
+  });
+
+  it('当点击预览图时应打开灯箱并支持切换与 Esc 关闭', () => {
+    renderPanel(SAMPLE_PREVIEWS);
+
+    fireEvent.click(screen.getByRole('img', { name: '梦光符文牡鹿' }));
+
+    const dialog = screen.getByRole('dialog', { name: '预览图查看器' });
+    expect(within(dialog).getByText('第 1 / 2 张')).toBeTruthy();
+    expect(within(dialog).getByText('梦光符文牡鹿')).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '下一张' }));
+    expect(within(dialog).getByText('第 2 / 2 张')).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: '预览图查看器' })).toBeNull();
+  });
+
+  it('当带修饰键点击预览图时应保留新标签打开行为而不弹灯箱', () => {
+    renderPanel(SAMPLE_PREVIEWS);
+
+    fireEvent.click(screen.getByRole('img', { name: '梦光符文牡鹿' }), { metaKey: true });
+
+    expect(screen.queryByRole('dialog', { name: '预览图查看器' })).toBeNull();
   });
 });

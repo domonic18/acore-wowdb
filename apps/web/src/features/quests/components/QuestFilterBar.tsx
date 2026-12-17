@@ -1,5 +1,10 @@
 import { QUEST_SIDE_NAMES_EN, QUEST_SIDE_NAMES_ZH, type QuestSort } from '@acore-wowdb/shared';
+import { Search } from 'lucide-react';
 
+import { Field } from '../../../components/ui/Field';
+import { FilterPanel } from '../../../components/ui/FilterPanel';
+import { SelectField } from '../../../components/ui/SelectField';
+import { TextInput } from '../../../components/ui/TextInput';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
 import { useQuestCategories } from '../hooks';
 
@@ -27,39 +32,37 @@ const SORT_OPTIONS: readonly { value: QuestSort; labelKey: MessageKey }[] = [
   { value: '-name', labelKey: 'quests.sort.nameDesc' },
 ];
 
-const INPUT_CLASS =
-  'rounded border border-[#2a2d33] bg-[#0b0d10] px-2.5 py-1.5 text-sm text-[#e6e1d3] outline-none focus:border-[#ffd100]';
-
-const LABEL_CLASS = 'flex flex-col gap-1 text-xs text-[#a39f93]';
-
-const RESET_BUTTON_CLASS =
-  'w-full cursor-pointer rounded border border-[#2a2d33] bg-[#1a1e25] px-3 py-1.5 text-sm text-[#e6e1d3] hover:border-[#ffd100] hover:text-[#ffd100]';
-
 export function QuestFilterBar({ values, onChange, onReset }: QuestFilterBarProps) {
   const { locale, t } = useLocale();
   const sideNames = locale === 'en-US' ? QUEST_SIDE_NAMES_EN : QUEST_SIDE_NAMES_ZH;
   const { data: categories } = useQuestCategories();
+  const activeCount =
+    (values.q.trim() !== '' ? 1 : 0) +
+    (values.categoryValue !== '' ? 1 : 0) +
+    (values.sideValue !== '' ? 1 : 0) +
+    (values.minLevel !== '' ? 1 : 0) +
+    (values.maxLevel !== '' ? 1 : 0) +
+    (values.sort !== 'id' ? 1 : 0);
 
   return (
-    <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
+    <FilterPanel activeCount={activeCount} onReset={onReset} resetLabel={t('quests.filter.reset')}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className={LABEL_CLASS}>
-          <span>{t('quests.filter.keyword')}</span>
-          <input
+        <Field label={t('quests.filter.keyword')}>
+          <TextInput
             type="search"
+            icon={<Search size={14} aria-hidden="true" />}
             value={values.q}
             onChange={(event) => onChange({ q: event.target.value })}
             placeholder={t('quests.filter.keywordPlaceholder')}
-            className={INPUT_CLASS}
+            onClear={() => onChange({ q: '' })}
+            clearLabel={t('common.clear')}
           />
-        </label>
+        </Field>
 
-        <label className={LABEL_CLASS}>
-          <span>{t('quests.filter.category')}</span>
-          <select
+        <Field label={t('quests.filter.category')}>
+          <SelectField
             value={values.categoryValue}
             onChange={(event) => onChange({ categoryValue: event.target.value })}
-            className={INPUT_CLASS}
           >
             <option value="">{t('quests.filter.categoryAny')}</option>
             {(categories ?? []).map((category) => (
@@ -67,15 +70,13 @@ export function QuestFilterBar({ values, onChange, onReset }: QuestFilterBarProp
                 {locale === 'en-US' && category.nameEn !== '' ? category.nameEn : category.nameZh}
               </option>
             ))}
-          </select>
-        </label>
+          </SelectField>
+        </Field>
 
-        <label className={LABEL_CLASS}>
-          <span>{t('quests.filter.side')}</span>
-          <select
+        <Field label={t('quests.filter.side')}>
+          <SelectField
             value={values.sideValue}
             onChange={(event) => onChange({ sideValue: event.target.value })}
-            className={INPUT_CLASS}
           >
             <option value="">{t('quests.filter.sideAny')}</option>
             {Object.entries(sideNames).map(([side, label]) => (
@@ -83,56 +84,47 @@ export function QuestFilterBar({ values, onChange, onReset }: QuestFilterBarProp
                 {label}
               </option>
             ))}
-          </select>
-        </label>
+          </SelectField>
+        </Field>
 
-        <label className={LABEL_CLASS}>
-          <span>{t('quests.filter.sort')}</span>
-          <select
+        <Field label={t('quests.filter.sort')}>
+          <SelectField
             value={values.sort}
             onChange={(event) => onChange({ sort: event.target.value as QuestSort })}
-            className={INPUT_CLASS}
           >
             {SORT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {t(opt.labelKey)}
               </option>
             ))}
-          </select>
-        </label>
+          </SelectField>
+        </Field>
 
-        <label className={LABEL_CLASS}>
-          <span>{t('quests.filter.minLevel')}</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={80}
-            value={values.minLevel}
-            onChange={(event) => onChange({ minLevel: event.target.value })}
-            className={INPUT_CLASS}
-          />
-        </label>
-
-        <label className={LABEL_CLASS}>
-          <span>{t('quests.filter.maxLevel')}</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={80}
-            value={values.maxLevel}
-            onChange={(event) => onChange({ maxLevel: event.target.value })}
-            className={INPUT_CLASS}
-          />
-        </label>
-
-        <div className="flex items-end">
-          <button type="button" onClick={onReset} className={RESET_BUTTON_CLASS}>
-            {t('quests.filter.reset')}
-          </button>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={t('quests.filter.minLevel')}>
+            <TextInput
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={80}
+              value={values.minLevel}
+              onChange={(event) => onChange({ minLevel: event.target.value })}
+              placeholder="0"
+            />
+          </Field>
+          <Field label={t('quests.filter.maxLevel')}>
+            <TextInput
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={80}
+              value={values.maxLevel}
+              onChange={(event) => onChange({ maxLevel: event.target.value })}
+              placeholder="80"
+            />
+          </Field>
         </div>
       </div>
-    </div>
+    </FilterPanel>
   );
 }

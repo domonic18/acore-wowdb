@@ -8,7 +8,9 @@ import {
 } from '@acore-wowdb/shared';
 import { useSearchParams } from 'react-router';
 
+import { ListPageLayout } from '../../../components/ListPageLayout';
 import { SpellLink } from '../../../components/tooltip/SpellLink';
+import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { LIST_SEPARATOR, useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { SpellFilterBar, type SpellFilterValues } from '../components/SpellFilterBar';
@@ -58,7 +60,7 @@ export function SpellListPage() {
     pageSize: PAGE_SIZE,
   };
 
-  const { data, isPending, isError } = useSpells(queryParams);
+  const { data, isPending, isError, refetch } = useSpells(queryParams);
 
   function updateFilters(patch: Partial<SpellFilterValues>) {
     const merged: SpellFilterValues = { ...filterValues, ...patch };
@@ -90,118 +92,77 @@ export function SpellListPage() {
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-bold text-[#ffd100]">{t('spells.dbTitle')}</h1>
-        {data && (
-          <span className="text-xs text-[#a39f93]">
-            {tn('spells.summary', data.total, { page: data.page, pages: totalPages })}
-          </span>
-        )}
-      </div>
-
-      <SpellFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
-
-      {isPending && <p className="py-6 text-sm text-[#a39f93]">{t('spells.loading')}</p>}
-
-      {isError && (
-        <p className="rounded border border-[#5a2424] bg-[#241212] p-3 text-sm text-[#ff8a8a]">
-          {t('spells.loadFailed')}
-        </p>
-      )}
-
-      {data && data.items.length === 0 && (
-        <p className="rounded border border-[#2a2d33] bg-[#12151a] p-6 text-center text-sm text-[#a39f93]">
-          {t('spells.empty')}
-        </p>
-      )}
-
+    <ListPageLayout
+      title={t('spells.dbTitle')}
+      summary={
+        data ? tn('spells.summary', data.total, { page: data.page, pages: totalPages }) : undefined
+      }
+      filter={
+        <SpellFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
+      }
+      isPending={isPending}
+      isError={isError}
+      isEmpty={data !== undefined && data.items.length === 0}
+      loadingText={t('spells.loading')}
+      errorText={t('spells.loadFailed')}
+      emptyText={t('spells.empty')}
+      onRetry={() => void refetch()}
+      onClearFilters={resetFilters}
+      page={page}
+      totalPages={totalPages}
+      onPageChange={goToPage}
+    >
       {data && data.items.length > 0 && (
-        <>
-          <div className="overflow-x-auto rounded border border-[#2a2d33] bg-[#12151a]">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[#2a2d33] bg-[#161920] text-left text-xs text-[#a39f93]">
-                  <th className="px-3 py-2.5">{t('spells.col.name')}</th>
-                  <th className="px-3 py-2.5 text-right">{t('spells.col.level')}</th>
-                  <th className="px-3 py-2.5">{t('spells.col.school')}</th>
-                  <th className="px-3 py-2.5">{t('spells.col.category')}</th>
-                  <th className="px-3 py-2.5">{t('spells.col.classes')}</th>
-                  <th className="px-3 py-2.5">{t('spells.col.castTime')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((spell) => (
-                  <tr
-                    key={spell.id}
-                    className="border-b border-[#1b1e23] last:border-b-0 hover:bg-[#181c23]"
-                  >
-                    <td className="px-3 py-2">
-                      <SpellLink
-                        id={spell.id}
-                        nameZh={spell.nameZh}
-                        nameEn={spell.nameEn}
-                        rankZh={spell.rankZh}
-                        schoolMask={spell.schoolMask}
-                      />
-                      <span className="ml-2 font-mono text-xs text-[#7d7a70]">#{spell.id}</span>
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-[#ffd100]">
-                      {spell.spellLevel > 0 ? spell.spellLevel : '—'}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-[#a39f93]">
-                      {getSpellSchoolName(spell.schoolMask, locale) || '—'}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-[#a39f93]">
-                      {getSpellCategoryName(spell.categoryType, locale) || '—'}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-[#a39f93]">
-                      {getAllowableClassLabels(spell.classMask, locale).join(
-                        LIST_SEPARATOR[locale],
-                      ) || '—'}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-[#a39f93]">
-                      {formatSpellCastTime(
-                        {
-                          castTimeMs: spell.castTimeMs,
-                          channeled: false,
-                          replacesAutoHit: false,
-                          requiresAmmo: false,
-                          powerType: 0,
-                          powerCost: 0,
-                        },
-                        locale,
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex items-center justify-between text-sm">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => goToPage(page - 1)}
-              className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {t('common.prevPage')}
-            </button>
-            <span className="text-xs text-[#a39f93]">
-              {t('common.pageStatus', { page: data.page, pages: totalPages })}
-            </span>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => goToPage(page + 1)}
-              className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {t('common.nextPage')}
-            </button>
-          </div>
-        </>
+        <DataTable
+          columns={[
+            { label: t('spells.col.name') },
+            { label: t('spells.col.level'), align: 'right' },
+            { label: t('spells.col.school') },
+            { label: t('spells.col.category') },
+            { label: t('spells.col.classes') },
+            { label: t('spells.col.castTime') },
+          ]}
+        >
+          {data.items.map((spell) => (
+            <tr key={spell.id} className={TR_CLASS}>
+              <td className={TD_NAME_CLASS}>
+                <SpellLink
+                  id={spell.id}
+                  nameZh={spell.nameZh}
+                  nameEn={spell.nameEn}
+                  rankZh={spell.rankZh}
+                  schoolMask={spell.schoolMask}
+                />
+                <span className="ml-2 font-mono text-xs text-ink-muted">#{spell.id}</span>
+              </td>
+              <td className={`${TD_CLASS} text-right font-mono text-gold`}>
+                {spell.spellLevel > 0 ? spell.spellLevel : '—'}
+              </td>
+              <td className={TD_CLASS}>{getSpellSchoolName(spell.schoolMask, locale) || '—'}</td>
+              <td className={TD_CLASS}>
+                {getSpellCategoryName(spell.categoryType, locale) || '—'}
+              </td>
+              <td className={TD_CLASS}>
+                {getAllowableClassLabels(spell.classMask, locale).join(LIST_SEPARATOR[locale]) ||
+                  '—'}
+              </td>
+              <td className={TD_CLASS}>
+                {formatSpellCastTime(
+                  {
+                    castTimeMs: spell.castTimeMs,
+                    channeled: false,
+                    replacesAutoHit: false,
+                    requiresAmmo: false,
+                    powerType: 0,
+                    powerCost: 0,
+                  },
+                  locale,
+                )}
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       )}
-    </section>
+    </ListPageLayout>
   );
 }

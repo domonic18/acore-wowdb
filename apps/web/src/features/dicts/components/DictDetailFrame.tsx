@@ -1,70 +1,28 @@
+import { ArrowLeft, AlertTriangle, SearchX } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { type DictEntityType } from '../../../components/DictLink';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { ItemIcon } from '../../../components/ItemIcon';
+import { SkeletonDetail } from '../../../components/ui/Skeleton';
+import { PageHeader } from '../../../components/ui/PageHeader';
 import { ApiError } from '../../../lib/api';
 import { type MessageKey, useEntityName, useLocale } from '../../../lib/i18n';
 
-export type Fact = readonly [labelKey: MessageKey, value: ReactNode];
+import {
+  Dash,
+  DetailSection,
+  FactGrid,
+  SubHead,
+  factsOf,
+  type Fact,
+  SECTION_CLASS,
+  SUBHEAD_CLASS,
+} from '../../../components/ui/Detail';
 
-/** 过滤掉条件不成立的事实行（页面用 `cond ? [key, value] : null` 表达） */
-export function factsOf(entries: readonly (Fact | null)[]): Fact[] {
-  return entries.filter((entry): entry is Fact => entry !== null);
-}
-
-const SECTION_CLASS = 'rounded border border-[#2a2d33] bg-[#12151a] p-4';
-const SUBHEAD_CLASS = 'mb-1.5 text-xs font-bold tracking-wider text-[#a39f93] uppercase';
-export { SECTION_CLASS, SUBHEAD_CLASS };
-
-export function FactGrid({
-  title,
-  facts,
-}: {
-  readonly title: string;
-  readonly facts: readonly Fact[];
-}) {
-  const { t } = useLocale();
-  if (facts.length === 0) return null;
-  return (
-    <div className={SECTION_CLASS}>
-      <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{title}</h2>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-        {facts.map(([labelKey, value]) => (
-          <div key={labelKey} className="flex flex-col">
-            <dt className="text-xs text-[#7d7a70]">{t(labelKey)}</dt>
-            <dd className="text-[#e6e1d3]">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
-
-export function DetailSection({
-  title,
-  children,
-}: {
-  readonly title: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <section className={SECTION_CLASS}>
-      <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-export function SubHead({ children }: { readonly children: ReactNode }) {
-  return <h3 className={SUBHEAD_CLASS}>{children}</h3>;
-}
-
-/** 「—」占位：字典页大量可选字段为空时的统一兜底 */
-export function Dash() {
-  return <span className="text-[#7d7a70]">—</span>;
-}
+export { Dash, DetailSection, FactGrid, SubHead, factsOf, SECTION_CLASS, SUBHEAD_CLASS };
+export type { Fact };
 
 export interface DictDetailFrameProps {
   readonly listTo: string;
@@ -96,28 +54,17 @@ export function DictDetailFrame({
 
   return (
     <section className="space-y-6">
-      <div className="text-xs text-[#a39f93]">
-        <Link to={listTo} className="hover:text-[#ffd100]">
-          {listLabel}
-        </Link>
-        <span className="mx-2">/</span>
-        <span>#{id}</span>
-      </div>
-
-      <header className="flex flex-wrap items-start gap-4">
-        {icon !== '' && <ItemIcon icon={icon} name={name.primary} color="#ffd100" size="lg" />}
-        <div className="min-w-0 flex-1 space-y-1">
-          <h1 className="text-2xl font-bold leading-tight text-[#ffd100]">{name.primary}</h1>
-          {name.secondary !== '' && <p className="text-sm text-[#a39f93]">{name.secondary}</p>}
-        </div>
-        <EntityLinks
-          type={linkType}
-          id={id}
-          nameZh={nameZh}
-          nameEn={nameEn}
-          className="ml-auto self-start"
-        />
-      </header>
+      <PageHeader
+        breadcrumbs={[{ label: listLabel, to: listTo }, { label: `#${id}` }]}
+        icon={
+          icon !== '' ? (
+            <ItemIcon icon={icon} name={name.primary} color="#ffd100" size="lg" />
+          ) : undefined
+        }
+        title={name.primary}
+        subtitle={name.secondary}
+        actions={<EntityLinks type={linkType} id={id} nameZh={nameZh} nameEn={nameEn} />}
+      />
 
       <div className="space-y-4">
         <FactGrid title={t('dicts.detail.basicInfo')} facts={facts} />
@@ -142,16 +89,27 @@ export function DictDetailStatus({
   readonly isNotFound: boolean;
 }) {
   const { t } = useLocale();
+  const invalid = id <= 0;
   return (
-    <section className="space-y-3">
-      <p className="text-sm text-[#ff8a8a]">
-        {id <= 0
+    <section className="flex flex-col items-center gap-4 rounded-panel border border-edge bg-panel px-6 py-14 text-center shadow-panel">
+      <span
+        aria-hidden="true"
+        className="flex h-12 w-12 items-center justify-center rounded-full border border-danger-edge bg-danger-bg text-danger"
+      >
+        {invalid || isNotFound ? <SearchX size={22} /> : <AlertTriangle size={22} />}
+      </span>
+      <p className="text-sm text-danger">
+        {invalid
           ? t('dicts.detail.invalidId')
           : isNotFound
             ? t(notFoundKey, { id })
             : t('dicts.detail.loadFailed')}
       </p>
-      <Link to={listTo} className="text-sm text-[#ffd100] hover:underline">
+      <Link
+        to={listTo}
+        className="inline-flex items-center gap-1.5 rounded-md border border-gold/50 bg-gold/10 px-3 py-1.5 text-sm text-gold transition-colors duration-150 hover:border-gold hover:bg-gold/20"
+      >
+        <ArrowLeft size={14} aria-hidden="true" />
         {t(backLabelKey)}
       </Link>
     </section>
@@ -190,7 +148,12 @@ export function useDictDetailGate({
     );
   }
   if (isPending) {
-    return <p className="py-6 text-sm text-[#a39f93]">{t('dicts.detail.loading')}</p>;
+    return (
+      <div className="space-y-4">
+        <span className="sr-only">{t('dicts.detail.loading')}</span>
+        <SkeletonDetail />
+      </div>
+    );
   }
   if (isError) {
     return (

@@ -4,8 +4,8 @@ import {
   type Locale,
   type ObjectDetail,
 } from '@acore-wowdb/shared';
-import { type ReactNode, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useState } from 'react';
+import { useParams } from 'react-router';
 
 import { DropsTable } from '../../../components/DropsTable';
 import { EntityLinks } from '../../../components/EntityLinks';
@@ -14,15 +14,17 @@ import { Pager } from '../../../components/Pager';
 import { SpawnsTable } from '../../../components/SpawnsTable';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
 import { useTooltip } from '../../../components/tooltip/hooks';
+import { DetailLoading, DetailStatus } from '../../../components/ui/DetailStatus';
+import { FactGrid, type Fact } from '../../../components/ui/Detail';
+import { PageHeader } from '../../../components/ui/PageHeader';
+import { Section } from '../../../components/ui/Section';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { ApiError } from '../../../lib/api';
-import { type MessageKey, useEntityName, useLocale } from '../../../lib/i18n';
+import { useEntityName, useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { useObjectDetail, useObjectLoot, useObjectQuests, useObjectSpawns } from '../hooks';
 
 const SUB_PAGE_SIZE = 20;
-
-type Fact = readonly [label: MessageKey, value: ReactNode];
 
 function buildFacts(object: ObjectDetail, locale: Locale): readonly Fact[] {
   const { detail } = object;
@@ -94,105 +96,82 @@ export function ObjectDetailPage() {
 
   if (id <= 0) {
     return (
-      <section className="space-y-3">
-        <p className="text-sm text-[#ff8a8a]">{t('objects.detail.invalidId')}</p>
-        <Link to="/objects" className="text-sm text-[#ffd100] hover:underline">
-          {t('objects.detail.back')}
-        </Link>
-      </section>
+      <DetailStatus
+        variant="invalid"
+        id={id}
+        listTo="/objects"
+        backLabelKey="objects.detail.back"
+        invalidKey="objects.detail.invalidId"
+        notFoundKey="objects.detail.notFound"
+        loadFailedKey="objects.detail.loadFailed"
+      />
     );
   }
 
   if (isPending) {
-    return <p className="py-6 text-sm text-[#a39f93]">{t('objects.detail.loading')}</p>;
+    return <DetailLoading loadingKey="objects.detail.loading" />;
   }
 
   if (isError || !object) {
     const isNotFound = error instanceof ApiError && error.status === 404;
     return (
-      <section className="space-y-3">
-        <p className="text-sm text-[#ff8a8a]">
-          {isNotFound ? t('objects.detail.notFound', { id }) : t('objects.detail.loadFailed')}
-        </p>
-        <Link to="/objects" className="text-sm text-[#ffd100] hover:underline">
-          {t('objects.detail.back')}
-        </Link>
-      </section>
+      <DetailStatus
+        variant={isNotFound ? 'notFound' : 'error'}
+        id={id}
+        listTo="/objects"
+        backLabelKey="objects.detail.back"
+        invalidKey="objects.detail.invalidId"
+        notFoundKey="objects.detail.notFound"
+        loadFailedKey="objects.detail.loadFailed"
+      />
     );
   }
 
-  const facts: readonly Fact[] = buildFacts(object, locale);
+  const facts = buildFacts(object, locale);
   const lootTotalPages = loot ? Math.max(1, Math.ceil(loot.total / loot.pageSize)) : 1;
   const spawnTotalPages = spawns ? Math.max(1, Math.ceil(spawns.total / spawns.pageSize)) : 1;
+  const typeName = getGameObjectTypeName(object.objectType, locale) || `#${object.objectType}`;
 
   return (
     <section className="space-y-6">
-      <div className="text-xs text-[#a39f93]">
-        <Link to="/objects" className="hover:text-[#ffd100]">
-          {t('objects.dbTitle')}
-        </Link>
-        <span className="mx-2">/</span>
-        <span>#{object.id}</span>
-      </div>
-
-      <header className="flex flex-wrap items-start gap-4">
-        <div className="min-w-0 flex-1 space-y-1">
-          <h1 className="text-2xl font-bold leading-tight text-[#ffffff]">{name.primary}</h1>
-          {name.secondary !== '' && <p className="text-sm text-[#a39f93]">{name.secondary}</p>}
-          <p className="text-xs text-[#7d7a70]">
-            {getGameObjectTypeName(object.objectType, locale) || `#${object.objectType}`}
-          </p>
-        </div>
-        <EntityLinks
-          type="object"
-          id={object.id}
-          nameZh={object.nameZh}
-          nameEn={object.nameEn}
-          className="ml-auto self-start"
-        />
-      </header>
+      <PageHeader
+        breadcrumbs={[{ label: t('objects.dbTitle'), to: '/objects' }, { label: `#${object.id}` }]}
+        title={name.primary}
+        subtitle={name.secondary}
+        meta={<p className="text-xs text-ink-muted">{typeName}</p>}
+        actions={
+          <EntityLinks type="object" id={object.id} nameZh={object.nameZh} nameEn={object.nameEn} />
+        }
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
         <div>
-          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#a39f93]">
+          <h2 className="mb-2 text-xs font-bold tracking-wider text-ink-soft uppercase">
             {t('objects.detail.tooltipPreview')}
           </h2>
           {tooltip ? (
             <TooltipCard payload={tooltip} />
           ) : (
-            <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4 text-xs text-[#7d7a70]">
+            <div className="rounded-panel border border-edge bg-panel p-4 text-xs text-ink-muted shadow-panel">
               {t('objects.detail.tooltipLoading')}
             </div>
           )}
         </div>
 
-        <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-          <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('objects.detail.basicInfo')}</h2>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-            {facts.map(([labelKey, value]) => (
-              <div key={labelKey} className="flex flex-col">
-                <dt className="text-xs text-[#7d7a70]">{t(labelKey)}</dt>
-                <dd className="text-[#e6e1d3]">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+        <FactGrid title={t('objects.detail.basicInfo')} facts={facts} />
       </div>
 
-      <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-        <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#ffd100]">{t('objects.detail.spawns')}</h2>
-          {spawns && (
-            <span className="text-xs text-[#a39f93]">
-              {t('objects.detail.spawnsTotal', { count: spawns.total.toLocaleString(locale) })}
-            </span>
-          )}
-        </div>
+      <Section
+        title={t('objects.detail.spawns')}
+        count={
+          spawns && t('objects.detail.spawnsTotal', { count: spawns.total.toLocaleString(locale) })
+        }
+      >
         {spawnsPending && (
-          <p className="text-sm text-[#a39f93]">{t('objects.detail.spawnsLoading')}</p>
+          <p className="text-sm text-ink-soft">{t('objects.detail.spawnsLoading')}</p>
         )}
         {spawns && spawns.items.length === 0 && (
-          <p className="text-sm text-[#7d7a70]">{t('objects.detail.spawnsEmpty')}</p>
+          <p className="text-sm text-ink-muted">{t('objects.detail.spawnsEmpty')}</p>
         )}
         {spawns && spawns.items.length > 0 && (
           <>
@@ -202,20 +181,15 @@ export function ObjectDetailPage() {
             )}
           </>
         )}
-      </div>
+      </Section>
 
-      <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-        <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#ffd100]">{t('objects.detail.loot')}</h2>
-          {loot && (
-            <span className="text-xs text-[#a39f93]">
-              {t('objects.detail.lootTotal', { count: loot.total.toLocaleString(locale) })}
-            </span>
-          )}
-        </div>
-        {lootPending && <p className="text-sm text-[#a39f93]">{t('objects.detail.lootLoading')}</p>}
+      <Section
+        title={t('objects.detail.loot')}
+        count={loot && t('objects.detail.lootTotal', { count: loot.total.toLocaleString(locale) })}
+      >
+        {lootPending && <p className="text-sm text-ink-soft">{t('objects.detail.lootLoading')}</p>}
         {loot && loot.items.length === 0 && (
-          <p className="text-sm text-[#7d7a70]">{t('objects.detail.lootEmpty')}</p>
+          <p className="text-sm text-ink-muted">{t('objects.detail.lootEmpty')}</p>
         )}
         {loot && loot.items.length > 0 && (
           <>
@@ -225,7 +199,7 @@ export function ObjectDetailPage() {
             )}
           </>
         )}
-      </div>
+      </Section>
 
       <EntityQuestsPanel quests={quests} pending={questsPending} />
     </section>

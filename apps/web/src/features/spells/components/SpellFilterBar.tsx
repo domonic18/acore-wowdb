@@ -8,7 +8,12 @@ import {
   SPELL_SCHOOL_NAMES_ZH,
   type SpellSort,
 } from '@acore-wowdb/shared';
+import { Search } from 'lucide-react';
 
+import { Field } from '../../../components/ui/Field';
+import { FilterPanel } from '../../../components/ui/FilterPanel';
+import { SelectField } from '../../../components/ui/SelectField';
+import { TextInput } from '../../../components/ui/TextInput';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
 
 export interface SpellFilterValues {
@@ -36,39 +41,38 @@ const SORT_OPTIONS: readonly { value: SpellSort; labelKey: MessageKey }[] = [
   { value: '-name', labelKey: 'spells.sort.nameDesc' },
 ];
 
-const INPUT_CLASS =
-  'rounded border border-[#2a2d33] bg-[#0b0d10] px-2.5 py-1.5 text-sm text-[#e6e1d3] outline-none focus:border-[#ffd100]';
-
-const LABEL_CLASS = 'flex flex-col gap-1 text-xs text-[#a39f93]';
-
-const RESET_BUTTON_CLASS =
-  'w-full cursor-pointer rounded border border-[#2a2d33] bg-[#1a1e25] px-3 py-1.5 text-sm text-[#e6e1d3] hover:border-[#ffd100] hover:text-[#ffd100]';
-
 export function SpellFilterBar({ values, onChange, onReset }: SpellFilterBarProps) {
   const { locale, t } = useLocale();
   const schoolNames = locale === 'en-US' ? SPELL_SCHOOL_NAMES_EN : SPELL_SCHOOL_NAMES_ZH;
   const classNames = locale === 'en-US' ? PLAYER_CLASS_MASK_NAMES_EN : PLAYER_CLASS_MASK_NAMES_ZH;
+  const activeCount =
+    (values.q.trim() !== '' ? 1 : 0) +
+    (values.schoolValue !== '' ? 1 : 0) +
+    (values.classValue !== '' ? 1 : 0) +
+    (values.categoryValue !== '' ? 1 : 0) +
+    (values.minLevel !== '' ? 1 : 0) +
+    (values.maxLevel !== '' ? 1 : 0) +
+    (values.sort !== 'id' ? 1 : 0);
 
   return (
-    <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
+    <FilterPanel activeCount={activeCount} onReset={onReset} resetLabel={t('spells.filter.reset')}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className={LABEL_CLASS}>
-          <span>{t('spells.filter.keyword')}</span>
-          <input
+        <Field label={t('spells.filter.keyword')}>
+          <TextInput
             type="search"
+            icon={<Search size={14} aria-hidden="true" />}
             value={values.q}
             onChange={(event) => onChange({ q: event.target.value })}
             placeholder={t('spells.filter.keywordPlaceholder')}
-            className={INPUT_CLASS}
+            onClear={() => onChange({ q: '' })}
+            clearLabel={t('common.clear')}
           />
-        </label>
+        </Field>
 
-        <label className={LABEL_CLASS}>
-          <span>{t('spells.filter.school')}</span>
-          <select
+        <Field label={t('spells.filter.school')}>
+          <SelectField
             value={values.schoolValue}
             onChange={(event) => onChange({ schoolValue: event.target.value })}
-            className={INPUT_CLASS}
           >
             <option value="">{t('spells.filter.schoolAny')}</option>
             {SPELL_SCHOOL_FLAGS.map((flag) => (
@@ -76,15 +80,13 @@ export function SpellFilterBar({ values, onChange, onReset }: SpellFilterBarProp
                 {schoolNames[flag]}
               </option>
             ))}
-          </select>
-        </label>
+          </SelectField>
+        </Field>
 
-        <label className={LABEL_CLASS}>
-          <span>{t('spells.filter.class')}</span>
-          <select
+        <Field label={t('spells.filter.class')}>
+          <SelectField
             value={values.classValue}
             onChange={(event) => onChange({ classValue: event.target.value })}
-            className={INPUT_CLASS}
           >
             <option value="">{t('spells.filter.classAny')}</option>
             {Object.entries(classNames).map(([mask, label]) => (
@@ -92,15 +94,13 @@ export function SpellFilterBar({ values, onChange, onReset }: SpellFilterBarProp
                 {label}
               </option>
             ))}
-          </select>
-        </label>
+          </SelectField>
+        </Field>
 
-        <label className={LABEL_CLASS}>
-          <span>{t('spells.filter.category')}</span>
-          <select
+        <Field label={t('spells.filter.category')}>
+          <SelectField
             value={values.categoryValue}
             onChange={(event) => onChange({ categoryValue: event.target.value })}
-            className={INPUT_CLASS}
           >
             <option value="">{t('spells.filter.categoryAny')}</option>
             {SPELL_CATEGORY_TYPES.map((category) => (
@@ -108,56 +108,47 @@ export function SpellFilterBar({ values, onChange, onReset }: SpellFilterBarProp
                 {getSpellCategoryName(category, locale)}
               </option>
             ))}
-          </select>
-        </label>
+          </SelectField>
+        </Field>
 
-        <label className={LABEL_CLASS}>
-          <span>{t('spells.filter.minLevel')}</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={80}
-            value={values.minLevel}
-            onChange={(event) => onChange({ minLevel: event.target.value })}
-            className={INPUT_CLASS}
-          />
-        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={t('spells.filter.minLevel')}>
+            <TextInput
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={80}
+              value={values.minLevel}
+              onChange={(event) => onChange({ minLevel: event.target.value })}
+              placeholder="0"
+            />
+          </Field>
+          <Field label={t('spells.filter.maxLevel')}>
+            <TextInput
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={80}
+              value={values.maxLevel}
+              onChange={(event) => onChange({ maxLevel: event.target.value })}
+              placeholder="80"
+            />
+          </Field>
+        </div>
 
-        <label className={LABEL_CLASS}>
-          <span>{t('spells.filter.maxLevel')}</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={80}
-            value={values.maxLevel}
-            onChange={(event) => onChange({ maxLevel: event.target.value })}
-            className={INPUT_CLASS}
-          />
-        </label>
-
-        <label className={LABEL_CLASS}>
-          <span>{t('spells.filter.sort')}</span>
-          <select
+        <Field label={t('spells.filter.sort')}>
+          <SelectField
             value={values.sort}
             onChange={(event) => onChange({ sort: event.target.value as SpellSort })}
-            className={INPUT_CLASS}
           >
             {SORT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {t(opt.labelKey)}
               </option>
             ))}
-          </select>
-        </label>
-
-        <div className="flex items-end">
-          <button type="button" onClick={onReset} className={RESET_BUTTON_CLASS}>
-            {t('spells.filter.reset')}
-          </button>
-        </div>
+          </SelectField>
+        </Field>
       </div>
-    </div>
+    </FilterPanel>
   );
 }

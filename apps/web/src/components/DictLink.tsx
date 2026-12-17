@@ -55,13 +55,13 @@ export function DictLink({
   return (
     <Link
       to={`${DICT_DETAIL_PATHS[type]}/${id}`}
-      className={`inline-flex items-center gap-2 text-[#ffd100] hover:underline ${className}`}
+      className={`inline-flex items-center gap-2 text-gold hover:underline ${className}`}
     >
       {showIcon && icon !== '' && (
         <ItemIcon icon={icon} name={name.primary} color="#ffd100" size="sm" />
       )}
       <span>{name.primary}</span>
-      {name.secondary !== '' && <span className="text-xs text-[#7d7a70]">{name.secondary}</span>}
+      {name.secondary !== '' && <span className="text-xs text-ink-muted">{name.secondary}</span>}
     </Link>
   );
 }

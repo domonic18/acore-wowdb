@@ -8,6 +8,16 @@ export const zhCN = {
   'common.prevPage': '上一页',
   'common.nextPage': '下一页',
   'common.pageStatus': '第 {page} / {pages} 页',
+  'common.retry': '重试',
+  'common.clear': '清除',
+  'common.clearFilters': '清除筛选',
+  'common.jumpToPage': '跳至页码',
+  'common.jump': '跳转',
+  'common.firstPage': '首页',
+  'common.lastPage': '末页',
+  'common.pagination': '分页',
+  'common.pageNumber': '第 {page} 页',
+  'common.filtersActive': '已选 {count} 项',
   'common.loading': '加载中…',
   'common.comingSoon': '待上线',
   'common.close': '关闭',
@@ -43,6 +53,9 @@ export const zhCN = {
   // ---------- 顶栏导航 / 语言 ----------
   'nav.allOf': '全部{label}',
   'nav.submenuLabel': '{label}子菜单',
+  'nav.openMenu': '打开导航菜单',
+  'nav.closeMenu': '关闭导航菜单',
+  'nav.mobileMenu': '导航菜单',
   'locale.menuLabel': '语言',
 
   // ---------- 页脚 ----------
@@ -902,6 +915,12 @@ export const zhCN = {
   'sounds.detail.relatedEmpty': '没有关联记录。',
   'sounds.player.unavailable': '音频暂缺',
   'sounds.player.label': '声音播放器：{name}',
+  'sounds.player.play': '播放',
+  'sounds.player.pause': '暂停',
+  'sounds.player.mute': '静音',
+  'sounds.player.unmute': '取消静音',
+  'sounds.player.progress': '播放进度',
+  'sounds.player.volume': '音量',
   'sounds.entity.title': '声音',
   'sounds.entity.total': '共 {count} 条',
   'sounds.entity.source': '来源：{name}',
@@ -931,6 +950,12 @@ export const zhCN = {
   'previews.total': '共 {count} 张',
   'previews.fallbackLabel': '预览图 {index}',
   'previews.degraded': '预览图资产未配置（VITE_ASSET_BASE_URL），图片键：{keys}',
+  'previews.zoom': '查看大图',
+  'previews.original': '查看原图',
+  'previews.lightboxLabel': '预览图查看器',
+  'previews.prev': '上一张',
+  'previews.next': '下一张',
+  'previews.counter': '第 {index} / {total} 张',
 
   // ---------- 详情外链小件 ----------
   'links.button': '链接',
@@ -940,6 +965,13 @@ export const zhCN = {
   'links.inGameCode': '游戏内代码',
   'links.inGameCodeEn': '游戏内代码（英文）',
   'links.clipboardDenied': '当前环境不允许访问剪贴板，请手动选中复制。',
+
+  // ---------- 404 页面 ----------
+  'notFound.code': '404',
+  'notFound.title': '页面未找到',
+  'notFound.description': '你访问的页面不存在或已被移动。可以试试站内搜索，或从下方入口继续浏览。',
+  'notFound.quickLinks': '常用入口',
+  'notFound.backHome': '返回首页',
 } as const;
 
 export type MessageKey = keyof typeof zhCN;

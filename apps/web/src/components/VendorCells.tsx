@@ -26,7 +26,7 @@ export function VendorPrice({
   const parts: ReactNode[] = [];
   if (buyPrice > 0) {
     parts.push(
-      <span key="gold" className="font-mono text-[#ffd100]">
+      <span key="gold" className="font-mono text-gold">
         {formatMoney(buyPrice, locale)}
       </span>,
     );
@@ -44,14 +44,14 @@ export function VendorPrice({
     // 契约只带物品 ID，名称靠悬浮 Tooltip 补齐
     parts.push(
       <span key={req.itemId} className="inline-flex items-center gap-1">
-        <span className="font-mono text-[#a39f93]">×{req.count}</span>
+        <span className="font-mono text-ink-muted">×{req.count}</span>
         <ItemLink id={req.itemId} nameZh={`#${req.itemId}`} quality={-1} />
       </span>,
     );
   }
   if (parts.length === 0) return <>—</>;
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[#a39f93]">
+    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-soft">
       {joinNodes(parts, LIST_SEPARATOR[locale])}
     </span>
   );
@@ -61,7 +61,7 @@ export function VendorPrice({
 export function VendorStock({ maxCount }: { readonly maxCount: number }) {
   const { t } = useLocale();
   return (
-    <span className="font-mono text-[#a39f93]">
+    <span className="font-mono text-ink-soft">
       {maxCount === 0 ? t('common.vendor.unlimited') : maxCount}
     </span>
   );
@@ -71,5 +71,5 @@ export function VendorStock({ maxCount }: { readonly maxCount: number }) {
 export function VendorRestock({ incrTimeSec }: { readonly incrTimeSec: number }) {
   const { locale } = useLocale();
   const text = incrTimeSec > 0 ? formatDuration(incrTimeSec * 1000, locale) : '—';
-  return <span className="text-[#a39f93]">{text}</span>;
+  return <span className="text-ink-soft">{text}</span>;
 }

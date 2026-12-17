@@ -13,7 +13,7 @@ export function ItemSetBonusList({ bonuses }: { readonly bonuses: readonly ItemS
           key={`${bonus.threshold}-${bonus.spellId}`}
           className="flex flex-wrap items-baseline gap-x-3 gap-y-1"
         >
-          <span className="font-mono text-xs text-[#ffd100]">
+          <span className="font-mono text-xs text-gold">
             {t('dicts.itemSets.detail.bonusThreshold', { count: bonus.threshold })}
           </span>
           {bonus.spellNameZh !== '' ? (
@@ -25,10 +25,10 @@ export function ItemSetBonusList({ bonuses }: { readonly bonuses: readonly ItemS
               showIcon
             />
           ) : (
-            <span className="font-mono text-xs text-[#7d7a70]">#{bonus.spellId}</span>
+            <span className="font-mono text-xs text-ink-muted">#{bonus.spellId}</span>
           )}
           {bonus.spellDescriptionZh !== '' && (
-            <span className="text-xs text-[#a39f93]">{bonus.spellDescriptionZh}</span>
+            <span className="text-xs text-ink-soft">{bonus.spellDescriptionZh}</span>
           )}
         </li>
       ))}

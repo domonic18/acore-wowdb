@@ -67,13 +67,13 @@ export function TitleDetailPage() {
           <p className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
             {sourceFacts.map(([labelKey, value]) => (
               <span key={labelKey} className="flex items-baseline gap-2">
-                <span className="text-xs text-[#7d7a70]">{t(labelKey)}</span>
-                <span className="font-mono text-[#e6e1d3]">{value}</span>
+                <span className="text-xs text-ink-muted">{t(labelKey)}</span>
+                <span className="font-mono text-ink">{value}</span>
               </span>
             ))}
           </p>
         ) : (
-          <p className="text-sm text-[#7d7a70]">
+          <p className="text-sm text-ink-muted">
             <Dash />
           </p>
         )}

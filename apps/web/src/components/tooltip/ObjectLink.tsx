@@ -18,10 +18,10 @@ export function ObjectLink({ id, nameZh, nameEn = '', className = '' }: ObjectLi
     <TooltipTrigger type="object" id={id}>
       <Link
         to={`/object/${id}`}
-        className={`inline-flex items-center gap-2 text-[#ffffff] hover:underline ${className}`}
+        className={`inline-flex items-center gap-2 text-ink hover:underline ${className}`}
       >
         <span>{name.primary}</span>
-        {name.secondary !== '' && <span className="text-xs text-[#7d7a70]">{name.secondary}</span>}
+        {name.secondary !== '' && <span className="text-xs text-ink-muted">{name.secondary}</span>}
       </Link>
     </TooltipTrigger>
   );

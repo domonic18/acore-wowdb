@@ -1,14 +1,21 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router';
 
+import { cn } from '../lib/cn';
 import { pickText, useLocale } from '../lib/i18n';
 import type { NavEntry } from '../lib/site';
 
 export const NAV_LINK_CLASS = ({ isActive }: { isActive: boolean }) =>
-  `shrink-0 whitespace-nowrap text-sm ${isActive ? 'font-medium text-[#ffd100]' : 'hover:text-[#ffd100]'}`;
+  cn(
+    'relative shrink-0 whitespace-nowrap py-1 text-sm transition-colors duration-150',
+    'after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-center after:rounded-full after:bg-gold after:transition-transform after:duration-200',
+    isActive
+      ? 'font-medium text-gold after:scale-x-100'
+      : 'text-ink-soft after:scale-x-0 hover:text-ink hover:after:scale-x-100',
+  );
 
 const MENU_ITEM_CLASS =
-  'block whitespace-nowrap px-3 py-1.5 text-sm text-[#e6e1d3] hover:bg-[#1e232b] hover:text-[#ffd100]';
+  'block whitespace-nowrap px-3 py-1.5 text-sm text-ink transition-colors duration-150 hover:bg-panel-hover hover:text-gold';
 
 interface NavMenuProps {
   readonly entry: NavEntry;
@@ -34,7 +41,7 @@ export function NavMenu({ entry }: NavMenuProps) {
         <span
           aria-disabled="true"
           title={t('common.comingSoon')}
-          className="shrink-0 cursor-not-allowed text-sm text-[#7d7a70]"
+          className="shrink-0 cursor-not-allowed text-sm text-ink-muted"
         >
           {label}
         </span>
@@ -70,12 +77,21 @@ export function NavMenu({ entry }: NavMenuProps) {
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => setPinned((value) => !value)}
-          className={`cursor-pointer whitespace-nowrap text-sm ${
-            open ? 'font-medium text-[#ffd100]' : 'hover:text-[#ffd100]'
-          }`}
+          className={cn(
+            'flex cursor-pointer items-center gap-0.5 whitespace-nowrap py-1 text-sm transition-colors duration-150',
+            open ? 'font-medium text-gold' : 'text-ink-soft hover:text-ink',
+          )}
         >
           {label}
-          <span className="ml-0.5 text-xs text-[#a39f93]">▾</span>
+          <span
+            aria-hidden="true"
+            className={cn(
+              'text-[10px] text-ink-muted transition-transform duration-150',
+              open && 'rotate-180 text-gold',
+            )}
+          >
+            ▾
+          </span>
         </button>
       ) : (
         <>
@@ -88,9 +104,10 @@ export function NavMenu({ entry }: NavMenuProps) {
             aria-haspopup="menu"
             aria-expanded={open}
             onClick={() => setPinned((value) => !value)}
-            className={`ml-0.5 cursor-pointer rounded px-1 text-xs ${
-              open ? 'text-[#ffd100]' : 'text-[#a39f93] hover:text-[#ffd100]'
-            }`}
+            className={cn(
+              'ml-0.5 cursor-pointer rounded px-1 py-0.5 text-[10px] transition-colors duration-150',
+              open ? 'text-gold' : 'text-ink-muted hover:text-gold',
+            )}
           >
             ▾
           </button>
@@ -100,20 +117,22 @@ export function NavMenu({ entry }: NavMenuProps) {
         <div
           role="menu"
           aria-label={label}
-          className={`absolute top-full z-30 min-w-36 rounded border border-[#2a2d33] bg-[#12151a] py-1 shadow-xl shadow-black/50 ${
-            entry.align === 'right' ? 'right-0' : 'left-0'
-          }`}
+          className={cn(
+            'absolute top-full z-30 min-w-40 rounded-lg border border-edge bg-panel-raised py-1.5 shadow-pop animate-fade-in',
+            entry.align === 'right' ? 'right-0' : 'left-0',
+          )}
         >
           {entry.to !== undefined && (
             <Link
               role="menuitem"
               to={entry.to}
               onClick={closeOnNavigate}
-              className={`${MENU_ITEM_CLASS} font-medium text-[#ffd100]`}
+              className={cn(MENU_ITEM_CLASS, 'font-medium text-gold')}
             >
               {t('nav.allOf', { label })}
             </Link>
           )}
+          <div aria-hidden="true" className="my-1 h-px bg-edge-subtle" />
           {entry.children?.map((child) => (
             <Link
               key={child.to}

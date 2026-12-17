@@ -86,7 +86,7 @@ export function SkillListPage() {
       <DictTable columns={[t('dicts.skills.col.name'), t('dicts.skills.col.category')]}>
         {data?.items.map((skill) => (
           <tr key={skill.id} className={TR_CLASS}>
-            <td className={`${TD_CLASS} text-[#e6e1d3]`}>
+            <td className={`${TD_CLASS} text-ink`}>
               <DictLink
                 type="skill"
                 id={skill.id}
@@ -95,7 +95,7 @@ export function SkillListPage() {
                 icon={skill.icon}
                 showIcon
               />
-              <span className="ml-2 font-mono text-[#7d7a70]">#{skill.id}</span>
+              <span className="ml-2 font-mono text-ink-muted">#{skill.id}</span>
             </td>
             <td className={TD_CLASS}>
               <CategoryRef

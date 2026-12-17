@@ -1,4 +1,5 @@
 import type { EntityModel } from '@acore-wowdb/shared';
+import { RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -26,6 +27,10 @@ import {
 } from '../lib/m2/material';
 import { parseM2WithSkin } from '../lib/m2/parser';
 import { buildSkeleton } from '../lib/m2/skeleton';
+import { Button } from './ui/Button';
+import { Checkbox } from './ui/Checkbox';
+import { SelectField } from './ui/SelectField';
+import { Spinner } from './ui/Skeleton';
 
 const CAMERA_FOV = 45;
 const CAMERA_FIT_MARGIN = 1.15;
@@ -625,70 +630,60 @@ export default function ModelViewer({ model }: { readonly model: EntityModel }) 
   return (
     <div className="space-y-2">
       {status === 'loading' && (
-        <div className="flex h-80 items-center justify-center rounded border border-[#2a2d33] bg-[#0b0d10] text-sm text-[#a39f93]">
+        <div className="flex h-80 flex-col items-center justify-center gap-3 rounded-md border border-edge-subtle bg-canvas text-sm text-ink-soft">
+          <Spinner className="h-5 w-5" />
           {t('models.loading')}
         </div>
       )}
       {status === 'error' && (
-        <div className="flex h-80 flex-col items-center justify-center gap-2 rounded border border-[#2a2d33] bg-[#0b0d10] text-sm text-[#a39f93]">
+        <div className="flex h-80 flex-col items-center justify-center gap-3 rounded-md border border-edge-subtle bg-canvas text-sm text-ink-soft">
           <p>{errorKind === 'webgl' ? t('models.webglUnavailable') : t('models.error')}</p>
           {errorKind === 'load' && (
-            <button
-              type="button"
-              className="rounded border border-[#4a4d55] bg-[#1e2127] px-3 py-1 text-xs text-[#e5dcc0] hover:border-[#ffd100]"
-              onClick={() => setReloadToken((token) => token + 1)}
-            >
+            <Button onClick={() => setReloadToken((token) => token + 1)}>
               {t('models.retry')}
-            </button>
+            </Button>
           )}
         </div>
       )}
       <div
         ref={containerRef}
-        className={`h-80 w-full overflow-hidden rounded border border-[#2a2d33] bg-[#0b0d10] bg-[radial-gradient(ellipse_at_50%_38%,#1b2230_0%,#0b0d10_72%)] ${status === 'ready' ? '' : 'hidden'}`}
+        className={`h-80 w-full overflow-hidden rounded-md border border-edge-subtle bg-canvas bg-[radial-gradient(ellipse_at_50%_38%,#1b2230_0%,#0b0d10_72%)] ${status === 'ready' ? '' : 'hidden'}`}
       />
       {status === 'ready' && (
-        <div className="flex flex-wrap items-center gap-3 text-xs text-[#a39f93]">
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-edge-subtle bg-canvas px-2.5 py-1.5 text-xs text-ink-soft">
           {states.length > 0 && (
             <label className="flex items-center gap-1.5">
-              <span>{t('models.controls.animation')}</span>
-              <select
-                aria-label={t('models.controls.animation')}
-                className="rounded border border-[#4a4d55] bg-[#0b0d10] px-1.5 py-0.5 text-xs text-[#e5dcc0]"
-                value={animation}
-                onChange={(event) => setAnimation(event.target.value as AnimationState)}
-              >
-                {states.map((state) => (
-                  <option key={state} value={state}>
-                    {t(ANIMATION_LABEL_KEYS[state as 'stand' | 'walk' | 'run'])}
-                  </option>
-                ))}
-              </select>
+              <span className="text-ink-muted">{t('models.controls.animation')}</span>
+              <span className="inline-block w-24">
+                <SelectField
+                  aria-label={t('models.controls.animation')}
+                  className="[&>select]:py-1 [&>select]:text-xs"
+                  value={animation}
+                  onChange={(event) => setAnimation(event.target.value as AnimationState)}
+                >
+                  {states.map((state) => (
+                    <option key={state} value={state}>
+                      {t(ANIMATION_LABEL_KEYS[state as 'stand' | 'walk' | 'run'])}
+                    </option>
+                  ))}
+                </SelectField>
+              </span>
             </label>
           )}
-          <label className="flex items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={autoRotate}
-              onChange={(event) => setAutoRotate(event.target.checked)}
-            />
-            <span>{t('models.controls.autoRotate')}</span>
-          </label>
-          <label className="flex items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={wireframe}
-              onChange={(event) => setWireframe(event.target.checked)}
-            />
-            <span>{t('models.controls.wireframe')}</span>
-          </label>
-          <button
-            type="button"
-            className="rounded border border-[#4a4d55] bg-[#1e2127] px-2 py-0.5 text-xs text-[#e5dcc0] hover:border-[#ffd100]"
-            onClick={() => viewerRef.current?.resetCamera()}
-          >
+          <Checkbox
+            label={t('models.controls.autoRotate')}
+            checked={autoRotate}
+            onChange={(event) => setAutoRotate(event.target.checked)}
+          />
+          <Checkbox
+            label={t('models.controls.wireframe')}
+            checked={wireframe}
+            onChange={(event) => setWireframe(event.target.checked)}
+          />
+          <Button className="ml-auto" onClick={() => viewerRef.current?.resetCamera()}>
+            <RotateCcw size={12} aria-hidden="true" />
             {t('models.controls.reset')}
-          </button>
+          </Button>
         </div>
       )}
     </div>

@@ -54,7 +54,7 @@ export function EventListPage() {
       >
         {data?.items.map((event) => (
           <tr key={event.id} className={TR_CLASS}>
-            <td className={`${TD_CLASS} text-[#e6e1d3]`}>
+            <td className={`${TD_CLASS} text-ink`}>
               <DictLink
                 type="event"
                 id={event.id}
@@ -63,7 +63,7 @@ export function EventListPage() {
                 icon={event.icon}
                 showIcon
               />
-              <span className="ml-2 font-mono text-[#7d7a70]">#{event.id}</span>
+              <span className="ml-2 font-mono text-ink-muted">#{event.id}</span>
             </td>
             <td className={`${TD_CLASS} font-mono`}>
               {event.holidayId > 0 ? `#${event.holidayId}` : <Dash />}

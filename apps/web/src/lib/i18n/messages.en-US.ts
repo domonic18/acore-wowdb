@@ -9,6 +9,16 @@ export const enUS: Record<MessageKey, string> = {
   'common.prevPage': 'Previous',
   'common.nextPage': 'Next',
   'common.pageStatus': 'Page {page} / {pages}',
+  'common.retry': 'Retry',
+  'common.clear': 'Clear',
+  'common.clearFilters': 'Clear filters',
+  'common.jumpToPage': 'Go to page',
+  'common.jump': 'Go',
+  'common.firstPage': 'First page',
+  'common.lastPage': 'Last page',
+  'common.pagination': 'Pagination',
+  'common.pageNumber': 'Page {page}',
+  'common.filtersActive': '{count} active',
   'common.loading': 'Loading…',
   'common.comingSoon': 'Coming soon',
   'common.close': 'Close',
@@ -44,6 +54,9 @@ export const enUS: Record<MessageKey, string> = {
   // ---------- 顶栏导航 / 语言 ----------
   'nav.allOf': 'All {label}',
   'nav.submenuLabel': '{label} submenu',
+  'nav.openMenu': 'Open navigation menu',
+  'nav.closeMenu': 'Close navigation menu',
+  'nav.mobileMenu': 'Navigation menu',
   'locale.menuLabel': 'Language',
 
   // ---------- 页脚 ----------
@@ -904,6 +917,12 @@ export const enUS: Record<MessageKey, string> = {
   'sounds.detail.relatedEmpty': 'No related records.',
   'sounds.player.unavailable': 'Audio unavailable',
   'sounds.player.label': 'Audio player: {name}',
+  'sounds.player.play': 'Play',
+  'sounds.player.pause': 'Pause',
+  'sounds.player.mute': 'Mute',
+  'sounds.player.unmute': 'Unmute',
+  'sounds.player.progress': 'Playback progress',
+  'sounds.player.volume': 'Volume',
   'sounds.entity.title': 'Sounds',
   'sounds.entity.total': '{count} sound(s)',
   'sounds.entity.source': 'Source: {name}',
@@ -936,6 +955,12 @@ export const enUS: Record<MessageKey, string> = {
   'previews.fallbackLabel': 'Preview image {index}',
   'previews.degraded':
     'Preview image assets are not configured (VITE_ASSET_BASE_URL). Image keys: {keys}',
+  'previews.zoom': 'View larger',
+  'previews.original': 'Open original',
+  'previews.lightboxLabel': 'Preview image viewer',
+  'previews.prev': 'Previous image',
+  'previews.next': 'Next image',
+  'previews.counter': 'Image {index} / {total}',
 
   // ---------- 详情外链小件 ----------
   'links.button': 'Links',
@@ -946,4 +971,12 @@ export const enUS: Record<MessageKey, string> = {
   'links.inGameCodeEn': 'In-game code (English)',
   'links.clipboardDenied':
     'Clipboard access is not allowed in this environment. Please select and copy manually.',
+
+  // ---------- 404 page ----------
+  'notFound.code': '404',
+  'notFound.title': 'Page not found',
+  'notFound.description':
+    'The page you requested does not exist or has moved. Try searching, or continue from the links below.',
+  'notFound.quickLinks': 'Quick links',
+  'notFound.backHome': 'Back to home',
 };

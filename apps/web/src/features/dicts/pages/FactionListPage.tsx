@@ -95,14 +95,14 @@ export function FactionListPage() {
       >
         {data?.items.map((faction) => (
           <tr key={faction.id} className={TR_CLASS}>
-            <td className={`${TD_CLASS} text-[#e6e1d3]`}>
+            <td className={`${TD_CLASS} text-ink`}>
               <DictLink
                 type="faction"
                 id={faction.id}
                 nameZh={faction.nameZh}
                 nameEn={faction.nameEn}
               />
-              <span className="ml-2 font-mono text-[#7d7a70]">#{faction.id}</span>
+              <span className="ml-2 font-mono text-ink-muted">#{faction.id}</span>
             </td>
             <td className={TD_CLASS}>
               {faction.parentFactionId !== null ? (
@@ -113,7 +113,7 @@ export function FactionListPage() {
                   nameEn={faction.parentNameEn}
                 />
               ) : (
-                <span className="text-[#7d7a70]">—</span>
+                <span className="text-ink-muted">—</span>
               )}
             </td>
             <td className={TD_CLASS}>{getSideName(faction.side, locale) || '—'}</td>

@@ -11,7 +11,7 @@ export interface TooltipCardProps {
 export function TooltipCard({ payload, className = '' }: TooltipCardProps) {
   return (
     <div
-      className={`max-w-[340px] rounded border border-[#3d3d3d] bg-[#111111]/95 px-3 py-2 text-left text-xs leading-5 text-[#ffd100] shadow-lg ${className}`}
+      className={`max-w-[340px] rounded-md border border-edge bg-canvas/95 px-3 py-2 text-left text-xs leading-5 text-gold shadow-pop ${className}`}
     >
       <div
         className="mb-1 text-sm font-bold leading-snug"

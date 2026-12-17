@@ -8,23 +8,29 @@ import {
   getUnitClassName,
   NPC_VENDOR_MASK,
 } from '@acore-wowdb/shared';
-import { type ReactNode, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useState } from 'react';
+import { useParams } from 'react-router';
 
 import { DropsTable } from '../../../components/DropsTable';
 import { EntityLinks } from '../../../components/EntityLinks';
-import { EntityQuestsPanel } from '../../../components/EntityQuests';
 import { EntityModelPanel } from '../../../components/EntityModelPanel';
 import { EntityPreviewsPanel } from '../../../components/EntityPreviewsPanel';
+import { EntityQuestsPanel } from '../../../components/EntityQuests';
 import { EntitySoundsPanel } from '../../../components/EntitySounds';
 import { ItemIcon } from '../../../components/ItemIcon';
+import { Pager } from '../../../components/Pager';
+import { SpawnsTable } from '../../../components/SpawnsTable';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { SpellLink } from '../../../components/tooltip/SpellLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
-import { Pager } from '../../../components/Pager';
-import { SpawnsTable } from '../../../components/SpawnsTable';
+import { Badge } from '../../../components/ui/Badge';
+import { FactGrid, type Fact } from '../../../components/ui/Detail';
+import { DetailLoading, DetailStatus } from '../../../components/ui/DetailStatus';
+import { PageHeader } from '../../../components/ui/PageHeader';
+import { Section } from '../../../components/ui/Section';
+import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { VendorPrice, VendorRestock, VendorStock } from '../../../components/VendorCells';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { ApiError } from '../../../lib/api';
@@ -48,33 +54,6 @@ const TRAINER_TYPE_KEYS: readonly MessageKey[] = [
   'npcs.detail.trainerType.2',
   'npcs.detail.trainerType.3',
 ];
-
-type Fact = readonly [labelKey: MessageKey, value: ReactNode];
-
-function FactGrid({
-  facts,
-  title,
-  mono = false,
-}: {
-  readonly title: string;
-  readonly facts: readonly Fact[];
-  readonly mono?: boolean;
-}) {
-  const { t } = useLocale();
-  return (
-    <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-      <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{title}</h2>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-        {facts.map(([labelKey, value]) => (
-          <div key={labelKey} className="flex flex-col">
-            <dt className="text-xs text-[#7d7a70]">{t(labelKey)}</dt>
-            <dd className={`text-[#e6e1d3] ${mono ? 'font-mono' : ''}`}>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
 
 export function NpcDetailPage() {
   const { locale, t, tn } = useLocale();
@@ -102,30 +81,34 @@ export function NpcDetailPage() {
 
   if (id <= 0) {
     return (
-      <section className="space-y-3">
-        <p className="text-sm text-[#ff8a8a]">{t('npcs.detail.invalidId')}</p>
-        <Link to="/npcs" className="text-sm text-[#ffd100] hover:underline">
-          {t('npcs.detail.back')}
-        </Link>
-      </section>
+      <DetailStatus
+        variant="invalid"
+        id={id}
+        listTo="/npcs"
+        backLabelKey="npcs.detail.back"
+        invalidKey="npcs.detail.invalidId"
+        notFoundKey="npcs.detail.notFound"
+        loadFailedKey="npcs.detail.loadFailed"
+      />
     );
   }
 
   if (isPending) {
-    return <p className="py-6 text-sm text-[#a39f93]">{t('npcs.detail.loading')}</p>;
+    return <DetailLoading loadingKey="npcs.detail.loading" />;
   }
 
   if (isError || !npc) {
     const isNotFound = error instanceof ApiError && error.status === 404;
     return (
-      <section className="space-y-3">
-        <p className="text-sm text-[#ff8a8a]">
-          {isNotFound ? t('npcs.detail.notFound', { id }) : t('npcs.detail.loadFailed')}
-        </p>
-        <Link to="/npcs" className="text-sm text-[#ffd100] hover:underline">
-          {t('npcs.detail.back')}
-        </Link>
-      </section>
+      <DetailStatus
+        variant={isNotFound ? 'notFound' : 'error'}
+        id={id}
+        listTo="/npcs"
+        backLabelKey="npcs.detail.back"
+        invalidKey="npcs.detail.invalidId"
+        notFoundKey="npcs.detail.notFound"
+        loadFailedKey="npcs.detail.loadFailed"
+      />
     );
   }
 
@@ -223,48 +206,27 @@ export function NpcDetailPage() {
 
   return (
     <section className="space-y-6">
-      <div className="text-xs text-[#a39f93]">
-        <Link to="/npcs" className="hover:text-[#ffd100]">
-          {t('npcs.dbTitle')}
-        </Link>
-        <span className="mx-2">/</span>
-        <span>#{npc.id}</span>
-      </div>
-
-      <header className="flex flex-wrap items-start gap-4">
-        <ItemIcon icon={npc.icon} name={name.primary} color={color} size="lg" />
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold leading-tight" style={{ color }}>
-              {name.primary}
-            </h1>
-            {npc.isBoss && (
-              <span className="rounded border border-[#664d1f] bg-[#2a2110] px-2 py-0.5 text-xs text-[#ffd100]">
-                {t('common.boss')}
-              </span>
-            )}
-            {isUnavailable && (
-              <span className="rounded border border-[#4a4d55] bg-[#1e2127] px-2 py-0.5 text-xs text-[#a39f93]">
-                {t('npcs.detail.noSpawns')}
-              </span>
-            )}
-            {isExcluded && (
-              <span className="rounded border border-[#4a4d55] bg-[#1e2127] px-2 py-0.5 text-xs text-[#a39f93]">
-                {t('common.excluded')}
-              </span>
-            )}
-          </div>
-          {subName && <p className="text-sm text-[#ffd100]">&lt;{subName}&gt;</p>}
-          {name.secondary !== '' && <p className="text-sm text-[#a39f93]">{name.secondary}</p>}
-        </div>
-        <EntityLinks
-          type="npc"
-          id={npc.id}
-          nameZh={npc.nameZh}
-          nameEn={npc.nameEn}
-          className="ml-auto self-start"
-        />
-      </header>
+      <PageHeader
+        breadcrumbs={[{ label: t('npcs.dbTitle'), to: '/npcs' }, { label: `#${npc.id}` }]}
+        icon={<ItemIcon icon={npc.icon} name={name.primary} color={color} size="lg" />}
+        title={<span style={{ color }}>{name.primary}</span>}
+        subtitle={
+          subName !== '' || name.secondary !== '' ? (
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              {subName !== '' && <span className="text-gold">&lt;{subName}&gt;</span>}
+              {name.secondary !== '' && <span>{name.secondary}</span>}
+            </span>
+          ) : undefined
+        }
+        meta={
+          <>
+            {npc.isBoss && <Badge tone="gold">{t('common.boss')}</Badge>}
+            {isUnavailable && <Badge>{t('npcs.detail.noSpawns')}</Badge>}
+            {isExcluded && <Badge>{t('common.excluded')}</Badge>}
+          </>
+        }
+        actions={<EntityLinks type="npc" id={npc.id} nameZh={npc.nameZh} nameEn={npc.nameEn} />}
+      />
 
       <EntityModelPanel model={npc.model} />
 
@@ -272,13 +234,13 @@ export function NpcDetailPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
         <div>
-          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#a39f93]">
+          <h2 className="mb-2 text-xs font-bold tracking-wider text-ink-soft uppercase">
             {t('npcs.detail.tooltipPreview')}
           </h2>
           {tooltip ? (
             <TooltipCard payload={tooltip} />
           ) : (
-            <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4 text-xs text-[#7d7a70]">
+            <div className="rounded-panel border border-edge bg-panel p-4 text-xs text-ink-muted shadow-panel">
               {t('npcs.detail.tooltipLoading')}
             </div>
           )}
@@ -286,44 +248,47 @@ export function NpcDetailPage() {
 
         <div className="space-y-4">
           <FactGrid title={t('npcs.detail.basicInfo')} facts={facts} />
-          <FactGrid title={t('npcs.detail.combat')} facts={attributes} mono />
+          <FactGrid
+            title={t('npcs.detail.combat')}
+            facts={attributes.map(
+              ([labelKey, value]) =>
+                [labelKey, <span className="font-mono">{value}</span>] as const,
+            )}
+          />
 
           {hasVariants && (
-            <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-              <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('npcs.detail.variants')}</h2>
-              <p className="mb-2 text-xs text-[#7d7a70]">{t('npcs.detail.variantsHint')}</p>
-              <div className="flex flex-wrap gap-3">
+            <Section title={t('npcs.detail.variants')}>
+              <p className="mb-2 text-xs text-ink-muted">{t('npcs.detail.variantsHint')}</p>
+              <div className="flex flex-wrap gap-2">
                 {npc.baseCreatureId !== null && (
-                  <NpcLink
-                    id={npc.baseCreatureId}
-                    nameZh={t('npcs.detail.baseForm', { id: npc.baseCreatureId })}
-                  />
+                  <span className="rounded-md border border-edge-subtle bg-canvas px-3 py-1.5 text-sm">
+                    <NpcLink
+                      id={npc.baseCreatureId}
+                      nameZh={t('npcs.detail.baseForm', { id: npc.baseCreatureId })}
+                    />
+                  </span>
                 )}
                 {npc.difficultyIds.map((variantId) => (
-                  <NpcLink
+                  <span
                     key={variantId}
-                    id={variantId}
-                    nameZh={t('npcs.detail.variant', { id: variantId })}
-                  />
+                    className="rounded-md border border-edge-subtle bg-canvas px-3 py-1.5 text-sm transition-colors duration-150 hover:border-gold-dim"
+                  >
+                    <NpcLink id={variantId} nameZh={t('npcs.detail.variant', { id: variantId })} />
+                  </span>
                 ))}
               </div>
-            </div>
+            </Section>
           )}
         </div>
       </div>
 
-      <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-        <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#ffd100]">{t('npcs.detail.drops')}</h2>
-          {drops && (
-            <span className="text-xs text-[#a39f93]">
-              {t('npcs.detail.dropsTotal', { count: drops.total.toLocaleString(locale) })}
-            </span>
-          )}
-        </div>
-        {dropsPending && <p className="text-sm text-[#a39f93]">{t('npcs.detail.dropsLoading')}</p>}
+      <Section
+        title={t('npcs.detail.drops')}
+        count={drops && t('npcs.detail.dropsTotal', { count: drops.total.toLocaleString(locale) })}
+      >
+        {dropsPending && <p className="text-sm text-ink-soft">{t('npcs.detail.dropsLoading')}</p>}
         {drops && drops.items.length === 0 && (
-          <p className="text-sm text-[#7d7a70]">{t('npcs.detail.dropsEmpty')}</p>
+          <p className="text-sm text-ink-muted">{t('npcs.detail.dropsEmpty')}</p>
         )}
         {drops && drops.items.length > 0 && (
           <>
@@ -333,79 +298,68 @@ export function NpcDetailPage() {
             )}
           </>
         )}
-      </div>
+      </Section>
 
       {isVendor && (
-        <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-bold text-[#ffd100]">{t('npcs.detail.sells')}</h2>
-            {sells && (
-              <span className="text-xs text-[#a39f93]">
-                {tn('npcs.detail.sellsTotal', sells.total)}
-              </span>
-            )}
-          </div>
-          {sellsPending && (
-            <p className="text-sm text-[#a39f93]">{t('npcs.detail.sellsLoading')}</p>
-          )}
+        <Section
+          title={t('npcs.detail.sells')}
+          count={sells && tn('npcs.detail.sellsTotal', sells.total)}
+        >
+          {sellsPending && <p className="text-sm text-ink-soft">{t('npcs.detail.sellsLoading')}</p>}
           {sells && sells.items.length === 0 && (
-            <p className="text-sm text-[#7d7a70]">{t('npcs.detail.sellsEmpty')}</p>
+            <p className="text-sm text-ink-muted">{t('npcs.detail.sellsEmpty')}</p>
           )}
           {sells && sells.items.length > 0 && (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-[#2a2d33] text-left text-xs text-[#a39f93]">
-                      <th className="py-2 pr-3">{t('common.col.item')}</th>
-                      <th className="py-2 pr-3 text-right">{t('common.col.level')}</th>
-                      <th className="py-2 pr-3">{t('common.col.price')}</th>
-                      <th className="py-2 pr-3 text-right">{t('common.col.stock')}</th>
-                      <th className="py-2 text-right">{t('common.col.restock')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sells.items.map((sell) => (
-                      <tr key={sell.itemId} className="border-b border-[#1b1e23] last:border-b-0">
-                        <td className="py-2 pr-3">
-                          <ItemLink
-                            id={sell.itemId}
-                            nameZh={sell.nameZh}
-                            nameEn={sell.nameEn}
-                            quality={sell.quality}
-                            icon={sell.icon}
-                            showIcon
-                          />
-                        </td>
-                        <td className="py-2 pr-3 text-right font-mono text-[#ffd100]">
-                          {sell.itemLevel}
-                        </td>
-                        <td className="py-2 pr-3">
-                          <VendorPrice
-                            buyPrice={sell.buyPrice}
-                            honorPoints={sell.honorPoints}
-                            arenaPoints={sell.arenaPoints}
-                            reqArenaRating={sell.reqArenaRating}
-                            reqItems={sell.reqItems}
-                          />
-                        </td>
-                        <td className="py-2 pr-3 text-right">
-                          <VendorStock maxCount={sell.maxCount} />
-                        </td>
-                        <td className="py-2 text-right">
-                          <VendorRestock incrTimeSec={sell.incrTimeSec} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                wrapperClassName="rounded-md shadow-none"
+                columns={[
+                  { label: t('common.col.item') },
+                  { label: t('common.col.level'), align: 'right' },
+                  { label: t('common.col.price') },
+                  { label: t('common.col.stock'), align: 'right' },
+                  { label: t('common.col.restock'), align: 'right' },
+                ]}
+              >
+                {sells.items.map((sell) => (
+                  <tr key={sell.itemId} className={TR_CLASS}>
+                    <td className={TD_NAME_CLASS}>
+                      <ItemLink
+                        id={sell.itemId}
+                        nameZh={sell.nameZh}
+                        nameEn={sell.nameEn}
+                        quality={sell.quality}
+                        icon={sell.icon}
+                        showIcon
+                      />
+                    </td>
+                    <td className={`${TD_CLASS} text-right font-mono text-gold`}>
+                      {sell.itemLevel}
+                    </td>
+                    <td className={TD_CLASS}>
+                      <VendorPrice
+                        buyPrice={sell.buyPrice}
+                        honorPoints={sell.honorPoints}
+                        arenaPoints={sell.arenaPoints}
+                        reqArenaRating={sell.reqArenaRating}
+                        reqItems={sell.reqItems}
+                      />
+                    </td>
+                    <td className={`${TD_CLASS} text-right`}>
+                      <VendorStock maxCount={sell.maxCount} />
+                    </td>
+                    <td className={`${TD_CLASS} text-right`}>
+                      <VendorRestock incrTimeSec={sell.incrTimeSec} />
+                    </td>
+                  </tr>
+                ))}
+              </DataTable>
               {sells.total > SUB_PAGE_SIZE && (
                 <Pager page={sells.page} totalPages={sellTotalPages} onChange={setSellPage} />
               )}
             </>
           )}
-        </div>
+        </Section>
       )}
 
       <EntityQuestsPanel quests={quests} pending={questsPending} />
@@ -413,87 +367,73 @@ export function NpcDetailPage() {
       <EntitySoundsPanel kind="npc" sounds={npc.sounds ?? []} />
 
       {trains && trains.spells.length > 0 && (
-        <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-[#ffd100]">
+        <Section
+          title={
+            <span className="flex flex-wrap items-center gap-2">
               {t('npcs.detail.trains')}
               {trains.trainerType !== null && (
-                <span className="rounded border border-[#4a4d55] bg-[#1e2127] px-1.5 py-0.5 text-[10px] font-normal text-[#a39f93]">
-                  {t(TRAINER_TYPE_KEYS[trains.trainerType] as MessageKey)}
-                </span>
+                <Badge>{t(TRAINER_TYPE_KEYS[trains.trainerType] as MessageKey)}</Badge>
               )}
-            </h2>
-            <span className="text-xs text-[#a39f93]">
-              {tn('npcs.detail.trainsTotal', trains.spells.length)}
             </span>
-          </div>
-          {trains.greetingZh !== '' && (
-            <p className="mb-3 text-sm text-[#e6e1d3]">{trains.greetingZh}</p>
-          )}
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[#2a2d33] text-left text-xs text-[#a39f93]">
-                  <th className="py-2 pr-3">{t('npcs.detail.trainsCol.spell')}</th>
-                  <th className="py-2 pr-3 text-right">{t('npcs.detail.trainsCol.cost')}</th>
-                  <th className="py-2 pr-3 text-right">{t('npcs.detail.trainsCol.reqLevel')}</th>
-                  <th className="py-2 pr-3">{t('npcs.detail.trainsCol.reqSkill')}</th>
-                  <th className="py-2 text-right">{t('npcs.detail.trainsCol.reqAbilities')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {trains.spells.map((spell) => (
-                  <tr key={spell.id} className="border-b border-[#1b1e23] last:border-b-0">
-                    <td className="py-2 pr-3">
-                      <SpellLink
-                        id={spell.id}
-                        nameZh={spell.nameZh}
-                        nameEn={spell.nameEn}
-                        rankZh={spell.rankZh}
-                        schoolMask={spell.schoolMask}
-                        icon={spell.icon}
-                        showIcon
-                      />
-                      <span className="ml-2 font-mono text-xs text-[#7d7a70]">#{spell.id}</span>
-                    </td>
-                    <td className="py-2 pr-3 text-right font-mono text-[#ffd100]">
-                      {spell.cost > 0 ? formatMoney(spell.cost, locale) : '—'}
-                    </td>
-                    <td className="py-2 pr-3 text-right font-mono text-[#a39f93]">
-                      {spell.reqLevel > 0 ? spell.reqLevel : '—'}
-                    </td>
-                    <td className="py-2 pr-3 text-xs text-[#a39f93]">
-                      {spell.reqSkillId > 0
-                        ? `#${spell.reqSkillId}${spell.reqSkillValue > 0 ? ` (${spell.reqSkillValue})` : ''}`
-                        : '—'}
-                    </td>
-                    <td className="py-2 text-right font-mono text-xs text-[#a39f93]">
-                      {spell.reqAbilities.length > 0
-                        ? spell.reqAbilities.map((abilityId) => `#${abilityId}`).join(', ')
-                        : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+          }
+          count={tn('npcs.detail.trainsTotal', trains.spells.length)}
+        >
+          {trains.greetingZh !== '' && <p className="mb-3 text-sm text-ink">{trains.greetingZh}</p>}
+          <DataTable
+            wrapperClassName="rounded-md shadow-none"
+            columns={[
+              { label: t('npcs.detail.trainsCol.spell') },
+              { label: t('npcs.detail.trainsCol.cost'), align: 'right' },
+              { label: t('npcs.detail.trainsCol.reqLevel'), align: 'right' },
+              { label: t('npcs.detail.trainsCol.reqSkill') },
+              { label: t('npcs.detail.trainsCol.reqAbilities'), align: 'right' },
+            ]}
+          >
+            {trains.spells.map((spell) => (
+              <tr key={spell.id} className={TR_CLASS}>
+                <td className={TD_NAME_CLASS}>
+                  <SpellLink
+                    id={spell.id}
+                    nameZh={spell.nameZh}
+                    nameEn={spell.nameEn}
+                    rankZh={spell.rankZh}
+                    schoolMask={spell.schoolMask}
+                    icon={spell.icon}
+                    showIcon
+                  />
+                  <span className="ml-2 font-mono text-xs text-ink-muted">#{spell.id}</span>
+                </td>
+                <td className={`${TD_CLASS} text-right font-mono text-gold`}>
+                  {spell.cost > 0 ? formatMoney(spell.cost, locale) : '—'}
+                </td>
+                <td className={`${TD_CLASS} text-right font-mono`}>
+                  {spell.reqLevel > 0 ? spell.reqLevel : '—'}
+                </td>
+                <td className={`${TD_CLASS} text-xs`}>
+                  {spell.reqSkillId > 0
+                    ? `#${spell.reqSkillId}${spell.reqSkillValue > 0 ? ` (${spell.reqSkillValue})` : ''}`
+                    : '—'}
+                </td>
+                <td className={`${TD_CLASS} text-right font-mono text-xs`}>
+                  {spell.reqAbilities.length > 0
+                    ? spell.reqAbilities.map((abilityId) => `#${abilityId}`).join(', ')
+                    : '—'}
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+        </Section>
       )}
 
-      <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4">
-        <div className="mb-3 flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#ffd100]">{t('npcs.detail.spawns')}</h2>
-          {spawns && (
-            <span className="text-xs text-[#a39f93]">
-              {t('npcs.detail.spawnsTotal', { count: spawns.total.toLocaleString(locale) })}
-            </span>
-          )}
-        </div>
-        {spawnsPending && (
-          <p className="text-sm text-[#a39f93]">{t('npcs.detail.spawnsLoading')}</p>
-        )}
+      <Section
+        title={t('npcs.detail.spawns')}
+        count={
+          spawns && t('npcs.detail.spawnsTotal', { count: spawns.total.toLocaleString(locale) })
+        }
+      >
+        {spawnsPending && <p className="text-sm text-ink-soft">{t('npcs.detail.spawnsLoading')}</p>}
         {spawns && spawns.items.length === 0 && (
-          <p className="text-sm text-[#7d7a70]">{t('npcs.detail.spawnsEmpty')}</p>
+          <p className="text-sm text-ink-muted">{t('npcs.detail.spawnsEmpty')}</p>
         )}
         {spawns && spawns.items.length > 0 && (
           <>
@@ -503,7 +443,7 @@ export function NpcDetailPage() {
             )}
           </>
         )}
-      </div>
+      </Section>
     </section>
   );
 }

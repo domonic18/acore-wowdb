@@ -1,19 +1,152 @@
 @import 'tailwindcss';
 
+@theme {
+  --color-canvas: #0b0d10;
+  --color-panel: #12151a;
+  --color-panel-raised: #171b22;
+  --color-panel-hover: #1c212a;
+  --color-edge: #2a2d33;
+  --color-edge-subtle: #1b1e23;
+  --color-gold: #ffd100;
+  --color-gold-bright: #ffe166;
+  --color-gold-dim: #8a8463;
+  --color-ink: #e6e1d3;
+  --color-ink-soft: #a39f93;
+  --color-ink-muted: #7d7a70;
+  --color-danger: #ff8a8a;
+  --color-danger-bg: #241212;
+  --color-danger-edge: #5a2424;
+  --color-success: #1eff00;
+
+  --font-sans: Verdana, 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-display: 'Palatino Linotype', 'Book Antiqua', Georgia, 'Songti SC', 'SimSun', serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-panel: 0.5rem;
+  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 6px 20px rgb(0 0 0 / 0.35);
+  --shadow-glow: 0 0 0 1px rgb(255 209 0 / 0.22), 0 10px 32px rgb(0 0 0 / 0.5);
+  --shadow-pop: 0 16px 48px rgb(0 0 0 / 0.65);
+
+  --animate-fade-in: fade-in 0.18s ease-out both;
+  --animate-fade-out: fade-out 0.12s ease-in both;
+  --animate-fade-in-up: fade-in-up 0.24s ease-out both;
+  --animate-scale-in: scale-in 0.16s ease-out both;
+  --animate-shimmer: shimmer 1.5s linear infinite;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes fade-in-up {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes scale-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
 @layer base {
   :root {
     color-scheme: dark;
   }
 
+  html {
+    scrollbar-color: #2f343d #0b0d10;
+  }
+
   body {
     margin: 0;
-    background-color: #0b0d10;
-    color: #e6e1d3;
-    font-family: Verdana, 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    min-height: 100vh;
+    background-color: var(--color-canvas);
+    background-image:
+      radial-gradient(1100px 460px at 50% -160px, rgb(255 209 0 / 0.06), transparent 72%),
+      radial-gradient(900px 500px at 100% 0%, rgb(70 96 140 / 0.05), transparent 70%);
+    background-attachment: fixed;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
   }
 
   a {
     color: inherit;
     text-decoration: none;
+  }
+
+  ::selection {
+    background: rgb(255 209 0 / 0.28);
+    color: #fff;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(255 209 0 / 0.75);
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: #2f343d padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3d434e padding-box;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

@@ -6,7 +6,10 @@ import {
 } from '@acore-wowdb/shared';
 import { useSearchParams } from 'react-router';
 
+import { ListPageLayout } from '../../../components/ListPageLayout';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
+import { Badge } from '../../../components/ui/Badge';
+import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { LIST_SEPARATOR, useLocale } from '../../../lib/i18n';
 import { rankColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
@@ -60,7 +63,7 @@ export function NpcListPage() {
     pageSize: PAGE_SIZE,
   };
 
-  const { data, isPending, isError } = useNpcs(queryParams);
+  const { data, isPending, isError, refetch } = useNpcs(queryParams);
 
   function updateFilters(patch: Partial<NpcFilterValues>) {
     const merged: NpcFilterValues = { ...filterValues, ...patch };
@@ -92,118 +95,78 @@ export function NpcListPage() {
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-bold text-[#ffd100]">{t('npcs.dbTitle')}</h1>
-        {data && (
-          <span className="text-xs text-[#a39f93]">
-            {tn('npcs.summary', data.total, { page: data.page, pages: totalPages })}
-          </span>
-        )}
-      </div>
-
-      <NpcFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
-
-      {isPending && <p className="py-6 text-sm text-[#a39f93]">{t('npcs.loading')}</p>}
-
-      {isError && (
-        <p className="rounded border border-[#5a2424] bg-[#241212] p-3 text-sm text-[#ff8a8a]">
-          {t('npcs.loadFailed')}
-        </p>
-      )}
-
-      {data && data.items.length === 0 && (
-        <p className="rounded border border-[#2a2d33] bg-[#12151a] p-6 text-center text-sm text-[#a39f93]">
-          {t('npcs.empty')}
-        </p>
-      )}
-
+    <ListPageLayout
+      title={t('npcs.dbTitle')}
+      summary={
+        data ? tn('npcs.summary', data.total, { page: data.page, pages: totalPages }) : undefined
+      }
+      filter={
+        <NpcFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
+      }
+      isPending={isPending}
+      isError={isError}
+      isEmpty={data !== undefined && data.items.length === 0}
+      loadingText={t('npcs.loading')}
+      errorText={t('npcs.loadFailed')}
+      emptyText={t('npcs.empty')}
+      onRetry={() => void refetch()}
+      onClearFilters={resetFilters}
+      page={page}
+      totalPages={totalPages}
+      onPageChange={goToPage}
+    >
       {data && data.items.length > 0 && (
-        <>
-          <div className="overflow-x-auto rounded border border-[#2a2d33] bg-[#12151a]">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[#2a2d33] bg-[#161920] text-left text-xs text-[#a39f93]">
-                  <th className="px-3 py-2.5">{t('npcs.col.name')}</th>
-                  <th className="px-3 py-2.5 text-right">{t('npcs.col.level')}</th>
-                  <th className="px-3 py-2.5">{t('npcs.col.rank')}</th>
-                  <th className="px-3 py-2.5">{t('npcs.col.type')}</th>
-                  <th className="px-3 py-2.5">{t('npcs.col.flags')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((npc) => {
-                  const flagLabels = getNpcFlagLabels(npc.npcFlags, locale);
-                  const subName =
-                    locale === 'en-US' && npc.subNameEn !== '' ? npc.subNameEn : npc.subNameZh;
-                  return (
-                    <tr
-                      key={npc.id}
-                      className="border-b border-[#1b1e23] last:border-b-0 hover:bg-[#181c23]"
-                    >
-                      <td className="px-3 py-2">
-                        <NpcLink
-                          id={npc.id}
-                          nameZh={npc.nameZh}
-                          nameEn={npc.nameEn}
-                          rankType={npc.rankType}
-                          icon={npc.icon}
-                          showIcon
-                        />
-                        {subName && (
-                          <span className="ml-2 text-xs text-[#ffd100]">&lt;{subName}&gt;</span>
-                        )}
-                        {npc.isBoss && (
-                          <span className="ml-2 rounded border border-[#664d1f] bg-[#2a2110] px-1.5 py-0.5 text-[11px] text-[#ffd100]">
-                            {t('common.boss')}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-[#ffd100]">
-                        {formatLevelRange(npc.minLevel, npc.maxLevel)}
-                      </td>
-                      <td className="px-3 py-2 text-xs" style={{ color: rankColor(npc.rankType) }}>
-                        {npc.rankType > 0 ? getCreatureRankName(npc.rankType, locale) : '—'}
-                      </td>
-                      <td className="px-3 py-2 text-[#a39f93]">
-                        {npc.typeNameZh || '—'}
-                        {npc.familyNameZh && (
-                          <span className="ml-1 text-xs text-[#7d7a70]">· {npc.familyNameZh}</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-[#1eff00]">
-                        {flagLabels.length > 0 ? flagLabels.join(LIST_SEPARATOR[locale]) : '—'}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex items-center justify-between text-sm">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => goToPage(page - 1)}
-              className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {t('common.prevPage')}
-            </button>
-            <span className="text-xs text-[#a39f93]">
-              {t('common.pageStatus', { page: data.page, pages: totalPages })}
-            </span>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => goToPage(page + 1)}
-              className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {t('common.nextPage')}
-            </button>
-          </div>
-        </>
+        <DataTable
+          columns={[
+            { label: t('npcs.col.name') },
+            { label: t('npcs.col.level'), align: 'right' },
+            { label: t('npcs.col.rank') },
+            { label: t('npcs.col.type') },
+            { label: t('npcs.col.flags') },
+          ]}
+        >
+          {data.items.map((npc) => {
+            const flagLabels = getNpcFlagLabels(npc.npcFlags, locale);
+            const subName =
+              locale === 'en-US' && npc.subNameEn !== '' ? npc.subNameEn : npc.subNameZh;
+            return (
+              <tr key={npc.id} className={TR_CLASS}>
+                <td className={TD_NAME_CLASS}>
+                  <NpcLink
+                    id={npc.id}
+                    nameZh={npc.nameZh}
+                    nameEn={npc.nameEn}
+                    rankType={npc.rankType}
+                    icon={npc.icon}
+                    showIcon
+                  />
+                  {subName && <span className="ml-2 text-xs text-gold">&lt;{subName}&gt;</span>}
+                  {npc.isBoss && (
+                    <Badge tone="gold" className="ml-2">
+                      {t('common.boss')}
+                    </Badge>
+                  )}
+                </td>
+                <td className={`${TD_CLASS} text-right font-mono text-gold`}>
+                  {formatLevelRange(npc.minLevel, npc.maxLevel)}
+                </td>
+                <td className={TD_CLASS} style={{ color: rankColor(npc.rankType) }}>
+                  {npc.rankType > 0 ? getCreatureRankName(npc.rankType, locale) : '—'}
+                </td>
+                <td className={TD_CLASS}>
+                  {npc.typeNameZh || '—'}
+                  {npc.familyNameZh && (
+                    <span className="ml-1 text-xs text-ink-muted">· {npc.familyNameZh}</span>
+                  )}
+                </td>
+                <td className={`${TD_CLASS} text-xs text-success`}>
+                  {flagLabels.length > 0 ? flagLabels.join(LIST_SEPARATOR[locale]) : '—'}
+                </td>
+              </tr>
+            );
+          })}
+        </DataTable>
       )}
-    </section>
+    </ListPageLayout>
   );
 }

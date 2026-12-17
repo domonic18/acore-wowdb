@@ -15,7 +15,7 @@ import {
   type QuestText,
 } from '@acore-wowdb/shared';
 import { type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
 import { EntityLinks } from '../../../components/EntityLinks';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
@@ -24,17 +24,22 @@ import { ObjectLink } from '../../../components/tooltip/ObjectLink';
 import { QuestLink } from '../../../components/tooltip/QuestLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
+import { Badge } from '../../../components/ui/Badge';
+import { DetailLoading, DetailStatus } from '../../../components/ui/DetailStatus';
+import {
+  DetailSection,
+  FactGrid,
+  SubHead,
+  factsOf,
+  type Fact,
+} from '../../../components/ui/Detail';
+import { PageHeader } from '../../../components/ui/PageHeader';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { ApiError } from '../../../lib/api';
 import { type MessageKey, LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { QuestBadges } from '../components/QuestBadges';
 import { useQuestDetail } from '../hooks';
-
-type Fact = readonly [labelKey: MessageKey, value: ReactNode];
-
-const SECTION_CLASS = 'rounded border border-[#2a2d33] bg-[#12151a] p-4';
-const SUBHEAD_CLASS = 'mb-1.5 text-xs font-bold tracking-wider text-[#a39f93] uppercase';
 
 const REQUIREMENT_KEYS: Readonly<Record<QuestSeriesRef['requirement'], MessageKey>> = {
   rewarded: 'quests.detail.requirement.rewarded',
@@ -50,10 +55,6 @@ const TEXT_FIELDS: readonly (readonly [field: keyof QuestText, labelKey: Message
   ['completed', 'quests.detail.text.completed'],
   ['areaDescription', 'quests.detail.text.area'],
 ];
-
-function factsOf(entries: readonly (Fact | null)[]): Fact[] {
-  return entries.filter((entry): entry is Fact => entry !== null);
-}
 
 /** 当前语言文本为空时回落到另一语言（enUS 文本未回填前英文界面仍可读）；占位词随文本语言而非界面语言 */
 function pickText(
@@ -106,16 +107,16 @@ function ObjectiveRow({ objective }: { readonly objective: QuestObjective }) {
   let content: ReactNode;
   let description = '';
   if (objective.type === 'player') {
-    content = <span className="text-[#e6e1d3]">{t('quests.detail.objective.player')}</span>;
+    content = <span className="text-ink">{t('quests.detail.objective.player')}</span>;
   } else if (objective.ref) {
     content = <RelatedRefLink entity={objective.ref} />;
     description = pickObjectiveText(objective, locale);
   } else {
     const text = pickObjectiveText(objective, locale);
     content = text ? (
-      <span className="text-[#e6e1d3]">{text}</span>
+      <span className="text-ink">{text}</span>
     ) : (
-      <span className="text-[#7d7a70]">
+      <span className="text-ink-muted">
         {t('quests.detail.objective.unresolved', { id: objective.id })}
       </span>
     );
@@ -123,9 +124,9 @@ function ObjectiveRow({ objective }: { readonly objective: QuestObjective }) {
   return (
     <li className="flex flex-wrap items-center gap-2 text-sm">
       {content}
-      {description !== '' && <span className="text-xs text-[#a39f93]">{description}</span>}
+      {description !== '' && <span className="text-xs text-ink-soft">{description}</span>}
       {objective.count > 1 && (
-        <span className="font-mono text-xs text-[#a39f93]">×{objective.count}</span>
+        <span className="font-mono text-xs text-ink-soft">×{objective.count}</span>
       )}
     </li>
   );
@@ -141,18 +142,16 @@ function SeriesList({
   const { t } = useLocale();
   return (
     <div>
-      <h3 className={SUBHEAD_CLASS}>{t(titleKey)}</h3>
+      <SubHead>{t(titleKey)}</SubHead>
       {refs.length === 0 ? (
-        <p className="text-sm text-[#7d7a70]">{t('quests.detail.seriesEmpty')}</p>
+        <p className="text-sm text-ink-muted">{t('quests.detail.seriesEmpty')}</p>
       ) : (
         <ul className="space-y-1.5 text-sm">
           {refs.map((entry) => (
             <li key={entry.id} className="flex flex-wrap items-center gap-2">
               <QuestLink id={entry.id} nameZh={entry.titleZh} nameEn={entry.titleEn} />
-              <span className="rounded border border-[#4a4d55] bg-[#1e2127] px-1.5 py-0.5 text-[10px] text-[#a39f93]">
-                {t(REQUIREMENT_KEYS[entry.requirement])}
-              </span>
-              <span className="font-mono text-xs text-[#7d7a70]">
+              <Badge>{t(REQUIREMENT_KEYS[entry.requirement])}</Badge>
+              <span className="font-mono text-xs text-ink-muted">
                 {entry.questLevel > 0 ? entry.questLevel : t('quests.level.dynamic')}
               </span>
             </li>
@@ -174,7 +173,7 @@ function RelatedRefList({
   if (refs.length === 0) return null;
   return (
     <div>
-      <h3 className={SUBHEAD_CLASS}>{t(labelKey)}</h3>
+      <SubHead>{t(labelKey)}</SubHead>
       <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
         {refs.map((entity, idx) => (
           <li key={`${entity.entityType}-${entity.id}-${idx}`}>
@@ -197,9 +196,7 @@ function RewardItem({ reward }: { readonly reward: QuestItemReward }) {
         icon={reward.icon}
         showIcon
       />
-      {reward.count > 1 && (
-        <span className="font-mono text-xs text-[#a39f93]">×{reward.count}</span>
-      )}
+      {reward.count > 1 && <span className="font-mono text-xs text-ink-soft">×{reward.count}</span>}
     </li>
   );
 }
@@ -216,30 +213,34 @@ export function QuestDetailPage() {
 
   if (id <= 0) {
     return (
-      <section className="space-y-3">
-        <p className="text-sm text-[#ff8a8a]">{t('quests.detail.invalidId')}</p>
-        <Link to="/quests" className="text-sm text-[#ffd100] hover:underline">
-          {t('quests.detail.back')}
-        </Link>
-      </section>
+      <DetailStatus
+        variant="invalid"
+        id={id}
+        listTo="/quests"
+        backLabelKey="quests.detail.back"
+        invalidKey="quests.detail.invalidId"
+        notFoundKey="quests.detail.notFound"
+        loadFailedKey="quests.detail.loadFailed"
+      />
     );
   }
 
   if (isPending) {
-    return <p className="py-6 text-sm text-[#a39f93]">{t('quests.detail.loading')}</p>;
+    return <DetailLoading loadingKey="quests.detail.loading" />;
   }
 
   if (isError || !quest) {
     const isNotFound = error instanceof ApiError && error.status === 404;
     return (
-      <section className="space-y-3">
-        <p className="text-sm text-[#ff8a8a]">
-          {isNotFound ? t('quests.detail.notFound', { id }) : t('quests.detail.loadFailed')}
-        </p>
-        <Link to="/quests" className="text-sm text-[#ffd100] hover:underline">
-          {t('quests.detail.back')}
-        </Link>
-      </section>
+      <DetailStatus
+        variant={isNotFound ? 'notFound' : 'error'}
+        id={id}
+        listTo="/quests"
+        backLabelKey="quests.detail.back"
+        invalidKey="quests.detail.invalidId"
+        notFoundKey="quests.detail.notFound"
+        loadFailedKey="quests.detail.loadFailed"
+      />
     );
   }
 
@@ -330,7 +331,7 @@ export function QuestDetailPage() {
           />,
         ]
       : null,
-  ]);
+  ]) satisfies Fact[];
 
   const textBlocks = TEXT_FIELDS.flatMap(([field, labelKey]) => {
     const picked = pickText(quest, field, locale);
@@ -345,18 +346,12 @@ export function QuestDetailPage() {
 
   return (
     <section className="space-y-6">
-      <div className="text-xs text-[#a39f93]">
-        <Link to="/quests" className="hover:text-[#ffd100]">
-          {t('quests.dbTitle')}
-        </Link>
-        <span className="mx-2">/</span>
-        <span>#{quest.id}</span>
-      </div>
-
-      <header className="flex flex-wrap items-start gap-4">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold leading-tight text-[#ffd100]">{name.primary}</h1>
+      <PageHeader
+        breadcrumbs={[{ label: t('quests.dbTitle'), to: '/quests' }, { label: `#${quest.id}` }]}
+        title={name.primary}
+        subtitle={name.secondary}
+        meta={
+          <>
             <QuestBadges
               isDaily={quest.isDaily}
               isWeekly={quest.isWeekly}
@@ -365,57 +360,46 @@ export function QuestDetailPage() {
               specialFlags={detail.specialFlags}
               excluded={quest.excluded}
             />
-          </div>
-          {name.secondary !== '' && <p className="text-sm text-[#a39f93]">{name.secondary}</p>}
-          <p className="text-xs text-[#7d7a70]">{typeName || '—'}</p>
-        </div>
-        <EntityLinks
-          type="quest"
-          id={quest.id}
-          level={quest.questLevel}
-          nameZh={quest.titleZh}
-          nameEn={quest.titleEn}
-          className="ml-auto self-start"
-        />
-      </header>
+            <span className="text-xs text-ink-muted">{typeName || '—'}</span>
+          </>
+        }
+        actions={
+          <EntityLinks
+            type="quest"
+            id={quest.id}
+            level={quest.questLevel}
+            nameZh={quest.titleZh}
+            nameEn={quest.titleEn}
+          />
+        }
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
         <div>
-          <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#a39f93]">
+          <h2 className="mb-2 text-xs font-bold tracking-wider text-ink-soft uppercase">
             {t('quests.detail.tooltipPreview')}
           </h2>
           {tooltip ? (
             <TooltipCard payload={tooltip} />
           ) : (
-            <div className="rounded border border-[#2a2d33] bg-[#12151a] p-4 text-xs text-[#7d7a70]">
+            <div className="rounded-panel border border-edge bg-panel p-4 text-xs text-ink-muted shadow-panel">
               {t('quests.detail.tooltipLoading')}
             </div>
           )}
         </div>
 
-        <div className={SECTION_CLASS}>
-          <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('quests.detail.basicInfo')}</h2>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-            {facts.map(([labelKey, value]) => (
-              <div key={labelKey} className="flex flex-col">
-                <dt className="text-xs text-[#7d7a70]">{t(labelKey)}</dt>
-                <dd className="text-[#e6e1d3]">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+        <FactGrid title={t('quests.detail.basicInfo')} facts={facts} />
       </div>
 
       {hasSeries && (
-        <section className={SECTION_CLASS}>
-          <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('quests.detail.series')}</h2>
+        <DetailSection title={t('quests.detail.series')}>
           <div className="grid gap-4 sm:grid-cols-2">
             <SeriesList titleKey="quests.detail.seriesPrev" refs={quest.series.prev} />
             <SeriesList titleKey="quests.detail.seriesNext" refs={quest.series.next} />
           </div>
           {quest.counterpart && (
-            <div className="mt-3 border-t border-[#2a2d33] pt-3">
-              <h3 className={SUBHEAD_CLASS}>{t('quests.detail.counterpart')}</h3>
+            <div className="mt-3 border-t border-edge-subtle pt-3">
+              <SubHead>{t('quests.detail.counterpart')}</SubHead>
               <QuestLink
                 id={quest.counterpart.id}
                 nameZh={quest.counterpart.titleZh}
@@ -423,13 +407,12 @@ export function QuestDetailPage() {
               />
             </div>
           )}
-        </section>
+        </DetailSection>
       )}
 
-      <section className={SECTION_CLASS}>
-        <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('quests.detail.objectives')}</h2>
+      <DetailSection title={t('quests.detail.objectives')}>
         {quest.objectives.length === 0 ? (
-          <p className="text-sm text-[#7d7a70]">{t('quests.detail.objectivesEmpty')}</p>
+          <p className="text-sm text-ink-muted">{t('quests.detail.objectivesEmpty')}</p>
         ) : (
           <ul className="space-y-1.5">
             {quest.objectives.map((objective, idx) => (
@@ -440,31 +423,29 @@ export function QuestDetailPage() {
             ))}
           </ul>
         )}
-      </section>
+      </DetailSection>
 
       {textBlocks.length > 0 && (
-        <section className={SECTION_CLASS}>
-          <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('quests.detail.text')}</h2>
+        <DetailSection title={t('quests.detail.text')}>
           <div className="grid gap-4 lg:grid-cols-2">
             {textBlocks.map(({ field, labelKey, text }) => (
               <div key={field}>
-                <h3 className={SUBHEAD_CLASS}>{t(labelKey)}</h3>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-[#e6e1d3]">{text}</p>
+                <SubHead>{t(labelKey)}</SubHead>
+                <p className="text-sm leading-relaxed whitespace-pre-line text-ink">{text}</p>
               </div>
             ))}
           </div>
-        </section>
+        </DetailSection>
       )}
 
-      <section className={SECTION_CLASS}>
-        <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('quests.detail.rewards')}</h2>
+      <DetailSection title={t('quests.detail.rewards')}>
         <div className="space-y-3">
           {!hasItemRewards && (
-            <p className="text-sm text-[#7d7a70]">{t('quests.detail.rewardsNone')}</p>
+            <p className="text-sm text-ink-muted">{t('quests.detail.rewardsNone')}</p>
           )}
           {quest.rewardItems.length > 0 && (
             <div>
-              <h3 className={SUBHEAD_CLASS}>{t('quests.detail.rewardsFixed')}</h3>
+              <SubHead>{t('quests.detail.rewardsFixed')}</SubHead>
               <ul className="flex flex-col gap-1.5">
                 {quest.rewardItems.map((reward) => (
                   <RewardItem key={reward.id} reward={reward} />
@@ -474,7 +455,7 @@ export function QuestDetailPage() {
           )}
           {quest.choiceItems.length > 0 && (
             <div>
-              <h3 className={SUBHEAD_CLASS}>{t('quests.detail.rewardsChoice')}</h3>
+              <SubHead>{t('quests.detail.rewardsChoice')}</SubHead>
               <ul className="flex flex-col gap-1.5">
                 {quest.choiceItems.map((reward) => (
                   <RewardItem key={reward.id} reward={reward} />
@@ -484,14 +465,12 @@ export function QuestDetailPage() {
           )}
           {detail.repRewards.length > 0 && (
             <div>
-              <h3 className={SUBHEAD_CLASS}>{t('quests.detail.fact.repGain')}</h3>
+              <SubHead>{t('quests.detail.fact.repGain')}</SubHead>
               <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
                 {detail.repRewards.map((rep) => (
                   <li key={rep.factionId}>
-                    <span className="text-[#e6e1d3]">
-                      {rep.factionNameZh || `#${rep.factionId}`}
-                    </span>{' '}
-                    <span className={rep.value >= 0 ? 'text-[#1eff00]' : 'text-[#ff2020]'}>
+                    <span className="text-ink">{rep.factionNameZh || `#${rep.factionId}`}</span>{' '}
+                    <span className={rep.value >= 0 ? 'text-success' : 'text-danger'}>
                       {rep.value > 0 ? '+' : ''}
                       {rep.value}
                     </span>
@@ -501,16 +480,15 @@ export function QuestDetailPage() {
             </div>
           )}
         </div>
-      </section>
+      </DetailSection>
 
       {(quest.providedBy.length > 0 || quest.turnedInBy.length > 0) && (
-        <section className={SECTION_CLASS}>
-          <h2 className="mb-3 text-sm font-bold text-[#ffd100]">{t('quests.related.title')}</h2>
+        <DetailSection title={t('quests.related.title')}>
           <div className="space-y-3">
             <RelatedRefList labelKey="quests.detail.providers" refs={quest.providedBy} />
             <RelatedRefList labelKey="quests.detail.turnins" refs={quest.turnedInBy} />
           </div>
-        </section>
+        </DetailSection>
       )}
     </section>
   );

@@ -43,7 +43,7 @@ export function ItemIcon({
         height={size === 'lg' ? 48 : size === 'md' ? 36 : 24}
         onError={() => setFailed(true)}
         style={{ borderColor }}
-        className={`${SIZE_CLASSES[size]} shrink-0 rounded border bg-[#161920] object-cover`}
+        className={`${SIZE_CLASSES[size]} shrink-0 rounded-md border bg-canvas object-cover shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]`}
       />
     );
   }
@@ -57,7 +57,7 @@ export function ItemIcon({
       aria-hidden={decorative ? true : undefined}
       title={icon || name}
       style={{ borderColor, color: borderColor }}
-      className={`${SIZE_CLASSES[size]} inline-flex shrink-0 items-center justify-center rounded border bg-[#161920] font-bold select-none`}
+      className={`${SIZE_CLASSES[size]} inline-flex shrink-0 items-center justify-center rounded-md border bg-gradient-to-br from-panel-raised to-canvas font-display font-bold select-none shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]`}
     >
       {fallbackChar}
     </span>

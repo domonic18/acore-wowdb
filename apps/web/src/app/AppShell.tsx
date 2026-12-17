@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 
 import { LocaleMenu } from '../components/LocaleMenu';
+import { MobileNav } from '../components/MobileNav';
 import { NavMenu } from '../components/NavMenu';
 import { SiteLogo } from '../components/SiteLogo';
 import { SiteSearchBox } from '../components/SiteSearchBox';
@@ -12,32 +13,47 @@ import { SiteFooter } from './SiteFooter';
 /** `?embed=1` 时隐藏导航与页脚，供 iframe 嵌入（与同生态站点共用协议） */
 export function AppShell({ children }: { children: ReactNode }) {
   const [params] = useSearchParams();
+  const location = useLocation();
   const { locale } = useLocale();
   const embedded = params.get('embed') === '1';
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0b0d10] text-[#e6e1d3]">
+    <div className="flex min-h-screen flex-col bg-canvas text-ink">
       {!embedded && (
-        <header className="border-b border-[#2a2d33] bg-[#12151a] px-6 py-2.5">
-          <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2">
+        <header className="sticky top-0 z-40 border-b border-edge/80 bg-canvas/85 backdrop-blur-md">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-gold/35 to-transparent"
+          />
+          <nav className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
             <Link to="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap">
               <SiteLogo size={28} />
-              <span className="text-base font-bold text-[#ffd100]">{SITE_NAME_ZH}</span>
-              <span className="hidden text-xs text-[#a39f93] sm:inline">{SITE_NAME_EN}</span>
+              <span className="font-display text-base font-bold tracking-wide text-gold">
+                {SITE_NAME_ZH}
+              </span>
+              <span className="hidden text-xs text-ink-soft sm:inline">{SITE_NAME_EN}</span>
             </Link>
-            {getNavEntries(locale).map((entry) => (
-              <NavMenu key={entry.key} entry={entry} />
-            ))}
+
+            <div className="hidden min-w-0 flex-1 items-center gap-x-3 lg:flex">
+              {getNavEntries(locale).map((entry) => (
+                <NavMenu key={entry.key} entry={entry} />
+              ))}
+            </div>
+
             {/* 窄屏搜索框独占第二行，避免挤压缩排品牌与导航文字 */}
-            <div className="order-last w-full sm:order-none sm:ml-auto sm:w-auto">
+            <div className="order-last w-full sm:order-none sm:ml-auto sm:w-auto lg:ml-1">
               <SiteSearchBox size="sm" />
             </div>
-            <LocaleMenu />
+
+            <div className="ml-auto flex shrink-0 items-center gap-1 lg:ml-0">
+              <MobileNav key={`${location.pathname}${location.search}`} />
+              <LocaleMenu />
+            </div>
           </nav>
         </header>
       )}
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
 
       {!embedded && <SiteFooter />}
     </div>

@@ -1,9 +1,14 @@
-import { qualityColor } from '../lib/quality';
+import { Check, Copy, ExternalLink, Link2 } from 'lucide-react';
 import { useState } from 'react';
+
+import { qualityColor } from '../lib/quality';
 
 import type { MessageKey } from '../lib/i18n';
 import { useLocale } from '../lib/i18n';
+import { cn } from '../lib/cn';
 import { DICT_DETAIL_PATHS, type DictEntityType } from './DictLink';
+import { Button, buttonClass } from './ui/Button';
+import { Dialog } from './ui/Dialog';
 
 export type EntityLinkType =
   'item' | 'npc' | 'object' | 'zone' | 'quest' | 'spell' | DictEntityType;
@@ -108,9 +113,6 @@ export function buildEntityCodes(ref: EntityRef, origin: string): EntityCode[] {
   return codes;
 }
 
-const BUTTON_CLASS =
-  'cursor-pointer rounded border border-[#2a2d33] px-2.5 py-1 text-xs text-[#e6e1d3] hover:border-[#ffd100] hover:text-[#ffd100] disabled:opacity-40';
-
 export function EntityLinks({
   type,
   id,
@@ -149,94 +151,79 @@ export function EntityLinks({
     setCopyFailed(false);
   };
 
-  const titleId = `entity-links-title-${type}-${id}`;
-
   return (
     <div className={`flex flex-wrap items-center gap-2 ${className}`}>
       <a
         href={`https://www.wowhead.com/wotlk/${WOWHEAD_KEYS[type]}=${id}`}
         target="_blank"
         rel="noopener noreferrer"
-        className={BUTTON_CLASS}
+        className={buttonClass('secondary', 'sm')}
       >
         Wowhead
+        <ExternalLink size={12} aria-hidden="true" />
       </a>
-      <button type="button" onClick={() => setOpen(true)} className={BUTTON_CLASS}>
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+        <Link2 size={12} aria-hidden="true" />
         {t('links.button')}
-      </button>
+      </Button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) close();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              close();
-            }
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
-            className="w-full max-w-lg rounded border border-[#3a3d45] bg-[#12151a] p-4 shadow-xl"
-          >
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 id={titleId} className="text-sm font-bold text-[#ffd100]">
-                {t('links.dialogTitle')}
-              </h2>
-              <button
-                type="button"
-                aria-label={t('common.close')}
-                onClick={close}
-                className="cursor-pointer px-2 text-sm text-[#a39f93] hover:text-[#ffd100]"
-              >
-                ✕
-              </button>
-            </div>
-            <dl className="space-y-3">
-              {codes.map((code, idx) => {
-                const label = t(code.labelKey);
-                const copied = copiedKey === code.labelKey;
-                return (
-                  <div key={code.labelKey}>
-                    <dt className="text-xs text-[#7d7a70]">{label}</dt>
-                    <dd className="mt-1 flex gap-2">
-                      <input
-                        readOnly
-                        autoFocus={idx === 0}
-                        value={code.value}
-                        aria-label={label}
-                        onFocus={(e) => e.currentTarget.select()}
-                        className="min-w-0 flex-1 rounded border border-[#2a2d33] bg-[#0b0d10] px-2 py-1 font-mono text-xs text-[#e6e1d3]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => void copy(code)}
-                        className={`${BUTTON_CLASS} shrink-0 ${
-                          copied ? 'border-[#2a6b1f] text-[#1eff00]' : ''
-                        }`}
-                      >
-                        {copyFailed
-                          ? t('common.copyFailed')
-                          : copied
-                            ? t('common.copied')
-                            : t('common.copy')}
-                      </button>
-                    </dd>
-                  </div>
-                );
-              })}
-            </dl>
-            {copyFailed && (
-              <p className="mt-3 text-xs text-[#ff8a8a]">{t('links.clipboardDenied')}</p>
-            )}
-          </div>
-        </div>
-      )}
+      <Dialog
+        open={open}
+        onClose={close}
+        title={t('links.dialogTitle')}
+        closeLabel={t('common.close')}
+      >
+        <dl className="space-y-3">
+          {codes.map((code, idx) => {
+            const label = t(code.labelKey);
+            const copied = copiedKey === code.labelKey;
+            return (
+              <div key={code.labelKey}>
+                <dt className="text-xs font-medium text-ink-soft">{label}</dt>
+                <dd className="mt-1 flex gap-2">
+                  <input
+                    readOnly
+                    autoFocus={idx === 0}
+                    value={code.value}
+                    aria-label={label}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="min-w-0 flex-1 rounded-md border border-edge bg-canvas px-2.5 py-1.5 font-mono text-xs text-ink outline-none transition-colors duration-150 focus:border-gold"
+                  />
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void copy(code)}
+                    className={cn(
+                      'shrink-0',
+                      copied &&
+                        'border-success/40 text-success hover:border-success hover:text-success',
+                    )}
+                  >
+                    {copyFailed ? (
+                      t('common.copyFailed')
+                    ) : copied ? (
+                      <>
+                        <Check size={12} aria-hidden="true" />
+                        {t('common.copied')}
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={12} aria-hidden="true" />
+                        {t('common.copy')}
+                      </>
+                    )}
+                  </Button>
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+        {copyFailed && (
+          <p className="mt-3 rounded-md border border-danger-edge bg-danger-bg px-3 py-2 text-xs text-danger">
+            {t('links.clipboardDenied')}
+          </p>
+        )}
+      </Dialog>
     </div>
   );
 }

@@ -8,6 +8,8 @@ import {
 } from '@acore-wowdb/shared';
 import { useSearchParams } from 'react-router';
 
+import { ListPageLayout } from '../../../components/ListPageLayout';
+import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
@@ -65,7 +67,7 @@ export function ZoneListPage() {
     pageSize: PAGE_SIZE,
   };
 
-  const { data, isPending, isError } = useZones(queryParams);
+  const { data, isPending, isError, refetch } = useZones(queryParams);
 
   function updateFilters(patch: Partial<ZoneFilterValues>) {
     const merged: ZoneFilterValues = { ...filterValues, ...patch };
@@ -95,92 +97,50 @@ export function ZoneListPage() {
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-bold text-[#ffd100]">{t('zones.dbTitle')}</h1>
-        {data && (
-          <span className="text-xs text-[#a39f93]">
-            {tn('zones.summary', data.total, { page: data.page, pages: totalPages })}
-          </span>
-        )}
-      </div>
-
-      <ZoneFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
-
-      {isPending && <p className="py-6 text-sm text-[#a39f93]">{t('zones.loading')}</p>}
-
-      {isError && (
-        <p className="rounded border border-[#5a2424] bg-[#241212] p-3 text-sm text-[#ff8a8a]">
-          {t('zones.loadFailed')}
-        </p>
-      )}
-
-      {data && data.items.length === 0 && (
-        <p className="rounded border border-[#2a2d33] bg-[#12151a] p-6 text-center text-sm text-[#a39f93]">
-          {t('zones.empty')}
-        </p>
-      )}
-
+    <ListPageLayout
+      title={t('zones.dbTitle')}
+      summary={
+        data ? tn('zones.summary', data.total, { page: data.page, pages: totalPages }) : undefined
+      }
+      filter={
+        <ZoneFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
+      }
+      isPending={isPending}
+      isError={isError}
+      isEmpty={data !== undefined && data.items.length === 0}
+      loadingText={t('zones.loading')}
+      errorText={t('zones.loadFailed')}
+      emptyText={t('zones.empty')}
+      onRetry={() => void refetch()}
+      onClearFilters={resetFilters}
+      page={page}
+      totalPages={totalPages}
+      onPageChange={goToPage}
+    >
       {data && data.items.length > 0 && (
-        <>
-          <div className="overflow-x-auto rounded border border-[#2a2d33] bg-[#12151a]">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[#2a2d33] bg-[#161920] text-left text-xs text-[#a39f93]">
-                  <th className="px-3 py-2.5">{t('zones.col.name')}</th>
-                  <th className="px-3 py-2.5">{t('zones.col.type')}</th>
-                  <th className="px-3 py-2.5 text-right">{t('zones.col.level')}</th>
-                  <th className="px-3 py-2.5">{t('zones.col.expansion')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((zone) => (
-                  <tr
-                    key={zone.id}
-                    className="border-b border-[#1b1e23] last:border-b-0 hover:bg-[#181c23]"
-                  >
-                    <td className="px-3 py-2">
-                      <ZoneLink id={zone.id} nameZh={zone.nameZh} nameEn={zone.nameEn} />
-                      <span className="ml-2 font-mono text-xs text-[#7d7a70]">#{zone.id}</span>
-                    </td>
-                    <td className="px-3 py-2 text-[#a39f93]">
-                      {getZoneTypeName(zone.zoneType, locale)}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-[#ffd100]">
-                      {formatLevelRange(zone.minLevel, zone.maxLevel)}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-[#a39f93]">
-                      {getExpansionName(zone.expansion, locale) || '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex items-center justify-between text-sm">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => goToPage(page - 1)}
-              className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {t('common.prevPage')}
-            </button>
-            <span className="text-xs text-[#a39f93]">
-              {t('common.pageStatus', { page: data.page, pages: totalPages })}
-            </span>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => goToPage(page + 1)}
-              className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {t('common.nextPage')}
-            </button>
-          </div>
-        </>
+        <DataTable
+          columns={[
+            { label: t('zones.col.name') },
+            { label: t('zones.col.type') },
+            { label: t('zones.col.level'), align: 'right' },
+            { label: t('zones.col.expansion') },
+          ]}
+        >
+          {data.items.map((zone) => (
+            <tr key={zone.id} className={TR_CLASS}>
+              <td className={TD_NAME_CLASS}>
+                <ZoneLink id={zone.id} nameZh={zone.nameZh} nameEn={zone.nameEn} />
+                <span className="ml-2 font-mono text-xs text-ink-muted">#{zone.id}</span>
+              </td>
+              <td className={TD_CLASS}>{getZoneTypeName(zone.zoneType, locale)}</td>
+              <td className={`${TD_CLASS} text-right font-mono text-gold`}>
+                {formatLevelRange(zone.minLevel, zone.maxLevel)}
+              </td>
+              <td className={TD_CLASS}>{getExpansionName(zone.expansion, locale) || '—'}</td>
+            </tr>
+          ))}
+        </DataTable>
       )}
-    </section>
+    </ListPageLayout>
   );
 }

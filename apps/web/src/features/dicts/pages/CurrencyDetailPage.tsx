@@ -71,11 +71,9 @@ export function CurrencyDetailPage() {
     >
       <DetailSection title={t('dicts.currencies.detail.description')}>
         {description !== '' ? (
-          <p className="whitespace-pre-line text-sm leading-relaxed text-[#e6e1d3]">
-            {description}
-          </p>
+          <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{description}</p>
         ) : (
-          <p className="text-sm text-[#7d7a70]">
+          <p className="text-sm text-ink-muted">
             <Dash />
           </p>
         )}

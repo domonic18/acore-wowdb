@@ -73,7 +73,7 @@ export function CurrencyListPage() {
       >
         {data?.items.map((currency) => (
           <tr key={currency.id} className={TR_CLASS}>
-            <td className={`${TD_CLASS} text-[#e6e1d3]`}>
+            <td className={`${TD_CLASS} text-ink`}>
               <DictLink
                 type="currency"
                 id={currency.id}
@@ -82,7 +82,7 @@ export function CurrencyListPage() {
                 icon={currency.icon}
                 showIcon
               />
-              <span className="ml-2 font-mono text-[#7d7a70]">#{currency.id}</span>
+              <span className="ml-2 font-mono text-ink-muted">#{currency.id}</span>
             </td>
             <td className={TD_CLASS}>
               <CategoryRef

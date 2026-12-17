@@ -1,7 +1,9 @@
 import { OBJECT_SORT_VALUES, getGameObjectTypeName, type ObjectSort } from '@acore-wowdb/shared';
 import { useSearchParams } from 'react-router';
 
+import { ListPageLayout } from '../../../components/ListPageLayout';
 import { ObjectLink } from '../../../components/tooltip/ObjectLink';
+import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
@@ -43,7 +45,7 @@ export function ObjectListPage() {
     pageSize: PAGE_SIZE,
   };
 
-  const { data, isPending, isError } = useObjects(queryParams);
+  const { data, isPending, isError, refetch } = useObjects(queryParams);
 
   function updateFilters(patch: Partial<ObjectFilterValues>) {
     const merged: ObjectFilterValues = { ...filterValues, ...patch };
@@ -71,98 +73,58 @@ export function ObjectListPage() {
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-bold text-[#ffd100]">{t('objects.dbTitle')}</h1>
-        {data && (
-          <span className="text-xs text-[#a39f93]">
-            {tn('objects.summary', data.total, { page: data.page, pages: totalPages })}
-          </span>
-        )}
-      </div>
-
-      <ObjectFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
-
-      {isPending && <p className="py-6 text-sm text-[#a39f93]">{t('objects.loading')}</p>}
-
-      {isError && (
-        <p className="rounded border border-[#5a2424] bg-[#241212] p-3 text-sm text-[#ff8a8a]">
-          {t('objects.loadFailed')}
-        </p>
-      )}
-
-      {data && data.items.length === 0 && (
-        <p className="rounded border border-[#2a2d33] bg-[#12151a] p-6 text-center text-sm text-[#a39f93]">
-          {t('objects.empty')}
-        </p>
-      )}
-
+    <ListPageLayout
+      title={t('objects.dbTitle')}
+      summary={
+        data ? tn('objects.summary', data.total, { page: data.page, pages: totalPages }) : undefined
+      }
+      filter={
+        <ObjectFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
+      }
+      isPending={isPending}
+      isError={isError}
+      isEmpty={data !== undefined && data.items.length === 0}
+      loadingText={t('objects.loading')}
+      errorText={t('objects.loadFailed')}
+      emptyText={t('objects.empty')}
+      onRetry={() => void refetch()}
+      onClearFilters={resetFilters}
+      page={page}
+      totalPages={totalPages}
+      onPageChange={goToPage}
+    >
       {data && data.items.length > 0 && (
-        <>
-          <div className="overflow-x-auto rounded border border-[#2a2d33] bg-[#12151a]">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[#2a2d33] bg-[#161920] text-left text-xs text-[#a39f93]">
-                  <th className="px-3 py-2.5">{t('objects.col.name')}</th>
-                  <th className="px-3 py-2.5">{t('objects.col.type')}</th>
-                  <th className="px-3 py-2.5">{t('objects.col.skill')}</th>
-                  <th className="px-3 py-2.5">{t('objects.col.zone')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((object) => (
-                  <tr
-                    key={object.id}
-                    className="border-b border-[#1b1e23] last:border-b-0 hover:bg-[#181c23]"
-                  >
-                    <td className="px-3 py-2">
-                      <ObjectLink id={object.id} nameZh={object.nameZh} nameEn={object.nameEn} />
-                      <span className="ml-2 font-mono text-xs text-[#7d7a70]">#{object.id}</span>
-                    </td>
-                    <td className="px-3 py-2 text-[#a39f93]">
-                      {getGameObjectTypeName(object.objectType, locale) || `#${object.objectType}`}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-xs text-[#a39f93]">
-                      {object.reqSkillId > 0
-                        ? `#${object.reqSkillId} (${object.reqSkillValue})`
-                        : '—'}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-xs">
-                      {object.zoneId !== null ? (
-                        <ZoneLink id={object.zoneId} nameZh={`#${object.zoneId}`} />
-                      ) : (
-                        <span className="text-[#7d7a70]">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex items-center justify-between text-sm">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => goToPage(page - 1)}
-              className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {t('common.prevPage')}
-            </button>
-            <span className="text-xs text-[#a39f93]">
-              {t('common.pageStatus', { page: data.page, pages: totalPages })}
-            </span>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => goToPage(page + 1)}
-              className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {t('common.nextPage')}
-            </button>
-          </div>
-        </>
+        <DataTable
+          columns={[
+            { label: t('objects.col.name') },
+            { label: t('objects.col.type') },
+            { label: t('objects.col.skill') },
+            { label: t('objects.col.zone') },
+          ]}
+        >
+          {data.items.map((object) => (
+            <tr key={object.id} className={TR_CLASS}>
+              <td className={TD_NAME_CLASS}>
+                <ObjectLink id={object.id} nameZh={object.nameZh} nameEn={object.nameEn} />
+                <span className="ml-2 font-mono text-xs text-ink-muted">#{object.id}</span>
+              </td>
+              <td className={TD_CLASS}>
+                {getGameObjectTypeName(object.objectType, locale) || `#${object.objectType}`}
+              </td>
+              <td className={`${TD_CLASS} font-mono`}>
+                {object.reqSkillId > 0 ? `#${object.reqSkillId} (${object.reqSkillValue})` : '—'}
+              </td>
+              <td className={`${TD_CLASS} font-mono`}>
+                {object.zoneId !== null ? (
+                  <ZoneLink id={object.zoneId} nameZh={`#${object.zoneId}`} />
+                ) : (
+                  <span className="text-ink-muted">—</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       )}
-    </section>
+    </ListPageLayout>
   );
 }

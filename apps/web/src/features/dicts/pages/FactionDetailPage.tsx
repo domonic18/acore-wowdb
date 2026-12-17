@@ -78,9 +78,7 @@ export function FactionDetailPage() {
     >
       {description !== '' && (
         <DetailSection title={t('dicts.factions.detail.description')}>
-          <p className="whitespace-pre-line text-sm leading-relaxed text-[#e6e1d3]">
-            {description}
-          </p>
+          <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{description}</p>
         </DetailSection>
       )}
 
@@ -94,10 +92,10 @@ export function FactionDetailPage() {
           >
             {repRows.map((row, index) => (
               <tr key={index} className={TR_CLASS}>
-                <td className={`${TD_CLASS} text-[#e6e1d3]`}>{row.raceText}</td>
+                <td className={`${TD_CLASS} text-ink`}>{row.raceText}</td>
                 <td className={TD_CLASS}>
                   <span className="font-mono">{row.value}</span>
-                  <span className="ml-2 text-[#a39f93]">{t(repRankKey(row.value))}</span>
+                  <span className="ml-2 text-ink-soft">{t(repRankKey(row.value))}</span>
                 </td>
               </tr>
             ))}
