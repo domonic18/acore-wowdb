@@ -132,7 +132,8 @@ describe('QuestListPage', () => {
     expect(firstLink.getAttribute('href')).toBe('/quest/2744');
     expect(screen.getByText('共 3 个任务（第 1 / 1 页）')).toBeTruthy();
     expect(document.title).toBe('任务 - 老克塔数据库 · LoktaDB');
-    expect(screen.getByText('仅显示区域 #51 的任务')).toBeTruthy();
+    // 区域筛选条按 zoneId 查 nav-data 显示区域名，而不是裸 ID
+    expect(screen.getByText('仅显示区域 灼热峡谷 的任务')).toBeTruthy();
 
     const table = screen.getByRole('table');
     const firstRow = within(table).getByRole('row', { name: /消失的行动/ });
@@ -188,7 +189,7 @@ describe('QuestListPage', () => {
       'textContent',
       '/quests?side=2&minQuestLevel=10',
     );
-    expect(screen.queryByText('仅显示区域 #51 的任务')).toBeNull();
+    expect(screen.queryByText('仅显示区域 灼热峡谷 的任务')).toBeNull();
   });
 
   it('当切换阵营与排序时应同步到 URL 并重新请求', async () => {

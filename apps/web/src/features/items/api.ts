@@ -23,6 +23,7 @@ export function fetchItems(params: ItemListParams = {}): Promise<PaginatedResult
     q: params.q,
     class: params.class,
     subclass: params.subclass,
+    glyphType: params.glyphType,
     quality: params.quality,
     minIlvl: params.minIlvl,
     maxIlvl: params.maxIlvl,

@@ -150,8 +150,23 @@ function makeExtraction(overrides: Partial<QuestExtractionResult> = {}): QuestEx
   };
 }
 
-function zone(id: number, nameZh: string, parentZoneId: number | null): LiveZoneNode {
-  return { id, nameZh, nameEn: '', parentZoneId };
+function zone(
+  id: number,
+  nameZh: string,
+  parentZoneId: number | null,
+  overrides: Partial<LiveZoneNode> = {},
+): LiveZoneNode {
+  return {
+    id,
+    nameZh,
+    nameEn: '',
+    parentZoneId,
+    mapId: 0,
+    worldMapAreaIds: [],
+    bounds: null,
+    floorBounds: [],
+    ...overrides,
+  };
 }
 
 function makeContext(overrides: Partial<QuestBuildContext> = {}): QuestBuildContext {
@@ -639,9 +654,10 @@ describe('buildQuestRecords · detail_json', () => {
       objectiveIndex: 0,
       mapId: 0,
       worldMapAreaId: 23,
+      zoneId: null,
       points: [
-        { x: 10, y: 20 },
-        { x: 11, y: 21 },
+        { x: 10, y: 20, areaX: null, areaY: null },
+        { x: 11, y: 21, areaX: null, areaY: null },
       ],
     });
     expect(detail.poi[1]?.points).toHaveLength(32);
@@ -668,8 +684,134 @@ describe('buildQuestRecords · detail_json', () => {
       ),
     );
     expect(detail.poi).toEqual([
-      { objectiveIndex: 1, mapId: 0, worldMapAreaId: 23, floor: 0, priority: 0, points: [] },
+      {
+        objectiveIndex: 1,
+        mapId: 0,
+        worldMapAreaId: 23,
+        floor: 0,
+        priority: 0,
+        zoneId: null,
+        points: [],
+      },
     ]);
+  });
+
+  it('当 POI 命中 WorldMapArea 时应投影区域与贴图百分比坐标', () => {
+    const liveZones = new Map([
+      [
+        12,
+        zone(12, '艾尔文森林', null, {
+          mapId: 0,
+          worldMapAreaIds: [23],
+          bounds: { xMin: 0, xMax: 100, yMin: 0, yMax: 200 },
+        }),
+      ],
+    ]);
+    const detail = detailOf(
+      buildQuestRecords(
+        makeExtraction({
+          poi: [
+            {
+              questId: 2744,
+              id: 0,
+              objectiveIndex: 0,
+              mapId: 0,
+              worldMapAreaId: 23,
+              floor: 0,
+              priority: 0,
+              flags: 0,
+            },
+          ],
+          poiPoints: [{ questId: 2744, poiIndex: 0, order: 0, x: 25, y: 50 }],
+        }),
+        makeContext({ liveZones }),
+      ),
+    );
+    expect(detail.poi[0]).toMatchObject({
+      zoneId: 12,
+      points: [{ x: 25, y: 50, areaX: 75, areaY: 75 }],
+    });
+  });
+
+  it('当 POI 为多楼层实例时应按楼层包围盒投影并夹到 0–100', () => {
+    const liveZones = new Map([
+      [
+        1581,
+        zone(1581, '死亡矿井', null, {
+          mapId: 36,
+          floorBounds: [
+            { floor: 1, xMin: 0, xMax: 100, yMin: 0, yMax: 100 },
+            { floor: 2, xMin: 100, xMax: 200, yMin: 100, yMax: 200 },
+          ],
+        }),
+      ],
+    ]);
+    const detail = detailOf(
+      buildQuestRecords(
+        makeExtraction({
+          poi: [
+            {
+              questId: 2744,
+              id: 0,
+              objectiveIndex: 0,
+              mapId: 36,
+              worldMapAreaId: 999,
+              floor: 2,
+              priority: 0,
+              flags: 0,
+            },
+          ],
+          poiPoints: [
+            { questId: 2744, poiIndex: 0, order: 0, x: 150, y: 150 },
+            { questId: 2744, poiIndex: 0, order: 1, x: 400, y: 0 },
+          ],
+        }),
+        makeContext({ liveZones }),
+      ),
+    );
+    expect(detail.poi[0]).toMatchObject({
+      zoneId: 1581,
+      points: [
+        { x: 150, y: 150, areaX: 50, areaY: 50 },
+        { x: 400, y: 0, areaX: 100, areaY: 0 },
+      ],
+    });
+  });
+
+  it('当 POI 为单楼层实例且 floor 为 0 时应回落唯一楼层包围盒', () => {
+    const liveZones = new Map([
+      [
+        3456,
+        zone(3456, '纳克萨玛斯', null, {
+          mapId: 533,
+          floorBounds: [{ floor: 1, xMin: 2886.6, xMax: 3615.8, yMin: -3734.1, yMax: -2640.3 }],
+        }),
+      ],
+    ]);
+    const detail = detailOf(
+      buildQuestRecords(
+        makeExtraction({
+          poi: [
+            {
+              questId: 2744,
+              id: 0,
+              objectiveIndex: 0,
+              mapId: 533,
+              worldMapAreaId: 535,
+              floor: 0,
+              priority: 0,
+              flags: 0,
+            },
+          ],
+          poiPoints: [{ questId: 2744, poiIndex: 0, order: 0, x: 2896, y: -3324 }],
+        }),
+        makeContext({ liveZones }),
+      ),
+    );
+    expect(detail.poi[0]?.zoneId).toBe(3456);
+    const point = detail.poi[0]?.points[0];
+    expect(point?.areaX).toBeCloseTo(((-2640.3 - -3324) / (-2640.3 - -3734.1)) * 100, 2);
+    expect(point?.areaY).toBeCloseTo(((3615.8 - 2896) / (3615.8 - 2886.6)) * 100, 2);
   });
 
   it('当有 ItemDrop 时应保留槽位下标', () => {

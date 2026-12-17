@@ -11,6 +11,7 @@ import { DropsTable } from '../../../components/DropsTable';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { EntityQuestsPanel } from '../../../components/EntityQuests';
 import { Pager } from '../../../components/Pager';
+import { SpawnMapPanel } from '../../../components/SpawnMapPanel';
 import { SpawnsTable } from '../../../components/SpawnsTable';
 import { TooltipCard } from '../../../components/tooltip/TooltipCard';
 import { useTooltip } from '../../../components/tooltip/hooks';
@@ -174,12 +175,13 @@ export function ObjectDetailPage() {
           <p className="text-sm text-ink-muted">{t('objects.detail.spawnsEmpty')}</p>
         )}
         {spawns && spawns.items.length > 0 && (
-          <>
+          <div className="space-y-4">
+            <SpawnMapPanel spawns={spawns.items} tone="object" />
             <SpawnsTable spawns={spawns.items} />
             {spawns.total > SUB_PAGE_SIZE && (
               <Pager page={spawns.page} totalPages={spawnTotalPages} onChange={setSpawnPage} />
             )}
-          </>
+          </div>
         )}
       </Section>
 

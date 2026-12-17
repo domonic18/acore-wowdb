@@ -37,7 +37,7 @@ export function SiteFooter() {
       ]
     : [`v${env.appVersion}`];
 
-  const navLinks = getNavEntries(locale).filter((entry) => entry.to !== undefined);
+  const navLinks = getNavEntries().filter((entry) => entry.to !== undefined);
 
   return (
     <footer className="relative border-t border-edge bg-panel text-xs text-ink-muted">

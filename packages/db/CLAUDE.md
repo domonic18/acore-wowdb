@@ -29,7 +29,7 @@ migrations/
 ├── 006_quests.sql           # 阶段 3 增量：wowdb_quests.zone_id 根区域列 + wowdb_quest_relations.relation_type 末尾追加 7 项
 ├── 007_spells.sql           # 阶段 4 增量：wowdb_spells.mechanic / dispel_type、wowdb_trainers.trainer_type / requirement / req_abilities_json / greeting_zh、wowdb_spell_relations.relation_type 末尾追加 item_teach / trigger / teach
 ├── 008_dicts.sql            # 阶段 5 增量：CREATE wowdb_achievement_categories + wowdb_skill_lines / wowdb_currencies 补分类名列 + wowdb_search_index.entity_type 末尾追加 event / skill
-├── 009_sounds.sql           # 阶段 7 增量：CREATE wowdb_sounds / wowdb_creature_sounds / wowdb_spell_sounds / wowdb_item_sounds（4 张声音表）
+├── 009_sounds.sql           # 阶段 7 增量：CREATE wowdb_sounds / wowdb_creature_sounds / wowdb_spell_sounds / wowdb_item_sounds（4 张声音表；声音域已全站下线，表与迁移文件保留为不再写入的遗留表，不 DROP、无管道重建、不参与切表）
 ├── 010_models.sql           # 阶段 8 增量：CREATE wowdb_models（1 张 3D 模型表）
 └── 011_previews.sql         # 阶段 9 增量：CREATE wowdb_previews（1 张生态预览图表）
 src/

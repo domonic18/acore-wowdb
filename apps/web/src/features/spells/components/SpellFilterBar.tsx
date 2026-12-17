@@ -16,11 +16,16 @@ import { SelectField } from '../../../components/ui/SelectField';
 import { TextInput } from '../../../components/ui/TextInput';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
 
+export type GlyphTypeValue = '' | '1' | '2';
+
 export interface SpellFilterValues {
   readonly q: string;
   readonly schoolValue: string;
   readonly classValue: string;
   readonly categoryValue: string;
+  /** 菜单 / 专业页带入的技能线（单值或 CSV），筛选栏没有对应控件，列表页以提示条回显 */
+  readonly skillLineValue: string;
+  readonly glyphTypeValue: GlyphTypeValue;
   readonly minLevel: string;
   readonly maxLevel: string;
   readonly sort: SpellSort;
@@ -41,15 +46,22 @@ const SORT_OPTIONS: readonly { value: SpellSort; labelKey: MessageKey }[] = [
   { value: '-name', labelKey: 'spells.sort.nameDesc' },
 ];
 
+const GLYPH_TYPE_OPTIONS: readonly { value: '1' | '2'; labelKey: MessageKey }[] = [
+  { value: '1', labelKey: 'spells.filter.glyphMajor' },
+  { value: '2', labelKey: 'spells.filter.glyphMinor' },
+];
+
 export function SpellFilterBar({ values, onChange, onReset }: SpellFilterBarProps) {
   const { locale, t } = useLocale();
   const schoolNames = locale === 'en-US' ? SPELL_SCHOOL_NAMES_EN : SPELL_SCHOOL_NAMES_ZH;
   const classNames = locale === 'en-US' ? PLAYER_CLASS_MASK_NAMES_EN : PLAYER_CLASS_MASK_NAMES_ZH;
+  const isGlyphCategory = values.categoryValue === '9';
   const activeCount =
     (values.q.trim() !== '' ? 1 : 0) +
     (values.schoolValue !== '' ? 1 : 0) +
     (values.classValue !== '' ? 1 : 0) +
     (values.categoryValue !== '' ? 1 : 0) +
+    (values.glyphTypeValue !== '' ? 1 : 0) +
     (values.minLevel !== '' ? 1 : 0) +
     (values.maxLevel !== '' ? 1 : 0) +
     (values.sort !== 'id' ? 1 : 0);
@@ -100,7 +112,13 @@ export function SpellFilterBar({ values, onChange, onReset }: SpellFilterBarProp
         <Field label={t('spells.filter.category')}>
           <SelectField
             value={values.categoryValue}
-            onChange={(event) => onChange({ categoryValue: event.target.value })}
+            onChange={(event) =>
+              onChange(
+                event.target.value === '9'
+                  ? { categoryValue: event.target.value }
+                  : { categoryValue: event.target.value, glyphTypeValue: '' },
+              )
+            }
           >
             <option value="">{t('spells.filter.categoryAny')}</option>
             {SPELL_CATEGORY_TYPES.map((category) => (
@@ -110,6 +128,24 @@ export function SpellFilterBar({ values, onChange, onReset }: SpellFilterBarProp
             ))}
           </SelectField>
         </Field>
+
+        {isGlyphCategory && (
+          <Field label={t('spells.filter.glyphType')}>
+            <SelectField
+              value={values.glyphTypeValue}
+              onChange={(event) =>
+                onChange({ glyphTypeValue: event.target.value as GlyphTypeValue })
+              }
+            >
+              <option value="">{t('spells.filter.glyphTypeAny')}</option>
+              {GLYPH_TYPE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {t(opt.labelKey)}
+                </option>
+              ))}
+            </SelectField>
+          </Field>
+        )}
 
         <div className="grid grid-cols-2 gap-2">
           <Field label={t('spells.filter.minLevel')}>

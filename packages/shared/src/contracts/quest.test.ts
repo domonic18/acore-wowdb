@@ -145,6 +145,33 @@ describe('questDetailJsonSchema', () => {
     expect(parsed.choiceItems).toEqual([]);
   });
 
+  it('当 POI 缺投影字段时应补 null 默认值并保留投影点', () => {
+    const parsed = questDetailJsonSchema.parse(DETAIL_JSON);
+    expect(parsed.poi[0]?.zoneId).toBeNull();
+    const projected = questDetailJsonSchema.parse({
+      ...DETAIL_JSON,
+      poi: [
+        {
+          ...DETAIL_JSON.poi[0],
+          zoneId: 12,
+          points: [{ x: 1, y: 2, areaX: 42.5, areaY: 80 }],
+        },
+      ],
+    });
+    expect(projected.poi[0]?.points[0]).toEqual({ x: 1, y: 2, areaX: 42.5, areaY: 80 });
+    expect(() =>
+      questDetailJsonSchema.parse({
+        ...DETAIL_JSON,
+        poi: [
+          {
+            ...DETAIL_JSON.poi[0],
+            points: [{ x: 1, y: 2, areaX: 100.5, areaY: 0 }],
+          },
+        ],
+      }),
+    ).toThrow();
+  });
+
   it.each([
     ['method 越界', { ...DETAIL_JSON, method: 3 }],
     [

@@ -4,7 +4,7 @@ import { Router, type IRouter } from 'express';
  * AoWoW 兼容链接：`/?item=49623`、`/?npc=2784`、`/?search=…`、`/?items=2` 等（acore-ranking 等兄弟站点
  * 与外部攻略仍在使用）→ 服务端 301/302 到语义化路径。只处理 GET/HEAD 的根路径；
  * 参数非法（非正整数、重复参数）时放行到 SPA 首页，不做猜测性跳转。
- * 新实体上线时在 ENTITY_ROUTES / LIST_ROUTES 逐条追加（已覆盖全部 14 种实体类型）。
+ * 新实体上线时在 ENTITY_ROUTES / LIST_ROUTES 逐条追加（已覆盖全部 13 种实体类型）。
  */
 export const compatRouter: IRouter = Router();
 
@@ -22,7 +22,6 @@ const ENTITY_ROUTES: Readonly<Record<string, string>> = {
   event: '/event',
   title: '/title',
   currency: '/currency',
-  sound: '/sound',
 };
 
 const LIST_ROUTES: Readonly<Record<string, { to: string; classFilter: boolean }>> = {
@@ -39,7 +38,6 @@ const LIST_ROUTES: Readonly<Record<string, { to: string; classFilter: boolean }>
   events: { to: '/events', classFilter: false },
   titles: { to: '/titles', classFilter: false },
   currencies: { to: '/currencies', classFilter: false },
-  sounds: { to: '/sounds', classFilter: false },
 };
 
 const POSITIVE_ID_RE = /^[1-9]\d*$/;

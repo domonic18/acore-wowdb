@@ -13,11 +13,14 @@ import { Field } from '../../../components/ui/Field';
 import { FilterPanel } from '../../../components/ui/FilterPanel';
 import { SelectField } from '../../../components/ui/SelectField';
 import { TextInput } from '../../../components/ui/TextInput';
-import { type MessageKey, useLocale } from '../../../lib/i18n';
+import { type MessageKey, pickText, useLocale } from '../../../lib/i18n';
+import { CONTINENTS } from '../../../lib/nav-data';
 
 export interface ZoneFilterValues {
   readonly q: string;
   readonly typeValue: ZoneType | '';
+  /** 大陆 mapId（0 东部王国 / 1 卡利姆多 / 530 外域 / 571 诺森德） */
+  readonly mapValue: string;
   readonly expansionValue: string;
   readonly topOnly: boolean;
   readonly sort: ZoneSort;
@@ -44,6 +47,7 @@ export function ZoneFilterBar({ values, onChange, onReset }: ZoneFilterBarProps)
   const activeCount =
     (values.q.trim() !== '' ? 1 : 0) +
     (values.typeValue !== '' ? 1 : 0) +
+    (values.mapValue !== '' ? 1 : 0) +
     (values.expansionValue !== '' ? 1 : 0) +
     (values.topOnly ? 1 : 0) +
     (values.sort !== 'id' ? 1 : 0);
@@ -74,6 +78,20 @@ export function ZoneFilterBar({ values, onChange, onReset }: ZoneFilterBarProps)
             {ZONE_TYPES.map((type) => (
               <option key={type} value={type}>
                 {getZoneTypeName(type, locale)}
+              </option>
+            ))}
+          </SelectField>
+        </Field>
+
+        <Field label={t('zones.filter.map')}>
+          <SelectField
+            value={values.mapValue}
+            onChange={(event) => onChange({ mapValue: event.target.value })}
+          >
+            <option value="">{t('zones.filter.mapAny')}</option>
+            {CONTINENTS.map((continent) => (
+              <option key={continent.id} value={String(continent.id)}>
+                {pickText(continent.label, locale)}
               </option>
             ))}
           </SelectField>

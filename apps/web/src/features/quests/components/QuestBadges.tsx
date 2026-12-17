@@ -1,4 +1,14 @@
 import { QUEST_FLAGS, QUEST_SPECIAL_FLAGS, type QuestSummary } from '@acore-wowdb/shared';
+import {
+  type LucideIcon,
+  CalendarDays,
+  CalendarRange,
+  EyeOff,
+  Repeat,
+  Share2,
+  Users,
+  Swords,
+} from 'lucide-react';
 
 import { Badge } from '../../../components/ui/Badge';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
@@ -14,6 +24,19 @@ export interface QuestBadgesProps {
   readonly excluded?: boolean;
 }
 
+type BadgeKey = Extract<MessageKey, `quests.badge.${string}`>;
+
+const BADGE_ICONS: Readonly<Record<BadgeKey, LucideIcon>> = {
+  'quests.badge.daily': CalendarDays,
+  'quests.badge.weekly': CalendarRange,
+  'quests.badge.monthly': CalendarRange,
+  'quests.badge.repeatable': Repeat,
+  'quests.badge.sharable': Share2,
+  'quests.badge.raid': Users,
+  'quests.badge.pvp': Swords,
+  'quests.badge.excluded': EyeOff,
+};
+
 /** 周期 / 规则徽章：日常 / 每周 / 每月 / 可重复 / 可分享 / 可团队 / PvP / 内部 */
 export function QuestBadges({
   isDaily,
@@ -24,7 +47,7 @@ export function QuestBadges({
   excluded = false,
 }: QuestBadgesProps) {
   const { t } = useLocale();
-  const badges: MessageKey[] = [];
+  const badges: BadgeKey[] = [];
   if (isDaily) badges.push('quests.badge.daily');
   if (isWeekly) badges.push('quests.badge.weekly');
   if ((specialFlags & QUEST_SPECIAL_FLAGS.MONTHLY) !== 0) badges.push('quests.badge.monthly');
@@ -36,11 +59,15 @@ export function QuestBadges({
   if (badges.length === 0) return null;
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      {badges.map((key) => (
-        <Badge key={key} tone={key === 'quests.badge.excluded' ? 'danger' : 'neutral'}>
-          {t(key)}
-        </Badge>
-      ))}
+      {badges.map((key) => {
+        const Icon = BADGE_ICONS[key];
+        return (
+          <Badge key={key} tone={key === 'quests.badge.excluded' ? 'danger' : 'neutral'}>
+            <Icon className="h-3 w-3" />
+            {t(key)}
+          </Badge>
+        );
+      })}
     </span>
   );
 }

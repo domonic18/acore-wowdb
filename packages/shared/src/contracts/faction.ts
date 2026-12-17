@@ -10,6 +10,8 @@ export const factionListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),
   /** 0 中立 / 1 联盟 / 2 部落 / 3 双方 */
   side: optionalInt(0, 3),
+  /** 父阵营 ID（经典旧世 1118 / 燃烧的远征 980 / 巫妖王之怒 1097） */
+  parentFactionId: optionalInt(1, 32767),
   sort: z.enum(FACTION_SORT_VALUES).default('id'),
 });
 export type FactionListQuery = z.infer<typeof factionListQuerySchema>;

@@ -1,7 +1,6 @@
 import {
   formatDuration,
   formatMoney,
-  getAllowableClassLabels,
   getAllowableRaceLabels,
   QUEST_SIDE_NAMES_EN,
   QUEST_SIDE_NAMES_ZH,
@@ -14,9 +13,11 @@ import {
   type QuestSeriesRef,
   type QuestText,
 } from '@acore-wowdb/shared';
+import { type LucideIcon, CircleCheck, Coins, Flag, ScrollText, Sparkles } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { useParams } from 'react-router';
 
+import { ClassIconRow } from '../../../components/ClassIcons';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
@@ -35,7 +36,9 @@ import {
 } from '../../../components/ui/Detail';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { ZoneLink } from '../../../components/ZoneLink';
+import { ZoneMap, type MapPin } from '../../../components/ZoneMap';
 import { ApiError } from '../../../lib/api';
+import { classIdsOfMask } from '../../../lib/class-icons';
 import { type MessageKey, LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { QuestBadges } from '../components/QuestBadges';
@@ -73,6 +76,44 @@ function pickText(
 function pickObjectiveText(objective: QuestObjective, locale: Locale): string {
   const primary = locale === 'en-US' ? objective.textEn : objective.textZh;
   return primary !== '' ? primary : locale === 'en-US' ? objective.textZh : objective.textEn;
+}
+
+interface QuestPoiGroup {
+  readonly zoneId: number;
+  floorCount: number;
+  readonly pins: MapPin[];
+}
+
+/** 任务 POI 按区域分组；无 zoneId 或未投影（areaX / areaY 为空）的点位直接忽略 */
+function buildPoiGroups(
+  quest: QuestDetail,
+  locale: Locale,
+  fallbackLabel: (index: number) => string,
+): QuestPoiGroup[] {
+  const groups = new Map<number, QuestPoiGroup>();
+  for (const poi of quest.detail.poi) {
+    if (typeof poi.zoneId !== 'number') continue;
+    const objective = quest.objectives[poi.objectiveIndex];
+    const objectiveText = objective !== undefined ? pickObjectiveText(objective, locale) : '';
+    for (const point of poi.points) {
+      if (typeof point.areaX !== 'number' || typeof point.areaY !== 'number') continue;
+      let group = groups.get(poi.zoneId);
+      if (group === undefined) {
+        group = { zoneId: poi.zoneId, floorCount: 0, pins: [] };
+        groups.set(poi.zoneId, group);
+      }
+      const index = group.pins.length + 1;
+      group.pins.push({
+        xPct: point.areaX,
+        yPct: point.areaY,
+        floor: poi.floor,
+        label: objectiveText !== '' ? objectiveText : fallbackLabel(index),
+        tone: 'quest',
+      });
+      group.floorCount = Math.max(group.floorCount, poi.floor);
+    }
+  }
+  return [...groups.values()];
 }
 
 // 变量名避开 ref：React Compiler 规则会把名为 ref 的标识符当作 React ref 并禁止渲染期访问
@@ -162,21 +203,50 @@ function SeriesList({
   );
 }
 
+/** 事实值前缀小图标（经验 / 金钱等），图标仅装饰 */
+function IconValue({
+  icon: Icon,
+  children,
+}: {
+  readonly icon: LucideIcon;
+  readonly children: ReactNode;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Icon className="h-3.5 w-3.5 text-gold-dim" />
+      {children}
+    </span>
+  );
+}
+
 function RelatedRefList({
   labelKey,
   refs,
+  icon: Icon,
+  iconClassName,
 }: {
   readonly labelKey: MessageKey;
   readonly refs: readonly QuestRelatedRef[];
+  readonly icon: LucideIcon;
+  readonly iconClassName: string;
 }) {
   const { t } = useLocale();
   if (refs.length === 0) return null;
   return (
     <div>
-      <SubHead>{t(labelKey)}</SubHead>
+      <SubHead>
+        <span className="inline-flex items-center gap-1.5">
+          <Icon className={`h-3.5 w-3.5 ${iconClassName}`} />
+          {t(labelKey)}
+        </span>
+      </SubHead>
       <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
         {refs.map((entity, idx) => (
-          <li key={`${entity.entityType}-${entity.id}-${idx}`}>
+          <li
+            key={`${entity.entityType}-${entity.id}-${idx}`}
+            className="flex items-center gap-1.5"
+          >
+            <Icon className={`h-3.5 w-3.5 shrink-0 ${iconClassName}`} />
             <RelatedRefLink entity={entity} />
           </li>
         ))}
@@ -251,7 +321,6 @@ export function QuestDetailPage() {
     locale === 'en-US'
       ? detail.typeNameEn || detail.typeNameZh
       : detail.typeNameZh || detail.typeNameEn;
-  const classLabels = getAllowableClassLabels(req.allowableClasses, locale);
   const raceLabels = getAllowableRaceLabels(req.allowableRaces, locale);
   const listSeparator = LIST_SEPARATOR[locale];
 
@@ -281,12 +350,29 @@ export function QuestDetailPage() {
             />,
           ]
         : null,
-    quest.rewardXp > 0 ? ['quests.detail.fact.xp', quest.rewardXp.toLocaleString(locale)] : null,
+    quest.rewardXp > 0
+      ? [
+          'quests.detail.fact.xp',
+          <IconValue key="xp" icon={Sparkles}>
+            {quest.rewardXp.toLocaleString(locale)}
+          </IconValue>,
+        ]
+      : null,
     quest.rewardMoney > 0
-      ? ['quests.detail.fact.money', formatMoney(quest.rewardMoney, locale)]
+      ? [
+          'quests.detail.fact.money',
+          <IconValue key="money" icon={Coins}>
+            {formatMoney(quest.rewardMoney, locale)}
+          </IconValue>,
+        ]
       : null,
     req.requiredMoney > 0
-      ? ['quests.detail.fact.moneyRequired', formatMoney(req.requiredMoney, locale)]
+      ? [
+          'quests.detail.fact.moneyRequired',
+          <IconValue key="required-money" icon={Coins}>
+            {formatMoney(req.requiredMoney, locale)}
+          </IconValue>,
+        ]
       : null,
     req.timeAllowedSec > 0
       ? ['quests.detail.fact.timeLimit', formatDuration(req.timeAllowedSec * 1000, locale)]
@@ -309,7 +395,9 @@ export function QuestDetailPage() {
     req.requiredPlayerKills > 0
       ? ['quests.detail.fact.playerKills', String(req.requiredPlayerKills)]
       : null,
-    classLabels.length > 0 ? ['quests.detail.fact.classes', classLabels.join(listSeparator)] : null,
+    classIdsOfMask(req.allowableClasses).length > 0
+      ? ['quests.detail.fact.classes', <ClassIconRow key="classes" mask={req.allowableClasses} />]
+      : null,
     raceLabels.length > 0 ? ['quests.detail.fact.races', raceLabels.join(listSeparator)] : null,
     detail.rewards.spellCastId > 0
       ? ['quests.detail.fact.spellCast', `#${detail.rewards.spellCastId}`]
@@ -343,6 +431,7 @@ export function QuestDetailPage() {
   const hasSeries =
     quest.series.prev.length > 0 || quest.series.next.length > 0 || quest.counterpart !== null;
   const hasItemRewards = quest.rewardItems.length > 0 || quest.choiceItems.length > 0;
+  const poiGroups = buildPoiGroups(quest, locale, (index) => t('map.questPin', { index }));
 
   return (
     <section className="space-y-6">
@@ -360,7 +449,10 @@ export function QuestDetailPage() {
               specialFlags={detail.specialFlags}
               excluded={quest.excluded}
             />
-            <span className="text-xs text-ink-muted">{typeName || '—'}</span>
+            <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+              <ScrollText className="h-3.5 w-3.5" />
+              {typeName || '—'}
+            </span>
           </>
         }
         actions={
@@ -425,6 +517,21 @@ export function QuestDetailPage() {
         )}
       </DetailSection>
 
+      {poiGroups.length > 0 && (
+        <DetailSection title={t('quests.detail.poi')}>
+          <div className="space-y-5">
+            {poiGroups.map((group) => (
+              <div key={group.zoneId} className="space-y-2">
+                <div className="text-sm">
+                  <ZoneLink id={group.zoneId} nameZh={`#${group.zoneId}`} />
+                </div>
+                <ZoneMap zoneId={group.zoneId} floorCount={group.floorCount} pins={group.pins} />
+              </div>
+            ))}
+          </div>
+        </DetailSection>
+      )}
+
       {textBlocks.length > 0 && (
         <DetailSection title={t('quests.detail.text')}>
           <div className="grid gap-4 lg:grid-cols-2">
@@ -485,8 +592,18 @@ export function QuestDetailPage() {
       {(quest.providedBy.length > 0 || quest.turnedInBy.length > 0) && (
         <DetailSection title={t('quests.related.title')}>
           <div className="space-y-3">
-            <RelatedRefList labelKey="quests.detail.providers" refs={quest.providedBy} />
-            <RelatedRefList labelKey="quests.detail.turnins" refs={quest.turnedInBy} />
+            <RelatedRefList
+              labelKey="quests.detail.providers"
+              refs={quest.providedBy}
+              icon={Flag}
+              iconClassName="text-gold"
+            />
+            <RelatedRefList
+              labelKey="quests.detail.turnins"
+              refs={quest.turnedInBy}
+              icon={CircleCheck}
+              iconClassName="text-success"
+            />
           </div>
         </DetailSection>
       )}

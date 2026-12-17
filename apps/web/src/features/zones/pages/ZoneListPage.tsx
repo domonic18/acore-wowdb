@@ -10,6 +10,7 @@ import { useSearchParams } from 'react-router';
 
 import { ListPageLayout } from '../../../components/ListPageLayout';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
+import { ExpansionIcon, ZoneTypeIcon } from '../../../components/ZoneIcons';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
@@ -50,6 +51,7 @@ export function ZoneListPage() {
   const filterValues: ZoneFilterValues = {
     q: params.get('q') ?? '',
     typeValue: parseType(params.get('type')),
+    mapValue: params.get('mapId') ?? '',
     expansionValue: params.get('expansion') ?? '',
     topOnly: params.get('topOnly') === '1',
     sort: parseSort(params.get('sort')),
@@ -60,6 +62,7 @@ export function ZoneListPage() {
   const queryParams = {
     q: filterValues.q.trim() || undefined,
     type: filterValues.typeValue || undefined,
+    mapId: parseOptionalInt(filterValues.mapValue),
     expansion: parseOptionalInt(filterValues.expansionValue),
     topOnly: filterValues.topOnly || undefined,
     sort: filterValues.sort,
@@ -74,6 +77,7 @@ export function ZoneListPage() {
     const next = new URLSearchParams();
     if (merged.q) next.set('q', merged.q);
     if (merged.typeValue) next.set('type', merged.typeValue);
+    if (merged.mapValue) next.set('mapId', merged.mapValue);
     if (merged.expansionValue) next.set('expansion', merged.expansionValue);
     if (merged.topOnly) next.set('topOnly', '1');
     if (merged.sort !== 'id') next.set('sort', merged.sort);
@@ -132,11 +136,21 @@ export function ZoneListPage() {
                 <ZoneLink id={zone.id} nameZh={zone.nameZh} nameEn={zone.nameEn} />
                 <span className="ml-2 font-mono text-xs text-ink-muted">#{zone.id}</span>
               </td>
-              <td className={TD_CLASS}>{getZoneTypeName(zone.zoneType, locale)}</td>
+              <td className={TD_CLASS}>
+                <span className="inline-flex items-center gap-1.5">
+                  <ZoneTypeIcon zoneType={zone.zoneType} className="text-gold-dim" />
+                  {getZoneTypeName(zone.zoneType, locale)}
+                </span>
+              </td>
               <td className={`${TD_CLASS} text-right font-mono text-gold`}>
                 {formatLevelRange(zone.minLevel, zone.maxLevel)}
               </td>
-              <td className={TD_CLASS}>{getExpansionName(zone.expansion, locale) || '—'}</td>
+              <td className={TD_CLASS}>
+                <span className="inline-flex items-center gap-1.5">
+                  <ExpansionIcon expansion={zone.expansion} />
+                  {getExpansionName(zone.expansion, locale) || '—'}
+                </span>
+              </td>
             </tr>
           ))}
         </DataTable>

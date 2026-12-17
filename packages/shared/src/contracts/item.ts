@@ -4,7 +4,6 @@ import { ITEM_SIDES, SOURCE_TYPES } from '../constants/game.js';
 import { optionalInt, optionalIntCsv, paginationQuerySchema } from './common.js';
 import { entityModelSchema } from './model.js';
 import { entityPreviewsSchema } from './preview.js';
-import { entitySoundSchema } from './sound.js';
 
 /** `-` 前缀表示降序 */
 export const ITEM_SORT_VALUES = [
@@ -24,7 +23,10 @@ export type ItemSort = (typeof ITEM_SORT_VALUES)[number];
 export const itemListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),
   class: optionalInt(0, 16),
-  subclass: optionalInt(0, 31),
+  /** 物品子类，支持 CSV 多选（武器单手 / 双手 / 远程分组） */
+  subclass: optionalIntCsv(0, 31, 16),
+  /** 雕文类型：1 大型 / 2 小型（经 wowdb_glyphs.glyph_type = glyphType - 1 过滤） */
+  glyphType: optionalInt(1, 2),
   quality: optionalIntCsv(0, 7, 8),
   minIlvl: optionalInt(0, 999),
   maxIlvl: optionalInt(0, 999),
@@ -181,7 +183,6 @@ export type ItemDetailJson = z.infer<typeof itemDetailJsonSchema>;
 export const itemDetailSchema = itemSummarySchema.extend({
   descriptionEn: z.string().default(''),
   detail: itemDetailJsonSchema,
-  sounds: z.array(entitySoundSchema).max(100).default([]),
   model: entityModelSchema.nullable().default(null),
   previews: entityPreviewsSchema.default([]),
 });

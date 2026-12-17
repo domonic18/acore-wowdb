@@ -8,12 +8,18 @@ import {
 } from '@acore-wowdb/shared';
 import { useSearchParams } from 'react-router';
 
+import { ActiveFilterBanner } from '../../../components/ActiveFilterBanner';
 import { ListPageLayout } from '../../../components/ListPageLayout';
 import { SpellLink } from '../../../components/tooltip/SpellLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
-import { LIST_SEPARATOR, useLocale } from '../../../lib/i18n';
+import { LIST_SEPARATOR, pickText, useLocale } from '../../../lib/i18n';
+import { findNavSkillLine } from '../../../lib/nav-data';
 import { usePageTitle } from '../../../lib/use-page-title';
-import { SpellFilterBar, type SpellFilterValues } from '../components/SpellFilterBar';
+import {
+  SpellFilterBar,
+  type GlyphTypeValue,
+  type SpellFilterValues,
+} from '../components/SpellFilterBar';
 import { useSpells } from '../hooks';
 
 const PAGE_SIZE = 20;
@@ -21,6 +27,20 @@ const PAGE_SIZE = 20;
 function parseOptionalInt(raw: string | null | undefined): number | undefined {
   if (!raw || !/^\d+$/.test(raw)) return undefined;
   return Number(raw);
+}
+
+/** URL 里的 CSV 多选 → 去重数字列表；非法片段忽略 */
+function parseIntList(raw: string): number[] {
+  if (!raw) return [];
+  const values = raw
+    .split(',')
+    .map((part) => parseOptionalInt(part.trim()))
+    .filter((value): value is number => value !== undefined);
+  return [...new Set(values)];
+}
+
+function parseGlyphType(raw: string | null): GlyphTypeValue {
+  return raw === '1' || raw === '2' ? raw : '';
 }
 
 function parseSort(raw: string | null): SpellSort {
@@ -40,6 +60,8 @@ export function SpellListPage() {
     schoolValue: params.get('school') ?? '',
     classValue: params.get('class') ?? '',
     categoryValue: params.get('category') ?? '',
+    skillLineValue: params.get('skillLineId') ?? '',
+    glyphTypeValue: parseGlyphType(params.get('glyphType')),
     minLevel: params.get('minLevel') ?? '',
     maxLevel: params.get('maxLevel') ?? '',
     sort: parseSort(params.get('sort')),
@@ -47,12 +69,24 @@ export function SpellListPage() {
 
   const page = Math.max(1, parseOptionalInt(params.get('page')) ?? 1);
   const classNumber = parseOptionalInt(filterValues.classValue);
+  const skillLineIds = parseIntList(filterValues.skillLineValue);
+  const skillLineName =
+    skillLineIds.length > 0
+      ? skillLineIds
+          .map((id) => {
+            const line = findNavSkillLine(id);
+            return line === undefined ? `#${id}` : pickText(line.label, locale);
+          })
+          .join(' / ')
+      : '';
 
   const queryParams = {
     q: filterValues.q.trim() || undefined,
     school: parseOptionalInt(filterValues.schoolValue),
     class: classNumber !== undefined ? [classNumber] : undefined,
     category: parseOptionalInt(filterValues.categoryValue),
+    skillLineId: skillLineIds.length > 0 ? skillLineIds : undefined,
+    glyphType: filterValues.glyphTypeValue === '' ? undefined : Number(filterValues.glyphTypeValue),
     minLevel: parseOptionalInt(filterValues.minLevel),
     maxLevel: parseOptionalInt(filterValues.maxLevel),
     sort: filterValues.sort,
@@ -69,14 +103,24 @@ export function SpellListPage() {
     if (merged.schoolValue) next.set('school', merged.schoolValue);
     if (merged.classValue) next.set('class', merged.classValue);
     if (merged.categoryValue) next.set('category', merged.categoryValue);
+    if (merged.glyphTypeValue) next.set('glyphType', merged.glyphTypeValue);
     if (merged.minLevel) next.set('minLevel', merged.minLevel);
     if (merged.maxLevel) next.set('maxLevel', merged.maxLevel);
     if (merged.sort !== 'id') next.set('sort', merged.sort);
+    // 技能线筛选不属于筛选栏控件，更新其他条件时原样保留
+    if (merged.skillLineValue) next.set('skillLineId', merged.skillLineValue);
     setParams(next, { replace: true });
   }
 
   function resetFilters() {
     setParams({}, { replace: true });
+  }
+
+  function clearSkillLine() {
+    const next = new URLSearchParams(params);
+    next.delete('skillLineId');
+    next.delete('page');
+    setParams(next, { replace: true });
   }
 
   function goToPage(nextPage: number) {
@@ -98,7 +142,16 @@ export function SpellListPage() {
         data ? tn('spells.summary', data.total, { page: data.page, pages: totalPages }) : undefined
       }
       filter={
-        <SpellFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
+        <div className="space-y-3">
+          <SpellFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
+          {skillLineName !== '' && (
+            <ActiveFilterBanner
+              text={t('spells.skillLineFilter', { line: skillLineName })}
+              onClear={clearSkillLine}
+              clearLabel={t('spells.skillLineFilterClear')}
+            />
+          )}
+        </div>
       }
       isPending={isPending}
       isError={isError}

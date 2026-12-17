@@ -18,6 +18,8 @@ export const objectListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),
   /** gameobject_template.type（SharedDefines.h GameObjectTypes） */
   type: optionalInt(0, 35),
+  /** 需求技能 ID（182 草药 / 186 采矿 / 356 钓鱼 / 633 开锁）；0 表示无需求 */
+  reqSkillId: optionalInt(0, 1000),
   sort: z.enum(OBJECT_SORT_VALUES).default('id'),
 });
 export type ObjectListQuery = z.infer<typeof objectListQuerySchema>;

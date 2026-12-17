@@ -4,7 +4,6 @@ import {
   getCreatureRankName,
   getNpcFlagLabels,
   getReactionName,
-  getSideName,
   getUnitClassName,
   NPC_VENDOR_MASK,
 } from '@acore-wowdb/shared';
@@ -16,9 +15,11 @@ import { EntityLinks } from '../../../components/EntityLinks';
 import { EntityModelPanel } from '../../../components/EntityModelPanel';
 import { EntityPreviewsPanel } from '../../../components/EntityPreviewsPanel';
 import { EntityQuestsPanel } from '../../../components/EntityQuests';
-import { EntitySoundsPanel } from '../../../components/EntitySounds';
 import { ItemIcon } from '../../../components/ItemIcon';
+import { BossBadge, NpcRankIcon } from '../../../components/NpcRankIcon';
 import { Pager } from '../../../components/Pager';
+import { SideLabel } from '../../../components/SideIcon';
+import { SpawnMapPanel } from '../../../components/SpawnMapPanel';
 import { SpawnsTable } from '../../../components/SpawnsTable';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
@@ -127,13 +128,21 @@ export function NpcDetailPage() {
       'npcs.detail.fact.level',
       npc.minLevel === npc.maxLevel ? String(npc.maxLevel) : `${npc.minLevel} - ${npc.maxLevel}`,
     ],
-    ['npcs.detail.fact.rank', rankName || '—'],
+    [
+      'npcs.detail.fact.rank',
+      <span key="rank" className="inline-flex items-center gap-1.5" style={{ color }}>
+        <NpcRankIcon rankType={npc.rankType} />
+        {rankName || '—'}
+      </span>,
+    ],
     ['npcs.detail.fact.type', npc.typeNameZh || '—'],
     ...(npc.familyNameZh ? ([['npcs.detail.fact.family', npc.familyNameZh]] as const) : []),
     ...(npc.factionId > 0
       ? ([['npcs.detail.fact.faction', detail.factionNameZh || `#${npc.factionId}`]] as const)
       : []),
-    ...(npc.side > 0 ? ([['npcs.detail.fact.side', getSideName(npc.side, locale)]] as const) : []),
+    ...(npc.side > 0
+      ? ([['npcs.detail.fact.side', <SideLabel key="side" side={npc.side} />]] as const)
+      : []),
     ...(npc.factionId > 0
       ? ([
           [
@@ -220,7 +229,7 @@ export function NpcDetailPage() {
         }
         meta={
           <>
-            {npc.isBoss && <Badge tone="gold">{t('common.boss')}</Badge>}
+            {npc.isBoss && <BossBadge />}
             {isUnavailable && <Badge>{t('npcs.detail.noSpawns')}</Badge>}
             {isExcluded && <Badge>{t('common.excluded')}</Badge>}
           </>
@@ -364,8 +373,6 @@ export function NpcDetailPage() {
 
       <EntityQuestsPanel quests={quests} pending={questsPending} />
 
-      <EntitySoundsPanel kind="npc" sounds={npc.sounds ?? []} />
-
       {trains && trains.spells.length > 0 && (
         <Section
           title={
@@ -436,12 +443,13 @@ export function NpcDetailPage() {
           <p className="text-sm text-ink-muted">{t('npcs.detail.spawnsEmpty')}</p>
         )}
         {spawns && spawns.items.length > 0 && (
-          <>
+          <div className="space-y-4">
+            <SpawnMapPanel spawns={spawns.items} />
             <SpawnsTable spawns={spawns.items} />
             {spawns.total > SUB_PAGE_SIZE && (
               <Pager page={spawns.page} totalPages={spawnTotalPages} onChange={setSpawnPage} />
             )}
-          </>
+          </div>
         )}
       </Section>
     </section>

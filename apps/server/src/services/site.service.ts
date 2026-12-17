@@ -24,7 +24,6 @@ function pickCount(stats: Record<string, unknown>, key: string): number | null {
  * stats_json 没有实体维度：各管道各写一行（items 行含 items，npcs 行含 creatures，zones / objects / quests 行含同名键，
  * spells 行含 spells / mounts，dict 行含 item_sets / achievements / factions / skill_lines / events / titles / currencies），
  * 按时间倒序各取最近一行；limited=true 是限量冒烟，不能当全量数据展示。
- * sounds 行含 sounds / creature_sounds / spell_sounds / item_sounds，站点只展示 sounds 总数。
  */
 export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null {
   let dataUpdatedAt: string | null = null;
@@ -43,7 +42,6 @@ export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null 
   let events: number | null = null;
   let titles: number | null = null;
   let currencies: number | null = null;
-  let sounds: number | null = null;
 
   for (const row of rows) {
     if (row.stats.limited === true) continue;
@@ -65,7 +63,6 @@ export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null 
     if (events === null) events = pickCount(row.stats, 'events');
     if (titles === null) titles = pickCount(row.stats, 'titles');
     if (currencies === null) currencies = pickCount(row.stats, 'currencies');
-    if (sounds === null) sounds = pickCount(row.stats, 'sounds');
     if (
       items !== null &&
       npcs !== null &&
@@ -80,8 +77,7 @@ export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null 
       skills !== null &&
       events !== null &&
       titles !== null &&
-      currencies !== null &&
-      sounds !== null
+      currencies !== null
     ) {
       break;
     }
@@ -106,7 +102,6 @@ export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null 
       events,
       titles,
       currencies,
-      sounds,
     },
   };
 }
@@ -126,7 +121,6 @@ const EMPTY_STATS: SiteStats = {
   events: null,
   titles: null,
   currencies: null,
-  sounds: null,
 };
 
 /** 与同步器 resolveTargetEnv 同口径：development 归入 staging（target_env ENUM 无 development） */

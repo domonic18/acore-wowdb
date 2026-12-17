@@ -1,17 +1,10 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { MpqArchive } from './mpq.js';
-
 /**
- * 声音字节源：按 3.3.5a 客户端加载顺序把 MPQ_DIR 下的归档全部打开，提取时倒序查找（last-wins）。
- * 仅枚举 zhCN 客户端归档；alternate.MPQ / backup 等非加载归档忽略。
+ * 3.3.5a 客户端 MPQ 归档枚举：按加载顺序（rank 升序）列出 MPQ_DIR 下参与资源加载的归档。
+ * 仅枚举根目录与 zhCN 子目录；alternate.MPQ / backup 等非加载归档忽略。
  */
-
-export interface SoundSource {
-  /** 返回音频原始字节（wav / mp3）；归档中不存在或编码不支持返回 null */
-  extract(path: string): Promise<Buffer | null>;
-}
 
 const LOCALE_DIR = 'zhCN';
 
@@ -44,8 +37,8 @@ export function archiveRank(relativePath: string): number | null {
   return null;
 }
 
-/** 按加载顺序返回 MPQ_DIR 下参与声音加载的归档绝对路径 */
-export async function listSoundArchives(mpqDir: string): Promise<string[]> {
+/** 按加载顺序返回 MPQ_DIR 下参与资源加载的归档绝对路径 */
+export async function listMpqArchives(mpqDir: string): Promise<string[]> {
   let rootEntries;
   try {
     rootEntries = await readdir(mpqDir, { withFileTypes: true });
@@ -67,22 +60,4 @@ export async function listSoundArchives(mpqDir: string): Promise<string[]> {
   }
   candidates.sort((a, b) => a.rank - b.rank);
   return candidates.map((candidate) => candidate.path);
-}
-
-export async function openMpqSoundSource(mpqDir: string): Promise<SoundSource> {
-  const paths = await listSoundArchives(mpqDir);
-  if (paths.length === 0) throw new Error(`MPQ 目录中没有可用的声音归档：${mpqDir}`);
-  const archives: MpqArchive[] = [];
-  for (const path of paths) archives.push(await MpqArchive.open(path));
-  // last-wins：后加载的归档优先
-  const ordered = [...archives].reverse();
-  return {
-    async extract(filePath: string) {
-      for (const archive of ordered) {
-        const data = await archive.readFile(filePath);
-        if (data) return data;
-      }
-      return null;
-    },
-  };
 }

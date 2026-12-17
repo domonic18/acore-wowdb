@@ -17,6 +17,7 @@ export function fetchZones(params: ZoneListParams = {}): Promise<PaginatedResult
     q: params.q,
     type: params.type,
     expansion: params.expansion,
+    mapId: params.mapId,
     topOnly: params.topOnly,
     parent: params.parent,
     sort: params.sort,

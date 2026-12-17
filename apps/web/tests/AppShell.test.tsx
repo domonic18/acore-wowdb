@@ -27,6 +27,7 @@ function renderShell(entry: string) {
               <Route path="/objects" element={<LocationProbe />} />
               <Route path="/quests" element={<LocationProbe />} />
               <Route path="/spells" element={<LocationProbe />} />
+              <Route path="/skills" element={<LocationProbe />} />
               <Route path="/mounts" element={<LocationProbe />} />
               <Route path="/currencies" element={<LocationProbe />} />
             </Routes>
@@ -97,21 +98,37 @@ describe('AppShell', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
-  it('当点击地区 / 道具子菜单时应按类型跳转到对应列表', async () => {
+  it('当点击地区 / 道具子菜单时应按类型跳转到对应列表，且多级面板的分组标题可点', async () => {
     stubFetch(SITE_META);
 
     renderShell('/');
 
     fireEvent.click(screen.getByRole('button', { name: '道具子菜单' }));
-    const chest = screen.getByRole('menuitem', { name: '箱子' });
-    expect(chest.getAttribute('href')).toBe('/objects?type=3');
+    const chest = screen.getByRole('menuitem', { name: '宝箱' });
+    expect(chest.getAttribute('href')).toBe('/objects?type=3&reqSkillId=0');
     fireEvent.click(chest);
 
-    expect(await screen.findByTestId('location')).toHaveProperty('textContent', '/objects?type=3');
+    expect(await screen.findByTestId('location')).toHaveProperty(
+      'textContent',
+      '/objects?type=3&reqSkillId=0',
+    );
 
     fireEvent.click(screen.getByRole('button', { name: '地区子菜单' }));
-    const raid = screen.getByRole('menuitem', { name: '团队副本' });
-    expect(raid.getAttribute('href')).toBe('/zones?type=raid');
+    // 区域类型叶子仍是直达链接
+    expect(screen.getByRole('menuitem', { name: '团队副本' }).getAttribute('href')).toBe(
+      '/zones?type=raid',
+    );
+    // 「大陆」只是分组标题（不可点），各大陆标题链接到按 mapId 过滤的顶级区域列表
+    expect(screen.queryByRole('menuitem', { name: '大陆' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: '东部王国' }).getAttribute('href')).toBe(
+      '/zones?mapId=0&topOnly=true',
+    );
+    // 地下城 / 团队副本按资料片再分层，同名资料片标题分别指向各自类型
+    expect(
+      screen
+        .getAllByRole('menuitem', { name: '巫妖王之怒' })
+        .map((item) => item.getAttribute('href')),
+    ).toEqual(['/zones?type=dungeon&expansion=2', '/zones?type=raid&expansion=2']);
   });
 
   it('当点击任务子菜单时应按阵营 / 等级段跳转到任务列表', () => {
@@ -131,7 +148,7 @@ describe('AppShell', () => {
     );
   });
 
-  it('当点击法术子菜单时应按分类跳转到法术列表且坐骑是一级链接', async () => {
+  it('当点击法术子菜单时应按分类 / 职业 / 技能线跳转法术列表且坐骑是一级链接', async () => {
     stubFetch(SITE_META);
 
     renderShell('/');
@@ -141,21 +158,30 @@ describe('AppShell', () => {
     expect(within(banner).getByRole('link', { name: '坐骑' }).getAttribute('href')).toBe('/mounts');
 
     fireEvent.click(screen.getByRole('button', { name: '法术子菜单' }));
-    expect(screen.getByRole('menuitem', { name: '其他' }).getAttribute('href')).toBe(
-      '/spells?category=0',
+    // 职业技能 / 天赋两块各有职业分组，职业标题链接按职业位掩码过滤
+    expect(
+      screen.getAllByRole('menuitem', { name: '战士' }).map((item) => item.getAttribute('href')),
+    ).toEqual(['/spells?category=1&class=1', '/spells?category=2&class=1']);
+    // 护甲精通 / 武器技能 / 语言的法术列表恒为 EXCLUDE_FOR_LISTVIEW，叶子指专业字典而非法术列表
+    expect(screen.getByRole('menuitem', { name: '护甲精通' }).getAttribute('href')).toBe(
+      '/skills?category=8',
     );
+    // 「坐骑」分组标题链接到坐骑法术，叶子再细分地面 / 飞行坐骑页
     expect(screen.getByRole('menuitem', { name: '坐骑' }).getAttribute('href')).toBe(
       '/spells?category=8',
     );
-    fireEvent.click(screen.getByRole('menuitem', { name: '其他' }));
+    expect(screen.getByRole('menuitem', { name: '地面坐骑' }).getAttribute('href')).toBe(
+      '/mounts?type=ground',
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: '护甲精通' }));
 
     expect(await screen.findByTestId('location')).toHaveProperty(
       'textContent',
-      '/spells?category=0',
+      '/skills?category=8',
     );
   });
 
-  it('当点击「更多」按钮时应展开事件 / 头衔 / 货币 / 声音入口且没有「全部」项', async () => {
+  it('当点击「更多」按钮时应展开事件 / 头衔 / 货币入口且没有「全部」项', async () => {
     stubFetch(SITE_META);
 
     renderShell('/');
@@ -170,7 +196,8 @@ describe('AppShell', () => {
     expect(screen.getByRole('menuitem', { name: '事件' }).getAttribute('href')).toBe('/events');
     expect(screen.getByRole('menuitem', { name: '头衔' }).getAttribute('href')).toBe('/titles');
     expect(screen.getByRole('menuitem', { name: '货币' }).getAttribute('href')).toBe('/currencies');
-    expect(screen.getByRole('menuitem', { name: '声音' }).getAttribute('href')).toBe('/sounds');
+    // 声音已全站下线
+    expect(screen.queryByRole('menuitem', { name: '声音' })).toBeNull();
     fireEvent.click(screen.getByRole('menuitem', { name: '货币' }));
 
     expect(await screen.findByTestId('location')).toHaveProperty('textContent', '/currencies');
@@ -259,11 +286,20 @@ describe('AppShell', () => {
     expect(screen.getByRole('menuitem', { name: 'Weapon' }).getAttribute('href')).toBe(
       '/items?class=2',
     );
+    // 第三级叶子：护甲 → 布甲 / 皮甲 / 锁甲 / 板甲 → 头部（四种材质各一条）
+    expect(
+      screen.getAllByRole('menuitem', { name: 'Head' }).map((item) => item.getAttribute('href')),
+    ).toEqual([
+      '/items?class=4&subclass=1&slot=1',
+      '/items?class=4&subclass=2&slot=1',
+      '/items?class=4&subclass=3&slot=1',
+      '/items?class=4&subclass=4&slot=1',
+    ]);
     fireEvent.keyDown(trigger, { key: 'Escape' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Objects submenu' }));
-    expect(screen.getByRole('menuitem', { name: 'Chest' }).getAttribute('href')).toBe(
-      '/objects?type=3',
+    expect(screen.getByRole('menuitem', { name: 'Chests' }).getAttribute('href')).toBe(
+      '/objects?type=3&reqSkillId=0',
     );
 
     expect(await screen.findByText(/Data updated \d{4}-\d{2}-\d{2} \d{2}:\d{2}/)).toBeTruthy();

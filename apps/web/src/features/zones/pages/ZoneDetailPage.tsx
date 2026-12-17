@@ -6,15 +6,18 @@ import {
   getZoneTypeName,
   type ZoneDetail,
 } from '@acore-wowdb/shared';
+import { MapPin } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { EntityLinks } from '../../../components/EntityLinks';
 import { Pager } from '../../../components/Pager';
+import { BossBadge, NpcRankIcon } from '../../../components/NpcRankIcon';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { ObjectLink } from '../../../components/tooltip/ObjectLink';
+import { ExpansionIcon, ZoneTypeIcon } from '../../../components/ZoneIcons';
 import { ZoneLink } from '../../../components/ZoneLink';
-import { Badge } from '../../../components/ui/Badge';
+import { ZoneMap } from '../../../components/ZoneMap';
 import { DetailLoading, DetailStatus } from '../../../components/ui/DetailStatus';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { Section } from '../../../components/ui/Section';
@@ -35,15 +38,10 @@ function formatLevelRange(minLevel: number, maxLevel: number): string {
   return minLevel === maxLevel ? String(maxLevel) : `${minLevel} - ${maxLevel}`;
 }
 
-/** 副本入口：地图 ID + 可选坐标（WorldMapArea 贴图坐标） */
+/** 副本入口只保留所在区域地图编号，入口坐标改由地图呈现 */
 function formatEntrance(zone: ZoneDetail): string {
-  const { entranceMap, entranceX, entranceY } = zone.detail;
-  if (entranceMap === null) return '';
-  const coords =
-    entranceX !== null && entranceY !== null
-      ? ` (${entranceX.toFixed(1)}, ${entranceY.toFixed(1)})`
-      : '';
-  return `#${entranceMap}${coords}`;
+  const { entranceMap } = zone.detail;
+  return entranceMap === null ? '' : `#${entranceMap}`;
 }
 
 function ZoneFacts({ zone }: { readonly zone: ZoneDetail }) {
@@ -58,7 +56,13 @@ function ZoneFacts({ zone }: { readonly zone: ZoneDetail }) {
 
   const facts: readonly Fact[] = [
     [t('zones.detail.fact.id'), `#${zone.id}`],
-    [t('zones.detail.fact.type'), getZoneTypeName(zone.zoneType, locale)],
+    [
+      t('zones.detail.fact.type'),
+      <span className="inline-flex items-center gap-1.5">
+        <ZoneTypeIcon zoneType={zone.zoneType} className="text-gold-dim" />
+        {getZoneTypeName(zone.zoneType, locale)}
+      </span>,
+    ],
     [t('zones.detail.fact.map'), zone.mapNameZh || `#${zone.mapId}`],
     ...(zone.parentId !== null
       ? ([
@@ -83,7 +87,13 @@ function ZoneFacts({ zone }: { readonly zone: ZoneDetail }) {
     ...(zone.floorCount > 0
       ? ([[t('zones.detail.fact.floors'), String(zone.floorCount)]] as const)
       : []),
-    [t('zones.detail.fact.expansion'), getExpansionName(zone.expansion, locale) || '—'],
+    [
+      t('zones.detail.fact.expansion'),
+      <span className="inline-flex items-center gap-1.5">
+        <ExpansionIcon expansion={zone.expansion} />
+        {getExpansionName(zone.expansion, locale) || '—'}
+      </span>,
+    ],
   ];
 
   return (
@@ -167,14 +177,19 @@ export function ZoneDetailPage() {
     <section className="space-y-6">
       <PageHeader
         breadcrumbs={[{ label: t('zones.dbTitle'), to: '/zones' }, { label: `#${zone.id}` }]}
+        icon={<ExpansionIcon expansion={zone.expansion} size="lg" />}
         title={name.primary}
         subtitle={name.secondary}
         meta={
-          <p className="text-xs text-ink-muted">
-            {getZoneTypeName(zone.zoneType, locale)}
-            <span className="mx-2">·</span>
-            {zone.mapNameZh || `#${zone.mapId}`}
-            <span className="mx-2">·</span>
+          <p className="inline-flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
+            <span className="inline-flex items-center gap-1">
+              <ZoneTypeIcon zoneType={zone.zoneType} />
+              {getZoneTypeName(zone.zoneType, locale)}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="h-3.5 w-3.5" />
+              {zone.mapNameZh || `#${zone.mapId}`}
+            </span>
             <Link
               to={`/quests?zoneId=${zone.id}`}
               className="text-gold transition-colors hover:text-gold-bright"
@@ -187,6 +202,10 @@ export function ZoneDetailPage() {
       />
 
       <ZoneFacts zone={zone} />
+
+      <Section title={t('map.title')}>
+        <ZoneMap zoneId={zone.id} floorCount={zone.floorCount} />
+      </Section>
 
       {zone.childCount > 0 && (
         <Section
@@ -250,17 +269,23 @@ export function ZoneDetailPage() {
                     {creature.subNameZh && (
                       <span className="ml-2 text-xs text-gold">&lt;{creature.subNameZh}&gt;</span>
                     )}
-                    {creature.isBoss && (
-                      <Badge tone="gold" className="ml-2">
-                        {t('common.boss')}
-                      </Badge>
-                    )}
+                    {creature.isBoss && <BossBadge className="ml-2" />}
                   </td>
                   <td className={`${TD_CLASS} text-right font-mono text-gold`}>
                     {formatLevelRange(creature.minLevel, creature.maxLevel)}
                   </td>
-                  <td className={TD_CLASS} style={{ color: rankColor(creature.rankType) }}>
-                    {creature.rankType > 0 ? getCreatureRankName(creature.rankType, locale) : '—'}
+                  <td className={TD_CLASS}>
+                    {creature.rankType > 0 ? (
+                      <span
+                        className="inline-flex items-center gap-1.5"
+                        style={{ color: rankColor(creature.rankType) }}
+                      >
+                        <NpcRankIcon rankType={creature.rankType} />
+                        {getCreatureRankName(creature.rankType, locale)}
+                      </span>
+                    ) : (
+                      '—'
+                    )}
                   </td>
                   <td className={`${TD_CLASS} text-right font-mono`}>
                     {creature.spawnCount.toLocaleString(locale)}

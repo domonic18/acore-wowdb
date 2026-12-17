@@ -173,8 +173,24 @@ export async function listSpells(query: SpellListQuery): Promise<PaginatedResult
   if (query.school !== undefined) {
     base = base.where(sql<boolean>`(spell.school_mask & ${query.school}) <> 0`);
   }
-  if (query.class !== undefined) {
-    const classMask = query.class.reduce((mask, value) => mask | value, 0);
+  const classMask =
+    query.class !== undefined ? query.class.reduce((mask, value) => mask | value, 0) : undefined;
+  if (query.glyphType !== undefined) {
+    // 雕文法术自身 class_mask=0 / skill_line_id=0，职业需按雕文行上的 class_mask 过滤
+    const glyphType = query.glyphType - 1;
+    base = base.where((eb) => {
+      const glyphQuery = eb
+        .selectFrom('wowdb_glyphs as g')
+        .select(sql<number>`1`.as('hit'))
+        .whereRef('g.spell_id', '=', 'spell.id')
+        .where('g.glyph_type', '=', glyphType);
+      const filtered =
+        classMask !== undefined
+          ? glyphQuery.where(sql<boolean>`(g.class_mask & ${classMask}) <> 0`)
+          : glyphQuery;
+      return eb.exists(filtered);
+    });
+  } else if (classMask !== undefined) {
     base = base.where(sql<boolean>`(spell.class_mask & ${classMask}) <> 0`);
   }
   if (query.category !== undefined) base = base.where('spell.category_type', '=', query.category);
@@ -183,7 +199,7 @@ export async function listSpells(query: SpellListQuery): Promise<PaginatedResult
   if (query.minLevel !== undefined) base = base.where('spell.spell_level', '>=', query.minLevel);
   if (query.maxLevel !== undefined) base = base.where('spell.spell_level', '<=', query.maxLevel);
   if (query.skillLineId !== undefined) {
-    base = base.where('spell.skill_line_id', '=', query.skillLineId);
+    base = base.where('spell.skill_line_id', 'in', query.skillLineId);
   }
 
   const sortSpec = SPELL_SORT_COLUMNS[query.sort];

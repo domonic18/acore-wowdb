@@ -57,8 +57,12 @@ export interface ZoneTables {
   readonly projection: ZoneProjectionTables;
   /** AreaID → enUS 名（WorldMapArea.AreaName 为单语言 enUS 文件） */
   readonly nameEnByArea: ReadonlyMap<number, string>;
-  /** 实例地图的非零楼层 DungeonMap 行数（缺省 1） */
+  /** 实例地图的去重楼层数（按 DungeonMap.Floor 去重；缺省 1） */
   readonly floorCountByMap: ReadonlyMap<number, number>;
+  /** WorldMapArea.dbc 行 ID → 投影边界（仅非零界行；任务 POI 投影按行 ID 查） */
+  readonly wmaBoundsById: ReadonlyMap<number, WorldMapAreaBounds>;
+  /** AreaID → 该区域对应的 WorldMapArea 行 ID 列表（仅非零界行） */
+  readonly wmaIdsByArea: ReadonlyMap<number, readonly number[]>;
 }
 
 export interface ZoneExtractionResult {
@@ -134,9 +138,12 @@ export function parseZoneTables(
 
   const wmaByMap = new Map<number, WorldMapAreaBounds[]>();
   const wmaByArea = new Map<number, WorldMapAreaBounds>();
+  const wmaBoundsById = new Map<number, WorldMapAreaBounds>();
+  const wmaIdsByArea = new Map<number, number[]>();
   const nameEnByArea = new Map<number, string>();
   for (let row = 0; row < worldMapArea.table.rowCount; row++) {
     const table = worldMapArea.table;
+    const wmaId = table.uint32(row, WORLD_MAP_AREA_FIELDS.ID);
     const name = table.string(row, WORLD_MAP_AREA_FIELDS.AREA_NAME).trim();
     const areaId = table.uint32(row, WORLD_MAP_AREA_FIELDS.AREA_ID);
     if (name) nameEnByArea.set(areaId, humanizeAreaName(name));
@@ -149,6 +156,10 @@ export function parseZoneTables(
       xMax: table.float(row, WORLD_MAP_AREA_FIELDS.LOC2),
     };
     if (!hasBounds(bounds)) continue;
+    wmaBoundsById.set(wmaId, bounds);
+    const ids = wmaIdsByArea.get(areaId);
+    if (ids) ids.push(wmaId);
+    else wmaIdsByArea.set(areaId, [wmaId]);
     const mapId = table.uint32(row, WORLD_MAP_AREA_FIELDS.MAP_ID);
     const bucket = wmaByMap.get(mapId);
     if (bucket) bucket.push(bounds);
@@ -170,8 +181,23 @@ export function parseZoneTables(
     if (!hasBounds(bounds)) continue;
     const mapId = table.uint32(row, DUNGEON_MAP_FIELDS.MAP_ID);
     const bucket = floorsByMap.get(mapId);
-    if (bucket) bucket.push(bounds);
-    else floorsByMap.set(mapId, [bounds]);
+    if (!bucket) {
+      floorsByMap.set(mapId, [bounds]);
+      continue;
+    }
+    // DungeonMap 同层可能有多行（多个包围盒），合并为并集包围盒
+    const existing = bucket.find((entry) => entry.floor === bounds.floor);
+    if (existing) {
+      bucket[bucket.indexOf(existing)] = {
+        floor: existing.floor,
+        yMin: Math.min(existing.yMin, bounds.yMin),
+        yMax: Math.max(existing.yMax, bounds.yMax),
+        xMin: Math.min(existing.xMin, bounds.xMin),
+        xMax: Math.max(existing.xMax, bounds.xMax),
+      };
+    } else {
+      bucket.push(bounds);
+    }
   }
 
   const areaById = new Map<number, AreaNode>();
@@ -192,6 +218,8 @@ export function parseZoneTables(
     projection: { areaById, mapById: maps, wmaByMap, wmaByArea, floorsByMap },
     nameEnByArea,
     floorCountByMap,
+    wmaBoundsById,
+    wmaIdsByArea,
   };
 }
 

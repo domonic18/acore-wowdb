@@ -5,14 +5,15 @@ import {
   type QuestSide,
   type QuestSort,
 } from '@acore-wowdb/shared';
-import { X } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 
+import { ActiveFilterBanner } from '../../../components/ActiveFilterBanner';
 import { ListPageLayout } from '../../../components/ListPageLayout';
 import { QuestLink } from '../../../components/tooltip/QuestLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { ZoneLink } from '../../../components/ZoneLink';
-import { useLocale } from '../../../lib/i18n';
+import { pickText, useLocale } from '../../../lib/i18n';
+import { findNavZone } from '../../../lib/nav-data';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { QuestFilterBar, type QuestFilterValues } from '../components/QuestFilterBar';
 import { SummaryBadges } from '../components/QuestBadges';
@@ -63,6 +64,11 @@ export function QuestListPage() {
 
   const { data, isPending, isError, refetch } = useQuests(queryParams);
   const sideNames = locale === 'en-US' ? QUEST_SIDE_NAMES_EN : QUEST_SIDE_NAMES_ZH;
+  const zoneFilterName = (() => {
+    if (zoneId === undefined) return '';
+    const zone = findNavZone(zoneId);
+    return zone === undefined ? `#${zoneId}` : pickText(zone.label, locale);
+  })();
 
   function updateFilters(patch: Partial<QuestFilterValues>) {
     const merged: QuestFilterValues = { ...filterValues, ...patch };
@@ -103,23 +109,17 @@ export function QuestListPage() {
       filter={
         <div className="space-y-3">
           <QuestFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
-          {zoneId !== undefined && (
-            <div className="flex items-center gap-2 rounded-panel border border-gold/30 bg-gold/5 px-3 py-2 text-xs text-ink-soft">
-              <span>{t('quests.zoneFilter', { zone: `#${zoneId}` })}</span>
-              <button
-                type="button"
-                aria-label={t('quests.zoneFilterClear')}
-                onClick={() => {
-                  const next = new URLSearchParams(params);
-                  next.delete('zoneId');
-                  next.delete('page');
-                  setParams(next, { replace: true });
-                }}
-                className="inline-flex cursor-pointer items-center rounded border border-edge px-1.5 py-0.5 text-ink-soft transition-colors hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
-              >
-                <X size={12} aria-hidden="true" />
-              </button>
-            </div>
+          {zoneFilterName !== '' && (
+            <ActiveFilterBanner
+              text={t('quests.zoneFilter', { zone: zoneFilterName })}
+              onClear={() => {
+                const next = new URLSearchParams(params);
+                next.delete('zoneId');
+                next.delete('page');
+                setParams(next, { replace: true });
+              }}
+              clearLabel={t('quests.zoneFilterClear')}
+            />
           )}
         </div>
       }

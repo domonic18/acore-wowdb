@@ -231,11 +231,20 @@ describe('parseZoneTables', () => {
     ]);
   });
 
-  it('当统计楼层时应只计实例地图的非零楼层行', () => {
+  it('当统计楼层时应只计实例地图去重后的非零楼层数', () => {
     const { floorCountByMap } = parseFixture();
     expect(floorCountByMap.get(533)).toBe(2);
     expect(floorCountByMap.has(0)).toBe(false);
     expect(floorCountByMap.has(571)).toBe(false);
+  });
+
+  it('当记录 WMA 行 ID 索引时应按区域聚合且剔除零界行', () => {
+    const { wmaBoundsById, wmaIdsByArea } = parseFixture();
+    expect([...(wmaIdsByArea.get(12) ?? [])]).toEqual([30]);
+    expect([...(wmaIdsByArea.get(1519) ?? [])]).toEqual([301]);
+    expect(wmaIdsByArea.has(4395)).toBe(false);
+    expect(wmaBoundsById.get(30)?.areaId).toBe(12);
+    expect(wmaBoundsById.has(504)).toBe(false);
   });
 
   it('当构建 areaById 时应与 areas 行数一致', () => {

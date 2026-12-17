@@ -243,7 +243,19 @@ export const questPoiJsonSchema = z.object({
   worldMapAreaId: nonNegative,
   floor: nonNegative,
   priority: nonNegative,
-  points: z.array(z.object({ x: z.number().int(), y: z.number().int() })).max(32),
+  /** 投影到的目标区域 ID（室外按 WMA AreaID、实例按地图顶级区域）；无法解析为 null */
+  zoneId: z.number().int().positive().nullable().default(null),
+  points: z
+    .array(
+      z.object({
+        x: z.number().int(),
+        y: z.number().int(),
+        /** 相对区域地图的百分比定位（0–100），由同步器按 WMA / 楼层包围盒投影；无投影为 null */
+        areaX: z.number().min(0).max(100).nullable().default(null),
+        areaY: z.number().min(0).max(100).nullable().default(null),
+      }),
+    )
+    .max(32),
 });
 export type QuestPoiJson = z.infer<typeof questPoiJsonSchema>;
 

@@ -32,6 +32,7 @@ export function ObjectListPage() {
   const filterValues: ObjectFilterValues = {
     q: params.get('q') ?? '',
     typeValue: params.get('type') ?? '',
+    reqSkillValue: params.get('reqSkillId') ?? '',
     sort: parseSort(params.get('sort')),
   };
 
@@ -40,6 +41,7 @@ export function ObjectListPage() {
   const queryParams = {
     q: filterValues.q.trim() || undefined,
     type: parseOptionalInt(filterValues.typeValue),
+    reqSkillId: parseOptionalInt(filterValues.reqSkillValue),
     sort: filterValues.sort,
     page,
     pageSize: PAGE_SIZE,
@@ -52,6 +54,7 @@ export function ObjectListPage() {
     const next = new URLSearchParams();
     if (merged.q) next.set('q', merged.q);
     if (merged.typeValue) next.set('type', merged.typeValue);
+    if (merged.reqSkillValue) next.set('reqSkillId', merged.reqSkillValue);
     if (merged.sort !== 'id') next.set('sort', merged.sort);
     setParams(next, { replace: true });
   }

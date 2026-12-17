@@ -19,9 +19,10 @@ pnpm --filter @acore-wowdb/shared test       # vitest run
 
 ```
 src/
-├── constants/   # 3.3.5a 位掩码、品质色、精英类型名/色、单位职业、NPC 职能位标签、实体类型等跨端常量（game.ts）；locale.ts（Locale / LOCALES / LocaleText）；sound.ts（SoundType 与生物 / 法术 / 物品声音 activity / source 中英名表 + 取值函数）
-├── contracts/   # Zod Schema + z.infer DTO（REST / Tooltip / MCP 共用）：item / creature / zone / object / quest / spell / item-set / achievement / faction / skill / event / title / currency / sound / model / preview / site / search / tooltip / common
-├── utils/       # 纯函数（货币、时长、百分比格式化；物品 / NPC / 法术静态名取值与施法 / 消耗 / 距离文案（spell.ts）、任务文本占位符渲染（quest-text.ts）、声音音频键 soundAudioKey / 路径拼接 resolveSoundPath（sound.ts）——均带必填 locale 参数）
+├── constants/   # 3.3.5a 位掩码、品质色、精英类型名/色、单位职业、NPC 职能位标签、实体类型、物品大类 / 子类 / 槽位、生物类型 / 家族、物体类型、区域类型 / 资料片 / 阵营等跨端常量与中英名表（game.ts）；法术学派 / 资源 / 分类 / 坐骑类型 / 效果 / 光环名表（spell.ts）；locale.ts（Locale / LOCALES / LocaleText）
+├── contracts/   # Zod Schema + z.infer DTO（REST / Tooltip / MCP 共用）：item / creature / zone / object / quest / spell / item-set / achievement / faction / skill / event / title / currency / model / preview / site / search / tooltip / common；列表 Query Schema 的多值参数用 `optionalIntCsv`（单值兼容）
+├── utils/       # 纯函数（货币、时长、百分比格式化；物品 / NPC / 法术静态名取值与施法 / 消耗 / 距离文案（item.ts / creature.ts / spell.ts）、区域类型 / 资料片 / 物体类型 / 阵营 / 反应名（world.ts）、职业 / 种族位掩码标签（player.ts）、任务文本占位符渲染（quest-text.ts）——取值函数均带必填 locale 参数）
+├── blp.ts        # BLP2 解码器 `decodeBlp`（调色板 / DXT1·DXT3·DXT5 / BGRA → RGBA，`DecodedBlp`），零框架依赖：web `lib/m2/blp.ts` re-export + DataTexture 封装，sync `assets maps upload` 的地图瓦片解码共用
 └── index.ts     # 唯一对外出口（export *）
 ```
 
@@ -49,9 +50,10 @@ src/
 4. 纯函数不得读写文件、网络、环境变量或全局可变状态。
 5. **客户端语义的静态表才进 `constants/`**（品质、精英类型、位掩码标签）；真相源在 DBC 的名称（生物类型 / 家族、地图 / 区域）一律由同步器解析入库（`detail_json` / 字典表），禁止在这里硬编码会漂移的副本。
 6. 静态名表中英成对（`*_NAMES_ZH` / `*_NAMES_EN`），取值函数必须带必填 `locale: Locale` 参数、不得默认中文；品牌 / 导航等不入字典的随语言短文案用 `LocaleText`（`{ zh, en }`）承载。
-7. **声音音频对象键全局唯一**：`soundAudioKey(path)` = 小写、`\\`→`/`、压缩斜杠、去扩展名（`wowdb_sounds.files_json[].key` 与 COS 对象键共用此口径）；`resolveSoundPath(directoryBase, fileName)` 只在 `fileName` 不含路径分隔符时拼接目录。
+7. **BLP 解码只有一份实现**（`src/blp.ts`）：`decodeBlp(buffer)` 对未知编码 / 越界输入返回 null（绝不抛错），消费方（web 3D 纹理、sync 地图瓦片）各自处理 null；禁止在 `apps/*` 再写第二份解码器。
 8. **3D 模型契约**（`contracts/model.ts`）：`modelTextureSchema { slot: 0..31, key: 1..255 }`、`modelTexturesSchema` 最多 32 条、`entityModelSchema { m2Key, skinKey, textures }`；`itemDetailSchema` / `npcDetailSchema` 均内嵌 `model: entityModelSchema.nullable().default(null)`（无模型 / 资产缺失时为 null）；key 一律为不带扩展名的 COS 路径键，客户端拼 `.m2` / `.skin` / `.blp`。
 9. **生态预览图契约**（`contracts/preview.ts`）：`entityPreviewSchema { key, mediaType ∈ image/png|gif|jpeg|webp, label }`、`entityPreviewsSchema` 最多 40 条；`itemDetailSchema` / `npcDetailSchema` / `spellDetailSchema` 均内嵌 `previews: entityPreviewsSchema.default([])`；key 为不带前导斜杠的 COS 路径键（`<source_kind>/<sha1(relative_path)[0:20]><ext>`），客户端拼 `${ASSET_BASE}/previews/${key}`；`PREVIEW_ENTITY_KINDS` = `item|npc|spell`、`PREVIEW_SOURCE_KINDS` = `mount|pet|npc`。
+10. **地图投影契约**：`npcSpawnSchema` / `objectSpawnSchema` 带 `areaX / areaY`（0~100 百分比贴图坐标，缺失 null，永不以 0 代替）；`zoneDetailJsonSchema` 的 `floorCount`（唯一楼层数）/ `worldMapAreaIds` / `bounds` / `floorBounds` 与 `questPoiJsonSchema` 的 `zoneId` + 每点 `areaX / areaY` 由同步器写入、服务端只透传——客户端只认百分比坐标，不再向用户展示世界坐标。
 
 ## 5. 测试规范
 

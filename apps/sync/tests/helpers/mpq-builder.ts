@@ -4,7 +4,7 @@ import { encryptWords, hashString } from '../../src/assets/mpq.js';
 
 /**
  * 单测用最小 MPQ 归档编码器：合成合法哈希表 / 块表（标准加密）与多种文件编码，
- * 供 mpq.test.ts 与 sound-extractor.test.ts 零真实归档依赖地验证解析路径。
+ * 供 mpq.test.ts 与 map-textures.test.ts 零真实归档依赖地验证解析路径。
  */
 
 export type MpqFixtureEncoding =

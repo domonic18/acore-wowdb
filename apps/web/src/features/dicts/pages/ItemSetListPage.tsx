@@ -1,25 +1,22 @@
 import {
-  getAllowableClassLabels,
   getItemSetTypeName,
   ITEM_SET_SORT_VALUES,
   ITEM_SET_TYPES,
   type ItemSetSort,
 } from '@acore-wowdb/shared';
 
+import { ClassIconRow } from '../../../components/ClassIcons';
 import { DictLink } from '../../../components/DictLink';
+import { classIdsOfMask, classLabel, PLAYER_CLASS_IDS } from '../../../lib/class-icons';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { DictFilterBar } from '../components/DictFilterBar';
 import { DictListLayout, DictTable, TD_CLASS, TR_CLASS } from '../components/DictListLayout';
 import { useItemSets } from '../hooks';
-import { classMaskText } from '../item-set-utils';
 import { useListUrlState } from '../list-url-state';
 import { parseBoundedInt, parseEnum, parseOptionalEnum, parsePage } from '../url-params';
 
 const PAGE_SIZE = 20;
-
-/** 玩家职业 ID 1–11（共享常量只给掩码名表，列表页按 ID 顺序展开） */
-const PLAYER_CLASS_IDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 11] as const;
 
 const SORT_OPTIONS: readonly { value: ItemSetSort; labelKey: MessageKey }[] = [
   { value: 'id', labelKey: 'dicts.sort.idAsc' },
@@ -86,7 +83,7 @@ export function ItemSetListPage() {
                 { value: '', label: t('dicts.itemSets.filter.classAny') },
                 ...PLAYER_CLASS_IDS.map((id) => ({
                   value: String(id),
-                  label: getAllowableClassLabels(1 << (id - 1), locale)[0] ?? String(id),
+                  label: classLabel(id, locale),
                 })),
               ],
             },
@@ -128,7 +125,13 @@ export function ItemSetListPage() {
               <span className="ml-2 font-mono text-ink-muted">#{set.id}</span>
             </td>
             <td className={TD_CLASS}>{getItemSetTypeName(set.setType, locale)}</td>
-            <td className={TD_CLASS}>{classMaskText(set.classMask, locale, allClasses)}</td>
+            <td className={TD_CLASS}>
+              {classIdsOfMask(set.classMask).length === 0 ? (
+                allClasses
+              ) : (
+                <ClassIconRow mask={set.classMask} />
+              )}
+            </td>
             <td className={TD_CLASS}>
               {t('dicts.itemSets.pieceCount', { count: set.pieceCount })}
             </td>

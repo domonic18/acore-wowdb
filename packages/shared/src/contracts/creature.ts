@@ -4,7 +4,6 @@ import { REACTION_VALUES } from '../constants/game.js';
 import { paginationQuerySchema } from './common.js';
 import { entityModelSchema } from './model.js';
 import { entityPreviewsSchema } from './preview.js';
-import { entitySoundSchema } from './sound.js';
 
 /** 列表筛选的整型入参：空串视为未传（URL Query 分享残留 `&type=&` 不得被强转成 0） */
 const optionalInt = (min: number, max: number) =>
@@ -110,7 +109,6 @@ export type NpcDetailJson = z.infer<typeof npcDetailJsonSchema>;
 /** GET /npcs/:id 出参：列表字段 + 解析后的 detail_json + 刷新点所属区域（按刷新点数降序，最多 10 个） */
 export const npcDetailSchema = npcSummarySchema.extend({
   detail: npcDetailJsonSchema,
-  sounds: z.array(entitySoundSchema).max(300).default([]),
   model: entityModelSchema.nullable().default(null),
   previews: entityPreviewsSchema.default([]),
   spawnZones: z
@@ -143,7 +141,7 @@ export const npcDropSchema = z.object({
 });
 export type NpcDrop = z.infer<typeof npcDropSchema>;
 
-/** GET /npcs/:id/spawns 出参行；area_x / area_y 坐标投影与 floor 楼层为后续迭代，本轮恒为 null / 0 */
+/** GET /npcs/:id/spawns 出参行：areaX / areaY 为相对所属区域地图的百分比定位（0–100），无投影为 null */
 export const npcSpawnSchema = z.object({
   id: z.number().int().positive(),
   guid: nonNegative,
@@ -154,6 +152,9 @@ export const npcSpawnSchema = z.object({
   /** 区域英文名；enUS AreaTable 回填前仅 WorldMapArea 覆盖到的区域有值 */
   zoneNameEn: z.string().default(''),
   floor: nonNegative,
+  /** 相对区域地图的横向 / 纵向百分比（0–100）；任务与刷新点共用同一投影口径 */
+  areaX: z.number().min(0).max(100).nullable().default(null),
+  areaY: z.number().min(0).max(100).nullable().default(null),
   worldX: z.number(),
   worldY: z.number(),
   worldZ: z.number(),

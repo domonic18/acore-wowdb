@@ -135,6 +135,18 @@ describe('spellListQuerySchema', () => {
     expect(() => spellListQuerySchema.parse({ category: '10' })).toThrow();
     expect(() => spellListQuerySchema.parse({ minLevel: '81' })).toThrow();
   });
+
+  it('当技能线以 CSV 多选并带雕文类型时应去重解析', () => {
+    const parsed = spellListQuerySchema.parse({
+      skillLineId: '101,124,101',
+      glyphType: '1',
+      class: '128',
+    });
+    expect(parsed.skillLineId).toEqual([101, 124]);
+    expect(parsed.glyphType).toBe(1);
+    expect(() => spellListQuerySchema.parse({ glyphType: '3' })).toThrow();
+    expect(() => spellListQuerySchema.parse({ skillLineId: '0' })).toThrow();
+  });
 });
 
 describe('spellSummarySchema / spellDetailSchema', () => {

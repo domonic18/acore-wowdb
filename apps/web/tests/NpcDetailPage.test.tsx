@@ -69,22 +69,6 @@ const SAMPLE_DETAIL = {
     speedWalk: 1,
     speedRun: 1.14286,
   },
-  sounds: [
-    {
-      soundId: 133,
-      name: 'SindragosaGreeting',
-      soundType: 17,
-      activity: 'greeting',
-      source: 'npc_sounds',
-      files: [
-        {
-          slot: 1,
-          path: 'Sound\\NPC\\SindragosaGreeting.wav',
-          key: 'sound/npc/sindragosagreeting',
-        },
-      ],
-    },
-  ],
 };
 
 function jsonResponse(body: unknown): Response {
@@ -158,6 +142,8 @@ describe('NpcDetailPage', () => {
                 zoneNameZh: '冰冠堡垒',
                 zoneNameEn: 'Icecrown Citadel',
                 floor: 0,
+                areaX: 50,
+                areaY: 40,
                 worldX: 4413.5,
                 worldY: 2211.2,
                 worldZ: 330.1,
@@ -232,23 +218,18 @@ describe('NpcDetailPage', () => {
     expect(screen.getByText('任务物品')).toBeTruthy();
 
     expect(screen.getByText('共 1 个刷新点')).toBeTruthy();
-    expect(screen.getByText('#631')).toBeTruthy();
-    expect(screen.getByText('4413.5, 2211.2, 330.1')).toBeTruthy();
+    // 坐标已由地图面板替代：资产域未配置时降级为地图路径文本
+    expect(
+      screen.getByText('地图资产未配置（VITE_ASSET_BASE_URL），地图文件：maps/4812.png'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/4413\.5/)).toBeNull();
     expect(screen.getByText('7天')).toBeTruthy();
 
     expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
       'https://www.wowhead.com/wotlk/npc=30641',
     );
     expect(screen.getByRole('button', { name: '链接' })).toBeTruthy();
-
-    // 内嵌声音区：声音链接、活动 / 来源标签与文件路径
-    expect(screen.getByRole('heading', { name: '声音' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'SindragosaGreeting' }).getAttribute('href')).toBe(
-      '/sound/133',
-    );
-    expect(screen.getByText('问候')).toBeTruthy();
-    expect(screen.getByText('来源：NPC 语音')).toBeTruthy();
-    expect(screen.getByText('Sound\\NPC\\SindragosaGreeting.wav')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: '声音' })).toBeNull();
 
     // 非商人 NPC 不渲染「出售」区，也不请求 /sells
     expect(screen.queryByText('出售')).toBeNull();

@@ -21,10 +21,14 @@ import { SelectField } from '../../../components/ui/SelectField';
 import { TextInput } from '../../../components/ui/TextInput';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
 
+export type GlyphTypeValue = '' | '1' | '2';
+
 export interface ItemFilterValues {
   readonly q: string;
   readonly classValue: string;
+  /** 单个 ID 或菜单带入的 CSV（如 15,13,0,4,7） */
   readonly subclassValue: string;
+  readonly glyphTypeValue: GlyphTypeValue;
   readonly qualityValues: readonly number[];
   readonly slotValues: readonly number[];
   readonly minIlvl: string;
@@ -85,14 +89,41 @@ function buildSubclassOptions(
   }));
 }
 
+function subclassName(classNum: number, subclass: number, locale: Locale): string {
+  const table = locale === 'en-US' ? ITEM_SUBCLASS_NAMES_EN : ITEM_SUBCLASS_NAMES_ZH;
+  return (
+    getItemSubclassName(classNum, subclass, locale) || table[classNum]?.[subclass] || `#${subclass}`
+  );
+}
+
+/** 菜单带入的 CSV 子类（如单手 = 15,13,0,4,7）在下拉里合成一个选项，保证受控值有对应 option */
+function buildCsvSubclassOption(
+  classNum: number,
+  csv: string,
+  locale: Locale,
+): { value: string; label: string } | null {
+  if (!csv.includes(',')) return null;
+  const names = csv.split(',').map((part) => subclassName(classNum, Number(part), locale));
+  return { value: csv, label: names.join(' / ') };
+}
+
+const GLYPH_TYPE_OPTIONS: readonly { value: '1' | '2'; labelKey: MessageKey }[] = [
+  { value: '1', labelKey: 'items.filter.glyphMajor' },
+  { value: '2', labelKey: 'items.filter.glyphMinor' },
+];
+
 export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps) {
   const { locale, t } = useLocale();
   const classNum = values.classValue !== '' ? Number(values.classValue) : undefined;
   const subclassOptions = classNum !== undefined ? buildSubclassOptions(locale, classNum) : [];
+  const csvSubclassOption =
+    classNum !== undefined ? buildCsvSubclassOption(classNum, values.subclassValue, locale) : null;
+  const isGlyphClass = classNum === 16;
   const activeCount =
     (values.q.trim() !== '' ? 1 : 0) +
     (values.classValue !== '' ? 1 : 0) +
     (values.subclassValue !== '' ? 1 : 0) +
+    (values.glyphTypeValue !== '' ? 1 : 0) +
     values.qualityValues.length +
     values.slotValues.length +
     (values.minIlvl !== '' ? 1 : 0) +
@@ -120,7 +151,9 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
         <Field label={t('items.filter.class')}>
           <SelectField
             value={values.classValue}
-            onChange={(event) => onChange({ classValue: event.target.value, subclassValue: '' })}
+            onChange={(event) =>
+              onChange({ classValue: event.target.value, subclassValue: '', glyphTypeValue: '' })
+            }
           >
             <option value="">{t('items.filter.classAny')}</option>
             {buildClassOptions(locale).map((opt) => (
@@ -138,6 +171,9 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
             onChange={(event) => onChange({ subclassValue: event.target.value })}
           >
             <option value="">{t('items.filter.subclassAny')}</option>
+            {csvSubclassOption !== null && (
+              <option value={csvSubclassOption.value}>{csvSubclassOption.label}</option>
+            )}
             {subclassOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
@@ -145,6 +181,24 @@ export function ItemFilterBar({ values, onChange, onReset }: ItemFilterBarProps)
             ))}
           </SelectField>
         </Field>
+
+        {isGlyphClass && (
+          <Field label={t('items.filter.glyphType')}>
+            <SelectField
+              value={values.glyphTypeValue}
+              onChange={(event) =>
+                onChange({ glyphTypeValue: event.target.value as GlyphTypeValue })
+              }
+            >
+              <option value="">{t('items.filter.glyphTypeAny')}</option>
+              {GLYPH_TYPE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {t(opt.labelKey)}
+                </option>
+              ))}
+            </SelectField>
+          </Field>
+        )}
 
         <Field label={t('items.filter.sort')}>
           <SelectField

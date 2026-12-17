@@ -468,6 +468,9 @@ export async function listFactions(
   }
 
   if (query.side !== undefined) base = base.where('faction.side', '=', query.side);
+  if (query.parentFactionId !== undefined) {
+    base = base.where('faction.parent_faction_id', '=', query.parentFactionId);
+  }
 
   const sortSpec = FACTION_SORT_COLUMNS[query.sort];
   const offset = (query.page - 1) * query.pageSize;

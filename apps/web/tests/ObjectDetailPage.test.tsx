@@ -78,6 +78,8 @@ describe('ObjectDetailPage', () => {
                 zoneId: 1377,
                 zoneNameZh: '冬泉谷',
                 floor: 0,
+                areaX: 30,
+                areaY: 70,
                 worldX: 6123.4,
                 worldY: -4321.1,
                 worldZ: 820.75,
@@ -154,8 +156,10 @@ describe('ObjectDetailPage', () => {
     expect(await screen.findByText('需要开锁 (330)')).toBeTruthy();
 
     expect(screen.getByText('共 1 个刷新点')).toBeTruthy();
-    expect(screen.getByText('#1')).toBeTruthy();
-    expect(screen.getByText('6123.4, -4321.1, 820.8')).toBeTruthy();
+    expect(
+      screen.getByText('地图资产未配置（VITE_ASSET_BASE_URL），地图文件：maps/1377.png'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/6123\.4/)).toBeNull();
     expect(screen.getByText('15分')).toBeTruthy();
 
     expect(screen.getByText('共 1 条掉落记录')).toBeTruthy();

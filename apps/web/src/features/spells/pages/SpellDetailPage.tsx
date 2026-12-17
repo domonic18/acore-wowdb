@@ -4,7 +4,6 @@ import {
   formatSpellPowerCost,
   formatSpellRange,
   formatSpellTime,
-  getAllowableClassLabels,
   getItemSpellTriggerName,
   getSpellAuraName,
   getSpellCategoryName,
@@ -18,9 +17,9 @@ import {
 } from '@acore-wowdb/shared';
 import { useParams } from 'react-router';
 
+import { ClassIconRow } from '../../../components/ClassIcons';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { EntityPreviewsPanel } from '../../../components/EntityPreviewsPanel';
-import { EntitySoundsPanel } from '../../../components/EntitySounds';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
@@ -32,7 +31,8 @@ import { DetailSection, FactGrid, SubHead, factsOf } from '../../../components/u
 import { DetailLoading, DetailStatus } from '../../../components/ui/DetailStatus';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { ApiError } from '../../../lib/api';
-import { type MessageKey, LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
+import { classIdsOfMask } from '../../../lib/class-icons';
+import { type MessageKey, useEntityName, useLocale } from '../../../lib/i18n';
 import { schoolColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { useSpellDetail, useSpellRelated } from '../hooks';
@@ -298,8 +298,6 @@ export function SpellDetailPage() {
 
   const { detail } = spell;
   const color = schoolColor(spell.schoolMask);
-  const classLabels = getAllowableClassLabels(spell.classMask, locale);
-  const listSeparator = LIST_SEPARATOR[locale];
   const castTimeText = formatSpellCastTime(
     {
       castTimeMs: spell.castTimeMs,
@@ -342,7 +340,9 @@ export function SpellDetailPage() {
     ['spells.detail.fact.school', getSpellSchoolName(spell.schoolMask, locale) || '—'],
     ['spells.detail.fact.category', getSpellCategoryName(spell.categoryType, locale) || '—'],
     ['spells.detail.fact.level', spell.spellLevel > 0 ? String(spell.spellLevel) : '—'],
-    classLabels.length > 0 ? ['spells.detail.fact.classes', classLabels.join(listSeparator)] : null,
+    classIdsOfMask(spell.classMask).length > 0
+      ? ['spells.detail.fact.classes', <ClassIconRow key="classes" mask={spell.classMask} />]
+      : null,
     spell.trainingCost !== null
       ? ['spells.detail.fact.trainingCost', formatMoney(spell.trainingCost, locale)]
       : null,
@@ -506,8 +506,6 @@ export function SpellDetailPage() {
           </div>
         </DetailSection>
       )}
-
-      <EntitySoundsPanel kind="spell" sounds={spell.sounds ?? []} />
     </section>
   );
 }

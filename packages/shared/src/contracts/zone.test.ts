@@ -31,6 +31,16 @@ describe('zoneListQuerySchema', () => {
     expect(zoneListQuerySchema.parse({ topOnly: '' }).topOnly).toBeUndefined();
   });
 
+  it('当传入 mapId 时应保留（大陆菜单用 0/1/530/571）', () => {
+    expect(zoneListQuerySchema.parse({ mapId: '0' }).mapId).toBe(0);
+    expect(zoneListQuerySchema.parse({ mapId: '571', topOnly: 'true' })).toMatchObject({
+      mapId: 571,
+      topOnly: true,
+    });
+    expect(zoneListQuerySchema.parse({ mapId: '' }).mapId).toBeUndefined();
+    expect(zoneListQuerySchema.safeParse({ mapId: 65536 }).success).toBe(false);
+  });
+
   it.each([
     ['type 不在枚举内', { type: 'city' }],
     ['expansion 越界', { expansion: 3 }],
@@ -77,6 +87,29 @@ describe('zoneSummarySchema / zoneDetailSchema', () => {
 
   it('当 detail_json 含未知键时应忽略', () => {
     expect(zoneDetailJsonSchema.parse({ areaBit: 126, unknown: 1 }).areaBit).toBe(126);
+  });
+
+  it('当 detail_json 含 WMA 投影边界与楼层包围盒时应保留', () => {
+    const parsed = zoneDetailJsonSchema.parse({
+      worldMapAreaIds: [12, 13],
+      bounds: { xMin: -100, xMax: 2000, yMin: -500, yMax: 1500 },
+      floorBounds: [{ floor: 1, xMin: 0, xMax: 100, yMin: 0, yMax: 100 }],
+    });
+    expect(parsed.worldMapAreaIds).toEqual([12, 13]);
+    expect(parsed.bounds?.xMax).toBe(2000);
+    expect(parsed.floorBounds[0]?.floor).toBe(1);
+    expect(() =>
+      zoneDetailJsonSchema.parse({
+        floorBounds: [{ floor: 0, xMin: 0, xMax: 1, yMin: 0, yMax: 1 }],
+      }),
+    ).toThrow();
+  });
+
+  it('当 detail_json 缺投影字段时应补空默认值', () => {
+    const parsed = zoneDetailJsonSchema.parse({});
+    expect(parsed.worldMapAreaIds).toEqual([]);
+    expect(parsed.bounds).toBeNull();
+    expect(parsed.floorBounds).toEqual([]);
   });
 });
 

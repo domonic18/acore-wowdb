@@ -29,6 +29,12 @@ describe('objectListQuerySchema', () => {
   it('当 sort 不在枚举内时应拒绝', () => {
     expect(objectListQuerySchema.safeParse({ sort: 'type' }).success).toBe(false);
   });
+
+  it('当传入需求技能 ID 时应保留为整数筛选值（含 0 号容器）', () => {
+    expect(objectListQuerySchema.parse({ reqSkillId: '182' }).reqSkillId).toBe(182);
+    expect(objectListQuerySchema.parse({ reqSkillId: '0' }).reqSkillId).toBe(0);
+    expect(() => objectListQuerySchema.parse({ reqSkillId: '1001' })).toThrow();
+  });
 });
 
 describe('objectSummarySchema / objectDetailJsonSchema', () => {

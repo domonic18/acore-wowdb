@@ -15,7 +15,11 @@ import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../component
 import { useLocale } from '../../../lib/i18n';
 import { qualityColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
-import { ItemFilterBar, type ItemFilterValues } from '../components/ItemFilterBar';
+import {
+  ItemFilterBar,
+  type GlyphTypeValue,
+  type ItemFilterValues,
+} from '../components/ItemFilterBar';
 import { useItems } from '../hooks';
 
 const PAGE_SIZE = 20;
@@ -46,6 +50,10 @@ function parseSide(raw: string | null): ItemSide | '' {
   return raw && (ITEM_SIDES as readonly string[]).includes(raw) ? (raw as ItemSide) : '';
 }
 
+function parseGlyphType(raw: string | null): GlyphTypeValue {
+  return raw === '1' || raw === '2' ? raw : '';
+}
+
 export function ItemListPage() {
   const { locale, t, tn } = useLocale();
   usePageTitle(t('items.title'));
@@ -55,6 +63,7 @@ export function ItemListPage() {
     q: params.get('q') ?? '',
     classValue: params.get('class') ?? '',
     subclassValue: params.get('subclass') ?? '',
+    glyphTypeValue: parseGlyphType(params.get('glyphType')),
     qualityValues: parseIntList(params.get('quality')),
     slotValues: parseIntList(params.get('slot')),
     minIlvl: params.get('minIlvl') ?? '',
@@ -70,7 +79,11 @@ export function ItemListPage() {
   const queryParams = {
     q: filterValues.q.trim() || undefined,
     class: parseOptionalInt(filterValues.classValue),
-    subclass: parseOptionalInt(filterValues.subclassValue),
+    subclass: (() => {
+      const list = parseIntList(filterValues.subclassValue);
+      return list.length > 0 ? list : undefined;
+    })(),
+    glyphType: filterValues.glyphTypeValue === '' ? undefined : Number(filterValues.glyphTypeValue),
     quality: filterValues.qualityValues.length > 0 ? [...filterValues.qualityValues] : undefined,
     slot: filterValues.slotValues.length > 0 ? [...filterValues.slotValues] : undefined,
     minIlvl: parseOptionalInt(filterValues.minIlvl),
@@ -91,6 +104,7 @@ export function ItemListPage() {
     if (merged.q) next.set('q', merged.q);
     if (merged.classValue) next.set('class', merged.classValue);
     if (merged.subclassValue) next.set('subclass', merged.subclassValue);
+    if (merged.glyphTypeValue) next.set('glyphType', merged.glyphTypeValue);
     if (merged.qualityValues.length > 0) next.set('quality', merged.qualityValues.join(','));
     if (merged.slotValues.length > 0) next.set('slot', merged.slotValues.join(','));
     if (merged.minIlvl) next.set('minIlvl', merged.minIlvl);

@@ -53,7 +53,6 @@ export function createApp(options?: CreateAppOptions): Express {
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", 'data:', ...(assetOrigin ? [assetOrigin] : [])],
-          mediaSrc: ["'self'", ...(assetOrigin ? [assetOrigin] : [])],
           connectSrc: ["'self'", ...(assetOrigin ? [assetOrigin] : [])],
           frameAncestors: ['*'],
           // 允许内网/本地 HTTP 反代验证，避免强制升级为 HTTPS 导致静态资源加载失败

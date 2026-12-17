@@ -106,6 +106,7 @@ function makeTables(): ZoneTables {
   ]);
   const elwynnBounds = { areaId: 12, yMin: -1935.4, yMax: 1535.4, xMin: -10254.2, xMax: -7939.6 };
   const wmaByArea = new Map([[12, elwynnBounds]]);
+  const naxxFloor = { floor: 1, yMin: -3734.1, yMax: -2640.3, xMin: 2886.6, xMax: 3615.8 };
   return {
     areas,
     maps,
@@ -114,10 +115,12 @@ function makeTables(): ZoneTables {
       mapById: maps,
       wmaByMap: new Map([[0, [elwynnBounds]]]),
       wmaByArea,
-      floorsByMap: new Map(),
+      floorsByMap: new Map([[533, [naxxFloor]]]),
     },
     nameEnByArea: new Map([[12, 'Elwynn']]),
     floorCountByMap: new Map([[533, 6]]),
+    wmaBoundsById: new Map([[30, elwynnBounds]]),
+    wmaIdsByArea: new Map([[12, [30]]]),
   };
 }
 
@@ -143,6 +146,9 @@ describe('buildZoneRecords', () => {
       entranceY: null,
       maxPlayers: 0,
       hasMapTexture: true,
+      worldMapAreaIds: [30],
+      bounds: { xMin: -10254.2, xMax: -7939.6, yMin: -1935.4, yMax: 1535.4 },
+      floorBounds: [],
     });
   });
 
@@ -185,7 +191,14 @@ describe('buildZoneRecords', () => {
       parent_zone_id: null,
       name_en: '',
     });
-    expect(naxx?.detail_json).toMatchObject({ entranceMap: 0, entranceX: 2280.5, maxPlayers: 40 });
+    expect(naxx?.detail_json).toMatchObject({
+      entranceMap: 0,
+      entranceX: 2280.5,
+      maxPlayers: 40,
+      worldMapAreaIds: [],
+      bounds: null,
+      floorBounds: [{ floor: 1, yMin: -3734.1, yMax: -2640.3, xMin: 2886.6, xMax: 3615.8 }],
+    });
     expect(records.find((zone) => zone.id === 429)).toMatchObject({
       parent_zone_id: 12,
       continent_id: 0,

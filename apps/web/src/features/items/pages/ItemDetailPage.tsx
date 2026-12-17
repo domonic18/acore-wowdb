@@ -3,6 +3,7 @@ import {
   formatMoney,
   formatPercent,
   getBondingName,
+  getAllowableRaceLabels,
   getInventoryTypeName,
   getItemClassName,
   getItemSpellTriggerName,
@@ -19,12 +20,12 @@ import {
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 
+import { ClassIconRow } from '../../../components/ClassIcons';
 import { DictLink } from '../../../components/DictLink';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { EntityModelPanel } from '../../../components/EntityModelPanel';
 import { EntityPreviewsPanel } from '../../../components/EntityPreviewsPanel';
 import { ItemQuestsPanel } from '../../../components/EntityQuests';
-import { EntitySoundsPanel } from '../../../components/EntitySounds';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemSetBonusList } from '../../../components/ItemSetBonusList';
 import { Pager } from '../../../components/Pager';
@@ -44,7 +45,8 @@ import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../component
 import { VendorPrice, VendorRestock, VendorStock } from '../../../components/VendorCells';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { ApiError } from '../../../lib/api';
-import { type MessageKey, useEntityName, useLocale } from '../../../lib/i18n';
+import { classIdsOfMask } from '../../../lib/class-icons';
+import { type MessageKey, LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
 import { qualityColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
 import {
@@ -346,6 +348,7 @@ export function ItemDetailPage() {
   const bondingName = getBondingName(item.bonding, locale);
   const isUnavailable = (item.cuFlags & CU_FLAGS.UNAVAILABLE) !== 0;
   const isExcluded = (item.cuFlags & CU_FLAGS.EXCLUDE_FOR_LISTVIEW) !== 0;
+  const raceLabels = getAllowableRaceLabels(item.allowableRaceMask, locale);
 
   const itemSet = itemSetForItem?.itemSet ?? null;
   const facts = factsOf([
@@ -356,6 +359,17 @@ export function ItemDetailPage() {
       'items.detail.fact.reqLevel',
       item.requiredLevel > 0 ? String(item.requiredLevel) : t('common.none'),
     ],
+    ...(classIdsOfMask(item.allowableClassMask).length > 0
+      ? ([
+          [
+            'items.detail.fact.classes',
+            <ClassIconRow key="classes" mask={item.allowableClassMask} />,
+          ],
+        ] as const)
+      : []),
+    ...(raceLabels.length > 0
+      ? ([['items.detail.fact.races', raceLabels.join(LIST_SEPARATOR[locale])]] as const)
+      : []),
     ['items.detail.fact.category', subText || '—'],
     ...(slotName ? ([['items.detail.fact.slot', slotName]] as const) : []),
     ...(bondingName ? ([['items.detail.fact.bonding', bondingName]] as const) : []),
@@ -676,8 +690,6 @@ export function ItemDetailPage() {
       {itemSpells && <ItemSpellsSection spells={itemSpells} />}
 
       {itemRecipes && <ItemRecipesSection recipes={itemRecipes} />}
-
-      <EntitySoundsPanel kind="item" sounds={item.sounds ?? []} />
 
       {item.detail.disenchantId > 0 && (
         <Section

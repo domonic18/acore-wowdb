@@ -90,7 +90,6 @@ export function toItemDetail(row: Selectable<ItemsTable>): ItemDetail {
     ...toItemSummary(row),
     descriptionEn: row.description_en ?? '',
     detail: itemDetailJsonSchema.parse(parseJsonColumn(row.detail_json)),
-    sounds: [],
     model: null,
     previews: [],
   };
@@ -161,7 +160,13 @@ export async function listItems(query: ItemListQuery): Promise<PaginatedResult<I
   }
 
   if (query.class !== undefined) base = base.where('item_class', '=', query.class);
-  if (query.subclass !== undefined) base = base.where('item_subclass', '=', query.subclass);
+  if (query.subclass !== undefined) base = base.where('item_subclass', 'in', query.subclass);
+  if (query.glyphType !== undefined) {
+    const glyphType = query.glyphType - 1;
+    base = base.where(
+      sql<boolean>`EXISTS (SELECT 1 FROM wowdb_glyphs g WHERE g.item_id = wowdb_items.id AND g.glyph_type = ${glyphType})`,
+    );
+  }
   if (query.quality !== undefined) base = base.where('quality', 'in', query.quality);
   if (query.minIlvl !== undefined) base = base.where('item_level', '>=', query.minIlvl);
   if (query.maxIlvl !== undefined) base = base.where('item_level', '<=', query.maxIlvl);

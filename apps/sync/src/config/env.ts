@@ -30,7 +30,7 @@ const envSchema = z.object({
   DBC_DIR: z.string().min(1).default('./workspace/dbc'),
   MPQ_DIR: z.string().min(1).default('./workspace/mpq'),
   SYNC_CACHE_DIR: z.string().min(1).default('./workspace/cache'),
-  /** 音频转码（`assets sounds upload`）：ffmpeg 可执行路径 */
+  /** PNG 转码（`assets maps upload` 地图贴图）：ffmpeg 可执行路径 */
   FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
 
   // COS 资产上传：仅 `assets upload` 子命令消费，缺省不影响其他命令（cli.ts 内二次校验 fail-fast）

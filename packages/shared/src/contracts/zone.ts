@@ -15,6 +15,8 @@ export const zoneListQuerySchema = paginationQuerySchema.extend({
   topOnly: optionalBoolean,
   /** 某区域的直接子区域 */
   parent: optionalInt(1, 65535),
+  /** 所属大陆地图 ID（0 东部王国 / 1 卡利姆多 / 530 外域 / 571 诺森德） */
+  mapId: optionalInt(0, 65535),
   sort: z.enum(ZONE_SORT_VALUES).default('id'),
 });
 export type ZoneListQuery = z.infer<typeof zoneListQuerySchema>;
@@ -41,6 +43,22 @@ export const zoneSummarySchema = z.object({
 });
 export type ZoneSummary = z.infer<typeof zoneSummarySchema>;
 
+const worldMapBoundsSchema = z.object({
+  xMin: z.number(),
+  xMax: z.number(),
+  yMin: z.number(),
+  yMax: z.number(),
+});
+const floorBoundsSchema = z.object({
+  floor: z.number().int().min(1),
+  xMin: z.number(),
+  xMax: z.number(),
+  yMin: z.number(),
+  yMax: z.number(),
+});
+export type WorldMapBounds = z.infer<typeof worldMapBoundsSchema>;
+export type DungeonFloorBounds = z.infer<typeof floorBoundsSchema>;
+
 /** wowdb_zones.detail_json 的结构：AreaTable / Map.dbc 原值，全部带默认值 */
 export const zoneDetailJsonSchema = z.object({
   /** 探索成就位索引 */
@@ -65,6 +83,12 @@ export const zoneDetailJsonSchema = z.object({
   maxPlayers: nonNegative.default(0),
   /** 是否有世界地图贴图（WorldMapArea 非零界行） */
   hasMapTexture: z.boolean().default(false),
+  /** 该区域对应的 WorldMapArea 行 ID（任务 POI 投影用） */
+  worldMapAreaIds: z.array(nonNegative).default([]),
+  /** 区域地图投影边界（WorldMapArea 非零界行）；无投影为 null */
+  bounds: worldMapBoundsSchema.nullable().default(null),
+  /** 副本楼层包围盒（DungeonMap，floor 从 1 起，已按 floor 去重） */
+  floorBounds: z.array(floorBoundsSchema).default([]),
 });
 export type ZoneDetailJson = z.infer<typeof zoneDetailJsonSchema>;
 

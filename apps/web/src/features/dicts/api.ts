@@ -91,6 +91,7 @@ export function fetchFactions(
   return apiGet<PaginatedResult<FactionSummary>>('/factions', {
     q: params.q,
     side: params.side,
+    parentFactionId: params.parentFactionId,
     sort: params.sort,
     page: params.page,
     pageSize: params.pageSize,

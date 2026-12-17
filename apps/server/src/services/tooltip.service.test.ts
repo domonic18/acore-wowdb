@@ -98,7 +98,6 @@ function makeNpc(overrides: Partial<NpcDetail> = {}): NpcDetail {
       factionNameZh: '',
       reaction: { alliance: 'neutral', horde: 'neutral' },
     },
-    sounds: [],
     model: null,
     previews: [],
     ...overrides,
@@ -424,7 +423,6 @@ function makeSpell(overrides: Partial<SpellDetail> = {}): SpellDetail {
     detail,
     effects: [],
     reagents: [],
-    sounds: [],
     previews: [],
     ...overrides,
   };

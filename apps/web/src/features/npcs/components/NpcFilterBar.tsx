@@ -13,10 +13,14 @@ import { Field } from '../../../components/ui/Field';
 import { FilterPanel } from '../../../components/ui/FilterPanel';
 import { SelectField } from '../../../components/ui/SelectField';
 import { TextInput } from '../../../components/ui/TextInput';
-import { type MessageKey, useLocale } from '../../../lib/i18n';
+import { type MessageKey, pickText, useLocale } from '../../../lib/i18n';
+import { CREATURE_FAMILIES, CREATURE_TYPES, type NavRef } from '../../../lib/nav-data';
 
 export interface NpcFilterValues {
   readonly q: string;
+  /** 生物类型（CreatureType.dbc）；野兽家族筛选只在 type=1 下有效 */
+  readonly typeValue: string;
+  readonly familyValue: string;
   readonly rankValue: string;
   readonly isBoss: boolean;
   readonly minLevel: string;
@@ -41,7 +45,6 @@ const SORT_OPTIONS: readonly { value: NpcSort; labelKey: MessageKey }[] = [
   { value: '-id', labelKey: 'npcs.sort.idDesc' },
 ];
 
-// 类型 / 家族的名称真相源在 DBC，待字典表接入后再提供下拉筛选
 function buildRankOptions(locale: Locale): { value: string; label: string }[] {
   const table = locale === 'en-US' ? CREATURE_RANK_NAMES_EN : CREATURE_RANK_NAMES_ZH;
   return Object.entries(table).map(([key, label]) => ({ value: key, label }));
@@ -52,10 +55,17 @@ function buildSideOptions(locale: Locale): { value: string; label: string }[] {
   return [1, 2, 3].map((side) => ({ value: String(side), label: table[side] ?? String(side) }));
 }
 
+const refOptions = (refs: readonly NavRef[], locale: Locale): { value: string; label: string }[] =>
+  refs.map((ref) => ({ value: String(ref.id), label: pickText(ref.label, locale) }));
+
+/** 生物类型 / 家族名取自菜单静态表（CreatureTypeFamily.dbc 的 3.3.5a 固定分类） */
 export function NpcFilterBar({ values, onChange, onReset }: NpcFilterBarProps) {
   const { locale, t } = useLocale();
+  const isBeast = values.typeValue === '1';
   const activeCount =
     (values.q.trim() !== '' ? 1 : 0) +
+    (values.typeValue !== '' ? 1 : 0) +
+    (values.familyValue !== '' ? 1 : 0) +
     (values.rankValue !== '' ? 1 : 0) +
     (values.isBoss ? 1 : 0) +
     (values.minLevel !== '' ? 1 : 0) +
@@ -76,6 +86,41 @@ export function NpcFilterBar({ values, onChange, onReset }: NpcFilterBarProps) {
             onClear={() => onChange({ q: '' })}
             clearLabel={t('common.clear')}
           />
+        </Field>
+
+        <Field label={t('npcs.filter.creatureType')}>
+          <SelectField
+            value={values.typeValue}
+            onChange={(event) =>
+              onChange(
+                event.target.value === '1'
+                  ? { typeValue: event.target.value }
+                  : { typeValue: event.target.value, familyValue: '' },
+              )
+            }
+          >
+            <option value="">{t('npcs.filter.creatureTypeAny')}</option>
+            {refOptions(CREATURE_TYPES, locale).map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </SelectField>
+        </Field>
+
+        <Field label={t('npcs.filter.family')}>
+          <SelectField
+            value={isBeast ? values.familyValue : ''}
+            disabled={!isBeast}
+            onChange={(event) => onChange({ familyValue: event.target.value })}
+          >
+            <option value="">{t('npcs.filter.familyAny')}</option>
+            {refOptions(CREATURE_FAMILIES, locale).map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </SelectField>
         </Field>
 
         <Field label={t('npcs.filter.rank')}>

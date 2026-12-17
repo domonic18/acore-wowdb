@@ -285,6 +285,25 @@ describe('npcDropSchema / npcSpawnSchema', () => {
     expect(parsed.zoneNameEn).toBe('Elwynn Forest');
   });
 
+  it('当刷新点带区域投影坐标时应保留、缺失时补 null', () => {
+    const base = {
+      id: 1,
+      guid: 100,
+      mapId: 0,
+      zoneId: 1519,
+      floor: 0,
+      worldX: -8949.95,
+      worldY: -132.493,
+      worldZ: 83.5312,
+      respawnSec: 300,
+      spawnMask: 1,
+      phaseMask: 1,
+    };
+    expect(npcSpawnSchema.parse(base).areaX).toBeNull();
+    expect(npcSpawnSchema.parse({ ...base, areaX: 30.5, areaY: 70 }).areaX).toBe(30.5);
+    expect(npcSpawnSchema.safeParse({ ...base, areaX: 101 }).success).toBe(false);
+  });
+
   it('当详情位置行带区域英文名时应保留、缺失时补空串', () => {
     const base = {
       id: 30641,

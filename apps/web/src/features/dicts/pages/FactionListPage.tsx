@@ -1,7 +1,9 @@
 import { FACTION_SORT_VALUES, getSideName, type FactionSort } from '@acore-wowdb/shared';
 
 import { DictLink } from '../../../components/DictLink';
-import { type MessageKey, useLocale } from '../../../lib/i18n';
+import { SideLabel } from '../../../components/SideIcon';
+import { type MessageKey, pickText, useLocale } from '../../../lib/i18n';
+import { FACTION_PARENTS } from '../../../lib/nav-data';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { DictFilterBar } from '../components/DictFilterBar';
 import { DictListLayout, DictTable, TD_CLASS, TR_CLASS } from '../components/DictListLayout';
@@ -27,13 +29,16 @@ export function FactionListPage() {
 
   const q = params.get('q') ?? '';
   const sideValue = params.get('side') ?? '';
+  const parentFactionIdValue = params.get('parentFactionId') ?? '';
   const sort = parseEnum(params.get('sort'), FACTION_SORT_VALUES, 'id' as FactionSort);
   const page = parsePage(params.get('page'));
   const side = parseBoundedInt(sideValue, 0, 3);
+  const parentFactionId = parseBoundedInt(parentFactionIdValue, 1, 32767);
 
   const { data, isPending, isError } = useFactions({
     q: q.trim() || undefined,
     side,
+    parentFactionId,
     sort,
     page,
     pageSize: PAGE_SIZE,
@@ -41,7 +46,10 @@ export function FactionListPage() {
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const changeFilter = (patch: Record<string, string | undefined>) =>
-    update({ q, side: sideValue, sort, ...patch }, { sort: 'id' });
+    update(
+      { q, side: sideValue, parentFactionId: parentFactionIdValue, sort, ...patch },
+      { sort: 'id' },
+    );
 
   return (
     <DictListLayout
@@ -63,6 +71,18 @@ export function FactionListPage() {
           onQChange={(value) => changeFilter({ q: value })}
           onReset={reset}
           selects={[
+            {
+              label: t('dicts.factions.filter.parent'),
+              value: parentFactionIdValue,
+              onChange: (value) => changeFilter({ parentFactionId: value }),
+              options: [
+                { value: '', label: t('dicts.factions.filter.parentAny') },
+                ...FACTION_PARENTS.map((parent) => ({
+                  value: String(parent.id),
+                  label: pickText(parent.label, locale),
+                })),
+              ],
+            },
             {
               label: t('dicts.filter.side'),
               value: sideValue,
@@ -116,7 +136,9 @@ export function FactionListPage() {
                 <span className="text-ink-muted">—</span>
               )}
             </td>
-            <td className={TD_CLASS}>{getSideName(faction.side, locale) || '—'}</td>
+            <td className={TD_CLASS}>
+              <SideLabel side={faction.side} />
+            </td>
             <td className={TD_CLASS}>
               {faction.categoryId !== null ? t('dicts.factions.hasRep') : t('dicts.factions.noRep')}
             </td>

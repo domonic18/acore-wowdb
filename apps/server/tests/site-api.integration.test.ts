@@ -189,7 +189,6 @@ describe('GET /api/v1/site 真实库与 Redis 集成测试', () => {
         events: 181,
         titles: 145,
         currencies: 27,
-        sounds: null,
       },
     });
   });

@@ -61,7 +61,6 @@ export function toNpcDetail(
     ...toNpcSummary(row),
     detail: npcDetailJsonSchema.parse(parseJsonColumn(row.detail_json)),
     spawnZones,
-    sounds: [],
     model: null,
     previews: [],
   };
@@ -103,6 +102,8 @@ export function toNpcSpawn(row: SpawnWithZoneRow): NpcSpawn {
     zoneNameZh: row.zone_name_zh ?? '',
     zoneNameEn: row.zone_name_en ?? '',
     floor: row.floor,
+    areaX: row.area_x,
+    areaY: row.area_y,
     worldX: row.world_x,
     worldY: row.world_y,
     worldZ: row.world_z,

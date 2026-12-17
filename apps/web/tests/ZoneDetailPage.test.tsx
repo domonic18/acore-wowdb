@@ -165,23 +165,24 @@ describe('ZoneDetailPage', () => {
     expect(screen.getByText('80 - 83')).toBeTruthy();
     expect(screen.getByText('80')).toBeTruthy();
     expect(screen.getByText('联盟')).toBeTruthy();
-    expect(screen.getByText('#4395 (5570.5, 2150.3)')).toBeTruthy();
+    expect(screen.getByText('#4395')).toBeTruthy();
     expect(screen.getByText('25')).toBeTruthy();
     expect(screen.getByText('8')).toBeTruthy();
     expect(screen.getByText('巫妖王之怒')).toBeTruthy();
-    // 类型事实行与「类型 · 地图」副行（副行的分隔符是独立 <span>，按 textContent 断言）
-    expect(screen.getByText('团队副本')).toBeTruthy();
+    // 地图区块：多层实例首层文件名带楼层后缀；资产域未配置时降级为地图路径文本
+    expect(screen.getByRole('heading', { name: '地图' })).toBeTruthy();
     expect(
-      screen.getByText(
-        (_, element) =>
-          element !== null &&
-          element.tagName === 'P' &&
-          element.textContent === '团队副本·冰冠堡垒·本区域任务',
-      ),
+      screen.getByText('地图资产未配置（VITE_ASSET_BASE_URL），地图文件：maps/4812-1.png'),
     ).toBeTruthy();
-    expect(screen.getByRole('link', { name: '本区域任务' }).getAttribute('href')).toBe(
-      '/quests?zoneId=4812',
+    expect(screen.getByRole('button', { name: '第 1 层' }).getAttribute('aria-pressed')).toBe(
+      'true',
     );
+    expect(screen.queryByText(/5570\.5/)).toBeNull();
+    // 类型事实行与头部「类型 / 所在地图」副行各出现一次（副行各项带图标，无文字分隔符）
+    expect(screen.getAllByText('团队副本')).toHaveLength(2);
+    const questsLink = screen.getByRole('link', { name: '本区域任务' });
+    expect(questsLink.getAttribute('href')).toBe('/quests?zoneId=4812');
+    expect(questsLink.parentElement?.textContent).toBe('团队副本冰冠堡垒本区域任务');
 
     // 子区域
     expect(screen.getByText('共 2 个子区域')).toBeTruthy();

@@ -317,7 +317,10 @@ describe('QuestDetailPage', () => {
     expect(screen.getByText('1金90银')).toBeTruthy();
     expect(screen.getByText('2,300')).toBeTruthy();
     expect(screen.getByText('#72 ≥ 3000')).toBeTruthy();
-    expect(screen.getByText('战士、死亡骑士')).toBeTruthy();
+    // 限定职业：每个职业一枚 chip（图标 + 名称）；限定种族仍为顿号分隔文本
+    expect(screen.getByText('战士')).toBeTruthy();
+    expect(screen.getByText('死亡骑士')).toBeTruthy();
+    expect(screen.queryByText('战士、死亡骑士')).toBeNull();
     expect(screen.getByText('人类、暗夜精灵')).toBeTruthy();
     expect(screen.getByRole('link', { name: /尘泥沼泽/ }).getAttribute('href')).toBe('/zone/51');
     // 任务提供物品（事实表）与物品目标是同一件物品
@@ -460,7 +463,9 @@ describe('QuestDetailPage', () => {
     expect(screen.getByRole('heading', { name: 'Quick Facts' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Prerequisite quests' })).toBeTruthy();
     expect(screen.getByText('Must be completed')).toBeTruthy();
-    expect(screen.getByText('Warrior, Death Knight')).toBeTruthy();
+    expect(screen.getByText('Warrior')).toBeTruthy();
+    expect(screen.getByText('Death Knight')).toBeTruthy();
+    expect(screen.queryByText('Warrior, Death Knight')).toBeNull();
     expect(screen.getByText('1g 90s')).toBeTruthy();
     expect(
       screen.getByText(
@@ -481,6 +486,54 @@ describe('QuestDetailPage', () => {
     ).toBeTruthy();
     // 英文界面站名只用 LoktaDB
     expect(document.title).toBe('The Vanishing - Quest - LoktaDB');
+  });
+
+  it('当任务带有已投影 POI 时应按区域渲染任务地点地图（未投影与无区域的点位忽略）', async () => {
+    const questWithPoi = {
+      ...SAMPLE_QUEST,
+      detail: {
+        ...SAMPLE_QUEST.detail,
+        poi: [
+          {
+            objectiveIndex: 0,
+            mapId: 0,
+            worldMapAreaId: 2366,
+            floor: 0,
+            priority: 0,
+            zoneId: 51,
+            points: [
+              { x: 100, y: 200, areaX: 12.5, areaY: 34.5 },
+              { x: 0, y: 0, areaX: null, areaY: null },
+            ],
+          },
+          {
+            objectiveIndex: 1,
+            mapId: 0,
+            worldMapAreaId: 0,
+            floor: 0,
+            priority: 0,
+            zoneId: null,
+            points: [{ x: 1, y: 2, areaX: 50, areaY: 50 }],
+          },
+        ],
+      },
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        const href = String(url);
+        if (href.endsWith('/api/v1/quests/2744')) return jsonResponse(questWithPoi);
+        return notFound();
+      }),
+    );
+
+    renderDetail('/quest/2744');
+
+    expect(await screen.findByRole('heading', { name: '任务地点' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '#51' }).getAttribute('href')).toBe('/zone/51');
+    expect(
+      screen.getByText('地图资产未配置（VITE_ASSET_BASE_URL），地图文件：maps/51.png'),
+    ).toBeTruthy();
   });
 
   it('当任务不存在返回 404 时应展示未找到提示', async () => {

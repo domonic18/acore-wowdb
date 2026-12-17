@@ -14,7 +14,9 @@ import {
   RACE_MASK_HORDE,
   itemSourceExtraSchema,
   questDetailJsonSchema,
+  type DungeonFloorBounds,
   type QuestSide,
+  type WorldMapBounds,
 } from '@acore-wowdb/shared';
 
 import type { LiveZoneNode } from '../extractors/live.extractor.js';
@@ -100,6 +102,85 @@ interface PoiPoint {
 }
 
 /** quest_poi 已按 (QuestID, id) 升序、点已按 (QuestID, Idx1, Idx2) 升序：点按该任务内 POI 的 0 基序号对齐 */
+interface PoiTarget {
+  readonly zoneId: number;
+  readonly bounds: WorldMapBounds | DungeonFloorBounds;
+}
+
+interface PoiProjectionIndex {
+  /** WorldMapArea 行 ID → 该区域行（室外 POI） */
+  readonly byWmaId: ReadonlyMap<number, PoiTarget>;
+  /** MapID → 实例根区域与楼层包围盒（实例 POI） */
+  readonly byMapId: ReadonlyMap<
+    number,
+    { readonly zoneId: number; readonly floors: readonly DungeonFloorBounds[] }
+  >;
+}
+
+function buildPoiProjectionIndex(liveZones: ReadonlyMap<number, LiveZoneNode>): PoiProjectionIndex {
+  const byWmaId = new Map<number, PoiTarget>();
+  const byMapId = new Map<number, { zoneId: number; floors: readonly DungeonFloorBounds[] }>();
+  for (const zone of liveZones.values()) {
+    if (zone.bounds) {
+      for (const wmaId of zone.worldMapAreaIds) {
+        if (!byWmaId.has(wmaId)) byWmaId.set(wmaId, { zoneId: zone.id, bounds: zone.bounds });
+      }
+    }
+    if (zone.floorBounds.length > 0 && zone.mapId > 0) {
+      const existing = byMapId.get(zone.mapId);
+      // 同 MapID 只认一个区域：根区域优先，避免子区域覆盖顶层区域
+      if (
+        !existing ||
+        (zone.parentZoneId === null && liveZones.get(existing.zoneId)?.parentZoneId !== null)
+      ) {
+        byMapId.set(zone.mapId, {
+          zoneId: resolveRootZoneId(zone.id, liveZones) ?? zone.id,
+          floors: zone.floorBounds,
+        });
+      }
+    }
+  }
+  return { byWmaId, byMapId };
+}
+
+function resolvePoiTarget(
+  row: Pick<QuestPoiRow, 'mapId' | 'worldMapAreaId' | 'floor'>,
+  index: PoiProjectionIndex,
+): PoiTarget | null {
+  const instance = index.byMapId.get(row.mapId);
+  if (instance) {
+    let bounds: DungeonFloorBounds | undefined;
+    if (row.floor > 0) bounds = instance.floors.find((entry) => entry.floor === row.floor);
+    if (!bounds && instance.floors.length === 1) bounds = instance.floors[0];
+    if (!bounds && row.floor <= 0 && instance.floors.length > 1) {
+      bounds = {
+        floor: 1,
+        yMin: Math.min(...instance.floors.map((entry) => entry.yMin)),
+        yMax: Math.max(...instance.floors.map((entry) => entry.yMax)),
+        xMin: Math.min(...instance.floors.map((entry) => entry.xMin)),
+        xMax: Math.max(...instance.floors.map((entry) => entry.xMax)),
+      };
+    }
+    if (bounds) return { zoneId: instance.zoneId, bounds };
+  }
+  return index.byWmaId.get(row.worldMapAreaId) ?? null;
+}
+
+function projectPoiPoint(
+  bounds: WorldMapBounds | DungeonFloorBounds | null,
+  x: number,
+  y: number,
+): { areaX: number | null; areaY: number | null } {
+  if (!bounds || bounds.yMax === bounds.yMin || bounds.xMax === bounds.xMin) {
+    return { areaX: null, areaY: null };
+  }
+  const clamp = (value: number): number => Math.min(100, Math.max(0, value));
+  return {
+    areaX: clamp(Number((((bounds.yMax - y) / (bounds.yMax - bounds.yMin)) * 100).toFixed(3))),
+    areaY: clamp(Number((((bounds.xMax - x) / (bounds.xMax - bounds.xMin)) * 100).toFixed(3))),
+  };
+}
+
 function groupPoi(
   poi: readonly QuestPoiRow[],
   poiPoints: readonly QuestPoiPointRow[],
@@ -161,6 +242,7 @@ export function buildQuestRecords(
   }
 
   const poiByQuest = groupPoi(extraction.poi, extraction.poiPoints);
+  const poiProjection = buildPoiProjectionIndex(ctx.liveZones);
 
   const relationKeys = new Set<string>();
   /** quest_id 不在本轮模板内（--limit 裁剪掉的附属行）直接忽略；ref 不在线上则计入 skipped */
@@ -250,14 +332,22 @@ export function buildQuestRecords(
         : []),
     ];
 
-    const poi = (poiByQuest.get(row.id) ?? []).map(({ row: poiRow, points }) => ({
-      objectiveIndex: poiRow.objectiveIndex,
-      mapId: poiRow.mapId,
-      worldMapAreaId: poiRow.worldMapAreaId,
-      floor: poiRow.floor,
-      priority: poiRow.priority,
-      points: points.slice(0, POI_POINT_MAX),
-    }));
+    const poi = (poiByQuest.get(row.id) ?? []).map(({ row: poiRow, points }) => {
+      const target = resolvePoiTarget(poiRow, poiProjection);
+      return {
+        objectiveIndex: poiRow.objectiveIndex,
+        mapId: poiRow.mapId,
+        worldMapAreaId: poiRow.worldMapAreaId,
+        floor: poiRow.floor,
+        priority: poiRow.priority,
+        zoneId: target?.zoneId ?? null,
+        points: points.slice(0, POI_POINT_MAX).map((point) => ({
+          x: point.x,
+          y: point.y,
+          ...projectPoiPoint(target?.bounds ?? null, point.x, point.y),
+        })),
+      };
+    });
 
     const detail = questDetailJsonSchema.parse({
       method: row.questType,

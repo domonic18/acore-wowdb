@@ -41,7 +41,7 @@ export interface ModelsSyncOptions {
   readonly targetEnv: TargetEnv;
   readonly redisUrl?: string;
   readonly redisKeyPrefix: string;
-  /** MPQ 归档目录（与声音资产管线同口径，读 last-wins） */
+  /** MPQ 归档目录（与地图贴图管线同口径，读 last-wins） */
   readonly mpqDir: string;
   /** 抽样条数（候选按物品 → 生物、display ID 升序截取前 N 条），仅本地验证 */
   readonly limit?: number;

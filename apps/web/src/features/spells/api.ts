@@ -21,6 +21,7 @@ export function fetchSpells(params: SpellListParams = {}): Promise<PaginatedResu
     minLevel: params.minLevel,
     maxLevel: params.maxLevel,
     skillLineId: params.skillLineId,
+    glyphType: params.glyphType,
     sort: params.sort,
     page: params.page,
     pageSize: params.pageSize,

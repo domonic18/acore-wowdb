@@ -1,9 +1,9 @@
 import { modelFileKey } from '../parsers/model.js';
+import { listMpqArchives } from './mpq-archives.js';
 import { MpqArchive } from './mpq.js';
-import { listSoundArchives } from './sound-extractor.js';
 
 /**
- * 模型字节源：复用声音管线的 MPQ 归档加载顺序（last-wins），文件键来自各归档 (listfile) 的并集。
+ * 模型字节源：复用资产管线的 MPQ 归档加载顺序（last-wins），文件键来自各归档 (listfile) 的并集。
  */
 export interface ModelFileSource {
   /** 小写斜杠路径键（含扩展名，如 item/objectcomponents/.../foo.m2） */
@@ -14,7 +14,7 @@ export interface ModelFileSource {
 }
 
 export async function openMpqModelSource(mpqDir: string): Promise<ModelFileSource> {
-  const paths = await listSoundArchives(mpqDir);
+  const paths = await listMpqArchives(mpqDir);
   if (paths.length === 0) throw new Error(`MPQ 目录中没有可用的归档：${mpqDir}`);
   const archives: MpqArchive[] = [];
   try {

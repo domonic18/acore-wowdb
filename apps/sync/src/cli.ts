@@ -3,30 +3,26 @@ import { modelTexturesSchema } from '@acore-wowdb/shared';
 import { z } from 'zod';
 
 import { runAssetsUpload } from './assets/assets-pipeline.js';
-import { createFfmpegTranscoder } from './assets/audio-transcoder.js';
 import { createUploader } from './assets/cos-uploader.js';
 import { createIconSource } from './assets/icon-source.js';
+import { openMpqMapSource, parseWorldMapAreaRows, planMapTextures } from './assets/map-textures.js';
+import { runMapsUpload } from './assets/maps-pipeline.js';
 import { openMpqModelSource } from './assets/models-mpq.js';
 import {
   buildModelCatalog,
   runModelsUpload,
   type ModelCatalogSourceRow,
 } from './assets/models-pipeline.js';
+import { createFfmpegPngTranscoder } from './assets/png-transcoder.js';
 import { createPreviewSource } from './assets/preview-source.js';
 import {
   buildPreviewCatalog,
   runPreviewsUpload,
   type PreviewCatalogSourceRow,
 } from './assets/previews-pipeline.js';
-import { openMpqSoundSource } from './assets/sound-extractor.js';
-import { buildSoundCatalog, runSoundsUpload } from './assets/sounds-pipeline.js';
 import { env } from './config/env.js';
 import { FileDbcSource } from './extractors/dbc/dbc-source.js';
-import {
-  SOUND_ENTRIES_FIELDS,
-  SOUND_ENTRIES_LAYOUT,
-  SPELL_LAYOUT,
-} from './extractors/dbc/layouts.js';
+import { SPELL_LAYOUT, WORLD_MAP_AREA_LAYOUT } from './extractors/dbc/layouts.js';
 import { createWorldDb } from './extractors/world-db.js';
 import type { TargetEnv } from './loaders/sync-runs.js';
 import { parseTarget, resolveRedisKeyPrefix, resolveTargetEnv } from './loaders/target.js';
@@ -40,7 +36,6 @@ import { runNpcsSync } from './pipelines/npcs.pipeline.js';
 import { runObjectsSync } from './pipelines/objects.pipeline.js';
 import { runPreviewsSync } from './pipelines/previews.pipeline.js';
 import { runQuestsSync } from './pipelines/quests.pipeline.js';
-import { runSoundsSync } from './pipelines/sounds.pipeline.js';
 import { runSpellsSync } from './pipelines/spells.pipeline.js';
 import { runVendorsSync } from './pipelines/vendors.pipeline.js';
 import { runZonesSync } from './pipelines/zones.pipeline.js';
@@ -54,13 +49,13 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 
 用法：
   wowdb-sync migrate                                   按序应用 packages/db/migrations/*.sql（幂等）
-  wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests,spells,dict,sounds,models,previews] [--limit N] [--target staging|production]
+  wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests,spells,dict,models,previews] [--limit N] [--target staging|production]
                                                        全量同步：影子表 → 质量守卫 → 原子切表 → 刷新版本
   wowdb-sync verify [--target staging|production]      只读校验派生库 / sync_runs / Redis 版本一致性
   wowdb-sync assets upload [--concurrency 8] [--limit N] [--force]
                                                        把 acore-resouces 图标库上传到 COS（按 manifest 增量，--force 全量重传）
-  wowdb-sync assets sounds upload [--concurrency 8] [--limit N] [--force]
-                                                       读 MPQ_DIR 归档 + DBC_DIR/SoundEntries.dbc，ffmpeg 转 OGG 上传 COS（按 manifest 增量）
+  wowdb-sync assets maps upload [--concurrency 8] [--limit N] [--force]
+                                                       读 DBC_DIR WorldMapArea / DungeonMap + MPQ_DIR 地图贴图，拼图后 ffmpeg 转 PNG 上传 COS（按 manifest 增量）
   wowdb-sync assets models upload [--concurrency 8] [--limit N] [--force]
                                                        读派生库 wowdb_models 的键 + MPQ_DIR 归档，M2 / SKIN / BLP 上传 COS（按 manifest 增量）
   wowdb-sync assets previews upload [--concurrency 8] [--limit N] [--force]
@@ -69,10 +64,9 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 
 --entities 按给定顺序逐实体执行，各自独立影子表 / 守卫 / 切表 / sync_run / 版本键；
 未重建的 entity_type 检索行与其他归属的共享表行由 carry-over 保留，单独跑一方不会清空另一方。
-全量口径固定 npcs,zones,objects,vendors,quests,spells,items,dict,sounds,models,previews：区域等级区间读同轮生物，任务根区域读同轮区域，
+全量口径固定 npcs,zones,objects,vendors,quests,spells,items,dict,models,previews：区域等级区间读同轮生物，任务根区域读同轮区域，
 法术读同轮生物与物品写 craft 来源，物体 / 商人 / 任务 / 法术写 item_sources，物品的 source_mask 由 items 管道最后叠加各来源，
 字典（套装 / 成就 / 阵营 / 头衔 / 货币 / 事件）读同轮物品 / 法术 / 专业并只物化线上已有实体，因此 items 与 dict 都排在最后；
-声音（SoundEntries + 生物 / 法术 / 物品关联）另读同轮生物 / 法术 / 物品的线上 ID 集合，排在最后；
 3D 模型（wowdb_models）读三个模型 DBC + 线上物品 / 生物 display 集合 + MPQ_DIR 文件索引，排在最后；
 生态预览图（wowdb_previews）读 acore-resouces 的 mount / pet / npc 资源与预览图并只挂线上已有物品 / NPC / 法术，排在最后。
 
@@ -81,7 +75,7 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 
 环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_MYSQL_* / REDIS_URL / DBC_DIR；
 assets upload 另需 COS_* 与 ACORE_RES_*，进度记在 COS 的 <COS_PREFIX>/assets-manifest.json；
-assets sounds upload 另需 COS_* / MPQ_DIR / DBC_DIR / FFMPEG_PATH，进度记在 COS 的 <COS_PREFIX>/sounds-manifest.json；
+assets maps upload 另需 COS_* / MPQ_DIR / DBC_DIR / FFMPEG_PATH，进度记在 COS 的 <COS_PREFIX>/maps-manifest.json；
 assets models upload 另需 COS_* / MPQ_DIR，进度记在 COS 的 <COS_PREFIX>/models-manifest.json；
 assets previews upload 另需 COS_* / ACORE_RES_*，进度记在 COS 的 <COS_PREFIX>/previews-manifest.json）。
 `;
@@ -95,7 +89,6 @@ const SUPPORTED_ENTITIES = [
   'quests',
   'spells',
   'dict',
-  'sounds',
   'models',
   'previews',
 ] as const;
@@ -231,9 +224,6 @@ async function cmdFull(args: readonly string[]): Promise<void> {
         case 'dict':
           result = await runDictSync(worldDb, wowDb, dbcSource, syncOptions, logger);
           break;
-        case 'sounds':
-          result = await runSoundsSync(worldDb, wowDb, dbcSource, syncOptions, logger);
-          break;
         case 'models':
           result = await runModelsSync(
             wowDb,
@@ -352,8 +342,8 @@ async function cmdAssets(args: readonly string[]): Promise<void> {
     await cmdAssetsIcons(args.slice(1));
     return;
   }
-  if (args[0] === 'sounds' && args[1] === 'upload') {
-    await cmdAssetsSounds(args.slice(2));
+  if (args[0] === 'maps' && args[1] === 'upload') {
+    await cmdAssetsMaps(args.slice(2));
     return;
   }
   if (args[0] === 'models' && args[1] === 'upload') {
@@ -365,7 +355,7 @@ async function cmdAssets(args: readonly string[]): Promise<void> {
     return;
   }
   throw new Error(
-    `assets 只支持 upload / sounds upload / models upload / previews upload 子命令（收到：${args.join(' ') || '空'}）`,
+    `assets 只支持 upload / maps upload / models upload / previews upload 子命令（收到：${args.join(' ') || '空'}）`,
   );
 }
 
@@ -403,58 +393,50 @@ async function cmdAssetsIcons(args: readonly string[]): Promise<void> {
   if (summary.failed > 0) process.exitCode = 1;
 }
 
-/** 声音上传：COS_* 之外还需 MPQ_DIR（含 .MPQ 归档目录）、DBC_DIR（SoundEntries.dbc）与 ffmpeg */
-async function cmdAssetsSounds(args: readonly string[]): Promise<void> {
+/** 地图贴图上传：COS_* 之外还需 DBC_DIR / MPQ_DIR / FFMPEG_PATH；贴图清单来自 WorldMapArea.dbc + MPQ listfile */
+async function cmdAssetsMaps(args: readonly string[]): Promise<void> {
   const options = parseAssetsOptions(args);
   const parsed = cosEnvSchema.safeParse(env);
   if (!parsed.success) {
     throw new Error(
-      `assets sounds upload 配置不全：${z.prettifyError(parsed.error)}（见 .env.example [COS 资产上传]）`,
+      `assets maps upload 配置不全：${z.prettifyError(parsed.error)}（见 .env.example [COS 资产上传]）`,
     );
   }
   const cosEnv = parsed.data;
 
-  const soundDbc = await new FileDbcSource(env.DBC_DIR).open(SOUND_ENTRIES_LAYOUT);
-  const entries: { directoryBase: string; fileNames: string[] }[] = [];
-  for (let row = 0; row < soundDbc.table.rowCount; row++) {
-    const fileNames: string[] = [];
-    for (let i = 0; i < 10; i++) {
-      const name = soundDbc.table.string(row, SOUND_ENTRIES_FIELDS.FILE_START + i).trim();
-      if (name) fileNames.push(name);
-    }
-    if (fileNames.length === 0) continue;
-    entries.push({
-      directoryBase: soundDbc.table.string(row, SOUND_ENTRIES_FIELDS.DIRECTORY_BASE).trim(),
-      fileNames,
-    });
-  }
-  const catalog = buildSoundCatalog(entries);
+  const wmaDbc = await new FileDbcSource(env.DBC_DIR).open(WORLD_MAP_AREA_LAYOUT);
+  const areaRows = parseWorldMapAreaRows(wmaDbc);
 
-  const soundSource = await openMpqSoundSource(env.MPQ_DIR);
-  const summary = await runSoundsUpload({
-    catalog,
-    source: soundSource,
-    transcoder: createFfmpegTranscoder(env.FFMPEG_PATH),
-    uploader: createUploader({
-      secretId: cosEnv.COS_SECRET_ID,
-      secretKey: cosEnv.COS_SECRET_KEY,
-      bucket: cosEnv.COS_BUCKET,
-      region: cosEnv.COS_REGION,
-    }),
-    keyPrefix: cosEnv.COS_PREFIX,
-    concurrency: options.concurrency,
-    force: options.force,
-    limit: options.limit,
-    log: logger,
-  });
-  console.log(
-    JSON.stringify(
-      { ok: summary.failed === 0, command: 'assets sounds upload', ...summary },
-      null,
-      2,
-    ),
-  );
-  if (summary.failed > 0) process.exitCode = 1;
+  const mapSource = await openMpqMapSource(env.MPQ_DIR);
+  try {
+    const entries = planMapTextures(areaRows, mapSource.worldMapFiles);
+    const summary = await runMapsUpload({
+      entries,
+      source: mapSource,
+      transcoder: createFfmpegPngTranscoder(env.FFMPEG_PATH),
+      uploader: createUploader({
+        secretId: cosEnv.COS_SECRET_ID,
+        secretKey: cosEnv.COS_SECRET_KEY,
+        bucket: cosEnv.COS_BUCKET,
+        region: cosEnv.COS_REGION,
+      }),
+      keyPrefix: cosEnv.COS_PREFIX,
+      concurrency: options.concurrency,
+      force: options.force,
+      limit: options.limit,
+      log: logger,
+    });
+    console.log(
+      JSON.stringify(
+        { ok: summary.failed === 0, command: 'assets maps upload', ...summary },
+        null,
+        2,
+      ),
+    );
+    if (summary.failed > 0) process.exitCode = 1;
+  } finally {
+    await mapSource.close();
+  }
 }
 
 /** 模型上传：COS_* 之外还需 MPQ_DIR；待传键集合来自派生库 wowdb_models（不读 DBC） */
@@ -882,35 +864,6 @@ async function cmdVerify(args: readonly string[]): Promise<void> {
         Number(dictCounts?.achievement_criteria ?? 0) > 0 &&
         Number(dictCounts?.events ?? 0) >= Number(gameEventCount?.cnt ?? 0) * 0.98,
       detail: `titles=${dictCounts?.titles} currencies=${dictCounts?.currencies} events=${dictCounts?.events} source_events=${gameEventCount?.cnt} criteria=${dictCounts?.achievement_criteria}`,
-    });
-
-    const [soundCounts] = await wowDb.query<{
-      sounds: number;
-      creature_sounds: number;
-      spell_sounds: number;
-      item_sounds: number;
-    }>(
-      `SELECT
-         (SELECT COUNT(*) FROM wowdb_sounds) AS sounds,
-         (SELECT COUNT(*) FROM wowdb_creature_sounds) AS creature_sounds,
-         (SELECT COUNT(*) FROM wowdb_spell_sounds) AS spell_sounds,
-         (SELECT COUNT(*) FROM wowdb_item_sounds) AS item_sounds`,
-    );
-    const soundDbc = await new FileDbcSource(env.DBC_DIR).open(SOUND_ENTRIES_LAYOUT);
-    const sourceSounds = soundDbc.table.rowCount;
-    const soundRatio = sourceSounds > 0 ? Number(soundCounts?.sounds ?? 0) / sourceSounds : 0;
-    checks.push({
-      name: 'wowdb_sounds ≥ SoundEntries.dbc × 98%',
-      ok: soundRatio >= 0.98,
-      detail: `wowdb=${soundCounts?.sounds} source=${sourceSounds} ratio=${soundRatio.toFixed(4)}`,
-    });
-    checks.push({
-      name: '声音关联表（生物 / 法术 / 物品）非空',
-      ok:
-        Number(soundCounts?.creature_sounds ?? 0) > 0 &&
-        Number(soundCounts?.spell_sounds ?? 0) > 0 &&
-        Number(soundCounts?.item_sounds ?? 0) > 0,
-      detail: `creature_sounds=${soundCounts?.creature_sounds} spell_sounds=${soundCounts?.spell_sounds} item_sounds=${soundCounts?.item_sounds}`,
     });
 
     const [modelCounts] = await wowDb.query<{

@@ -65,6 +65,7 @@ export async function listZones(query: ZoneListQuery): Promise<PaginatedResult<Z
   if (query.expansion !== undefined) base = base.where('expansion', '=', query.expansion);
   if (query.topOnly) base = base.where('parent_zone_id', 'is', null);
   if (query.parent !== undefined) base = base.where('parent_zone_id', '=', query.parent);
+  if (query.mapId !== undefined) base = base.where('map_id', '=', query.mapId);
 
   const sortSpec = SORT_COLUMNS[query.sort];
   const offset = (query.page - 1) * query.pageSize;

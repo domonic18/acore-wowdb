@@ -21,6 +21,12 @@ describe('factionListQuerySchema', () => {
     expect(factionListQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20, sort: 'id' });
   });
 
+  it('当传入父阵营 ID 时应保留为整数筛选值', () => {
+    expect(factionListQuerySchema.parse({ parentFactionId: '1118' }).parentFactionId).toBe(1118);
+    expect(factionListQuerySchema.parse({ parentFactionId: '' }).parentFactionId).toBeUndefined();
+    expect(factionListQuerySchema.safeParse({ parentFactionId: 0 }).success).toBe(false);
+  });
+
   it.each([
     ['side 为 4', { side: 4 }],
     ['sort 不在枚举内', { sort: 'reputation' }],

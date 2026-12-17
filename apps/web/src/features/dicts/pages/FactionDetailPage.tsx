@@ -1,7 +1,8 @@
-import { getAllowableRaceLabels, getSideName } from '@acore-wowdb/shared';
+import { getAllowableRaceLabels } from '@acore-wowdb/shared';
 import { useParams } from 'react-router';
 
 import { DictLink } from '../../../components/DictLink';
+import { SideLabel } from '../../../components/SideIcon';
 import { useEntityName, useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
 import {
@@ -52,7 +53,10 @@ export function FactionDetailPage() {
           />,
         ]
       : null,
-    ['dicts.factions.detail.fact.side', getSideName(faction.side, locale) || <Dash />],
+    [
+      'dicts.factions.detail.fact.side',
+      <SideLabel key="side" side={faction.side} fallback={<Dash />} />,
+    ],
     faction.detail.reputationListId > 0
       ? ['dicts.factions.detail.fact.repList', `#${faction.detail.reputationListId}`]
       : null,

@@ -31,8 +31,6 @@ export interface QualityGateInput {
   readonly expectedCurrencies?: number | null;
   /** 源库 game_event 行数；抽样模式或本轮未重建时传 null */
   readonly expectedEvents?: number | null;
-  /** SoundEntries.dbc 行数；抽样模式或本轮未重建时传 null */
-  readonly expectedSounds?: number | null;
   /** 抽样模式：附属表可能因法术子集而为空，空表降级为告警 */
   readonly limited?: boolean;
   /** 切换前各共享表中「本次不重建」归属的行数（表 → 归属 key → 行数），用于校验 carry-over 未丢失 */
@@ -432,43 +430,6 @@ export async function runQualityGate(
   let eventCount = 0;
   if (includes('wowdb_events')) {
     eventCount = await checkEntityTable('wowdb_events', '事件', input.expectedEvents ?? null);
-  }
-
-  if (includes('wowdb_sounds')) {
-    await checkEntityTable('wowdb_sounds', '声音', input.expectedSounds ?? null, 'name');
-  }
-
-  if (includes('wowdb_creature_sounds')) {
-    await checkKeyedTable(
-      'wowdb_creature_sounds',
-      ['creature_id', 'sound_id', 'activity', 'source'],
-      [
-        { column: 'creature_id', target: 'wowdb_creatures', targetColumn: 'id', label: 'creature' },
-        { column: 'sound_id', target: 'wowdb_sounds', targetColumn: 'id', label: 'sound' },
-      ],
-    );
-  }
-
-  if (includes('wowdb_spell_sounds')) {
-    await checkKeyedTable(
-      'wowdb_spell_sounds',
-      ['spell_id', 'sound_id', 'activity'],
-      [
-        { column: 'spell_id', target: 'wowdb_spells', targetColumn: 'id', label: 'spell' },
-        { column: 'sound_id', target: 'wowdb_sounds', targetColumn: 'id', label: 'sound' },
-      ],
-    );
-  }
-
-  if (includes('wowdb_item_sounds')) {
-    await checkKeyedTable(
-      'wowdb_item_sounds',
-      ['item_id', 'sound_id', 'activity'],
-      [
-        { column: 'item_id', target: 'wowdb_items', targetColumn: 'id', label: 'item' },
-        { column: 'sound_id', target: 'wowdb_sounds', targetColumn: 'id', label: 'sound' },
-      ],
-    );
   }
 
   if (includes('wowdb_models')) {

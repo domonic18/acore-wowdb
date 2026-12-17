@@ -18,8 +18,8 @@ on:
         description: '数据同步后上传图标资产到 COS（按 manifest 增量，只有新增图标才会上传）'
         type: boolean
         default: true
-      sync_sounds:
-        description: '数据同步后上传声音资产到 COS（runner 本机 MPQ + ffmpeg 转 OGG，按 manifest 增量）'
+      sync_maps:
+        description: '数据同步后上传世界地图贴图到 COS（runner 本机 MPQ 读 WorldMap 贴图 + ffmpeg 转 PNG，按 manifest 增量）'
         type: boolean
         default: true
       sync_models:
@@ -97,10 +97,9 @@ jobs:
             # 固定口径：npcs → zones（等级区间读同轮生物）→ objects / vendors / quests（根区域读同轮区域，写 item_sources）
             #           → spells（坐骑 / 配方只留线上已有物品与生物，写 craft 来源）→ items 最后叠加 source_mask
             #           → dict（套装部件 / 货币物品 / 加成法术 / 专业检索行只物化线上已有实体，读同轮 items 与 spells）
-            #           → sounds（SoundEntries 全量 + 生物 / 法术 / 物品关联只留线上已有实体，读同轮实体表）
             #           → models（物品 / 生物 display → M2 / SKIN / BLP 键，读同轮 items 与 creatures）
             #           → previews（acore-resouces 坐骑 / 宠物 / NPC 资源图映射到线上物品 / NPC / 法术）
-            pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items,dict,sounds,models,previews --target ${{ inputs.target }}
+            pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items,dict,models,previews --target ${{ inputs.target }}
           fi
 
       # 图标资产：源是 runner 本机的 acore-resouces（127.0.0.1:8000），进度记在 COS 的 wowdb/assets-manifest.json；
@@ -128,10 +127,10 @@ jobs:
           WOWDB_MYSQL_DATABASE: ${{ secrets.WOWDB_MYSQL_DATABASE }}
         run: pnpm --filter @acore-wowdb/sync start -- assets upload
 
-      # 声音资产：从 runner 本机 MPQ 归档按 SoundEntries.dbc 提取源音频，ffmpeg 转 OGG 上传 <COS_PREFIX>/sounds/<key>.ogg；
-      # 进度记在 COS 的 wowdb/sounds-manifest.json（MPQ 缺失永久跳过）；需 environment 的 MPQ_DIR / DBC_DIR 与 runner 本机 ffmpeg
-      - name: Sounds Upload / 声音上传
-        if: inputs.dry_run == false && inputs.sync_sounds
+      # 世界地图贴图：按 DBC_DIR 的 WorldMapArea / DungeonMap 从 runner 本机 MPQ 归档读 4×3 分块 BLP，拼图后 ffmpeg 转 PNG 上传
+      # <COS_PREFIX>/maps/<areaId>[-<floor>].png；进度记在 COS 的 wowdb/maps-manifest.json（无贴图区域记 skipped）
+      - name: Maps Upload / 地图贴图上传
+        if: inputs.dry_run == false && inputs.sync_maps
         env:
           COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
           COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}
@@ -151,7 +150,7 @@ jobs:
           WOWDB_MYSQL_USER: ${{ secrets.WOWDB_MYSQL_USER }}
           WOWDB_MYSQL_PASSWORD: ${{ secrets.WOWDB_MYSQL_PASSWORD }}
           WOWDB_MYSQL_DATABASE: ${{ secrets.WOWDB_MYSQL_DATABASE }}
-        run: pnpm --filter @acore-wowdb/sync start -- assets sounds upload
+        run: pnpm --filter @acore-wowdb/sync start -- assets maps upload
 
       # 3D 模型资产：读派生库 wowdb_models 的键集合，从 runner 本机 MPQ 提取 M2 / SKIN / BLP 上传
       # <COS_PREFIX>/models/<key>.<ext>；进度记在 COS 的 wowdb/models-manifest.json（MPQ 缺失永久跳过）
@@ -209,7 +208,7 @@ jobs:
             echo ""
             echo "- dry_run: ${{ inputs.dry_run }}"
             echo "- sync_assets: ${{ inputs.sync_assets }}"
-            echo "- sync_sounds: ${{ inputs.sync_sounds }}"
+            echo "- sync_maps: ${{ inputs.sync_maps }}"
             echo "- sync_models: ${{ inputs.sync_models }}"
             echo "- sync_previews: ${{ inputs.sync_previews }}"
             echo "- 结论: ${{ job.status }}"

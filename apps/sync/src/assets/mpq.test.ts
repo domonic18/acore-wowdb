@@ -12,8 +12,10 @@ import {
 import { hashString, MpqArchive } from './mpq.js';
 
 const tempDirs: string[] = [];
+const openArchives: MpqArchive[] = [];
 
 afterEach(async () => {
+  await Promise.all(openArchives.splice(0).map((archive) => archive.close()));
   for (const dir of tempDirs.splice(0)) {
     await rm(dir, { recursive: true, force: true });
   }
@@ -27,7 +29,9 @@ async function openFixture(
   tempDirs.push(dir);
   const path = join(dir, 'test.MPQ');
   await writeFile(path, buildMpq(files, options));
-  return MpqArchive.open(path);
+  const archive = await MpqArchive.open(path);
+  openArchives.push(archive);
+  return archive;
 }
 
 describe('hashString', () => {

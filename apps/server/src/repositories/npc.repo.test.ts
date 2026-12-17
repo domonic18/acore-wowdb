@@ -139,6 +139,8 @@ describe('toNpcSpawn', () => {
       zoneNameZh: '',
       zoneNameEn: '',
       floor: 0,
+      areaX: null,
+      areaY: null,
       worldX: 5853.2,
       worldY: 1621.4,
       worldZ: 621.5,
@@ -146,6 +148,13 @@ describe('toNpcSpawn', () => {
       spawnMask: 1,
       phaseMask: 1,
     });
+  });
+
+  it('当刷新点带百分比投影坐标时应映射为 areaX / areaY', () => {
+    const spawn = toNpcSpawn({ ...makeSpawnRow(), area_x: 42.5, area_y: 88.25 });
+
+    expect(spawn.areaX).toBe(42.5);
+    expect(spawn.areaY).toBe(88.25);
   });
 
   it('当刷新点 join 到区域名时应随行输出', () => {

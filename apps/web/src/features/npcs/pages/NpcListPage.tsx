@@ -6,9 +6,9 @@ import {
 } from '@acore-wowdb/shared';
 import { useSearchParams } from 'react-router';
 
+import { BossBadge, NpcRankIcon } from '../../../components/NpcRankIcon';
 import { ListPageLayout } from '../../../components/ListPageLayout';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
-import { Badge } from '../../../components/ui/Badge';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { LIST_SEPARATOR, useLocale } from '../../../lib/i18n';
 import { rankColor } from '../../../lib/quality';
@@ -41,6 +41,8 @@ export function NpcListPage() {
 
   const filterValues: NpcFilterValues = {
     q: params.get('q') ?? '',
+    typeValue: params.get('type') ?? '',
+    familyValue: params.get('family') ?? '',
     rankValue: params.get('rank') ?? '',
     isBoss: params.get('isBoss') === '1',
     minLevel: params.get('minLevel') ?? '',
@@ -53,6 +55,8 @@ export function NpcListPage() {
 
   const queryParams = {
     q: filterValues.q.trim() || undefined,
+    type: parseOptionalInt(filterValues.typeValue),
+    family: parseOptionalInt(filterValues.familyValue),
     rank: parseOptionalInt(filterValues.rankValue),
     minLevel: parseOptionalInt(filterValues.minLevel),
     maxLevel: parseOptionalInt(filterValues.maxLevel),
@@ -69,6 +73,8 @@ export function NpcListPage() {
     const merged: NpcFilterValues = { ...filterValues, ...patch };
     const next = new URLSearchParams();
     if (merged.q) next.set('q', merged.q);
+    if (merged.typeValue) next.set('type', merged.typeValue);
+    if (merged.familyValue) next.set('family', merged.familyValue);
     if (merged.rankValue) next.set('rank', merged.rankValue);
     if (merged.isBoss) next.set('isBoss', '1');
     if (merged.minLevel) next.set('minLevel', merged.minLevel);
@@ -141,17 +147,23 @@ export function NpcListPage() {
                     showIcon
                   />
                   {subName && <span className="ml-2 text-xs text-gold">&lt;{subName}&gt;</span>}
-                  {npc.isBoss && (
-                    <Badge tone="gold" className="ml-2">
-                      {t('common.boss')}
-                    </Badge>
-                  )}
+                  {npc.isBoss && <BossBadge className="ml-2" />}
                 </td>
                 <td className={`${TD_CLASS} text-right font-mono text-gold`}>
                   {formatLevelRange(npc.minLevel, npc.maxLevel)}
                 </td>
-                <td className={TD_CLASS} style={{ color: rankColor(npc.rankType) }}>
-                  {npc.rankType > 0 ? getCreatureRankName(npc.rankType, locale) : '—'}
+                <td className={TD_CLASS}>
+                  {npc.rankType > 0 ? (
+                    <span
+                      className="inline-flex items-center gap-1.5"
+                      style={{ color: rankColor(npc.rankType) }}
+                    >
+                      <NpcRankIcon rankType={npc.rankType} />
+                      {getCreatureRankName(npc.rankType, locale)}
+                    </span>
+                  ) : (
+                    '—'
+                  )}
                 </td>
                 <td className={TD_CLASS}>
                   {npc.typeNameZh || '—'}

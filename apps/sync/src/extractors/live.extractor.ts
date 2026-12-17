@@ -1,3 +1,5 @@
+import type { DungeonFloorBounds, WorldMapBounds } from '@acore-wowdb/shared';
+import { zoneDetailJsonSchema } from '@acore-wowdb/shared';
 import type { RowDataPacket } from 'mysql2/promise';
 
 import type { WowDbClient } from '../loaders/target-db.js';
@@ -21,9 +23,13 @@ export interface LiveZoneRef {
   readonly nameEn: string;
 }
 
-/** 带上级区域的线上区域：任务根区域沿 parentZoneId 上溯 */
+/** 带上级区域与地图投影信息的线上区域：任务根区域沿 parentZoneId 上溯，POI 按 bounds / 楼层投影 */
 export interface LiveZoneNode extends LiveZoneRef {
   readonly parentZoneId: number | null;
+  readonly mapId: number;
+  readonly worldMapAreaIds: readonly number[];
+  readonly bounds: WorldMapBounds | null;
+  readonly floorBounds: readonly DungeonFloorBounds[];
 }
 
 export interface LiveCreatureRef {
@@ -46,6 +52,8 @@ interface LiveZoneRow extends RowDataPacket {
   name_zh: string;
   name_en: string;
   parent_zone_id: number | null;
+  map_id: number;
+  detail_json: unknown;
 }
 
 interface LiveIdRow extends RowDataPacket {
@@ -76,17 +84,35 @@ export async function extractLiveItems(wowDb: WowDbClient): Promise<Map<number, 
   return items;
 }
 
+function parseZoneDetail(raw: unknown) {
+  let value = raw;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  const parsed = zoneDetailJsonSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
 export async function extractLiveZones(wowDb: WowDbClient): Promise<Map<number, LiveZoneNode>> {
   const rows = await wowDb.query<LiveZoneRow>(
-    'SELECT id, name_zh, name_en, parent_zone_id FROM wowdb_zones',
+    'SELECT id, name_zh, name_en, parent_zone_id, map_id, detail_json FROM wowdb_zones',
   );
   const zones = new Map<number, LiveZoneNode>();
   for (const row of rows) {
+    const detail = parseZoneDetail(row.detail_json);
     zones.set(Number(row.id), {
       id: Number(row.id),
       nameZh: row.name_zh,
       nameEn: row.name_en,
       parentZoneId: row.parent_zone_id === null ? null : Number(row.parent_zone_id),
+      mapId: Number(row.map_id),
+      worldMapAreaIds: detail?.worldMapAreaIds ?? [],
+      bounds: detail?.bounds ?? null,
+      floorBounds: detail?.floorBounds ?? [],
     });
   }
   return zones;

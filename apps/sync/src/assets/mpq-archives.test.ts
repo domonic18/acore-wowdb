@@ -4,8 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { buildMpq } from '../../tests/helpers/mpq-builder.js';
-import { archiveRank, listSoundArchives, openMpqSoundSource } from './sound-extractor.js';
+import { archiveRank, listMpqArchives } from './mpq-archives.js';
 
 const tempDirs: string[] = [];
 
@@ -16,7 +15,7 @@ afterEach(async () => {
 });
 
 async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), 'wowdb-sounds-'));
+  const dir = await mkdtemp(join(tmpdir(), 'wowdb-mpq-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -51,7 +50,7 @@ describe('archiveRank', () => {
   });
 });
 
-describe('listSoundArchives', () => {
+describe('listMpqArchives', () => {
   it('当目录含多级归档与干扰文件时应按加载顺序返回 zhCN 归档路径', async () => {
     const dir = await makeTempDir();
     await mkdir(join(dir, 'zhCN'));
@@ -68,7 +67,7 @@ describe('listSoundArchives', () => {
       await writeFile(join(dir, name), '');
     }
     await mkdir(join(dir, 'zhCN', 'patch-zhCN-2'));
-    const listed = await listSoundArchives(dir);
+    const listed = await listMpqArchives(dir);
     expect(listed.map((path) => path.slice(dir.length + 1))).toEqual([
       'common.MPQ',
       'zhCN/locale-zhCN.MPQ',
@@ -79,46 +78,8 @@ describe('listSoundArchives', () => {
   });
 
   it('当目录不存在时应抛错', async () => {
-    await expect(listSoundArchives(join(tmpdir(), 'wowdb-not-exists-xyz'))).rejects.toThrow(
+    await expect(listMpqArchives(join(tmpdir(), 'wowdb-not-exists-xyz'))).rejects.toThrow(
       'MPQ 目录不可读',
     );
-  });
-});
-
-describe('openMpqSoundSource', () => {
-  it('当同名文件存在于多个归档时应以后加载者（last-wins）为准，并支持跨归档回退', async () => {
-    const dir = await makeTempDir();
-    await mkdir(join(dir, 'zhCN'));
-    await writeFile(
-      join(dir, 'common.MPQ'),
-      buildMpq([
-        { name: 'Sound\\Shared.wav', data: Buffer.from('old') },
-        { name: 'Sound\\OnlyCommon.wav', data: Buffer.from('common') },
-      ]),
-    );
-    await writeFile(
-      join(dir, 'zhCN', 'patch-zhCN-2.MPQ'),
-      buildMpq([
-        { name: 'Sound\\Shared.wav', data: Buffer.from('new') },
-        { name: 'Sound\\OnlyPatch.wav', data: Buffer.from('patch'), encoding: 'zlib' },
-      ]),
-    );
-    await writeFile(
-      join(dir, 'alternate.MPQ'),
-      buildMpq([{ name: 'Sound\\Shared.wav', data: Buffer.from('alt') }]),
-    );
-
-    const source = await openMpqSoundSource(dir);
-    expect((await source.extract('Sound\\Shared.wav'))?.toString()).toBe('new');
-    expect((await source.extract('sound\\shared.WAV'))?.toString()).toBe('new');
-    expect((await source.extract('Sound\\OnlyCommon.wav'))?.toString()).toBe('common');
-    expect((await source.extract('Sound\\OnlyPatch.wav'))?.toString()).toBe('patch');
-    expect(await source.extract('Sound\\Missing.wav')).toBeNull();
-  });
-
-  it('当目录中没有可用归档时应抛错', async () => {
-    const dir = await makeTempDir();
-    await writeFile(join(dir, 'alternate.MPQ'), Buffer.alloc(0));
-    await expect(openMpqSoundSource(dir)).rejects.toThrow('没有可用的声音归档');
   });
 });

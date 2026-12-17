@@ -5,28 +5,23 @@ import { useLocale } from '../lib/i18n';
 import { ZoneLink } from './ZoneLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from './ui/Table';
 
-function formatCoordinate(value: number): string {
-  return value.toFixed(1);
-}
-
-/** NPC / 物体刷新点共用的表格；区域列有区域名时渲染站内链接，否则退化为 #id */
+/** NPC / 物体刷新点共用的表格；区域列有区域名时渲染站内链接，否则退化为 #id；坐标已由地图面板替代 */
 export function SpawnsTable({ spawns }: { readonly spawns: readonly NpcSpawn[] }) {
   const { locale, t } = useLocale();
+  const hasFloors = spawns.some((spawn) => spawn.floor > 0);
   return (
     <DataTable
       wrapperClassName="rounded-md shadow-none"
       columns={[
-        { label: t('common.col.map') },
         { label: t('common.col.zone') },
-        { label: t('common.col.coords') },
+        ...(hasFloors ? [{ label: t('common.col.floor') }] : []),
         { label: t('common.col.respawn') },
-        { label: t('common.col.phase'), align: 'right' },
+        { label: t('common.col.phase'), align: 'right' as const },
       ]}
     >
       {spawns.map((spawn) => (
         <tr key={spawn.id} className={TR_CLASS}>
-          <td className={`${TD_NAME_CLASS} font-mono`}>#{spawn.mapId}</td>
-          <td className={`${TD_CLASS} font-mono`}>
+          <td className={`${TD_NAME_CLASS} font-mono`}>
             {spawn.zoneId !== null && (spawn.zoneNameZh !== '' || spawn.zoneNameEn !== '') ? (
               <ZoneLink
                 id={spawn.zoneId}
@@ -40,10 +35,9 @@ export function SpawnsTable({ spawns }: { readonly spawns: readonly NpcSpawn[] }
               '—'
             )}
           </td>
-          <td className={`${TD_CLASS} font-mono`}>
-            {formatCoordinate(spawn.worldX)}, {formatCoordinate(spawn.worldY)},{' '}
-            {formatCoordinate(spawn.worldZ)}
-          </td>
+          {hasFloors && (
+            <td className={`${TD_CLASS} font-mono`}>{spawn.floor > 0 ? spawn.floor : '—'}</td>
+          )}
           <td className={TD_CLASS}>
             {spawn.respawnSec !== null ? formatDuration(spawn.respawnSec * 1000, locale) : '—'}
           </td>

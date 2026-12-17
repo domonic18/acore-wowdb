@@ -17,7 +17,6 @@ import * as vendorRepo from '../repositories/vendor.repo.js';
 import { getOrSetCached } from './cache.service.js';
 import { getEntityModel } from './model.service.js';
 import { getEntityPreviews } from './preview.service.js';
-import { getEntitySounds } from './sound.service.js';
 
 export async function listItems(query: ItemListQuery): Promise<PaginatedResult<ItemSummary>> {
   if (query.minIlvl !== undefined && query.maxIlvl !== undefined && query.minIlvl > query.maxIlvl) {
@@ -38,12 +37,11 @@ export async function getItemDetail(id: number): Promise<ItemDetail> {
   if (!item) {
     throw AppError.notFound(`物品 ${id} 不存在`);
   }
-  const [sounds, model, previews] = await Promise.all([
-    getEntitySounds('item', id),
+  const [model, previews] = await Promise.all([
     getEntityModel('item', item.displayId),
     getEntityPreviews('item', id),
   ]);
-  return { ...item, sounds, model, previews };
+  return { ...item, model, previews };
 }
 
 export async function getItemSources(

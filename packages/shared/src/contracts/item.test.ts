@@ -67,7 +67,7 @@ describe('itemListQuerySchema', () => {
       pageSize: 20,
       sort: '-ilvl',
       class: 4,
-      subclass: 4,
+      subclass: [4],
       quality: [4],
       minIlvl: 200,
       maxIlvl: 284,
@@ -83,6 +83,14 @@ describe('itemListQuerySchema', () => {
       slot: [1, 2],
     });
     expect(itemListQuerySchema.parse({ quality: ['', ','] }).quality).toBeUndefined();
+  });
+
+  it('当子类以 CSV 多选并带雕文类型时应去重解析为数组', () => {
+    expect(itemListQuerySchema.parse({ class: '2', subclass: '15,13,0,4,7,15' }).subclass).toEqual([
+      15, 13, 0, 4, 7,
+    ]);
+    expect(itemListQuerySchema.parse({ glyphType: '2' }).glyphType).toBe(2);
+    expect(itemListQuerySchema.parse({ subclass: '' }).subclass).toBeUndefined();
   });
 
   it('当传入需求等级区间与阵营时应保留筛选值', () => {
@@ -105,6 +113,8 @@ describe('itemListQuerySchema', () => {
     ['slot 多选含越界值', { slot: '1,29' }],
     ['quality 超出 0–7', { quality: 8 }],
     ['quality 多选含越界值', { quality: '4,8' }],
+    ['subclass 多选含越界值', { subclass: '15,32' }],
+    ['glyphType 超出 1–2', { glyphType: 3 }],
     ['side 不在白名单', { side: 'neutral' }],
     ['minReqLevel 超出 0–80', { minReqLevel: 81 }],
     ['sort 非白名单', { sort: 'name_zh; DROP TABLE' }],

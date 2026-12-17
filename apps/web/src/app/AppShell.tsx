@@ -6,7 +6,6 @@ import { MobileNav } from '../components/MobileNav';
 import { NavMenu } from '../components/NavMenu';
 import { SiteLogo } from '../components/SiteLogo';
 import { SiteSearchBox } from '../components/SiteSearchBox';
-import { useLocale } from '../lib/i18n';
 import { getNavEntries, SITE_NAME_EN, SITE_NAME_ZH } from '../lib/site';
 import { SiteFooter } from './SiteFooter';
 
@@ -14,7 +13,6 @@ import { SiteFooter } from './SiteFooter';
 export function AppShell({ children }: { children: ReactNode }) {
   const [params] = useSearchParams();
   const location = useLocation();
-  const { locale } = useLocale();
   const embedded = params.get('embed') === '1';
 
   return (
@@ -35,7 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
 
             <div className="hidden min-w-0 flex-1 items-center gap-x-3 lg:flex">
-              {getNavEntries(locale).map((entry) => (
+              {getNavEntries().map((entry) => (
                 <NavMenu key={entry.key} entry={entry} />
               ))}
             </div>

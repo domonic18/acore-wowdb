@@ -4,7 +4,6 @@ import { ITEM_SIDES } from '../constants/game.js';
 import { MOUNT_TYPES } from '../constants/spell.js';
 import { optionalInt, optionalIntCsv, paginationQuerySchema } from './common.js';
 import { entityPreviewsSchema } from './preview.js';
-import { entitySoundSchema } from './sound.js';
 
 const nonNegative = z.number().int().min(0);
 /** DBC 的 float 列（半径 / 距离）存在 0.5 / 3.5 这类小数，不强求整数 */
@@ -34,8 +33,10 @@ export const spellListQuerySchema = paginationQuerySchema.extend({
   /** 法术等级区间（SpellLevel，超 80 级的封顶为 80；0 为无等级） */
   minLevel: optionalInt(0, 80),
   maxLevel: optionalInt(0, 80),
-  /** 所属 SkillLine（职业 / 专业入口） */
-  skillLineId: optionalInt(1, 65535),
+  /** 所属 SkillLine，支持 CSV 多选（种族特长等跨多条技能线） */
+  skillLineId: optionalIntCsv(1, 65535, 40),
+  /** 雕文类型：1 大型 / 2 小型（经 wowdb_glyphs.glyph_type 过滤，class 作用于雕文职业掩码） */
+  glyphType: optionalInt(1, 2),
   sort: z.enum(SPELL_SORT_VALUES).default('id'),
 });
 export type SpellListQuery = z.infer<typeof spellListQuerySchema>;
@@ -234,7 +235,6 @@ export const spellDetailSchema = spellSummarySchema.extend({
   descriptionParsedZh: z.string().default(''),
   auraParsedZh: z.string().default(''),
   detail: spellDetailJsonSchema,
-  sounds: z.array(entitySoundSchema).max(100).default([]),
   previews: entityPreviewsSchema.default([]),
   effects: z.array(spellEffectSchema).max(3),
   reagents: z.array(

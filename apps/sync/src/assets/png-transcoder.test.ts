@@ -2,7 +2,7 @@ import { PassThrough } from 'node:stream';
 
 import { describe, expect, it } from 'vitest';
 
-import { createFfmpegTranscoder, type SpawnTranscoderFn } from './audio-transcoder.js';
+import { createFfmpegPngTranscoder, type SpawnTranscoderFn } from './png-transcoder.js';
 
 interface FakeBehavior {
   readonly code?: number | null;
@@ -57,59 +57,79 @@ function fakeSpawn(behavior: FakeBehavior): {
   return { spawnFn, records };
 }
 
-describe('createFfmpegTranscoder', () => {
-  it('当 ffmpeg 成功时应把输入经 stdin 传入并返回 stdout 的 OGG 字节', async () => {
-    const ogg = Buffer.from([0x4f, 0x67, 0x67, 0x53]);
-    const { spawnFn, records } = fakeSpawn({ stdout: ogg });
-    const transcoder = createFfmpegTranscoder('/usr/bin/ffmpeg', spawnFn);
-    const input = Buffer.from('RIFF-raw-wav');
+const TWO_PIXEL_IMAGE = {
+  width: 2,
+  height: 1,
+  rgba: new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255]),
+};
 
-    const output = await transcoder.toOgg(input, 'Sound\\Test\\a.wav');
+describe('createFfmpegPngTranscoder', () => {
+  it('当 ffmpeg 成功时应把 RGBA 像素经 stdin 传入并返回 stdout 的 PNG 字节', async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+    const { spawnFn, records } = fakeSpawn({ stdout: png });
+    const transcoder = createFfmpegPngTranscoder('/usr/bin/ffmpeg', spawnFn);
 
-    expect(output).toEqual(ogg);
+    const output = await transcoder.toPng(TWO_PIXEL_IMAGE, '1024x768.png');
+
+    expect(output).toEqual(png);
     expect(records).toHaveLength(1);
     expect(records[0]!.command).toBe('/usr/bin/ffmpeg');
     expect(records[0]!.args).toEqual([
       '-hide_banner',
       '-loglevel',
       'error',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgba',
+      '-s',
+      '2x1',
       '-i',
       'pipe:0',
-      '-vn',
-      '-c:a',
-      'libopus',
-      '-b:a',
-      '96k',
+      '-frames:v',
+      '1',
       '-f',
-      'ogg',
+      'image2pipe',
+      '-vcodec',
+      'png',
       'pipe:1',
     ]);
-    expect(Buffer.concat(records[0]!.input)).toEqual(input);
+    expect(Buffer.concat(records[0]!.input)).toEqual(Buffer.from(TWO_PIXEL_IMAGE.rgba));
   });
 
-  it('当 ffmpeg 退出码非 0 时应拒绝并附带路径与 stderr 摘要', async () => {
-    const { spawnFn } = fakeSpawn({ code: 1, stderr: 'Invalid data found when processing input' });
-    const transcoder = createFfmpegTranscoder('ffmpeg', spawnFn);
+  it('当输入字节数与宽高不符时应直接拒绝而不启动 ffmpeg', async () => {
+    const { spawnFn, records } = fakeSpawn({ stdout: Buffer.from('x') });
+    const transcoder = createFfmpegPngTranscoder('ffmpeg', spawnFn);
 
-    await expect(transcoder.toOgg(Buffer.from('x'), 'Sound\\Bad.wav')).rejects.toThrow(
-      /ffmpeg 转码失败（Sound\\Bad\.wav）退出码 1：Invalid data found/,
+    await expect(
+      transcoder.toPng({ width: 2, height: 1, rgba: new Uint8Array(4) }, 'bad.png'),
+    ).rejects.toThrow('PNG 转码输入尺寸不符（bad.png）');
+    expect(records).toHaveLength(0);
+  });
+
+  it('当 ffmpeg 退出码非 0 时应拒绝并附带标签与 stderr 摘要', async () => {
+    const { spawnFn } = fakeSpawn({ code: 1, stderr: 'Invalid data found when processing input' });
+    const transcoder = createFfmpegPngTranscoder('ffmpeg', spawnFn);
+
+    await expect(transcoder.toPng(TWO_PIXEL_IMAGE, 'maps/1.png')).rejects.toThrow(
+      /ffmpeg 转码失败（maps\/1\.png）退出码 1：Invalid data found/,
     );
   });
 
   it('当 ffmpeg 未产出字节时应拒绝', async () => {
     const { spawnFn } = fakeSpawn({ stdout: Buffer.alloc(0) });
-    const transcoder = createFfmpegTranscoder('ffmpeg', spawnFn);
+    const transcoder = createFfmpegPngTranscoder('ffmpeg', spawnFn);
 
-    await expect(transcoder.toOgg(Buffer.from('x'), 'Sound\\Empty.wav')).rejects.toThrow(
+    await expect(transcoder.toPng(TWO_PIXEL_IMAGE, 'empty.png')).rejects.toThrow(
       'ffmpeg 转码结果为空',
     );
   });
 
   it('当 ffmpeg 无法启动时应拒绝', async () => {
     const { spawnFn } = fakeSpawn({ error: new Error('spawn ffmpeg ENOENT') });
-    const transcoder = createFfmpegTranscoder('ffmpeg', spawnFn);
+    const transcoder = createFfmpegPngTranscoder('ffmpeg', spawnFn);
 
-    await expect(transcoder.toOgg(Buffer.from('x'), 'Sound\\A.wav')).rejects.toThrow(
+    await expect(transcoder.toPng(TWO_PIXEL_IMAGE, 'a.png')).rejects.toThrow(
       'ffmpeg 启动失败（ffmpeg）',
     );
   });

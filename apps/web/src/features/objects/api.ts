@@ -19,6 +19,7 @@ export function fetchObjects(
   return apiGet<PaginatedResult<ObjectSummary>>('/objects', {
     q: params.q,
     type: params.type,
+    reqSkillId: params.reqSkillId,
     sort: params.sort,
     page: params.page,
     pageSize: params.pageSize,

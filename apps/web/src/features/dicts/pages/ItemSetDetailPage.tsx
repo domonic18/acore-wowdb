@@ -1,9 +1,11 @@
 import { getItemSetTypeName } from '@acore-wowdb/shared';
 import { useParams } from 'react-router';
 
+import { ClassIconRow } from '../../../components/ClassIcons';
 import { DictLink } from '../../../components/DictLink';
 import { ItemSetBonusList } from '../../../components/ItemSetBonusList';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
+import { classIdsOfMask } from '../../../lib/class-icons';
 import { useEntityName, useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
 import {
@@ -16,7 +18,6 @@ import {
   useDictDetailGate,
 } from '../components/DictDetailFrame';
 import { useItemSetDetail, useSkillDetail } from '../hooks';
-import { classMaskText } from '../item-set-utils';
 
 export function ItemSetDetailPage() {
   const { locale, t } = useLocale();
@@ -63,7 +64,11 @@ export function ItemSetDetailPage() {
     ['dicts.itemSets.detail.fact.type', getItemSetTypeName(set.setType, locale)],
     [
       'dicts.itemSets.detail.fact.classes',
-      classMaskText(set.classMask, locale, t('dicts.itemSets.allClasses')),
+      classIdsOfMask(set.classMask).length === 0 ? (
+        t('dicts.itemSets.allClasses')
+      ) : (
+        <ClassIconRow mask={set.classMask} />
+      ),
     ],
     ['dicts.itemSets.detail.fact.pieces', set.pieceCount],
     [

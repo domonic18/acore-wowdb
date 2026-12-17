@@ -9,11 +9,14 @@ import { Field } from '../../../components/ui/Field';
 import { FilterPanel } from '../../../components/ui/FilterPanel';
 import { SelectField } from '../../../components/ui/SelectField';
 import { TextInput } from '../../../components/ui/TextInput';
-import { type MessageKey, useLocale } from '../../../lib/i18n';
+import { type MessageKey, pickText, useLocale } from '../../../lib/i18n';
+import { OBJECT_SKILL_FILTERS } from '../../../lib/nav-data';
 
 export interface ObjectFilterValues {
   readonly q: string;
   readonly typeValue: string;
+  /** 所需技能 ID（0 = 无技能要求；菜单用于区分宝箱 / 提箱 / 草药 / 矿脉） */
+  readonly reqSkillValue: string;
   readonly sort: ObjectSort;
 }
 
@@ -36,6 +39,7 @@ export function ObjectFilterBar({ values, onChange, onReset }: ObjectFilterBarPr
   const activeCount =
     (values.q.trim() !== '' ? 1 : 0) +
     (values.typeValue !== '' ? 1 : 0) +
+    (values.reqSkillValue !== '' ? 1 : 0) +
     (values.sort !== 'id' ? 1 : 0);
 
   return (
@@ -62,6 +66,20 @@ export function ObjectFilterBar({ values, onChange, onReset }: ObjectFilterBarPr
             {Object.entries(typeNames).map(([key, label]) => (
               <option key={key} value={key}>
                 {label}
+              </option>
+            ))}
+          </SelectField>
+        </Field>
+
+        <Field label={t('objects.filter.skill')}>
+          <SelectField
+            value={values.reqSkillValue}
+            onChange={(event) => onChange({ reqSkillValue: event.target.value })}
+          >
+            <option value="">{t('objects.filter.skillAny')}</option>
+            {OBJECT_SKILL_FILTERS.map((skill) => (
+              <option key={skill.id} value={String(skill.id)}>
+                {pickText(skill.label, locale)}
               </option>
             ))}
           </SelectField>

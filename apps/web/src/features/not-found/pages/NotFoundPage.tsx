@@ -11,7 +11,7 @@ import { usePageTitle } from '../../../lib/use-page-title';
 export function NotFoundPage() {
   const { locale, t } = useLocale();
   usePageTitle(t('notFound.title'));
-  const quickLinks = getNavEntries(locale).filter((entry) => entry.to !== undefined);
+  const quickLinks = getNavEntries().filter((entry) => entry.to !== undefined);
 
   return (
     <section className="flex flex-col items-center gap-8 py-10 text-center sm:py-16">

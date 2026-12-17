@@ -65,6 +65,16 @@ export function buildZoneRecords(
     const map = tables.maps.get(area.mapId);
     const zoneType = INSTANCE_ZONE_TYPES[map?.instanceType ?? 0] ?? 'outdoor';
     const hasMapTexture = tables.projection.wmaByArea.has(area.id);
+    const bounds = tables.projection.wmaByArea.get(area.id);
+    const floorBounds = (tables.projection.floorsByMap.get(area.mapId) ?? [])
+      .filter((entry) => entry.floor >= 1)
+      .map((entry) => ({
+        floor: entry.floor,
+        xMin: entry.xMin,
+        xMax: entry.xMax,
+        yMin: entry.yMin,
+        yMax: entry.yMax,
+      }));
     const range = mergedRanges.get(area.id);
     const excluded = PLACEHOLDER_NAME.test(area.nameZh);
 
@@ -97,6 +107,11 @@ export function buildZoneRecords(
         entranceY: map && map.entranceMap >= 0 ? map.entranceY : null,
         maxPlayers: map?.maxPlayers ?? 0,
         hasMapTexture,
+        worldMapAreaIds: [...(tables.wmaIdsByArea.get(area.id) ?? [])].sort((a, b) => a - b),
+        bounds: bounds
+          ? { xMin: bounds.xMin, xMax: bounds.xMax, yMin: bounds.yMin, yMax: bounds.yMax }
+          : null,
+        floorBounds,
       }),
     });
 

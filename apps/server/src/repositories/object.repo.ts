@@ -68,6 +68,9 @@ export async function listObjects(query: ObjectListQuery): Promise<PaginatedResu
   }
 
   if (query.type !== undefined) base = base.where('object_type', '=', query.type);
+  if (query.reqSkillId !== undefined) {
+    base = base.where('req_skill_id', '=', query.reqSkillId);
+  }
 
   const sortSpec = SORT_COLUMNS[query.sort];
   const offset = (query.page - 1) * query.pageSize;
