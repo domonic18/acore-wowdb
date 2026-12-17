@@ -16,6 +16,8 @@ export async function insertMcpAudit(record: McpAuditRecord): Promise<void> {
       result_count: record.resultCount,
       duration_ms: record.durationMs,
       client_ip: record.clientIp,
+      // 默认值 CURRENT_TIMESTAMP(3) 跟随数据库会话时区，这里显式写 UTC 与全仓约定保持一致
+      created_at: sql<Date>`UTC_TIMESTAMP(3)`,
     })
     .execute();
 }

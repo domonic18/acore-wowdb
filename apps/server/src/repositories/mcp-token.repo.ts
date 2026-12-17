@@ -118,6 +118,8 @@ export async function insertMcpToken(input: InsertMcpTokenInput): Promise<McpTok
       qps_limit: input.qpsLimit,
       daily_limit: input.dailyLimit,
       expires_at: input.expiresAt,
+      // 默认值 CURRENT_TIMESTAMP(3) 跟随数据库会话时区，这里显式写 UTC 与全仓约定保持一致
+      created_at: sql<Date>`UTC_TIMESTAMP(3)`,
     })
     .executeTakeFirstOrThrow();
   const row = await findMcpTokenById(Number(result.insertId));

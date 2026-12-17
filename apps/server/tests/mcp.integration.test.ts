@@ -352,8 +352,11 @@ describe('MCP /api/mcp 真实库与 Redis 集成测试', () => {
     };
     const listCode = await runMcpTokenCli(['list', '--json'], io);
     expect(listCode).toBe(0);
-    const tokens = JSON.parse(stdout.join('')) as { id: number; name: string }[];
-    expect(tokens.some((token) => token.id === publicToken.token.id)).toBe(true);
+    const tokens = JSON.parse(stdout.join('')) as { id: number; name: string; createdAt: string }[];
+    const listed = tokens.find((token) => token.id === publicToken.token.id);
+    expect(listed).toBeDefined();
+    // created_at 必须写 UTC，避免数据库会话时区不是 UTC 时偏移（CURRENT_TIMESTAMP 默认值会跟随会话时区）
+    expect(Math.abs(new Date(listed?.createdAt ?? '').getTime() - Date.now())).toBeLessThan(60_000);
     expect(stderr.join('')).toBe('');
 
     stdout.length = 0;
@@ -363,10 +366,13 @@ describe('MCP /api/mcp 真实库与 Redis 集成测试', () => {
     );
     expect(statsCode).toBe(0);
     const stats = JSON.parse(stdout.join('')) as {
-      tokens: { tokenId: number; totalCalls: number }[];
+      tokens: { tokenId: number; totalCalls: number; lastCalledAt: string | null }[];
       tools: { toolName: string; totalCalls: number }[];
     };
     expect(stats.tokens[0]?.totalCalls).toBeGreaterThanOrEqual(2);
+    expect(
+      Math.abs(new Date(stats.tokens[0]?.lastCalledAt ?? '').getTime() - Date.now()),
+    ).toBeLessThan(60_000);
     expect(stats.tools.some((tool) => tool.toolName === 'get_item')).toBe(true);
   });
 
