@@ -930,6 +930,13 @@ export const enUS: Record<MessageKey, string> = {
   'models.degraded':
     '3D preview assets are not configured (VITE_ASSET_BASE_URL). Model files: {m2} / {skin}',
 
+  // ---------- Ecosystem preview images ----------
+  'previews.title': 'Preview Images',
+  'previews.total': '{count} image(s)',
+  'previews.fallbackLabel': 'Preview image {index}',
+  'previews.degraded':
+    'Preview image assets are not configured (VITE_ASSET_BASE_URL). Image keys: {keys}',
+
   // ---------- 详情外链小件 ----------
   'links.button': 'Links',
   'links.dialogTitle': 'Links & Codes',

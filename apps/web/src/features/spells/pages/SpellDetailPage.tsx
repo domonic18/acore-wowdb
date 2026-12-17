@@ -20,6 +20,7 @@ import { type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { EntityLinks } from '../../../components/EntityLinks';
+import { EntityPreviewsPanel } from '../../../components/EntityPreviewsPanel';
 import { EntitySoundsPanel } from '../../../components/EntitySounds';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
@@ -439,6 +440,8 @@ export function SpellDetailPage() {
           className="ml-auto self-start"
         />
       </header>
+
+      <EntityPreviewsPanel previews={spell.previews} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
         <div>

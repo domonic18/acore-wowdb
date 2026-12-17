@@ -12,6 +12,12 @@ import {
   runModelsUpload,
   type ModelCatalogSourceRow,
 } from './assets/models-pipeline.js';
+import { createPreviewSource } from './assets/preview-source.js';
+import {
+  buildPreviewCatalog,
+  runPreviewsUpload,
+  type PreviewCatalogSourceRow,
+} from './assets/previews-pipeline.js';
 import { openMpqSoundSource } from './assets/sound-extractor.js';
 import { buildSoundCatalog, runSoundsUpload } from './assets/sounds-pipeline.js';
 import { env } from './config/env.js';
@@ -32,6 +38,7 @@ import { runItemsSync, runMigrate } from './pipelines/items.pipeline.js';
 import { runModelsSync } from './pipelines/models.pipeline.js';
 import { runNpcsSync } from './pipelines/npcs.pipeline.js';
 import { runObjectsSync } from './pipelines/objects.pipeline.js';
+import { runPreviewsSync } from './pipelines/previews.pipeline.js';
 import { runQuestsSync } from './pipelines/quests.pipeline.js';
 import { runSoundsSync } from './pipelines/sounds.pipeline.js';
 import { runSpellsSync } from './pipelines/spells.pipeline.js';
@@ -47,7 +54,7 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 
 用法：
   wowdb-sync migrate                                   按序应用 packages/db/migrations/*.sql（幂等）
-  wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests,spells,dict,sounds,models] [--limit N] [--target staging|production]
+  wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests,spells,dict,sounds,models,previews] [--limit N] [--target staging|production]
                                                        全量同步：影子表 → 质量守卫 → 原子切表 → 刷新版本
   wowdb-sync verify [--target staging|production]      只读校验派生库 / sync_runs / Redis 版本一致性
   wowdb-sync assets upload [--concurrency 8] [--limit N] [--force]
@@ -56,15 +63,18 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
                                                        读 MPQ_DIR 归档 + DBC_DIR/SoundEntries.dbc，ffmpeg 转 OGG 上传 COS（按 manifest 增量）
   wowdb-sync assets models upload [--concurrency 8] [--limit N] [--force]
                                                        读派生库 wowdb_models 的键 + MPQ_DIR 归档，M2 / SKIN / BLP 上传 COS（按 manifest 增量）
+  wowdb-sync assets previews upload [--concurrency 8] [--limit N] [--force]
+                                                       读派生库 wowdb_previews 的图片键 + acore-resouces 预览图，上传 COS（按 manifest 增量）
   wowdb-sync help                                      显示本帮助
 
 --entities 按给定顺序逐实体执行，各自独立影子表 / 守卫 / 切表 / sync_run / 版本键；
 未重建的 entity_type 检索行与其他归属的共享表行由 carry-over 保留，单独跑一方不会清空另一方。
-全量口径固定 npcs,zones,objects,vendors,quests,spells,items,dict,sounds,models：区域等级区间读同轮生物，任务根区域读同轮区域，
+全量口径固定 npcs,zones,objects,vendors,quests,spells,items,dict,sounds,models,previews：区域等级区间读同轮生物，任务根区域读同轮区域，
 法术读同轮生物与物品写 craft 来源，物体 / 商人 / 任务 / 法术写 item_sources，物品的 source_mask 由 items 管道最后叠加各来源，
 字典（套装 / 成就 / 阵营 / 头衔 / 货币 / 事件）读同轮物品 / 法术 / 专业并只物化线上已有实体，因此 items 与 dict 都排在最后；
 声音（SoundEntries + 生物 / 法术 / 物品关联）另读同轮生物 / 法术 / 物品的线上 ID 集合，排在最后；
-3D 模型（wowdb_models）读三个模型 DBC + 线上物品 / 生物 display 集合 + MPQ_DIR 文件索引，排在最后。
+3D 模型（wowdb_models）读三个模型 DBC + 线上物品 / 生物 display 集合 + MPQ_DIR 文件索引，排在最后；
+生态预览图（wowdb_previews）读 acore-resouces 的 mount / pet / npc 资源与预览图并只挂线上已有物品 / NPC / 法术，排在最后。
 
 --target 显式给出时，Redis 版本键前缀固定为 wowdb:<target>:（与该环境服务端 REDIS_KEY_PREFIX 对齐）；
 省略时 target 由 APP_ENV 推导、前缀取 REDIS_KEY_PREFIX（本地开发默认 wowdb:dev:）。
@@ -72,7 +82,8 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_MYSQL_* / REDIS_URL / DBC_DIR；
 assets upload 另需 COS_* 与 ACORE_RES_*，进度记在 COS 的 <COS_PREFIX>/assets-manifest.json；
 assets sounds upload 另需 COS_* / MPQ_DIR / DBC_DIR / FFMPEG_PATH，进度记在 COS 的 <COS_PREFIX>/sounds-manifest.json；
-assets models upload 另需 COS_* / MPQ_DIR，进度记在 COS 的 <COS_PREFIX>/models-manifest.json）。
+assets models upload 另需 COS_* / MPQ_DIR，进度记在 COS 的 <COS_PREFIX>/models-manifest.json；
+assets previews upload 另需 COS_* / ACORE_RES_*，进度记在 COS 的 <COS_PREFIX>/previews-manifest.json）。
 `;
 
 const SUPPORTED_ENTITIES = [
@@ -86,6 +97,7 @@ const SUPPORTED_ENTITIES = [
   'dict',
   'sounds',
   'models',
+  'previews',
 ] as const;
 type SyncEntity = (typeof SUPPORTED_ENTITIES)[number];
 
@@ -230,6 +242,9 @@ async function cmdFull(args: readonly string[]): Promise<void> {
             logger,
           );
           break;
+        case 'previews':
+          result = await runPreviewsSync(wowDb, previewsSourceFromEnv(), syncOptions, logger);
+          break;
       }
       console.log(
         JSON.stringify(
@@ -311,6 +326,27 @@ const cosEnvSchema = z.object({
   COS_PREFIX: z.string().min(1),
 });
 
+/** 生态预览图同步只读 acore-resouces，需要完整的资源源配置 */
+const previewsEnvSchema = z.object({
+  ACORE_RES_BASE_URL: z.string().min(1),
+  ACORE_RES_USERNAME: z.string().min(1),
+  ACORE_RES_PASSWORD: z.string().min(1),
+});
+
+function previewsSourceFromEnv() {
+  const parsed = previewsEnvSchema.safeParse(env);
+  if (!parsed.success) {
+    throw new Error(
+      `previews 同步配置不全：${z.prettifyError(parsed.error)}（需 ACORE_RES_*，见 .env.example）`,
+    );
+  }
+  return createPreviewSource({
+    baseUrl: parsed.data.ACORE_RES_BASE_URL,
+    username: parsed.data.ACORE_RES_USERNAME,
+    password: parsed.data.ACORE_RES_PASSWORD,
+  });
+}
+
 async function cmdAssets(args: readonly string[]): Promise<void> {
   if (args[0] === 'upload') {
     await cmdAssetsIcons(args.slice(1));
@@ -324,8 +360,12 @@ async function cmdAssets(args: readonly string[]): Promise<void> {
     await cmdAssetsModels(args.slice(2));
     return;
   }
+  if (args[0] === 'previews' && args[1] === 'upload') {
+    await cmdAssetsPreviews(args.slice(2));
+    return;
+  }
   throw new Error(
-    `assets 只支持 upload / sounds upload / models upload 子命令（收到：${args.join(' ') || '空'}）`,
+    `assets 只支持 upload / sounds upload / models upload / previews upload 子命令（收到：${args.join(' ') || '空'}）`,
   );
 }
 
@@ -478,6 +518,67 @@ async function cmdAssetsModels(args: readonly string[]): Promise<void> {
   } finally {
     await modelSource.close();
   }
+}
+
+/** 预览图上传：COS_* 之外还需 ACORE_RES_*；待传清单来自派生库 wowdb_previews */
+async function cmdAssetsPreviews(args: readonly string[]): Promise<void> {
+  const options = parseAssetsOptions(args);
+  const parsed = assetsEnvSchema.safeParse(env);
+  if (!parsed.success) {
+    throw new Error(
+      `assets previews upload 配置不全：${z.prettifyError(parsed.error)}（见 .env.example [COS 资产上传]）`,
+    );
+  }
+  const assetsEnv = parsed.data;
+
+  const wowDb = createWowDb(wowDbConfig);
+  let rows: PreviewCatalogSourceRow[];
+  try {
+    const raw = await wowDb.query<{
+      image_key: string;
+      source_path: string;
+      media_type: string;
+    }>('SELECT image_key, source_path, media_type FROM wowdb_previews');
+    rows = raw.map((row) => ({
+      imageKey: row.image_key,
+      sourcePath: row.source_path,
+      mediaType: row.media_type,
+    }));
+  } finally {
+    await wowDb.close();
+  }
+  const catalog = buildPreviewCatalog(rows);
+
+  const previewSource = createPreviewSource({
+    baseUrl: assetsEnv.ACORE_RES_BASE_URL,
+    username: assetsEnv.ACORE_RES_USERNAME,
+    password: assetsEnv.ACORE_RES_PASSWORD,
+  });
+  await previewSource.login();
+
+  const summary = await runPreviewsUpload({
+    catalog,
+    source: previewSource,
+    uploader: createUploader({
+      secretId: assetsEnv.COS_SECRET_ID,
+      secretKey: assetsEnv.COS_SECRET_KEY,
+      bucket: assetsEnv.COS_BUCKET,
+      region: assetsEnv.COS_REGION,
+    }),
+    keyPrefix: assetsEnv.COS_PREFIX,
+    concurrency: options.concurrency,
+    force: options.force,
+    limit: options.limit,
+    log: logger,
+  });
+  console.log(
+    JSON.stringify(
+      { ok: summary.failed === 0, command: 'assets previews upload', ...summary },
+      null,
+      2,
+    ),
+  );
+  if (summary.failed > 0) process.exitCode = 1;
 }
 
 interface VerifyCheck {
@@ -827,6 +928,29 @@ async function cmdVerify(args: readonly string[]): Promise<void> {
       ok:
         Number(modelCounts?.item_models ?? 0) > 0 && Number(modelCounts?.creature_models ?? 0) > 0,
       detail: `models=${modelCounts?.models} item=${modelCounts?.item_models} creature=${modelCounts?.creature_models}`,
+    });
+
+    const [previewCounts] = await wowDb.query<{
+      previews: number;
+      preview_entities: number;
+      item_previews: number;
+      npc_previews: number;
+      spell_previews: number;
+    }>(
+      `SELECT
+         (SELECT COUNT(*) FROM wowdb_previews) AS previews,
+         (SELECT COUNT(DISTINCT CONCAT(entity_kind, ':', entity_id)) FROM wowdb_previews) AS preview_entities,
+         (SELECT COUNT(*) FROM wowdb_previews WHERE entity_kind = 'item') AS item_previews,
+         (SELECT COUNT(*) FROM wowdb_previews WHERE entity_kind = 'npc') AS npc_previews,
+         (SELECT COUNT(*) FROM wowdb_previews WHERE entity_kind = 'spell') AS spell_previews`,
+    );
+    checks.push({
+      name: 'wowdb_previews 物品 / NPC / 法术预览图均非空',
+      ok:
+        Number(previewCounts?.item_previews ?? 0) > 0 &&
+        Number(previewCounts?.npc_previews ?? 0) > 0 &&
+        Number(previewCounts?.spell_previews ?? 0) > 0,
+      detail: `previews=${previewCounts?.previews} entities=${previewCounts?.preview_entities} item=${previewCounts?.item_previews} npc=${previewCounts?.npc_previews} spell=${previewCounts?.spell_previews}`,
     });
 
     if (env.REDIS_URL && run) {

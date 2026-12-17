@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ITEM_SIDES } from '../constants/game.js';
 import { MOUNT_TYPES } from '../constants/spell.js';
 import { optionalInt, optionalIntCsv, paginationQuerySchema } from './common.js';
+import { entityPreviewsSchema } from './preview.js';
 import { entitySoundSchema } from './sound.js';
 
 const nonNegative = z.number().int().min(0);
@@ -234,6 +235,7 @@ export const spellDetailSchema = spellSummarySchema.extend({
   auraParsedZh: z.string().default(''),
   detail: spellDetailJsonSchema,
   sounds: z.array(entitySoundSchema).max(100).default([]),
+  previews: entityPreviewsSchema.default([]),
   effects: z.array(spellEffectSchema).max(3),
   reagents: z.array(
     z.object({

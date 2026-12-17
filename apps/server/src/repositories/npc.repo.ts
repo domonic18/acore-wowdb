@@ -63,6 +63,7 @@ export function toNpcDetail(
     spawnZones,
     sounds: [],
     model: null,
+    previews: [],
   };
 }
 

@@ -475,6 +475,29 @@ export async function runQualityGate(
     await checkKeyedTable('wowdb_models', ['kind', 'display_id'], []);
   }
 
+  if (includes('wowdb_previews')) {
+    await checkKeyedTable('wowdb_previews', ['entity_kind', 'entity_id', 'image_key'], []);
+    const previews = shadowName('wowdb_previews');
+    // entity_id 的指向随 entity_kind 变化：物品 / 生物（NPC）/ 法术
+    const previewTargets: ReadonlyArray<[string, string, string]> = [
+      ['item', 'wowdb_items', 'item'],
+      ['npc', 'wowdb_creatures', 'creature'],
+      ['spell', 'wowdb_spells', 'spell'],
+    ];
+    for (const [entityKind, targetTable, label] of previewTargets) {
+      const orphans = await count(
+        `SELECT COUNT(*) AS cnt FROM \`${previews}\` p LEFT JOIN ${ref(targetTable)} e ON e.id = p.entity_id
+           WHERE p.entity_kind = '${entityKind}' AND e.id IS NULL`,
+      );
+      metrics[`preview_orphans_${label}`] = orphans;
+      if (orphans > 0) {
+        errors.push(
+          `wowdb_previews 有 ${orphans} 行 ${entityKind} 的 entity_id 未命中 ${targetTable}`,
+        );
+      }
+    }
+  }
+
   if (includes('wowdb_spell_relations')) {
     const spellRelations = shadowName('wowdb_spell_relations');
     const relationCount = await count(`SELECT COUNT(*) AS cnt FROM \`${spellRelations}\``);

@@ -12,6 +12,7 @@ export * from './contracts/item.js';
 export * from './contracts/item-set.js';
 export * from './contracts/model.js';
 export * from './contracts/object.js';
+export * from './contracts/preview.js';
 export * from './contracts/quest.js';
 export * from './contracts/search.js';
 export * from './contracts/site.js';

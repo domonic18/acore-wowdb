@@ -100,6 +100,7 @@ function makeNpc(overrides: Partial<NpcDetail> = {}): NpcDetail {
     },
     sounds: [],
     model: null,
+    previews: [],
     ...overrides,
   };
 }
@@ -424,6 +425,7 @@ function makeSpell(overrides: Partial<SpellDetail> = {}): SpellDetail {
     effects: [],
     reagents: [],
     sounds: [],
+    previews: [],
     ...overrides,
   };
 }

@@ -557,7 +557,24 @@ export interface ModelsTable {
 }
 
 // ============================================================
-// F. 全站统一检索表（1）
+// F. 生态预览图表（1）
+// ============================================================
+
+export interface PreviewsTable {
+  id: Generated<number>;
+  entity_kind: 'item' | 'npc' | 'spell';
+  entity_id: number;
+  image_key: string;
+  media_type: string;
+  label: string;
+  sort_order: number;
+  source_kind: 'mount' | 'pet' | 'npc';
+  source_id: number;
+  source_path: string;
+}
+
+// ============================================================
+// G. 全站统一检索表（1）
 // ============================================================
 
 export interface SearchIndexTable {
@@ -672,6 +689,7 @@ export interface Database {
   wowdb_spell_sounds: SpellSoundsTable;
   wowdb_item_sounds: ItemSoundsTable;
   wowdb_models: ModelsTable;
+  wowdb_previews: PreviewsTable;
   wowdb_search_index: SearchIndexTable;
   wowdb_sys_sync_runs: SysSyncRunsTable;
   wowdb_sys_mcp_tokens: SysMcpTokensTable;

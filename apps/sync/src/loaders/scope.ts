@@ -181,6 +181,16 @@ export const MODEL_CARRY_OVER_OWNERS: CarryOverOwners = {};
 
 export type ModelScopeTable = (typeof MODEL_SCOPE_TABLES)[number];
 
+/**
+ * 生态预览图闭环（阶段 9）：acore-resouces 的 mount / pet / npc 截图 → 物品 / NPC / 法术。
+ * 表为预览图管道独占，无共享表，carry-over 为空。
+ */
+export const PREVIEW_SCOPE_TABLES = ['wowdb_previews'] as const satisfies readonly ContentTable[];
+
+export const PREVIEW_CARRY_OVER_OWNERS: CarryOverOwners = {};
+
+export type PreviewScopeTable = (typeof PREVIEW_SCOPE_TABLES)[number];
+
 export function shadowName(table: string): string {
   return `${table}__next`;
 }

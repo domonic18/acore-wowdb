@@ -926,6 +926,12 @@ export const zhCN = {
   'models.animation.run': '奔跑',
   'models.degraded': '3D 预览资产未配置（VITE_ASSET_BASE_URL），模型文件：{m2} / {skin}',
 
+  // ---------- 生态预览图 ----------
+  'previews.title': '预览图',
+  'previews.total': '共 {count} 张',
+  'previews.fallbackLabel': '预览图 {index}',
+  'previews.degraded': '预览图资产未配置（VITE_ASSET_BASE_URL），图片键：{keys}',
+
   // ---------- 详情外链小件 ----------
   'links.button': '链接',
   'links.dialogTitle': '链接与代码',

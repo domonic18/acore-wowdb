@@ -1,4 +1,4 @@
--- acore-wowdb 业务表 DDL（32 张，参与原子 RENAME TABLE 切换；另 wowdb_achievement_categories 由 008_dicts.sql、wowdb_sounds / wowdb_creature_sounds / wowdb_spell_sounds / wowdb_item_sounds 由 009_sounds.sql、wowdb_models 由 010_models.sql 增量创建，业务表合计 38 张）
+-- acore-wowdb 业务表 DDL（32 张，参与原子 RENAME TABLE 切换；另 wowdb_achievement_categories 由 008_dicts.sql、wowdb_sounds / wowdb_creature_sounds / wowdb_spell_sounds / wowdb_item_sounds 由 009_sounds.sql、wowdb_models 由 010_models.sql、wowdb_previews 由 011_previews.sql 增量创建，业务表合计 39 张）
 -- 命名与字段规范见 docs/arch/02-数据库与同步架构设计.md §2：
 --   表前缀 wowdb_<复数蛇形>；主键统一 id（天然法术标识用 spell_id，ID 重叠的合并 DBC 用联合自然主键）；
 --   外键统一 <单数实体名>_id；字段全小写 snake_case；键列强制 NOT NULL；索引命名 uk_/idx_/ft_

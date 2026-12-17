@@ -26,6 +26,10 @@ on:
         description: '数据同步后上传 3D 模型资产到 COS（runner 本机 MPQ 读 M2 / SKIN / BLP，按 manifest 增量）'
         type: boolean
         default: true
+      sync_previews:
+        description: '数据同步后上传生态预览图到 COS（acore-resouces 坐骑 / 宠物 / NPC 截图，按 manifest 增量）'
+        type: boolean
+        default: true
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
@@ -80,6 +84,9 @@ jobs:
           DBC_DIR: ${{ vars.DBC_DIR }}
           MPQ_DIR: ${{ vars.MPQ_DIR }}
           SYNC_CACHE_DIR: ${{ vars.SYNC_CACHE_DIR }}
+          ACORE_RES_BASE_URL: ${{ vars.ACORE_RES_BASE_URL }}
+          ACORE_RES_USERNAME: ${{ secrets.ACORE_RES_USERNAME }}
+          ACORE_RES_PASSWORD: ${{ secrets.ACORE_RES_PASSWORD }}
         run: |
           set -euo pipefail
           if [ "${{ inputs.dry_run }}" = "true" ]; then
@@ -92,7 +99,8 @@ jobs:
             #           → dict（套装部件 / 货币物品 / 加成法术 / 专业检索行只物化线上已有实体，读同轮 items 与 spells）
             #           → sounds（SoundEntries 全量 + 生物 / 法术 / 物品关联只留线上已有实体，读同轮实体表）
             #           → models（物品 / 生物 display → M2 / SKIN / BLP 键，读同轮 items 与 creatures）
-            pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items,dict,sounds,models --target ${{ inputs.target }}
+            #           → previews（acore-resouces 坐骑 / 宠物 / NPC 资源图映射到线上物品 / NPC / 法术）
+            pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items,dict,sounds,models,previews --target ${{ inputs.target }}
           fi
 
       # 图标资产：源是 runner 本机的 acore-resouces（127.0.0.1:8000），进度记在 COS 的 wowdb/assets-manifest.json；
@@ -168,6 +176,31 @@ jobs:
           WOWDB_MYSQL_DATABASE: ${{ secrets.WOWDB_MYSQL_DATABASE }}
         run: pnpm --filter @acore-wowdb/sync start -- assets models upload
 
+      # 生态预览图资产：读派生库 wowdb_previews 的 image_key / source_path，从 runner 本机 acore-resouces
+      # 下载原始图片上传 <COS_PREFIX>/previews/<image_key>；进度记在 COS 的 wowdb/previews-manifest.json
+      - name: Previews Upload / 预览图上传
+        if: inputs.dry_run == false && inputs.sync_previews
+        env:
+          COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
+          COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}
+          COS_BUCKET: ${{ vars.COS_BUCKET }}
+          COS_REGION: ${{ vars.COS_REGION }}
+          COS_PREFIX: ${{ vars.COS_PREFIX }}
+          ACORE_RES_BASE_URL: ${{ vars.ACORE_RES_BASE_URL }}
+          ACORE_RES_USERNAME: ${{ secrets.ACORE_RES_USERNAME }}
+          ACORE_RES_PASSWORD: ${{ secrets.ACORE_RES_PASSWORD }}
+          ACORE_WORLD_MYSQL_HOST: ${{ secrets.ACORE_WORLD_MYSQL_HOST }}
+          ACORE_WORLD_MYSQL_PORT: ${{ secrets.ACORE_WORLD_MYSQL_PORT }}
+          ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
+          ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
+          ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
+          WOWDB_MYSQL_HOST: ${{ secrets.WOWDB_MYSQL_HOST }}
+          WOWDB_MYSQL_PORT: ${{ secrets.WOWDB_MYSQL_PORT }}
+          WOWDB_MYSQL_USER: ${{ secrets.WOWDB_MYSQL_USER }}
+          WOWDB_MYSQL_PASSWORD: ${{ secrets.WOWDB_MYSQL_PASSWORD }}
+          WOWDB_MYSQL_DATABASE: ${{ secrets.WOWDB_MYSQL_DATABASE }}
+        run: pnpm --filter @acore-wowdb/sync start -- assets previews upload
+
       - name: Summary / 输出同步摘要
         if: always()
         run: |
@@ -178,6 +211,7 @@ jobs:
             echo "- sync_assets: ${{ inputs.sync_assets }}"
             echo "- sync_sounds: ${{ inputs.sync_sounds }}"
             echo "- sync_models: ${{ inputs.sync_models }}"
+            echo "- sync_previews: ${{ inputs.sync_previews }}"
             echo "- 结论: ${{ job.status }}"
             echo ""
             echo "详细行数校验、耗时、质量守卫告警与资产上传摘要见同步器 stdout 日志。"

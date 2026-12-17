@@ -15,6 +15,7 @@ import * as npcRepo from '../repositories/npc.repo.js';
 import * as vendorRepo from '../repositories/vendor.repo.js';
 import { getOrSetCached } from './cache.service.js';
 import { getEntityModel } from './model.service.js';
+import { getEntityPreviews } from './preview.service.js';
 import { getEntitySounds } from './sound.service.js';
 
 export async function listNpcs(query: NpcListQuery): Promise<PaginatedResult<NpcSummary>> {
@@ -33,11 +34,12 @@ export async function getNpcDetail(id: number): Promise<NpcDetail> {
   if (!npc) {
     throw AppError.notFound(`NPC ${id} 不存在`);
   }
-  const [sounds, model] = await Promise.all([
+  const [sounds, model, previews] = await Promise.all([
     getEntitySounds('npc', id),
     getEntityModel('creature', npc.displayId),
+    getEntityPreviews('npc', id),
   ]);
-  return { ...npc, sounds, model };
+  return { ...npc, sounds, model, previews };
 }
 
 /** NPC 掉落不重建：直接读物品管道产出的 wowdb_loot_index（loot_type='creature'）并 join 物品表 */
