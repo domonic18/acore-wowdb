@@ -3,8 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createBatchMaterial,
+  createEnvironmentReflectMaterial,
   describeBatchMaterial,
   isEnvironmentReflectLayer,
+  M2_MATERIAL_PROFILES,
+  materialProfileForModel,
   resolveBatchTexture,
 } from './material';
 import type { M2Data, M2Material, M2SkinBatch } from './types';
@@ -118,6 +121,52 @@ describe('createBatchMaterial', () => {
   it('当 twoSided 未置位时应剔除背面', () => {
     const material = createBatchMaterial(describeBatchMaterial(opaque, batch()), null);
     expect(material.side).toBe(THREE.FrontSide);
+  });
+
+  it('当传入材质档时应应用粗糙度 / 金属度 / 环境强度', () => {
+    const material = createBatchMaterial(
+      describeBatchMaterial(opaque, batch()),
+      null,
+      M2_MATERIAL_PROFILES.creature,
+    );
+    expect(material).toBeInstanceOf(THREE.MeshStandardMaterial);
+    const standard = material as THREE.MeshStandardMaterial;
+    expect(standard.roughness).toBe(M2_MATERIAL_PROFILES.creature.roughness);
+    expect(standard.metalness).toBe(M2_MATERIAL_PROFILES.creature.metalness);
+    expect(standard.envMapIntensity).toBe(M2_MATERIAL_PROFILES.creature.envMapIntensity);
+  });
+});
+
+describe('materialProfileForModel', () => {
+  it('生物模型应使用生物材质档，物品模型使用物品档', () => {
+    expect(materialProfileForModel('creature/furbolg/furbolg')).toBe(M2_MATERIAL_PROFILES.creature);
+    expect(materialProfileForModel('item/objectcomponents/weapon/sword_1h_short_a_02')).toBe(
+      M2_MATERIAL_PROFILES.item,
+    );
+  });
+});
+
+describe('createEnvironmentReflectMaterial', () => {
+  it('应构建透明叠加材质并向片元着色器注入反射采样', () => {
+    const material = createEnvironmentReflectMaterial(
+      describeBatchMaterial({ renderFlags: 16, blendingMode: 4 }, batch({ layer: 1 })),
+      null,
+    );
+    expect(material).toBeInstanceOf(THREE.MeshStandardMaterial);
+    expect(material.color.getHex()).toBe(0);
+    expect(material.transparent).toBe(true);
+    expect(material.depthWrite).toBe(false);
+    expect(material.blending).toBe(THREE.AdditiveBlending);
+
+    const shader = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      fragmentShader: '#include <common>\n#include <normal_fragment_begin>',
+    };
+    material.onBeforeCompile(shader as never, {} as never);
+    expect(shader.uniforms.envReflectMap).toBeDefined();
+    expect(shader.fragmentShader).toContain('uniform sampler2D envReflectMap;');
+    expect(shader.fragmentShader).toContain('reflect(');
+    expect(shader.fragmentShader).toContain('totalEmissiveRadiance +=');
   });
 });
 

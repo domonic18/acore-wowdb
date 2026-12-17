@@ -18,8 +18,10 @@ import { decodeBlp } from '../lib/m2/blp';
 import { buildSubmeshGeometry } from '../lib/m2/geometry';
 import {
   createBatchMaterial,
+  createEnvironmentReflectMaterial,
   describeBatchMaterial,
   isEnvironmentReflectLayer,
+  materialProfileForModel,
   resolveBatchTexture,
 } from '../lib/m2/material';
 import { parseM2WithSkin } from '../lib/m2/parser';
@@ -43,6 +45,7 @@ const DIRECTIONAL_LIGHTS = [
 ] as const;
 
 const CONTACT_SHADOW_SIZE = 256;
+const ANIMATION_FADE_SECONDS = 0.2;
 
 const ANIMATION_STATES: readonly AnimationState[] = ['stand', 'walk', 'run'];
 
@@ -210,16 +213,22 @@ async function createViewer(
       if (mesh instanceof THREE.SkinnedMesh) skinnedMeshes.push(mesh);
     };
 
+    const profile = materialProfileForModel(model.m2Key);
     const renderedSubmeshes = new Set<number>();
     for (const batch of skin.batches) {
       const built = submeshGeometries.get(batch.submeshIndex);
       if (!built || (built.geometry.attributes.position?.count ?? 0) === 0) continue;
-      if (isEnvironmentReflectLayer(m2, batch)) continue;
 
       const resolved = resolveBatchTexture(m2, batch);
       const texture = resolved ? (textures[resolved.index] ?? null) : null;
       const descriptor = describeBatchMaterial(m2.materials[batch.materialIndex], batch);
-      const material = createBatchMaterial(descriptor, texture);
+      let material: THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
+      if (isEnvironmentReflectLayer(m2, batch)) {
+        if (!texture) continue;
+        material = createEnvironmentReflectMaterial(descriptor, texture);
+      } else {
+        material = createBatchMaterial(descriptor, texture, profile);
+      }
       materials.push(material);
       renderedSubmeshes.add(batch.submeshIndex);
       attachMesh(built, material, batch.layer);
@@ -229,7 +238,11 @@ async function createViewer(
       if (renderedSubmeshes.has(index)) continue;
       const built = submeshGeometries.get(index);
       if (!built || (built.geometry.attributes.position?.count ?? 0) === 0) continue;
-      const material = createBatchMaterial(describeBatchMaterial(undefined, { layer: 0 }), null);
+      const material = createBatchMaterial(
+        describeBatchMaterial(undefined, { layer: 0 }),
+        null,
+        profile,
+      );
       materials.push(material);
       attachMesh(built, material, 0);
     }
@@ -362,15 +375,22 @@ async function createViewer(
       return clipCache.get(state) ?? null;
     };
 
+    let currentAction: THREE.AnimationAction | null = null;
+    let currentState: AnimationState | null = null;
     const playAnimation = (state: AnimationState) => {
       if (!mixer) return;
-      mixer.stopAllAction();
+      if (currentState === state) return;
       const clip = getClip(state);
       if (!clip) return;
-      const action = mixer.clipAction(clip);
-      action.reset();
-      action.setLoop(THREE.LoopRepeat, Infinity);
-      action.play();
+      const next = mixer.clipAction(clip);
+      next.reset();
+      next.setLoop(THREE.LoopRepeat, Infinity);
+      next.play();
+      if (currentAction && currentAction !== next) {
+        next.crossFadeFrom(currentAction, ANIMATION_FADE_SECONDS, false);
+      }
+      currentAction = next;
+      currentState = state;
     };
     playAnimation('stand');
 
