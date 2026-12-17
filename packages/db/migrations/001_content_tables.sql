@@ -188,6 +188,7 @@ CREATE TABLE wowdb_zones (
   max_level      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   floor_count    TINYINT UNSIGNED NOT NULL DEFAULT 1,
   expansion      TINYINT UNSIGNED NOT NULL DEFAULT 2,
+  disabled       TINYINT(1) NOT NULL DEFAULT 0,
   detail_json    JSON NULL,
   PRIMARY KEY (id),
   KEY idx_map (map_id),

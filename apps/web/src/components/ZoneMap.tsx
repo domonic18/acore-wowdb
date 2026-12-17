@@ -19,12 +19,12 @@ export interface MapPin {
   readonly tone?: MapPinTone;
 }
 
-const TONE_DOT: Readonly<Record<MapPinTone, string>> = {
-  npc: 'bg-gold',
-  boss: 'bg-danger',
-  object: 'bg-success',
-  quest: 'bg-gold-bright',
-  entrance: 'bg-ink-soft',
+const TONE_COLOR: Readonly<Record<MapPinTone, string>> = {
+  npc: 'var(--color-gold)',
+  boss: 'var(--color-danger)',
+  object: 'var(--color-success)',
+  quest: 'var(--color-gold-bright)',
+  entrance: 'var(--color-ink-soft)',
 };
 
 const TONE_LEGEND_KEYS: Readonly<Record<MapPinTone, MessageKey>> = {
@@ -37,6 +37,31 @@ const TONE_LEGEND_KEYS: Readonly<Record<MapPinTone, MessageKey>> = {
 
 function clampPct(value: number): number {
   return Math.min(100, Math.max(0, value));
+}
+
+/**
+ * 魔兽风格标记点：同色系 radial-gradient（左上高光 → 基色 → 暗边）+ 1px 深色描边与投影，
+ * 颜色只取主题 token（经 color-mix 调明暗，不写死 hex）。
+ */
+function MapPinDot({
+  tone,
+  className,
+}: {
+  readonly tone: MapPinTone;
+  readonly className?: string;
+}) {
+  const color = TONE_COLOR[tone];
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('block size-2.5 rounded-full', className)}
+      style={{
+        background: `radial-gradient(circle at 35% 30%, color-mix(in srgb, ${color} 45%, white) 0%, ${color} 50%, color-mix(in srgb, ${color} 55%, black) 100%)`,
+        boxShadow:
+          '0 0 0 1px color-mix(in srgb, var(--color-canvas) 80%, black), 0 1px 3px color-mix(in srgb, var(--color-canvas) 60%, transparent)',
+      }}
+    />
+  );
 }
 
 /**
@@ -129,16 +154,21 @@ export function ZoneMap({
                 onClick={() => onSelectPin?.(index)}
                 style={{ left: `${clampPct(pin.xPct)}%`, top: `${clampPct(pin.yPct)}%` }}
                 className={cn(
-                  'group absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:outline-none',
+                  'group absolute flex size-4 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:outline-none',
                   selected ? 'z-20' : 'z-10',
                 )}
               >
-                <span
-                  aria-hidden="true"
+                {selected && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full border border-gold/80 shadow-[0_0_6px_var(--color-gold)]"
+                  />
+                )}
+                <MapPinDot
+                  tone={tone}
                   className={cn(
-                    'block h-3 w-3 rounded-full ring-2 ring-canvas transition-transform duration-150',
-                    TONE_DOT[tone],
-                    selected ? 'scale-125' : 'group-hover:scale-125',
+                    'transition-transform duration-150',
+                    selected ? 'scale-110' : 'group-hover:scale-110',
                   )}
                 />
                 <span
@@ -161,7 +191,7 @@ export function ZoneMap({
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
           {legendTones.map((tone) => (
             <li key={tone} className="flex items-center gap-1.5">
-              <span aria-hidden="true" className={cn('h-2.5 w-2.5 rounded-full', TONE_DOT[tone])} />
+              <MapPinDot tone={tone} />
               {t(TONE_LEGEND_KEYS[tone])}
             </li>
           ))}

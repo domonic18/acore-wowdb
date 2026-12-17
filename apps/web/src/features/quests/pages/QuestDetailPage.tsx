@@ -24,7 +24,7 @@ import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { ObjectLink } from '../../../components/tooltip/ObjectLink';
 import { QuestLink } from '../../../components/tooltip/QuestLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
-import { TooltipCard } from '../../../components/tooltip/TooltipCard';
+import { TooltipPreviewSection } from '../../../components/tooltip/TooltipPreviewSection';
 import { Badge } from '../../../components/ui/Badge';
 import { DetailLoading, DetailStatus } from '../../../components/ui/DetailStatus';
 import {
@@ -448,6 +448,7 @@ export function QuestDetailPage() {
               questFlags={detail.questFlags}
               specialFlags={detail.specialFlags}
               excluded={quest.excluded}
+              serverDisabled={quest.serverDisabled}
             />
             <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
               <ScrollText className="h-3.5 w-3.5" />
@@ -467,18 +468,11 @@ export function QuestDetailPage() {
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
-        <div>
-          <h2 className="mb-2 text-xs font-bold tracking-wider text-ink-soft uppercase">
-            {t('quests.detail.tooltipPreview')}
-          </h2>
-          {tooltip ? (
-            <TooltipCard payload={tooltip} />
-          ) : (
-            <div className="rounded-panel border border-edge bg-panel p-4 text-xs text-ink-muted shadow-panel">
-              {t('quests.detail.tooltipLoading')}
-            </div>
-          )}
-        </div>
+        <TooltipPreviewSection
+          titleKey="quests.detail.tooltipPreview"
+          loadingKey="quests.detail.tooltipLoading"
+          tooltip={tooltip}
+        />
 
         <FactGrid title={t('quests.detail.basicInfo')} facts={facts} />
       </div>

@@ -103,6 +103,7 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
         max_level: 83,
         floor_count: 1,
         expansion: 2,
+        disabled: 0,
         detail_json: null,
       })
       .execute();

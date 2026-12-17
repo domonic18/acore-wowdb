@@ -321,6 +321,7 @@ function makeQuest(overrides: Partial<QuestDetail> = {}): QuestDetail {
     series: { prev: [], next: [] },
     counterpart: null,
     excluded: false,
+    serverDisabled: false,
     providedBy: [],
     providedItem: null,
     turnedInBy: [],

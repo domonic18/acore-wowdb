@@ -13,7 +13,7 @@ import { EntityQuestsPanel } from '../../../components/EntityQuests';
 import { Pager } from '../../../components/Pager';
 import { SpawnMapPanel } from '../../../components/SpawnMapPanel';
 import { SpawnsTable } from '../../../components/SpawnsTable';
-import { TooltipCard } from '../../../components/tooltip/TooltipCard';
+import { TooltipPreviewSection } from '../../../components/tooltip/TooltipPreviewSection';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { DetailLoading, DetailStatus } from '../../../components/ui/DetailStatus';
 import { FactGrid, type Fact } from '../../../components/ui/Detail';
@@ -146,18 +146,11 @@ export function ObjectDetailPage() {
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
-        <div>
-          <h2 className="mb-2 text-xs font-bold tracking-wider text-ink-soft uppercase">
-            {t('objects.detail.tooltipPreview')}
-          </h2>
-          {tooltip ? (
-            <TooltipCard payload={tooltip} />
-          ) : (
-            <div className="rounded-panel border border-edge bg-panel p-4 text-xs text-ink-muted shadow-panel">
-              {t('objects.detail.tooltipLoading')}
-            </div>
-          )}
-        </div>
+        <TooltipPreviewSection
+          titleKey="objects.detail.tooltipPreview"
+          loadingKey="objects.detail.tooltipLoading"
+          tooltip={tooltip}
+        />
 
         <FactGrid title={t('objects.detail.basicInfo')} facts={facts} />
       </div>

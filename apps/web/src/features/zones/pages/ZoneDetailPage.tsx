@@ -18,6 +18,7 @@ import { ObjectLink } from '../../../components/tooltip/ObjectLink';
 import { ExpansionIcon, ZoneTypeIcon } from '../../../components/ZoneIcons';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { ZoneMap } from '../../../components/ZoneMap';
+import { ZoneDisabledBanner } from '../components/ZoneDisabledBanner';
 import { DetailLoading, DetailStatus } from '../../../components/ui/DetailStatus';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { Section } from '../../../components/ui/Section';
@@ -200,6 +201,10 @@ export function ZoneDetailPage() {
         }
         actions={<EntityLinks type="zone" id={zone.id} nameZh={zone.nameZh} nameEn={zone.nameEn} />}
       />
+
+      {zone.disabled && zone.detail.disabled !== null && (
+        <ZoneDisabledBanner zoneType={zone.zoneType} disabled={zone.detail.disabled} />
+      )}
 
       <ZoneFacts zone={zone} />
 

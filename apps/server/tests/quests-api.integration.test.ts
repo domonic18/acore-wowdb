@@ -232,6 +232,7 @@ describe('任务 REST + Tooltip 真实库与 Redis 集成测试', () => {
           max_level: 60,
           floor_count: 0,
           expansion: 0,
+          disabled: 0,
           detail_json: null,
         },
         {
@@ -246,6 +247,7 @@ describe('任务 REST + Tooltip 真实库与 Redis 集成测试', () => {
           max_level: 20,
           floor_count: 0,
           expansion: 0,
+          disabled: 0,
           detail_json: null,
         },
         {
@@ -260,6 +262,7 @@ describe('任务 REST + Tooltip 真实库与 Redis 集成测试', () => {
           max_level: 10,
           floor_count: 0,
           expansion: 0,
+          disabled: 0,
           detail_json: null,
         },
       ])
@@ -553,6 +556,7 @@ describe('任务 REST + Tooltip 真实库与 Redis 集成测试', () => {
       expect(res.body.detail.factionCounterpartId).toBe(4004);
       expect(res.body.counterpart).toBeNull();
       expect(res.body.excluded).toBe(false);
+      expect(res.body.serverDisabled).toBe(false);
       expect(res.body.objectives).toEqual([
         {
           type: 'npc',

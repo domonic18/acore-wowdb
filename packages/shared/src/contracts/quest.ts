@@ -332,6 +332,8 @@ export type QuestCategoryList = z.infer<typeof questCategoryListSchema>;
 export const questDetailSchema = questSummarySchema.extend({
   /** 列表不可见（CU_FLAGS.EXCLUDE_FOR_LISTVIEW）：追踪 / 内部任务，仅能直达详情 */
   excluded: z.boolean(),
+  /** 运营禁用（核心 disables 表）：服务器拒绝接取，详情页标注「已禁用」 */
+  serverDisabled: z.boolean(),
   detail: questDetailJsonSchema,
   objectives: z.array(questObjectiveSchema).max(11),
   rewardItems: z.array(questItemRewardSchema).max(4),

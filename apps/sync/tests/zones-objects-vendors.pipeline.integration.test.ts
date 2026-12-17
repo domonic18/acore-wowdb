@@ -171,6 +171,7 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
     const expected14 = expectedLevels.get(14);
 
     const zones = await runZonesSync(
+      worldDb,
       wowDb,
       new InMemoryDbcSource(makeWorldDbcFiles()),
       { targetEnv: 'staging', redisUrl: env.REDIS_URL, redisKeyPrefix: env.REDIS_KEY_PREFIX },
@@ -178,6 +179,7 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
     );
     expect(zones.redisPublished).toBe(redis !== undefined);
     expect(zones.gate.passed).toBe(true);
+    expect(zones.syncVersion).toMatch(/^\d{8}T\d{6}Z-[0-9a-f]{7}$/);
 
     const zoneRows = await wowDb.query<{
       id: number;
@@ -191,6 +193,7 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
       max_level: number;
       floor_count: number;
       expansion: number;
+      disabled: number;
       detail_json: unknown;
     }>('SELECT * FROM wowdb_zones ORDER BY id ASC');
     expect(zoneRows.map((row) => Number(row.id))).toEqual([12, 14, 429, 3456, 4395]);
@@ -211,7 +214,31 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
       factionGroupMask: 2,
       zoneMusic: 7,
       hasMapTexture: true,
+      disabled: null,
     });
+    // 运营禁用按源库 disables(sourceType 2) 与封禁模块判定：室外夹具区域不在禁用地图上，disabled 为 0 而不是缺列
+    expect(Number(elwynn?.disabled)).toBe(0);
+    const disabledMapRows = await worldDb.query<{ entry: number; flags: number; comment: string }>(
+      'SELECT entry, flags, comment FROM disables WHERE sourceType = 2 AND entry IN (0, 1, 533, 571)',
+    );
+    const keepOutRows = await worldDb.query<{ mapId: number | null; zoneID: number | null }>(
+      'SELECT mapId, zoneID FROM mod_mko_map_lock WHERE mapId IN (0, 1, 533, 571)',
+    );
+    const isZoneDisabled = (zone: { id: number; map_id: number }): boolean =>
+      disabledMapRows.some((row) => Number(row.entry) === Number(zone.map_id)) ||
+      keepOutRows.some(
+        (row) =>
+          row.mapId !== null &&
+          row.zoneID !== null &&
+          Number(row.mapId) === Number(zone.map_id) &&
+          Number(row.zoneID) === Number(zone.id),
+      );
+    for (const row of zoneRows) {
+      expect(Number(row.disabled)).toBe(isZoneDisabled(row) ? 1 : 0);
+      expect((asJson(row.detail_json) as { disabled?: unknown }).disabled !== null).toBe(
+        isZoneDisabled(row),
+      );
+    }
     expect(Number(elwynn?.min_level)).toBe(expected12?.minLevel ?? 0);
     expect(Number(elwynn?.max_level)).toBe(expected12?.maxLevel ?? 0);
     expect(Number(elwynn?.min_level)).toBeGreaterThan(0);
@@ -246,6 +273,18 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
       maxPlayers: 40,
       hasMapTexture: false,
     });
+    // 本服 disables 表禁用了纳克萨玛斯：flags 位掩码 → 难度序号（从 1 起），备注原样透出
+    const naxxDisable = disabledMapRows.find((row) => Number(row.entry) === 533);
+    if (naxxDisable !== undefined) {
+      const naxxFlags = Number(naxxDisable.flags);
+      expect(asJson(naxx?.detail_json)).toMatchObject({
+        disabled: {
+          sources: ['disables'],
+          modes: [1, 2, 3, 4].filter((mode) => (naxxFlags & (1 << (mode - 1))) !== 0),
+          comment: naxxDisable.comment,
+        },
+      });
+    }
     // 零界 WMA 行：有英文名但无贴图
     const dalaran = byId.get(4395);
     expect(dalaran).toMatchObject({

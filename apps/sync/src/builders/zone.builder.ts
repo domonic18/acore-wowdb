@@ -1,6 +1,13 @@
 import type { SearchIndexTable, ZonesTable } from '@acore-wowdb/db';
-import { CU_FLAGS, getZoneTypeName, zoneDetailJsonSchema } from '@acore-wowdb/shared';
+import {
+  CU_FLAGS,
+  getZoneTypeName,
+  zoneDetailJsonSchema,
+  type ZoneDisabled,
+  type ZoneDisabledSource,
+} from '@acore-wowdb/shared';
 
+import type { DisableTables } from '../extractors/disable.extractor.js';
 import type { ZoneTables } from '../extractors/zone.extractor.js';
 import type { ZoneLevelRange } from '../parsers/zone-levels.js';
 import type { AreaNode } from '../parsers/zone-projection.js';
@@ -22,6 +29,50 @@ const MAX_PARENT_DEPTH = 16;
 /** 测试 / 废弃区域（zhCN 名以 Unused 开头），列表与联想默认隐藏 */
 const PLACEHOLDER_NAME = /^\s*unused/i;
 
+/** 位掩码 → 难度序号列表（从 1 起升序）；0 → 空数组 */
+function difficultyBitsToModes(flags: number): number[] {
+  const modes: number[] = [];
+  for (let bit = 0; bit < 32; bit++) {
+    if ((flags >>> bit) & 1) modes.push(bit + 1);
+  }
+  return modes;
+}
+
+/**
+ * 区域的运营禁用信息：核心 disables 的 MAP 行按所属地图命中（flags 为难度位掩码），
+ * mod-keep-out 按模块口径 `mapId = 区域所属地图 AND zoneID = 区域 ID` 命中（任一列为 NULL 的行模块 SQL 永不匹配）。
+ */
+export function resolveZoneDisabled(
+  areaId: number,
+  mapId: number,
+  disables: DisableTables,
+): ZoneDisabled | null {
+  const sources: ZoneDisabledSource[] = [];
+  const comments: string[] = [];
+  let modes: number[] = [];
+
+  const mapDisable = disables.disabledMaps.get(mapId);
+  if (mapDisable) {
+    sources.push('disables');
+    modes = difficultyBitsToModes(mapDisable.flags);
+    if (mapDisable.comment) comments.push(mapDisable.comment);
+  }
+
+  const keepOutComments = new Set<string>();
+  for (const row of disables.keepOutZones) {
+    if (row.mapId === null || row.zoneId === null) continue;
+    if (row.mapId !== mapId || row.zoneId !== areaId) continue;
+    if (row.comment) keepOutComments.add(row.comment);
+  }
+  if (keepOutComments.size > 0) {
+    sources.push('keepout');
+    comments.push(...keepOutComments);
+  }
+
+  if (sources.length === 0) return null;
+  return { sources, modes, comment: comments.join(' / ') };
+}
+
 export interface BuildZoneRecordsResult {
   readonly records: ZoneRecord[];
   /** 每个区域一行（含子区域与占位区域），占位区域带 cu_flags 排除标记 */
@@ -31,11 +82,13 @@ export interface BuildZoneRecordsResult {
 /**
  * 把 AreaTable / Map 解析结果组装为 wowdb_zones 行与检索行：全部区域（含子区域）各一行，
  * 等级区间由刷新点所在区域沿 ParentAreaID 向上汇总（父区域覆盖全部子区域的生物等级）。
+ * 运营禁用（disables / keep-out）只标注不隐藏：列表保留并打「未开放」，详情横幅说明来源与难度。
  * 纯函数：零数据库 / 零文件 I/O。
  */
 export function buildZoneRecords(
   tables: ZoneTables,
   levelRanges: ReadonlyMap<number, ZoneLevelRange>,
+  disables: DisableTables,
 ): BuildZoneRecordsResult {
   const areaById = tables.projection.areaById;
   const mergedRanges = new Map<number, ZoneLevelRange>();
@@ -77,6 +130,7 @@ export function buildZoneRecords(
       }));
     const range = mergedRanges.get(area.id);
     const excluded = PLACEHOLDER_NAME.test(area.nameZh);
+    const disabled = resolveZoneDisabled(area.id, area.mapId, disables);
 
     records.push({
       id: area.id,
@@ -90,6 +144,7 @@ export function buildZoneRecords(
       max_level: range?.maxLevel ?? 0,
       floor_count: tables.floorCountByMap.get(area.mapId) ?? 1,
       expansion: map?.expansion ?? 0,
+      disabled: disabled ? 1 : 0,
       detail_json: zoneDetailJsonSchema.parse({
         areaBit: area.areaBit,
         explorationLevel: area.explorationLevel,
@@ -112,6 +167,7 @@ export function buildZoneRecords(
           ? { xMin: bounds.xMin, xMax: bounds.xMax, yMin: bounds.yMin, yMax: bounds.yMax }
           : null,
         floorBounds,
+        disabled,
       }),
     });
 

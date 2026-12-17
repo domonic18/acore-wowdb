@@ -8,6 +8,7 @@ import type { Logger } from 'pino';
 
 import { buildQuestRecords } from '../builders/quest.builder.js';
 import type { DbcSource } from '../extractors/dbc/dbc-source.js';
+import { extractDisables } from '../extractors/disable.extractor.js';
 import { extractLiveEntityIds, extractLiveZones } from '../extractors/live.extractor.js';
 import {
   extractQuestDbcTables,
@@ -113,17 +114,24 @@ export async function runQuestsSync(
 ): Promise<QuestsSyncResult> {
   const startedAt = Date.now();
 
-  const [dbcTables, sqlTables] = await Promise.all([
+  const [dbcTables, sqlTables, disables] = await Promise.all([
     extractQuestDbcTables(dbcSource),
     extractQuests(worldDb, { limit: options.limit }),
+    extractDisables(worldDb),
   ]);
-  const extraction: QuestExtractionResult = { ...sqlTables, ...dbcTables };
+  for (const table of disables.missingTables) {
+    log.warn({ table }, '源库缺少禁用表，任务按未禁用处理');
+  }
+  // 运营禁用行数计入锚点：disables 变更即使 quest_template 不变也推进 sync_version 刷新缓存
+  const sourceAnchor = `${sqlTables.sourceAnchor},disables:quests=${disables.disabledQuestIds.size}`;
+  const extraction: QuestExtractionResult = { ...sqlTables, ...dbcTables, sourceAnchor };
   log.info(
     {
       quests: extraction.templates.length,
       poi: extraction.poi.length,
       starters: extraction.npcStarters.length + extraction.objectStarters.length,
       enders: extraction.npcEnders.length + extraction.objectEnders.length,
+      disabledQuests: disables.disabledQuestIds.size,
     },
     '任务抽取完成',
   );
@@ -148,6 +156,7 @@ export async function runQuestsSync(
       liveItemIds,
       liveCreatureIds,
       liveObjectIds,
+      disabledQuestIds: disables.disabledQuestIds,
     });
     log.info(
       {

@@ -40,6 +40,8 @@ export const zoneSummarySchema = z.object({
   maxLevel: nonNegative,
   floorCount: nonNegative,
   expansion: nonNegative.max(2),
+  /** 运营方未开放（核心 disables 表 / 封禁模块）：列表保留并标注，详情页横幅说明 */
+  disabled: z.boolean().default(false),
 });
 export type ZoneSummary = z.infer<typeof zoneSummarySchema>;
 
@@ -58,6 +60,19 @@ const floorBoundsSchema = z.object({
 });
 export type WorldMapBounds = z.infer<typeof worldMapBoundsSchema>;
 export type DungeonFloorBounds = z.infer<typeof floorBoundsSchema>;
+
+/** 区域禁用来源：`disables` 表（sourceType 2 MAP）或 mod-keep-out 封禁模块 */
+export const ZONE_DISABLED_SOURCES = ['disables', 'keepout'] as const;
+export type ZoneDisabledSource = (typeof ZONE_DISABLED_SOURCES)[number];
+
+/** 禁用详情：来源 + 生效难度（disables.flags 位掩码展开，0 表示全部）+ 运营备注 */
+export const zoneDisabledSchema = z.object({
+  sources: z.array(z.enum(ZONE_DISABLED_SOURCES)).min(1),
+  /** 生效的难度序号（从 1 起）；空数组表示全部难度 */
+  modes: z.array(z.number().int().positive()),
+  comment: z.string().default(''),
+});
+export type ZoneDisabled = z.infer<typeof zoneDisabledSchema>;
 
 /** wowdb_zones.detail_json 的结构：AreaTable / Map.dbc 原值，全部带默认值 */
 export const zoneDetailJsonSchema = z.object({
@@ -89,6 +104,8 @@ export const zoneDetailJsonSchema = z.object({
   bounds: worldMapBoundsSchema.nullable().default(null),
   /** 副本楼层包围盒（DungeonMap，floor 从 1 起，已按 floor 去重） */
   floorBounds: z.array(floorBoundsSchema).default([]),
+  /** 运营方禁用详情；未禁用为 null */
+  disabled: zoneDisabledSchema.nullable().default(null),
 });
 export type ZoneDetailJson = z.infer<typeof zoneDetailJsonSchema>;
 

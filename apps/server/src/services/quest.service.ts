@@ -171,6 +171,7 @@ export function assembleQuestDetail(parts: QuestDetailParts): QuestDetail {
   return {
     ...toQuestSummary(row),
     excluded: (row.cu_flags & CU_FLAGS.EXCLUDE_FOR_LISTVIEW) !== 0,
+    serverDisabled: (row.cu_flags & CU_FLAGS.SERVER_DISABLED) !== 0,
     detail,
     objectives,
     rewardItems: withCount(detail.rewardItems),

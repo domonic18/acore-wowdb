@@ -147,6 +147,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
           max_level: 60,
           floor_count: 0,
           expansion: 0,
+          disabled: 0,
           detail_json: JSON.stringify({ mapNameZh: '东部王国', mapDirectory: 'Azeroth' }),
         },
         {
@@ -161,6 +162,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
           max_level: 20,
           floor_count: 0,
           expansion: 0,
+          disabled: 0,
           detail_json: JSON.stringify({
             areaBit: 36,
             explorationLevel: 5,
@@ -185,6 +187,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
           max_level: 10,
           floor_count: 0,
           expansion: 0,
+          disabled: 0,
           detail_json: JSON.stringify({ mapNameZh: '东部王国', hasMapTexture: true }),
         },
         {
@@ -199,6 +202,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
           max_level: 45,
           floor_count: 4,
           expansion: 0,
+          disabled: 0,
           detail_json: null,
         },
         {
@@ -213,6 +217,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
           max_level: 83,
           floor_count: 4,
           expansion: 2,
+          disabled: 0,
           detail_json: JSON.stringify({
             areaLevel: 80,
             maxPlayers: 25,
@@ -649,6 +654,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
         minLevel: 1,
         maxLevel: 20,
         expansion: 0,
+        disabled: false,
       });
       expect(res.body.items[3]).toMatchObject({
         zoneType: 'raid',
@@ -728,6 +734,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
         parentNameEn: 'Eastern Kingdoms',
         mapNameZh: '东部王国',
         childCount: 1,
+        disabled: false,
       });
       expect(res.body.detail).toMatchObject({
         areaBit: 36,
@@ -738,6 +745,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
         mapDirectory: 'Azeroth',
         hasMapTexture: true,
         entranceMap: null,
+        disabled: null,
       });
     });
 

@@ -207,7 +207,7 @@ async function cmdFull(args: readonly string[]): Promise<void> {
           result = await runNpcsSync(worldDb, wowDb, dbcSource, syncOptions, logger);
           break;
         case 'zones':
-          result = await runZonesSync(wowDb, dbcSource, baseOptions, logger);
+          result = await runZonesSync(worldDb, wowDb, dbcSource, baseOptions, logger);
           break;
         case 'objects':
           result = await runObjectsSync(worldDb, wowDb, dbcSource, syncOptions, logger);

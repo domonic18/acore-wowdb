@@ -40,6 +40,7 @@ const SAMPLE_ZONES = [
     maxLevel: 83,
     floorCount: 8,
     expansion: 2,
+    disabled: true,
   },
   {
     id: 1519,
@@ -88,11 +89,14 @@ describe('ZoneListPage', () => {
     expect(within(raidRow).getByText('团队副本')).toBeTruthy();
     expect(within(raidRow).getByText('80 - 83')).toBeTruthy();
     expect(within(raidRow).getByText('巫妖王之怒')).toBeTruthy();
+    // 运营禁用的区域仍在列表中，但名称旁打「未开放」徽章
+    expect(within(raidRow).getByText('未开放')).toBeTruthy();
 
     const outdoorRow = within(table).getByRole('row', { name: /艾尔文森林/ });
     expect(within(outdoorRow).getByText('户外区域')).toBeTruthy();
     expect(within(outdoorRow).getByText('1 - 10')).toBeTruthy();
     expect(within(outdoorRow).getByText('经典旧世')).toBeTruthy();
+    expect(within(outdoorRow).queryByText('未开放')).toBeNull();
 
     // 筛选栏下拉与表格单元格同名，确认筛选栏独立渲染
     expect(screen.getByRole('option', { name: '团队副本' })).toBeTruthy();

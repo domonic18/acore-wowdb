@@ -199,4 +199,22 @@ describe('buildItemRecord', () => {
     ]);
     expect(detail.resistances?.fire).toBe(15);
   });
+
+  it('当物品带 ITEM_FLAG_DEPRECATED 时应叠加 SERVER_DISABLED 并排除出列表，有来源也不保留', () => {
+    const record = buildItemRecord(
+      makeRawItem({ Flags: 0x10 | 0x8 }),
+      undefined,
+      new Map(),
+      SOURCE_MASK.VENDOR,
+    );
+    expect(record.cu_flags).toBe(CU_FLAGS.SERVER_DISABLED | CU_FLAGS.EXCLUDE_FOR_LISTVIEW);
+    // 不带弃用位的同来源物品保持零标记
+    const normal = buildItemRecord(
+      makeRawItem({ Flags: 0x8 }),
+      undefined,
+      new Map(),
+      SOURCE_MASK.VENDOR,
+    );
+    expect(normal.cu_flags).toBe(0);
+  });
 });

@@ -1,6 +1,7 @@
 import { QUEST_FLAGS, QUEST_SPECIAL_FLAGS, type QuestSummary } from '@acore-wowdb/shared';
 import {
   type LucideIcon,
+  Ban,
   CalendarDays,
   CalendarRange,
   EyeOff,
@@ -22,6 +23,8 @@ export interface QuestBadgesProps {
   readonly specialFlags?: number;
   /** 列表可见性标志（CU_FLAGS.EXCLUDE_FOR_LISTVIEW），只有直达详情才会看到 */
   readonly excluded?: boolean;
+  /** 运营禁用（核心 disables 表）：已打「已禁用」时不再重复显示内部徽章 */
+  readonly serverDisabled?: boolean;
 }
 
 type BadgeKey = Extract<MessageKey, `quests.badge.${string}`>;
@@ -35,9 +38,10 @@ const BADGE_ICONS: Readonly<Record<BadgeKey, LucideIcon>> = {
   'quests.badge.raid': Users,
   'quests.badge.pvp': Swords,
   'quests.badge.excluded': EyeOff,
+  'quests.badge.serverDisabled': Ban,
 };
 
-/** 周期 / 规则徽章：日常 / 每周 / 每月 / 可重复 / 可分享 / 可团队 / PvP / 内部 */
+/** 周期 / 规则徽章：日常 / 每周 / 每月 / 可重复 / 可分享 / 可团队 / PvP / 内部 / 已禁用 */
 export function QuestBadges({
   isDaily,
   isWeekly,
@@ -45,6 +49,7 @@ export function QuestBadges({
   questFlags = 0,
   specialFlags = 0,
   excluded = false,
+  serverDisabled = false,
 }: QuestBadgesProps) {
   const { t } = useLocale();
   const badges: BadgeKey[] = [];
@@ -55,14 +60,22 @@ export function QuestBadges({
   if ((questFlags & QUEST_FLAGS.SHARABLE) !== 0) badges.push('quests.badge.sharable');
   if ((questFlags & QUEST_FLAGS.RAID) !== 0) badges.push('quests.badge.raid');
   if ((questFlags & QUEST_FLAGS.FLAGS_PVP) !== 0) badges.push('quests.badge.pvp');
-  if (excluded) badges.push('quests.badge.excluded');
+  if (excluded && !serverDisabled) badges.push('quests.badge.excluded');
+  if (serverDisabled) badges.push('quests.badge.serverDisabled');
   if (badges.length === 0) return null;
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       {badges.map((key) => {
         const Icon = BADGE_ICONS[key];
         return (
-          <Badge key={key} tone={key === 'quests.badge.excluded' ? 'danger' : 'neutral'}>
+          <Badge
+            key={key}
+            tone={
+              key === 'quests.badge.excluded' || key === 'quests.badge.serverDisabled'
+                ? 'danger'
+                : 'neutral'
+            }
+          >
             <Icon className="h-3 w-3" />
             {t(key)}
           </Badge>

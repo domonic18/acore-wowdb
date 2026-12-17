@@ -11,6 +11,7 @@ import { useSearchParams } from 'react-router';
 import { ListPageLayout } from '../../../components/ListPageLayout';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { ExpansionIcon, ZoneTypeIcon } from '../../../components/ZoneIcons';
+import { Badge } from '../../../components/ui/Badge';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
@@ -135,6 +136,11 @@ export function ZoneListPage() {
               <td className={TD_NAME_CLASS}>
                 <ZoneLink id={zone.id} nameZh={zone.nameZh} nameEn={zone.nameEn} />
                 <span className="ml-2 font-mono text-xs text-ink-muted">#{zone.id}</span>
+                {zone.disabled && (
+                  <Badge tone="danger" className="ml-2 align-middle">
+                    {t('zones.disabledBadge')}
+                  </Badge>
+                )}
               </td>
               <td className={TD_CLASS}>
                 <span className="inline-flex items-center gap-1.5">

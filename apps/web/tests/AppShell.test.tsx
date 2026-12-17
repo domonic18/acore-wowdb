@@ -220,6 +220,37 @@ describe('AppShell', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('当悬停展开后点击菜单项时应立即收起，鼠标移出再进入才恢复展开', async () => {
+    stubFetch(SITE_META);
+
+    renderShell('/');
+
+    const trigger = screen.getByRole('button', { name: '物品子菜单' });
+    const entry = trigger.parentElement ?? trigger;
+    fireEvent.mouseEnter(entry);
+    expect(screen.getByRole('menu')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: '武器' }));
+
+    expect(await screen.findByTestId('location')).toHaveProperty('textContent', '/items?class=2');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.mouseLeave(entry);
+    fireEvent.mouseEnter(entry);
+    expect(screen.getByRole('menu')).toBeTruthy();
+  });
+
+  it('当点击一级链接（如坐骑）时悬停中的相邻菜单不受影响且自身没有下拉', () => {
+    stubFetch(SITE_META);
+
+    renderShell('/');
+
+    const mounts = within(screen.getByRole('banner')).getByRole('link', { name: '坐骑' });
+    expect(mounts.getAttribute('href')).toBe('/mounts');
+    expect(screen.queryByRole('button', { name: '坐骑子菜单' })).toBeNull();
+  });
+
   it('当提交顶栏搜索时应跳转到 /search?q=…', async () => {
     stubFetch(SITE_META);
 

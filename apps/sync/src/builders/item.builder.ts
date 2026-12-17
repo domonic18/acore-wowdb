@@ -1,5 +1,6 @@
 import type { ItemsTable } from '@acore-wowdb/db';
 import {
+  ITEM_FLAG_DEPRECATED,
   itemDetailJsonSchema,
   type ItemSocket,
   type ItemSpellSlot,
@@ -269,6 +270,8 @@ export function buildItemRecord(
     name: nameZh,
     subName: nameEn,
     hasSource: sourceMask !== 0,
+    // 客户端对弃用物不再展示获取途径；核心不强制拦截，但站内按运营口径从列表与搜索隐藏
+    deprecated: (row.Flags & ITEM_FLAG_DEPRECATED) !== 0,
   });
 
   const detailJson = itemDetailJsonSchema.parse({

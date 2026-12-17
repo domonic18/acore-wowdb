@@ -111,6 +111,35 @@ describe('zoneSummarySchema / zoneDetailSchema', () => {
     expect(parsed.bounds).toBeNull();
     expect(parsed.floorBounds).toEqual([]);
   });
+
+  it('当未传 disabled 时应补 false / null 默认值', () => {
+    expect(zoneSummarySchema.parse(MINIMAL).disabled).toBe(false);
+    expect(zoneDetailJsonSchema.parse({}).disabled).toBeNull();
+  });
+
+  it('当 disabled 为布尔或禁用详情对象时应解析成功', () => {
+    expect(zoneSummarySchema.parse({ ...MINIMAL, disabled: true }).disabled).toBe(true);
+    const parsed = zoneDetailJsonSchema.parse({
+      disabled: { sources: ['disables', 'keepout'], modes: [1, 2], comment: '测试中' },
+    });
+    expect(parsed.disabled?.sources).toEqual(['disables', 'keepout']);
+    expect(parsed.disabled?.modes).toEqual([1, 2]);
+  });
+
+  it.each([['disabled 为数字而非布尔', { ...MINIMAL, disabled: 1 }]])(
+    '当 %s 时应拒绝',
+    (_case, input) => {
+      expect(zoneSummarySchema.safeParse(input).success).toBe(false);
+    },
+  );
+
+  it.each([
+    ['sources 为空数组', { disabled: { sources: [], modes: [], comment: '' } }],
+    ['sources 不在枚举内', { disabled: { sources: ['gm'], modes: [], comment: '' } }],
+    ['modes 含 0', { disabled: { sources: ['disables'], modes: [0], comment: '' } }],
+  ])('当 detail_json 的 %s 时应拒绝', (_case, input) => {
+    expect(zoneDetailJsonSchema.safeParse(input).success).toBe(false);
+  });
 });
 
 describe('zoneCreatureSchema', () => {

@@ -241,8 +241,18 @@ describe('quests 管道真实库集成测试', () => {
         row.RewardChoiceItemID5,
         row.RewardChoiceItemID6,
       ].map(Number);
+    const disabledQuestRows = await worldDb.query<{ entry: number }>(
+      'SELECT entry FROM disables WHERE sourceType = 1 AND entry <= ?',
+      [maxId],
+    );
+    const disabledQuestIds = new Set(disabledQuestRows.map((row) => Number(row.entry)));
     const excluded = (row: SourceTemplateRow): boolean =>
-      (Number(row.Flags) & QUEST_EXCLUDE_FLAGS) !== 0 || Number(row.MinLevel) > MAX_PLAYER_LEVEL;
+      (Number(row.Flags) & QUEST_EXCLUDE_FLAGS) !== 0 ||
+      Number(row.MinLevel) > MAX_PLAYER_LEVEL ||
+      disabledQuestIds.has(Number(row.ID));
+    const expectedCuFlagOf = (row: SourceTemplateRow): number =>
+      (excluded(row) ? CU_FLAGS.EXCLUDE_FOR_LISTVIEW : 0) |
+      (disabledQuestIds.has(Number(row.ID)) ? CU_FLAGS.SERVER_DISABLED : 0);
 
     const expectedRelations = new Set<string>();
     /** 与构建器同口径：quest_id 须在本轮模板内；指向任务的 ref 同样须在模板内（限量裁剪掉的后续任务不落关系） */
@@ -335,7 +345,7 @@ describe('quests 管道真实库集成测试', () => {
       const id = Number(row.ID);
       const sortId = Number(row.QuestSortID);
       expectedZoneIds.set(id, sortId > 0 ? rootOf(sortId) : null);
-      expectedCuFlags.set(id, excluded(row) ? CU_FLAGS.EXCLUDE_FOR_LISTVIEW : 0);
+      expectedCuFlags.set(id, expectedCuFlagOf(row));
       if (excluded(row)) continue;
       for (const itemId of [...rewardItems(row), ...choiceItems(row)]) {
         if (itemId > 0 && liveItemIds.has(itemId)) expectedSources.add(`${itemId}:${id}`);

@@ -46,7 +46,12 @@ export const CU_FLAGS = {
   EXCLUDE_FOR_LISTVIEW: 0x01,
   /** 无任何获取来源的绝版物：保留可见但标注不可获取并降权 */
   UNAVAILABLE: 0x02,
+  /** 运营方显式禁用（item_template 弃用位 / disables 表 / 封禁模块）：列表与搜索隐藏，详情直达标注 */
+  SERVER_DISABLED: 0x04,
 } as const;
+
+/** item_template.Flags：物品弃用位（"Cannot equip or use"，客户端不再展示获取途径；核心不强制拦截） */
+export const ITEM_FLAG_DEPRECATED = 0x10;
 
 /** 派生库统一检索表覆盖的实体类型 */
 export const ENTITY_TYPES = [

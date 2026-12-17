@@ -187,6 +187,8 @@ export interface ZonesTable {
   max_level: number;
   floor_count: number;
   expansion: number;
+  /** 运营方未开放（disables 表 MAP 行 / mod-keep-out 封禁）：列表标注，详情横幅 */
+  disabled: number;
   detail_json: Json;
 }
 

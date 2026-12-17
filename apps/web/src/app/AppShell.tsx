@@ -27,7 +27,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-gold/35 to-transparent"
           />
-          <nav className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
+          <nav className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
             <Link to="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap">
               <SiteLogo size={28} />
               <span className="font-display text-base font-bold tracking-wide text-gold">
@@ -36,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="hidden text-xs text-ink-soft sm:inline">{SITE_NAME_EN}</span>
             </Link>
 
-            <div className="hidden min-w-0 flex-1 items-center gap-x-3 lg:flex">
+            <div className="hidden min-w-0 flex-1 items-center gap-x-2 lg:flex">
               {getNavEntries().map((entry) => (
                 <NavMenu key={entry.key} entry={entry} />
               ))}

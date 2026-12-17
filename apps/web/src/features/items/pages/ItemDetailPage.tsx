@@ -36,7 +36,7 @@ import { ObjectLink } from '../../../components/tooltip/ObjectLink';
 import { QuestLink } from '../../../components/tooltip/QuestLink';
 import { SpellLink } from '../../../components/tooltip/SpellLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
-import { TooltipCard } from '../../../components/tooltip/TooltipCard';
+import { TooltipPreviewSection } from '../../../components/tooltip/TooltipPreviewSection';
 import { Badge } from '../../../components/ui/Badge';
 import { FactGrid, SubHead, factsOf, type Fact } from '../../../components/ui/Detail';
 import { DetailLoading, DetailStatus } from '../../../components/ui/DetailStatus';
@@ -348,7 +348,9 @@ export function ItemDetailPage() {
   const slotName = getInventoryTypeName(item.inventoryType, locale);
   const bondingName = getBondingName(item.bonding, locale);
   const isUnavailable = (item.cuFlags & CU_FLAGS.UNAVAILABLE) !== 0;
-  const isExcluded = (item.cuFlags & CU_FLAGS.EXCLUDE_FOR_LISTVIEW) !== 0;
+  const isServerDisabled = (item.cuFlags & CU_FLAGS.SERVER_DISABLED) !== 0;
+  // 弃用物同时带排除位；已打「已禁用」时不再重复显示占位徽章
+  const isExcluded = !isServerDisabled && (item.cuFlags & CU_FLAGS.EXCLUDE_FOR_LISTVIEW) !== 0;
   const raceLabels = getAllowableRaceLabels(item.allowableRaceMask, locale);
 
   const itemSet = itemSetForItem?.itemSet ?? null;
@@ -426,6 +428,7 @@ export function ItemDetailPage() {
         subtitle={name.secondary}
         meta={
           <>
+            {isServerDisabled && <Badge tone="danger">{t('items.detail.serverDisabled')}</Badge>}
             {isUnavailable && <Badge tone="gold">{t('items.detail.unavailable')}</Badge>}
             {isExcluded && <Badge>{t('common.excluded')}</Badge>}
           </>
@@ -458,18 +461,11 @@ export function ItemDetailPage() {
       <EntityPreviewsPanel previews={item.previews} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(280px,340px)_1fr]">
-        <div>
-          <h2 className="mb-2 text-xs font-bold tracking-wider text-ink-soft uppercase">
-            {t('items.detail.tooltipPreview')}
-          </h2>
-          {tooltip ? (
-            <TooltipCard payload={tooltip} />
-          ) : (
-            <div className="rounded-panel border border-edge bg-panel p-4 text-xs text-ink-muted shadow-panel">
-              {t('items.detail.tooltipLoading')}
-            </div>
-          )}
-        </div>
+        <TooltipPreviewSection
+          titleKey="items.detail.tooltipPreview"
+          loadingKey="items.detail.tooltipLoading"
+          tooltip={tooltip}
+        />
 
         <div className="space-y-4">
           <FactGrid title={t('items.detail.basicInfo')} facts={facts} />

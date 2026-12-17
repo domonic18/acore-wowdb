@@ -32,6 +32,7 @@ export function toZoneSummary(row: Selectable<ZonesTable>): ZoneSummary {
     maxLevel: row.max_level,
     floorCount: row.floor_count,
     expansion: row.expansion,
+    disabled: row.disabled !== 0,
   };
 }
 

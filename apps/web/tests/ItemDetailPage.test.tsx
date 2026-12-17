@@ -3,6 +3,8 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { CU_FLAGS } from '@acore-wowdb/shared';
+
 import { ItemDetailPage } from '../src/features/items/pages/ItemDetailPage';
 import { LocaleProvider } from '../src/lib/i18n';
 
@@ -575,6 +577,32 @@ describe('ItemDetailPage', () => {
       '/spell/67914',
     );
     expect(screen.getByText('使你的圣光闪现法术恢复的生命值提高5%。')).toBeTruthy();
+  });
+
+  it('当物品带弃用位时应显示已禁用徽章且不重复显示占位徽章', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        if (String(url).endsWith('/api/v1/items/50730')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              ...SAMPLE_DETAIL,
+              cuFlags:
+                CU_FLAGS.SERVER_DISABLED | CU_FLAGS.EXCLUDE_FOR_LISTVIEW | CU_FLAGS.UNAVAILABLE,
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      }),
+    );
+
+    renderDetail('/item/50730');
+
+    expect(await screen.findByText('已禁用')).toBeTruthy();
+    expect(screen.getByText('无掉落来源 / 可能绝版')).toBeTruthy();
+    expect(screen.queryByText('占位或内部项')).toBeNull();
   });
 
   it('当物品不存在返回 404 时应展示未找到提示', async () => {

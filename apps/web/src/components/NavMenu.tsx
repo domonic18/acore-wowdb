@@ -6,14 +6,17 @@ import { pickText, useLocale } from '../lib/i18n';
 import type { NavEntry, NavNode } from '../lib/site';
 import { ItemIcon } from './ItemIcon';
 
+/** 一级项文字盒统一 `px-1`，▾ 按钮与无子菜单项的占位同宽，保证任意相邻两项的文字间距一致 */
 export const NAV_LINK_CLASS = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'relative shrink-0 whitespace-nowrap py-1 text-sm transition-colors duration-150',
-    'after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-center after:rounded-full after:bg-gold after:transition-transform after:duration-200',
+    'relative shrink-0 whitespace-nowrap px-1 py-1 text-sm transition-colors duration-150',
+    'after:absolute after:inset-x-1 after:-bottom-0.5 after:h-0.5 after:origin-center after:rounded-full after:bg-gold after:transition-transform after:duration-200',
     isActive
       ? 'font-medium text-gold after:scale-x-100'
       : 'text-ink-soft after:scale-x-0 hover:text-ink hover:after:scale-x-100',
   );
+
+const CARET_ZONE_CLASS = 'flex w-3.5 shrink-0 items-center justify-center text-[10px]';
 
 const MENU_ITEM_CLASS =
   'flex items-center gap-2 whitespace-nowrap rounded px-3 py-1.5 text-sm text-ink transition-colors duration-150 hover:bg-panel-hover hover:text-gold';
@@ -159,6 +162,7 @@ interface NavMenuProps {
  * 这样触屏（无悬停）与键盘用户都有确定的展开途径。
  * 带 children 而没有 to 的「更多」类菜单：标签本身就是展开按钮，没有「全部 X」项。
  * 悬停与点击分开记状态（open = hovered || pinned）：若点击只做 toggle，鼠标用户悬停展开后再点 ▾ 反而会收起。
+ * 点击任意菜单项 / 一级链接后进入 dismissed：鼠标仍停在菜单上也不重新展开，移出再进入才恢复。
  * 下拉是横跨顶栏的多列面板：header 的 backdrop-blur 是 fixed 后代的包含块，面板因此贴顶栏底边铺满；
  * 透明过渡条把一级项与面板之间的 nav 内边距纳入悬停区域，鼠标下移不会误收起。
  */
@@ -166,43 +170,57 @@ export function NavMenu({ entry }: NavMenuProps) {
   const { locale, t } = useLocale();
   const [pinned, setPinned] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const label = pickText(entry.label, locale);
   const hasChildren = entry.children !== undefined && entry.children.length > 0;
-  const open = hovered || pinned;
+  const open = !dismissed && (hovered || pinned);
 
   if (!hasChildren) {
     if (entry.to === undefined) {
       return (
-        <span
-          aria-disabled="true"
-          title={t('common.comingSoon')}
-          className="shrink-0 cursor-not-allowed text-sm text-ink-muted"
-        >
-          {label}
-        </span>
+        <div className="flex shrink-0 items-center">
+          <span
+            aria-disabled="true"
+            title={t('common.comingSoon')}
+            className="shrink-0 cursor-not-allowed px-1 py-1 text-sm text-ink-muted"
+          >
+            {label}
+          </span>
+          <span aria-hidden="true" className={CARET_ZONE_CLASS} />
+        </div>
       );
     }
     return (
-      <NavLink to={entry.to} className={NAV_LINK_CLASS}>
-        {label}
-      </NavLink>
+      <div className="flex shrink-0 items-center">
+        <NavLink to={entry.to} className={NAV_LINK_CLASS}>
+          {label}
+        </NavLink>
+        <span aria-hidden="true" className={CARET_ZONE_CLASS} />
+      </div>
     );
   }
 
   const closeOnNavigate = () => {
     setPinned(false);
+    setDismissed(true);
   };
 
   return (
     <div
       className="relative flex shrink-0 items-center"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onMouseEnter={() => {
+        setHovered(true);
+        setDismissed(false);
+      }}
+      onMouseLeave={() => {
+        setHovered(false);
+        setDismissed(false);
+      }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPinned(false);
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') setPinned(false);
+        if (event.key === 'Escape') closeOnNavigate();
       }}
     >
       {entry.to === undefined ? (
@@ -211,18 +229,22 @@ export function NavMenu({ entry }: NavMenuProps) {
           aria-label={t('nav.submenuLabel', { label })}
           aria-haspopup="menu"
           aria-expanded={open}
-          onClick={() => setPinned((value) => !value)}
+          onClick={() => {
+            setPinned((value) => !value);
+            setDismissed(false);
+          }}
           className={cn(
-            'flex cursor-pointer items-center gap-0.5 whitespace-nowrap py-1 text-sm transition-colors duration-150',
+            'flex shrink-0 cursor-pointer items-center whitespace-nowrap py-1 text-sm transition-colors duration-150',
             open ? 'font-medium text-gold' : 'text-ink-soft hover:text-ink',
           )}
         >
-          {label}
+          <span className="px-1">{label}</span>
           <span
             aria-hidden="true"
             className={cn(
-              'text-[10px] text-ink-muted transition-transform duration-150',
-              open && 'rotate-180 text-gold',
+              CARET_ZONE_CLASS,
+              'transition-transform duration-150',
+              open ? 'rotate-180 text-gold' : 'text-ink-muted',
             )}
           >
             ▾
@@ -230,7 +252,7 @@ export function NavMenu({ entry }: NavMenuProps) {
         </button>
       ) : (
         <>
-          <NavLink to={entry.to} className={NAV_LINK_CLASS}>
+          <NavLink to={entry.to} className={NAV_LINK_CLASS} onClick={closeOnNavigate}>
             {label}
           </NavLink>
           <button
@@ -238,9 +260,13 @@ export function NavMenu({ entry }: NavMenuProps) {
             aria-label={t('nav.submenuLabel', { label })}
             aria-haspopup="menu"
             aria-expanded={open}
-            onClick={() => setPinned((value) => !value)}
+            onClick={() => {
+              setPinned((value) => !value);
+              setDismissed(false);
+            }}
             className={cn(
-              'ml-0.5 cursor-pointer rounded px-1 py-0.5 text-[10px] transition-colors duration-150',
+              CARET_ZONE_CLASS,
+              'cursor-pointer py-1 transition-colors duration-150',
               open ? 'text-gold' : 'text-ink-muted hover:text-gold',
             )}
           >

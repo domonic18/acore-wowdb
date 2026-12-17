@@ -51,6 +51,8 @@ export interface QuestBuildContext {
   readonly liveItemIds: ReadonlySet<number>;
   readonly liveCreatureIds: ReadonlySet<number>;
   readonly liveObjectIds: ReadonlySet<number>;
+  /** 核心 disables 表（sourceType 1）的任务：服务器拒绝接取，按运营禁用处理 */
+  readonly disabledQuestIds: ReadonlySet<number>;
 }
 
 export interface QuestBuildSkipped {
@@ -300,9 +302,14 @@ export function buildQuestRecords(
     const sortNameZh = sortId < 0 ? (extraction.sortNameZh.get(-sortId) ?? '') : '';
     const typeNameZh = extraction.typeNameZh.get(row.questInfoId) ?? '';
 
-    // TRACKING / UNAVAILABLE 与 MinLevel > 80（经典时期停用、玩家永远达不到）都不进列表
-    const excluded = (row.flags & QUEST_EXCLUDE_FLAGS) !== 0 || row.minLevel > MAX_PLAYER_LEVEL;
-    const cuFlags = excluded ? CU_FLAGS.EXCLUDE_FOR_LISTVIEW : 0;
+    // TRACKING / UNAVAILABLE 与 MinLevel > 80（经典时期停用、玩家永远达不到）都不进列表；
+    // 运营禁用的任务同样排除且额外打 SERVER_DISABLED 供详情页标注（禁用任务的奖励不算获取来源）
+    const serverDisabled = ctx.disabledQuestIds.has(row.id);
+    const excluded =
+      (row.flags & QUEST_EXCLUDE_FLAGS) !== 0 || row.minLevel > MAX_PLAYER_LEVEL || serverDisabled;
+    const cuFlags =
+      (excluded ? CU_FLAGS.EXCLUDE_FOR_LISTVIEW : 0) |
+      (serverDisabled ? CU_FLAGS.SERVER_DISABLED : 0);
 
     const objectives = [
       ...row.objectives.map((objective) => ({

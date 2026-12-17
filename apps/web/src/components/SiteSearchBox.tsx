@@ -11,7 +11,7 @@ import { dictDetailPathOf } from './DictLink';
 import { ItemIcon } from './ItemIcon';
 
 const SIZE_CLASSES = {
-  sm: 'w-full rounded-md border border-edge bg-canvas py-1.5 pr-3 pl-8 text-sm text-ink placeholder:text-ink-muted/70 outline-none transition-[border-color,box-shadow] duration-150 hover:border-gold-dim focus:border-gold focus:ring-2 focus:ring-gold/20 [&::-webkit-search-cancel-button]:appearance-none sm:w-60',
+  sm: 'w-full rounded-md border border-edge bg-canvas py-1.5 pr-3 pl-8 text-sm text-ink placeholder:text-ink-muted/70 outline-none transition-[border-color,box-shadow] duration-150 hover:border-gold-dim focus:border-gold focus:ring-2 focus:ring-gold/20 [&::-webkit-search-cancel-button]:appearance-none sm:w-60 lg:w-54',
   lg: 'min-w-0 w-full flex-1 rounded-lg border border-edge bg-panel py-3 pr-10 pl-11 text-base text-ink placeholder:text-ink-muted/70 outline-none shadow-panel transition-[border-color,box-shadow] duration-150 hover:border-gold-dim focus:border-gold focus:ring-2 focus:ring-gold/20 [&::-webkit-search-cancel-button]:appearance-none',
 } as const;
 

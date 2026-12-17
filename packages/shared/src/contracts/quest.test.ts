@@ -281,6 +281,7 @@ describe('questDetailSchema', () => {
     },
     counterpart: null,
     excluded: false,
+    serverDisabled: false,
     providedBy: [],
     providedItem: null,
     turnedInBy: [],
@@ -333,10 +334,15 @@ describe('questDetailSchema', () => {
     ).toBe(false);
   });
 
-  it('当详情缺少 excluded 字段时应拒绝', () => {
-    const { excluded: _omitted, ...withoutExcluded } = DETAIL;
-    expect(questDetailSchema.safeParse(withoutExcluded).success).toBe(false);
+  it('当详情缺少 excluded / serverDisabled 字段时应拒绝', () => {
+    const { excluded: _omitted, serverDisabled: _omitted2, ...withoutFlags } = DETAIL;
+    expect(questDetailSchema.safeParse(withoutFlags).success).toBe(false);
+    expect(questDetailSchema.safeParse({ ...withoutFlags, serverDisabled: false }).success).toBe(
+      false,
+    );
+    expect(questDetailSchema.safeParse({ ...withoutFlags, excluded: false }).success).toBe(false);
     expect(questDetailSchema.parse({ ...DETAIL, excluded: true }).excluded).toBe(true);
+    expect(questDetailSchema.parse({ ...DETAIL, serverDisabled: true }).serverDisabled).toBe(true);
   });
 });
 

@@ -53,6 +53,7 @@ const SAMPLE_QUEST = {
   rewardItemCount: 1,
   choiceItemCount: 1,
   excluded: false,
+  serverDisabled: false,
   detail: {
     method: 1,
     levelDynamic: false,
@@ -444,6 +445,37 @@ describe('QuestDetailPage', () => {
     expect(screen.getByText('无显式目标（探索 / 事件完成）')).toBeTruthy();
     expect(screen.getByText('内部 / 不可接')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: '任务发布者' })).toBeNull();
+  });
+
+  it('当任务被运营禁用时应显示已禁用徽章且不重复显示内部徽章', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        if (String(url).endsWith('/api/v1/quests/3')) {
+          return jsonResponse({
+            ...SAMPLE_QUEST,
+            id: 3,
+            series: { prev: [], next: [] },
+            counterpart: null,
+            rewardItems: [],
+            choiceItems: [],
+            providedBy: [],
+            turnedInBy: [],
+            providedItem: null,
+            objectives: [],
+            excluded: true,
+            serverDisabled: true,
+          });
+        }
+        return notFound();
+      }),
+    );
+
+    renderDetail('/quest/3');
+
+    expect(await screen.findByRole('heading', { level: 1, name: '消失的行动' })).toBeTruthy();
+    expect(screen.getByText('已禁用')).toBeTruthy();
+    expect(screen.queryByText('内部 / 不可接')).toBeNull();
   });
 
   it('当界面语言为英文时应显示英文标签与英文任务文本', async () => {

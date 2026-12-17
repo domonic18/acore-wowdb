@@ -165,6 +165,7 @@ describe('ZoneDetailPage', () => {
     expect(screen.getByText('80 - 83')).toBeTruthy();
     expect(screen.getByText('80')).toBeTruthy();
     expect(screen.getByText('联盟')).toBeTruthy();
+    expect(screen.queryByText('该区域暂未开放')).toBeNull();
     expect(screen.getByText('#4395')).toBeTruthy();
     expect(screen.getByText('25')).toBeTruthy();
     expect(screen.getByText('8')).toBeTruthy();
@@ -222,6 +223,64 @@ describe('ZoneDetailPage', () => {
       'https://www.wowhead.com/wotlk/zone=4812',
     );
     expect(screen.getByRole('button', { name: '链接' })).toBeTruthy();
+  });
+
+  it('当区域被运营禁用时应渲染未开放横幅并说明来源、难度与备注', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        const href = String(url);
+        if (href.endsWith('/api/v1/zones/4812')) {
+          return jsonResponse({
+            ...SAMPLE_ZONE,
+            disabled: true,
+            detail: {
+              ...SAMPLE_ZONE.detail,
+              disabled: {
+                sources: ['disables', 'keepout'],
+                modes: [1, 2],
+                comment: 'Icecrown Citadel / (25人副本)冰冠堡垒',
+              },
+            },
+          });
+        }
+        return notFound();
+      }),
+    );
+
+    renderDetail('/zone/4812');
+
+    const banner = await screen.findByRole('note');
+    expect(within(banner).getByText('该区域暂未开放')).toBeTruthy();
+    expect(within(banner).getByText('核心禁用表 + 区域封禁')).toBeTruthy();
+    expect(within(banner).getByText('生效难度：10 人普通 / 25 人普通')).toBeTruthy();
+    expect(within(banner).getByText('备注：Icecrown Citadel / (25人副本)冰冠堡垒')).toBeTruthy();
+  });
+
+  it('当区域禁用命中全部难度时应显示全部难度而不是逐项列出', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        if (String(url).endsWith('/api/v1/zones/4812')) {
+          return jsonResponse({
+            ...SAMPLE_ZONE,
+            disabled: true,
+            detail: {
+              ...SAMPLE_ZONE.detail,
+              disabled: { sources: ['disables'], modes: [1, 2, 3, 4], comment: '' },
+            },
+          });
+        }
+        return notFound();
+      }),
+    );
+
+    renderDetail('/zone/4812');
+
+    const banner = await screen.findByRole('note');
+    expect(within(banner).getByText('核心禁用表')).toBeTruthy();
+    expect(within(banner).getByText('生效难度：全部难度')).toBeTruthy();
+    expect(within(banner).queryByText(/备注：/)).toBeNull();
   });
 
   it('当区域不存在返回 404 时应展示未找到提示', async () => {

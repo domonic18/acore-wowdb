@@ -180,6 +180,7 @@ function makeContext(overrides: Partial<QuestBuildContext> = {}): QuestBuildCont
     liveItemIds: new Set([22742, 22743, 22589]),
     liveCreatureIds: new Set([10398, 11000]),
     liveObjectIds: new Set([1731, 1740]),
+    disabledQuestIds: new Set(),
     ...overrides,
   };
 }
@@ -359,6 +360,27 @@ describe('buildQuestRecords · 宽表字段', () => {
       cu_flags: CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
     });
     expect(disabled.searchIndex[0]?.popularity).toBe(0);
+  });
+
+  it('当任务在核心 disables 表中时应叠加 SERVER_DISABLED、排除出列表且不进来源', () => {
+    const result = buildQuestRecords(
+      makeExtraction({
+        templates: [
+          makeTemplate({ rewardItems: [{ itemId: 22742, count: 1 }] }),
+          makeTemplate({ id: 2, rewardItems: [{ itemId: 22743, count: 1 }] }),
+        ],
+      }),
+      makeContext({ disabledQuestIds: new Set([2744]) }),
+    );
+    const byId = new Map(result.records.map((row) => [row.id, row]));
+    expect(byId.get(2744)?.cu_flags).toBe(CU_FLAGS.EXCLUDE_FOR_LISTVIEW | CU_FLAGS.SERVER_DISABLED);
+    expect(result.searchIndex.find((row) => row.entity_id === 2744)).toMatchObject({
+      cu_flags: CU_FLAGS.EXCLUDE_FOR_LISTVIEW | CU_FLAGS.SERVER_DISABLED,
+      popularity: 0,
+    });
+    expect(byId.get(2)?.cu_flags).toBe(0);
+    // 禁用任务的奖励不算获取途径：只有任务 2 的奖励进来源
+    expect(result.itemSourceRows.map((row) => row.ref_id)).toEqual([2]);
   });
 
   it('当缺少 zhCN 文本时应回落英文，标题两者皆空时用占位', () => {
