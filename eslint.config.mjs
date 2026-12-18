@@ -188,6 +188,22 @@ export default tseslint.config(
           message: 'apps/web 严禁使用 dangerouslySetInnerHTML，须结构化渲染防 XSS。',
         },
       ],
+      'no-restricted-properties': [
+        'error',
+        {
+          property: 'innerHTML',
+          message: 'apps/web 严禁使用 innerHTML，须结构化渲染防 XSS。',
+        },
+        {
+          property: 'outerHTML',
+          message: 'apps/web 严禁使用 outerHTML，须结构化渲染防 XSS。',
+        },
+        {
+          object: 'document',
+          property: 'write',
+          message: 'apps/web 严禁使用 document.write。',
+        },
+      ],
     },
   },
   {
@@ -201,6 +217,7 @@ export default tseslint.config(
   },
   {
     files: ['apps/embed/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
     languageOptions: {
       globals: globals.browser,
     },
@@ -269,8 +286,8 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['@acore-wowdb/sync', '@acore-wowdb/web', '@acore-wowdb/embed'],
-              message: 'apps/server 禁止依赖离线同步器或前端包。',
+              group: ['@acore-wowdb/sync', '@acore-wowdb/web', '@acore-wowdb/embed', 'mysql2*'],
+              message: 'apps/server 禁止依赖离线同步器、前端包或 MySQL 驱动（线上只读派生库）。',
             },
           ],
         },
