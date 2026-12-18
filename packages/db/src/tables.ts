@@ -69,8 +69,3 @@ export function isContentTable(name: string): name is ContentTable {
 export function isSysTable(name: string): name is SysTable {
   return (SYS_TABLES as readonly string[]).includes(name);
 }
-
-/** 影子表名：同步器先写 `__next` 再在单事务内 RENAME 换入并 DROP 旧表 */
-export function shadowTableName(table: ContentTable): string {
-  return `${table}__next`;
-}

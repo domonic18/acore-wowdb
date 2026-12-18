@@ -9,7 +9,6 @@ import {
   getSpellSchoolName,
   getSpellSchoolNames,
   getItemSpellTriggerName,
-  getRecipeDifficultyColor,
   resolveSpellPowerCost,
 } from './spell.js';
 
@@ -200,20 +199,11 @@ describe('getSpellCategoryName', () => {
   });
 });
 
-describe('getItemSpellTriggerName / getRecipeDifficultyColor', () => {
+describe('getItemSpellTriggerName', () => {
   it('当查询物品法术槽触发类型时应按语言返回名称且未定义值为空串', () => {
     expect(getItemSpellTriggerName(6, 'zh-CN')).toBe('学习法术');
     expect(getItemSpellTriggerName(1, 'en-US')).toBe('Equip');
     expect(getItemSpellTriggerName(3, 'zh-CN')).toBe('');
     expect(getItemSpellTriggerName(0, 'en-US')).toBe('Use');
-  });
-
-  it('当技能处于不同门槛区间时应返回对应配色', () => {
-    const thresholds = { orange: 1, yellow: 18, green: 35, gray: 60 };
-    expect(getRecipeDifficultyColor(5, thresholds)).toBe('orange');
-    expect(getRecipeDifficultyColor(18, thresholds)).toBe('yellow');
-    expect(getRecipeDifficultyColor(34, thresholds)).toBe('yellow');
-    expect(getRecipeDifficultyColor(35, thresholds)).toBe('green');
-    expect(getRecipeDifficultyColor(60, thresholds)).toBe('gray');
   });
 });

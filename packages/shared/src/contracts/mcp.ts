@@ -68,7 +68,6 @@ export type McpScope = z.infer<typeof mcpScopeSchema>;
 export const mcpTokenStatusSchema = z.enum(MCP_TOKEN_STATUSES);
 export type McpTokenStatus = z.infer<typeof mcpTokenStatusSchema>;
 
-export const mcpTokenFormatSchema = z.string().regex(MCP_TOKEN_PATTERN);
 export const mcpToolNameSchema = z.enum(MCP_TOOL_NAMES);
 export type McpToolName = z.infer<typeof mcpToolNameSchema>;
 

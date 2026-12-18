@@ -251,19 +251,3 @@ export function getItemSpellTriggerName(trigger: number, locale: Locale): string
     (locale === 'en-US' ? ITEM_SPELL_TRIGGER_NAMES_EN : ITEM_SPELL_TRIGGER_NAMES_ZH)[trigger] ?? ''
   );
 }
-
-/** 配方客户端配色：技能 < yellow 为橙色（必升）→ < green 为黄色 → < gray 为绿色，此后灰色（不再升） */
-export function getRecipeDifficultyColor(
-  skillLevel: number,
-  thresholds: {
-    readonly orange: number;
-    readonly yellow: number;
-    readonly green: number;
-    readonly gray: number;
-  },
-): 'orange' | 'yellow' | 'green' | 'gray' {
-  if (skillLevel < thresholds.yellow) return 'orange';
-  if (skillLevel < thresholds.green) return 'yellow';
-  if (skillLevel < thresholds.gray) return 'green';
-  return 'gray';
-}

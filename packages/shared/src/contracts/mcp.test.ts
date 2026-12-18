@@ -9,7 +9,6 @@ import {
   mcpLootTypeSchema,
   mcpScopeSchema,
   mcpSearchTypeSchema,
-  mcpTokenFormatSchema,
   mcpTokenInfoSchema,
   mcpToolNameSchema,
 } from './mcp.js';
@@ -44,20 +43,6 @@ describe('MCP 常量与枚举', () => {
   it('当搜索类型不在子集内时应拒绝', () => {
     expect(mcpSearchTypeSchema.safeParse('mount').success).toBe(true);
     expect(mcpSearchTypeSchema.safeParse('title').success).toBe(false);
-  });
-});
-
-describe('mcpTokenFormatSchema', () => {
-  it('当前缀 + 32 位 base64url 字符时应通过', () => {
-    expect(mcpTokenFormatSchema.parse('acwdb_mcp_'.padEnd(42, 'a'))).toHaveLength(42);
-  });
-
-  it.each([
-    ['缺少前缀', 'x'.repeat(42)],
-    ['长度不足', 'acwdb_mcp_short'],
-    ['含非法字符', `${'acwdb_mcp_'}${'a'.repeat(31)}+`],
-  ])('当令牌%s时应拒绝', (_case, input) => {
-    expect(mcpTokenFormatSchema.safeParse(input).success).toBe(false);
   });
 });
 

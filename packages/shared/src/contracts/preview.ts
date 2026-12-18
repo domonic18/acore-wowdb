@@ -1,10 +1,7 @@
 import { z } from 'zod';
 
-export const PREVIEW_ENTITY_KINDS = ['item', 'npc', 'spell'] as const;
-export type PreviewEntityKind = (typeof PREVIEW_ENTITY_KINDS)[number];
-
-export const PREVIEW_SOURCE_KINDS = ['mount', 'pet', 'npc'] as const;
-export type PreviewSourceKind = (typeof PREVIEW_SOURCE_KINDS)[number];
+export type PreviewEntityKind = 'item' | 'npc' | 'spell';
+export type PreviewSourceKind = 'mount' | 'pet' | 'npc';
 
 export const PREVIEW_MEDIA_TYPES = ['image/png', 'image/gif', 'image/jpeg', 'image/webp'] as const;
 export type PreviewMediaType = (typeof PREVIEW_MEDIA_TYPES)[number];

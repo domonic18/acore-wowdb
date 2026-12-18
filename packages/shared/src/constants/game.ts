@@ -669,22 +669,6 @@ export const STAT_TYPE_NAMES_EN: Readonly<Record<number, string>> = {
   48: 'Block Value',
 };
 
-/** 高频属性类型 → wowdb_items 物化列；未覆盖的类型保留在 detail_json.stat_list */
-export const STAT_TYPE_COLUMN: Readonly<Record<number, string>> = {
-  3: 'stat_agi',
-  4: 'stat_str',
-  5: 'stat_int',
-  6: 'stat_spi',
-  7: 'stat_sta',
-  31: 'stat_hit',
-  32: 'stat_crit',
-  35: 'stat_resil',
-  36: 'stat_haste',
-  38: 'stat_ap',
-  44: 'stat_arp',
-  45: 'stat_sp',
-};
-
 /** 伤害学派（item_template.dmg_type1–5） */
 export const DAMAGE_TYPE_NAMES_ZH: Readonly<Record<number, string>> = {
   0: '物理',
@@ -694,17 +678,6 @@ export const DAMAGE_TYPE_NAMES_ZH: Readonly<Record<number, string>> = {
   4: '冰霜',
   5: '暗影',
   6: '奥术',
-};
-
-/** 伤害学派英文名（enUS SpellSchoolLabel），键集必须与 DAMAGE_TYPE_NAMES_ZH 一致 */
-export const DAMAGE_TYPE_NAMES_EN: Readonly<Record<number, string>> = {
-  0: 'Physical',
-  1: 'Holy',
-  2: 'Fire',
-  3: 'Nature',
-  4: 'Frost',
-  5: 'Shadow',
-  6: 'Arcane',
 };
 
 /** 物品获取来源类型，顺序与 wowdb_item_sources.source_type ENUM 一致 */
@@ -1061,9 +1034,6 @@ export const GAMEOBJECT_TYPES_FISHINGHOLE = 25;
  * 阵营归属（wowdb_creatures.side / 任务 AllowableRaces 推导）：0 中立 / 无阵营，1 联盟，2 部落，3 双方。
  * 与 AreaTable.dbc FactionGroupMask 的位含义（2 联盟 / 4 部落）不同，勿混用。
  */
-export const CREATURE_SIDES = [0, 1, 2, 3] as const;
-export type CreatureSide = (typeof CREATURE_SIDES)[number];
-
 export const SIDE_NAMES_ZH: Readonly<Record<number, string>> = {
   0: '中立',
   1: '联盟',

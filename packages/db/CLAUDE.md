@@ -25,7 +25,7 @@ migrations/
 └── 002_sys_tables.sql       # 4 张控制表（sync_runs / mcp_tokens / mcp_audit / config，独立持久维护，绝不切表）
 src/
 ├── schema.ts   # 39 个 Kysely 表接口 + Database 聚合类型
-├── tables.ts   # CONTENT_TABLES / SYS_TABLES / 影子表名等权威清单
+├── tables.ts   # CONTENT_TABLES / SYS_TABLES 等权威清单
 ├── pg-url.ts   # parsePgUrl：postgresql://用户:密码@主机[:端口]/库名 → PgConnectionString（非法返回 null；apps/server 与 apps/sync 的 env.ts 用它把 WOWDB_PG_URL 解析为 pgConn）
 ├── index.ts    # 唯一对外出口 + 编译期表清单一致性守卫
 └── *.test.ts   # 就近单测
@@ -78,7 +78,7 @@ src/
 ## 5. 测试规范
 
 - 单测**就近放置**（`src/**/*.test.ts`），纯文件解析 + 纯内存断言，零数据库连接。
-- 必测不变量：表数量（35 / 4 / 39）、DDL 与清单集合相等、前缀规则、每表 `PRIMARY KEY`、**每表 DDL 列集与 `schema.ts` 接口属性逐表一致（含列顺序，`schema.test.ts` 解析两侧源码比对）**、索引命名前缀与全库唯一、`ft_*` 在 DDL 文件内必须 `gin_bigm_ops`（运行时可被 migrate 替换 / 跳过）、CHECK 命名 `ck_`、无 MySQL 残留、影子表命名。
+- 必测不变量：表数量（35 / 4 / 39）、DDL 与清单集合相等、前缀规则、每表 `PRIMARY KEY`、**每表 DDL 列集与 `schema.ts` 接口属性逐表一致（含列顺序，`schema.test.ts` 解析两侧源码比对）**、索引命名前缀与全库唯一、`ft_*` 在 DDL 文件内必须 `gin_bigm_ops`（运行时可被 migrate 替换 / 跳过）、CHECK 命名 `ck_`、无 MySQL 残留。
 - 新增表后必须跑 `pnpm --filter @acore-wowdb/db test`，红灯即视为 DDL 未同步。
 
 ## 6. 任务完成后检查清单

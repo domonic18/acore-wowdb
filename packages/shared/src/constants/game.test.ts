@@ -6,7 +6,6 @@ import {
   CREATURE_RANK_COLORS,
   CREATURE_RANK_NAMES_EN,
   CREATURE_RANK_NAMES_ZH,
-  DAMAGE_TYPE_NAMES_EN,
   DAMAGE_TYPE_NAMES_ZH,
   ENTITY_LIST_SEGMENTS,
   ENTITY_PATH_SEGMENTS,
@@ -26,7 +25,6 @@ import {
   QUALITY_NAMES_ZH,
   SOURCE_MASK,
   SOURCE_TYPES,
-  STAT_TYPE_COLUMN,
   STAT_TYPE_NAMES_EN,
   STAT_TYPE_NAMES_ZH,
   UNIT_CLASS_NAMES_EN,
@@ -87,13 +85,6 @@ describe('物品静态名表', () => {
       expect(ITEM_SUBCLASS_NAMES_ZH[itemClass]).toBeDefined();
     }
   });
-
-  it('当遍历物化列映射时每个属性类型都应有中文名且值为合法列名', () => {
-    for (const [statType, column] of Object.entries(STAT_TYPE_COLUMN)) {
-      expect(STAT_TYPE_NAMES_ZH[Number(statType)]).toBeTruthy();
-      expect(column).toMatch(/^stat_[a-z]+$/);
-    }
-  });
 });
 
 describe('NPC 静态名表', () => {
@@ -123,7 +114,6 @@ describe('中英文静态名表键集', () => {
     ['装备槽位', INVENTORY_TYPE_NAMES_ZH, INVENTORY_TYPE_NAMES_EN],
     ['绑定类型', BONDING_NAMES_ZH, BONDING_NAMES_EN],
     ['属性类型', STAT_TYPE_NAMES_ZH, STAT_TYPE_NAMES_EN],
-    ['伤害学派', DAMAGE_TYPE_NAMES_ZH, DAMAGE_TYPE_NAMES_EN],
     ['精英类型', CREATURE_RANK_NAMES_ZH, CREATURE_RANK_NAMES_EN],
     ['单位职业', UNIT_CLASS_NAMES_ZH, UNIT_CLASS_NAMES_EN],
     ['NPC 职能', NPC_FLAG_LABELS_ZH, NPC_FLAG_LABELS_EN],

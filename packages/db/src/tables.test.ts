@@ -3,14 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import {
-  ALL_TABLES,
-  CONTENT_TABLES,
-  SYS_TABLES,
-  isContentTable,
-  isSysTable,
-  shadowTableName,
-} from './tables.js';
+import { ALL_TABLES, CONTENT_TABLES, SYS_TABLES, isContentTable, isSysTable } from './tables.js';
 
 const migrationsDir = join(dirname(fileURLToPath(import.meta.url)), '../migrations');
 
@@ -63,11 +56,6 @@ describe('权威表清单', () => {
     expect(isSysTable('wowdb_sys_mcp_tokens')).toBe(true);
     expect(isSysTable('wowdb_items')).toBe(false);
     expect(isContentTable('acore_item_template')).toBe(false);
-  });
-
-  it('影子表名为业务表追加 __next 后缀', () => {
-    expect(shadowTableName('wowdb_items')).toBe('wowdb_items__next');
-    expect(shadowTableName('wowdb_search_index')).toBe('wowdb_search_index__next');
   });
 });
 
