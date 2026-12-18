@@ -1,5 +1,15 @@
+import { isAbsolute, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { parsePgUrl, type PgConnectionString } from '@acore-wowdb/db';
 import { z } from 'zod';
+
+/** pnpm 在 apps/sync 下启动 CLI，相对路径按 cwd 解析会错位到 apps/sync/workspace；统一以仓库根为基准 */
+const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
+
+export function resolveDataDir(dir: string): string {
+  return isAbsolute(dir) ? dir : resolve(REPO_ROOT, dir);
+}
 
 /**
  * 同步器唯一配置入口（ESLint 静态守卫：除本文件外禁止读 process.env）。
@@ -57,7 +67,14 @@ const envSchema = z.object({
 
 export type SyncEnv = z.infer<typeof envSchema>;
 
-export const env: SyncEnv = envSchema.parse(process.env);
+const parsedEnv = envSchema.parse(process.env);
+
+export const env: SyncEnv = {
+  ...parsedEnv,
+  DBC_DIR: resolveDataDir(parsedEnv.DBC_DIR),
+  MPQ_DIR: resolveDataDir(parsedEnv.MPQ_DIR),
+  SYNC_CACHE_DIR: resolveDataDir(parsedEnv.SYNC_CACHE_DIR),
+};
 
 /** 派生库连接参数（host / port / user / password / database），连接池与集成测试的 *_test 安全守卫共用 */
 export const pgConn: PgConnectionString = env.WOWDB_PG_URL;
