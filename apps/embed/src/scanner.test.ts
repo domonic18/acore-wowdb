@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { deriveBaseUrl, markLink, parseLink, scanLinks } from '../src/scanner.js';
+import { deriveBaseUrl, markLink, parseLink, scanLinks } from './scanner.js';
 
 const BASE = 'https://db.example.com';
 

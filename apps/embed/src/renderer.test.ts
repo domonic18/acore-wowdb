@@ -1,7 +1,7 @@
 import type { TooltipPayload } from '@acore-wowdb/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { TOOLTIP_HOST_ID, createRenderer } from '../src/renderer.js';
+import { TOOLTIP_HOST_ID, createRenderer } from './renderer.js';
 
 function payload(overrides: Partial<TooltipPayload> = {}): TooltipPayload {
   return {

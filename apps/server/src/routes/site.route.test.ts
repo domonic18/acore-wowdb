@@ -1,17 +1,17 @@
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createApp } from '../src/app.js';
+import { createApp } from '../app.js';
 
 // 降级路径：数据库与 Redis 都不可用时仍要返回构建信息，数据侧字段置 null
-vi.mock('../src/db/kysely.js', () => ({
+vi.mock('../db/kysely.js', () => ({
   getDb: () => {
     throw new Error('unit test 无数据库');
   },
   closeDb: async () => undefined,
 }));
 
-vi.mock('../src/db/redis.js', () => ({
+vi.mock('../db/redis.js', () => ({
   getRedis: () => {
     throw new Error('unit test 无 Redis');
   },

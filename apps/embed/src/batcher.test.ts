@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { BATCH_MAX_KEYS, chunkKeys, createBatcher } from '../src/batcher.js';
+import { BATCH_MAX_KEYS, chunkKeys, createBatcher } from './batcher.js';
 
 const PREFIX = 'https://db.example.com/api/v1/tooltip/batch?keys=';
 

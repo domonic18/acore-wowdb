@@ -1,9 +1,9 @@
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createApp } from '../src/app.js';
+import { createApp } from '../app.js';
 
-vi.mock('../src/db/kysely.js', () => ({
+vi.mock('../db/kysely.js', () => ({
   getDb: () => {
     throw new Error('unit test 无数据库');
   },

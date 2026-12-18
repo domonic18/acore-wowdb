@@ -1,9 +1,9 @@
 import type { TooltipPayload } from '@acore-wowdb/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type EmbedApi, bootstrap } from '../src/index.js';
-import { TOOLTIP_HOST_ID } from '../src/renderer.js';
-import type { EmbedOptions } from '../src/types.js';
+import { type EmbedApi, bootstrap } from './index.js';
+import { TOOLTIP_HOST_ID } from './renderer.js';
+import type { EmbedOptions } from './types.js';
 
 const BASE = 'https://db.example.com';
 const SCRIPT_SRC = `${BASE}/embed/power.js`;

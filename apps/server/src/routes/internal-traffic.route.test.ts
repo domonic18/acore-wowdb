@@ -1,11 +1,11 @@
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { env } from '../src/config/env.js';
-import { createApp } from '../src/app.js';
-import { resetSystemConfigCache } from '../src/services/system-config.service.js';
+import { env } from '../config/env.js';
+import { createApp } from '../app.js';
+import { resetSystemConfigCache } from '../services/system-config.service.js';
 
-vi.mock('../src/db/kysely.js', () => ({
+vi.mock('../db/kysely.js', () => ({
   getDb: () => {
     throw new Error('unit test 无数据库');
   },
@@ -17,7 +17,7 @@ const redisState = {
   hll: new Map<string, Set<string>>(),
 };
 
-vi.mock('../src/db/redis.js', () => ({
+vi.mock('../db/redis.js', () => ({
   getReadyRedis: async () => ({
     pipeline: () => {
       const commands: Array<[string, unknown[]]> = [];
