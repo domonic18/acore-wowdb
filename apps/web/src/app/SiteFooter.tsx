@@ -1,7 +1,6 @@
 import { Link } from 'react-router';
 
 import { SiteLogo } from '../components/SiteLogo';
-import { useSiteMeta } from '../features/site/hooks';
 import { env } from '../lib/env';
 import { pickText, useLocale } from '../lib/i18n';
 import {
@@ -12,6 +11,7 @@ import {
   SITE_NAME_ZH,
   SITE_TITLE,
 } from '../lib/site';
+import { useSiteMeta } from '../lib/site-meta';
 
 function formatDateTime(iso: string): string {
   const date = new Date(iso);

@@ -2,7 +2,52 @@ import js from '@eslint/js';
 import prettierConfig from 'eslint-config-prettier';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import tseslint from 'typescript-eslint';
+
+const WEB_SRC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'apps/web/src');
+
+/**
+ * apps/web 分层闸门（规则见 apps/web/CLAUDE.md「依赖方向」）：
+ * features 之间互不引用；components 不得反向依赖 features，唯一特许 SiteSearchBox → features/search。
+ * 相对导入的 source 串看不出目标层，所以按解析后的真实路径判定，而不是 no-restricted-imports 的通配。
+ */
+const wowdbWebLayerBoundaries = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      crossFeature:
+        'features/{{from}} 禁止导入 features/{{to}}：跨域复用必须下沉到 components/ 或 lib/。',
+      componentsToFeatures:
+        'components/ 禁止反向依赖 features/{{to}}：唯一特许是 SiteSearchBox → features/search。',
+    },
+  },
+  create(context) {
+    const segmentsOf = (file) => path.relative(WEB_SRC_DIR, file).split(path.sep);
+    const from = segmentsOf(context.filename);
+    const check = (node, source) => {
+      if (typeof source !== 'string' || !source.startsWith('.')) return;
+      const to = segmentsOf(path.resolve(path.dirname(context.filename), source));
+      if (from[0] === 'features' && to[0] === 'features' && to[1] !== from[1]) {
+        context.report({ node, messageId: 'crossFeature', data: { from: from[1], to: to[1] } });
+      }
+      const isSearchBoxExemption =
+        path.basename(context.filename) === 'SiteSearchBox.tsx' && to[1] === 'search';
+      if (from[0] === 'components' && to[0] === 'features' && !isSearchBoxExemption) {
+        context.report({ node, messageId: 'componentsToFeatures', data: { to: to[1] } });
+      }
+    };
+    return {
+      ImportDeclaration: (node) => check(node, node.source.value),
+      ExportAllDeclaration: (node) => check(node, node.source.value),
+      ExportNamedDeclaration: (node) => check(node, node.source?.value),
+      ImportExpression: (node) =>
+        check(node, node.source.type === 'Literal' ? node.source.value : undefined),
+    };
+  },
+};
 
 export default tseslint.config(
   {
@@ -133,6 +178,15 @@ export default tseslint.config(
           message: 'apps/web 严禁使用 dangerouslySetInnerHTML，须结构化渲染防 XSS。',
         },
       ],
+    },
+  },
+  {
+    files: ['apps/web/src/features/**/*.{ts,tsx}', 'apps/web/src/components/**/*.{ts,tsx}'],
+    plugins: {
+      'wowdb-web': { rules: { 'layer-boundaries': wowdbWebLayerBoundaries } },
+    },
+    rules: {
+      'wowdb-web/layer-boundaries': 'error',
     },
   },
   {

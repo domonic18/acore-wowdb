@@ -14,7 +14,7 @@ import {
   type SiteSection,
 } from '../../../lib/site';
 import { usePageTitle } from '../../../lib/use-page-title';
-import { useSiteMeta } from '../../site/hooks';
+import { useSiteMeta } from '../../../lib/site-meta';
 
 /** 分区卡图标边框统一用站点强调色，与卡片悬停描边一致 */
 const SECTION_ICON_COLOR = '#ffd100';
