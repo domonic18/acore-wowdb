@@ -43,15 +43,24 @@
 
 ```bash
 make install           # corepack enable + pnpm install --frozen-lockfile
+make dev-up            # 启动本地 PostgreSQL 16 + Redis 7 开发依赖栈
+make dev-down          # 停止本地开发依赖栈
 make dev               # 起 PostgreSQL/Redis 依赖栈 + 并行热重载 web/server
-make check             # 类型检查 + Lint/格式 + 单元测试（提交前必跑）
+make check             # 类型检查 + Lint/格式 + 单元测试（提交前必跑；等价 pnpm check）
+make test              # 运行全仓单元测试
 make coverage          # 运行全仓单元测试并强制各包覆盖率门槛（只升不降）
-make test-integration  # 真实测试库（<库名>_test）+ Redis 集成测试
+make test-integration  # 集成测试：真实测试库（<库名>_test）+ Redis + 本地 MySQL 源库（先 make dev-up / world-up）
+make test-e2e          # 顶层 Playwright E2E 冒烟（规划中；需先 make up 并导出 E2E_BASE_URL）
 make build             # 全仓构建（含 power.js 体积门禁）
 make migrate           # 应用 packages/db/migrations/*.sql（幂等）
 make sync              # 本地同步器（默认 verify；支持 ARGS="full --entities items" 与零数据库的 ARGS="dbc list|check|extract"）
 make world-up          # 启动可选的本地 acore_world 源库（MySQL 8.0；make dev-up 不带）
+make world-down        # 停止并移除本地 acore_world 源库容器（数据保留）
 make world-import      # 向本地源库导入 AzerothCore SQL（ARGS="/path/to/azerothcore/data/sql"）
+make up                # 启动本地全栈容器模拟栈（app + postgres + redis）
+make down              # 停止本地全栈容器模拟栈
+make logs              # 查看本地全栈容器日志
+make mcp-token         # MCP 令牌 CLI（ARGS="create|list|rotate|revoke|stats|cleanup ..."）
 make config            # 运行期系统配置 CLI（wowdb_sys_config：list / set / unset / set-traffic-token）
 make backup            # PostgreSQL 逻辑备份 + 14 天清理
 ```

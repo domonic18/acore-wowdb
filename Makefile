@@ -50,8 +50,8 @@ coverage: ## 运行全仓单元测试并强制各包覆盖率门槛（Vitest v8�
 
 test-integration: ## 运行集成测试（真实测试库 <库名>_test + Redis + 本地 MySQL 源库；连接串取自 .env 的 WOWDB_PG_URL，由各包 vitest.integration.config.ts 把库名重定向到 <基名>_test）
 	pnpm run build:libs
-	cd apps/sync && REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
-	cd apps/server && REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
+	pnpm --filter @acore-wowdb/sync run test:integration
+	pnpm --filter @acore-wowdb/server run test:integration
 
 test-e2e: ## 运行顶层 Playwright E2E 测试（需先 make up 并导出 E2E_BASE_URL）
 	pnpm --dir e2e test:e2e
