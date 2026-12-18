@@ -78,7 +78,7 @@ src/
 ## 5. 测试规范
 
 - 单测**就近放置**（`src/**/*.test.ts`），纯文件解析 + 纯内存断言，零数据库连接。
-- 必测不变量：表数量（35 / 4 / 39）、DDL 与清单集合相等、前缀规则、每表 `PRIMARY KEY`、索引命名前缀与全库唯一、`ft_*` 在 DDL 文件内必须 `gin_bigm_ops`（运行时可被 migrate 替换 / 跳过）、CHECK 命名 `ck_`、无 MySQL 残留、影子表命名。
+- 必测不变量：表数量（35 / 4 / 39）、DDL 与清单集合相等、前缀规则、每表 `PRIMARY KEY`、**每表 DDL 列集与 `schema.ts` 接口属性逐表一致（含列顺序，`schema.test.ts` 解析两侧源码比对）**、索引命名前缀与全库唯一、`ft_*` 在 DDL 文件内必须 `gin_bigm_ops`（运行时可被 migrate 替换 / 跳过）、CHECK 命名 `ck_`、无 MySQL 残留、影子表命名。
 - 新增表后必须跑 `pnpm --filter @acore-wowdb/db test`，红灯即视为 DDL 未同步。
 
 ## 6. 任务完成后检查清单

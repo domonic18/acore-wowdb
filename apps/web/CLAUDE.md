@@ -43,7 +43,7 @@ tests/              # 页面级 / 组件级集成测试（AppShell / MobileNav /
 
 **实体链接约定**：跨页跳转一律用 `components/tooltip/` 的 `ItemLink` / `NpcLink` / `ObjectLink` / `QuestLink` / `SpellLink`（自带悬浮 Tooltip + 按品质 / 精英类型 / 学派着色）或 `components/ZoneLink`（区域无浮窗），业务页不得手写 `<Link to="/item/…">`；套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币一律用 `components/DictLink`（`type` 取 `DictEntityType`，套装的键是 `'item_set'`——与 `@acore-wowdb/shared` 的 `EntityType` 一致，路由段 `/item-set` 由 shared 决定）；`NpcLink` 的 `rankType` 缺省 0（白），检索表命中行没有该字段时用缺省即可。区域名 DTO 同时带 `nameZh / nameEn`（`nameEn` 可能空），一律经 `ZoneLink` 内的 `useEntityName` 展示，不要在页面里拼接语言分支。
 
-**详情页路径唯一出口**：14 种实体的 `/item/:id` 式路径只从 `@acore-wowdb/shared` 的 `entityDetailPath(entityType, id)` 生成（坐骑复用 `/spell/:id`；需要透传原始 id 串的兼容重定向用 `entityDetailSegment`），`App.tsx` 的路由声明由 `app/app-routes.test.ts` 契约测试绑定 `ENTITY_PATH_SEGMENTS`——业务代码禁止再手写 `` to={`/x/${id}`} `` 模板或另建路径表（web / server 的 MCP、Tooltip、compat 三条出口同源）。列表页段（`/items` 等）暂仍是 `App.tsx` / `lib/site.ts` 字面量。
+**站点路径唯一出口**：14 种实体的 `/item/:id` 式详情路径只从 `@acore-wowdb/shared` 的 `entityDetailPath(entityType, id)` 生成（坐骑复用 `/spell/:id`；需要透传原始 id 串的兼容重定向用 `entityDetailSegment`），列表页段 `/items` 等的真相源是 shared `ENTITY_LIST_SEGMENTS`（`entityListPath(entityType)`）。`App.tsx` 的路由声明由 `app/app-routes.test.ts` 契约测试双向绑定两张表（每个详情段 ↔ 一条 `/:id` 路由、每个列表段 ↔ 一条精确路由）——业务代码禁止再手写 `` to={`/x/${id}`} `` 模板或另建路径表（web / server 的 MCP、Tooltip、compat 与访问统计归类同源）；`lib/site.ts` 导航的 `to` 列表页字面量经该契约测试间接保证目标路由存在。
 
 **依赖方向（强制，ESLint `wowdb-web/layer-boundaries` 静态阻断）**：
 - 层级序 `app/ → features/<domain>/ → components/ → lib/`，**只能向下依赖**：`features` 禁止 import `app/`，`components` 禁止 import `features/` 与 `app/`，`lib/` 禁止 import 上面三层（规则按解析后的真实路径判定层级，相对路径 `../../site/hooks` 这种写法同样会被拦；`src/` 根的 `main.tsx` 是组装根，不受约束）。

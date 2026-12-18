@@ -11,7 +11,7 @@
 
 ```bash
 pnpm --filter @acore-wowdb/embed build      # esbuild 产出 dist/power.js 并打印 raw/gzip 体积
-pnpm --filter @acore-wowdb/embed typecheck  # tsc --noEmit（含 src 与 tests）
+pnpm --filter @acore-wowdb/embed typecheck  # tsc --noEmit（含 src）
 pnpm --filter @acore-wowdb/embed test       # 先 build 再 vitest（jsdom）
 ```
 
@@ -27,13 +27,13 @@ src/
 ├── renderer.ts        # Shadow DOM 单例渲染器（纯 DOM 节点 + textContent）
 ├── quality-colors.ts  # 品质色本地副本（不可值导入 shared）
 ├── types.ts           # EmbedOptions / LinkRef
-└── index.ts           # bootstrap 编排 + window.$WowdbPower 全局 API
+├── index.ts           # bootstrap 编排 + window.$WowdbPower 全局 API
+└── *.test.ts          # 就近 jsdom 单测（扫描、批处理、渲染、bootstrap、品质色、产物体积）
 scripts/build.mjs      # esbuild 打包 + gzip 体积校验
-tests/                 # jsdom 集成测试（扫描、批处理、渲染、bootstrap、产物体积）
 ```
 
 **依赖方向（强制）**：
-- `src/` 内**禁止任何运行时依赖**，对 `@acore-wowdb/shared` 只允许 `import type`（ESLint `allowTypeImports` 静态阻断值导入）。
+- `src/` 内**禁止任何运行时依赖**，对 `@acore-wowdb/shared` 只允许 `import type`（ESLint `allowTypeImports` 静态阻断值导入；`*.test.ts` 不在该 ESLint 块内，可值导入 shared / node 模块做一致性断言）。
 - 因此 `QUALITY_COLORS` 等常量必须在本地复制，并由 `tests/quality-colors.test.ts` 与 shared 做一致性断言。
 
 ## 4. 编码规范
@@ -58,7 +58,7 @@ tests/                 # jsdom 集成测试（扫描、批处理、渲染、boot
 
 ## 5. 测试规范
 
-- 全部测试在 `tests/`（jsdom 环境），覆盖：链接解析与边界、分片上限、批处理时序与失败降级、Shadow DOM 隔离、XSS 纯文本渲染、`bootstrap` 端到端时序、产物体积与禁用 API 扫描。
+- 全部测试就近放在 `src/*.test.ts`（jsdom 环境），覆盖：链接解析与边界、分片上限、批处理时序与失败降级、Shadow DOM 隔离、XSS 纯文本渲染、`bootstrap` 端到端时序、产物体积与禁用 API 扫描。
 - 计时相关用例统一用 `vi.useFakeTimers()` + `advanceTimersByTimeAsync`，断言「未到阈值不请求 / 到阈值请求一次」。
 - 任何新增 DOM 写入路径都必须补一条 XSS 用例（恶意字符串不得变成元素）。
 
