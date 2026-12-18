@@ -24,7 +24,6 @@ import type {
 import { AppError } from '../errors/app-error.js';
 import * as spellRepo from '../repositories/spell.repo.js';
 import {
-  parsePositiveIdList,
   parseSpellDetail,
   toSpellRef,
   toSpellSummary,
@@ -37,6 +36,7 @@ import {
   type SpellDetailParts,
   type SpellRelatedParts,
 } from '../repositories/spell.repo.js';
+import { parsePositiveIdList } from '../repositories/sql-helpers.js';
 import { getOrSetCached } from './cache.service.js';
 import { getItemDetail } from './item.service.js';
 import { getNpcDetail } from './npc.service.js';

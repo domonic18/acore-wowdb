@@ -1,7 +1,7 @@
 import type { SysSyncRunsTable } from '@acore-wowdb/db';
 
 import { getDb } from '../db/kysely.js';
-import { parseJsonColumn } from './item.repo.js';
+import { parseJsonColumn } from './sql-helpers.js';
 
 export type SyncTargetEnv = SysSyncRunsTable['target_env'];
 

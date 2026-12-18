@@ -2,8 +2,8 @@ import type { SpellsTable } from '@acore-wowdb/db';
 import type { Selectable } from 'kysely';
 import { describe, expect, it } from 'vitest';
 
+import { parsePositiveIdList } from './sql-helpers.js';
 import {
-  parsePositiveIdList,
   parseSpellDetail,
   toMountSummary,
   toSpellRef,

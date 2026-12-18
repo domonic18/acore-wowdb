@@ -1,9 +1,6 @@
 import type { JsonValue, SpellRelationType, SpellsTable } from '@acore-wowdb/db';
 import {
-  CU_FLAGS,
   MOUNT_SOURCE_TYPE_MASKS,
-  RACE_MASK_ALLIANCE,
-  RACE_MASK_HORDE,
   getItemSide,
   spellDetailJsonSchema,
   type MountListQuery,
@@ -22,12 +19,20 @@ import {
 import { sql, type Selectable } from 'kysely';
 
 import { getDb } from '../db/kysely.js';
-import { escapeLike, parseJsonColumn } from './item.repo.js';
+import {
+  keywordCondition,
+  paginateQuery,
+  parseJsonColumn,
+  parsePositiveIdList,
+  sideCondition,
+  uniquePositive,
+  visibleOnly,
+} from './sql-helpers.js';
 
 export type SpellRow = Selectable<SpellsTable>;
 
-const visibleSpell = sql<boolean>`(spell.cu_flags & ${CU_FLAGS.EXCLUDE_FOR_LISTVIEW}) = 0`;
-const visibleMount = sql<boolean>`(mount.cu_flags & ${CU_FLAGS.EXCLUDE_FOR_LISTVIEW}) = 0`;
+const visibleSpell = visibleOnly('spell');
+const visibleMount = visibleOnly('mount');
 
 const SPELL_REF_COLUMNS = [
   'id',
@@ -58,31 +63,6 @@ export interface SpellItemRefBase {
   readonly nameEn: string;
   readonly icon: string;
   readonly quality: number;
-}
-
-function parseJsonValue(raw: JsonValue | null): unknown {
-  if (typeof raw === 'string') {
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return null;
-    }
-  }
-  return raw ?? null;
-}
-
-export function parsePositiveIdList(raw: JsonValue | null): number[] {
-  const parsed = parseJsonValue(raw);
-  if (!Array.isArray(parsed)) return [];
-  return parsed.filter(
-    (value): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0,
-  );
-}
-
-function uniquePositive(values: readonly (number | null | undefined)[]): number[] {
-  return [
-    ...new Set(values.filter((value): value is number => typeof value === 'number' && value > 0)),
-  ];
 }
 
 export function toSpellRef(row: SpellRefRow): SpellRef {
@@ -157,18 +137,9 @@ export async function listSpells(query: SpellListQuery): Promise<PaginatedResult
 
   if (query.q && query.q.length > 0) {
     const keyword = query.q;
-    const likePattern = `%${escapeLike(keyword)}%`;
-    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
-    base = base.where((eb) => {
-      const conditions = [
-        eb('spell.name_zh', 'ilike', likePattern),
-        eb('spell.name_en', 'ilike', likePattern),
-      ];
-      if (numericId !== null && Number.isSafeInteger(numericId)) {
-        conditions.push(eb('spell.id', '=', numericId));
-      }
-      return eb.or(conditions);
-    });
+    base = base.where((eb) =>
+      keywordCondition(eb, keyword, ['spell.name_zh', 'spell.name_en'], 'spell.id'),
+    );
   }
 
   // 学派与职业均为位掩码：任一位命中即匹配（多重学派法术可被任一学派筛出）
@@ -205,24 +176,15 @@ export async function listSpells(query: SpellListQuery): Promise<PaginatedResult
   }
 
   const sortSpec = SPELL_SORT_COLUMNS[query.sort];
-  const offset = (query.page - 1) * query.pageSize;
 
   const dataQuery = base.selectAll('spell').orderBy(sortSpec.column, sortSpec.direction);
   const orderedQuery =
     sortSpec.column === 'spell.id' ? dataQuery : dataQuery.orderBy('spell.id', 'asc');
 
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    orderedQuery.limit(query.pageSize).offset(offset).execute(),
-  ]);
-
-  const costs = await findMinTrainingCosts(rows.map((row) => row.id));
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: query.page,
-    pageSize: query.pageSize,
-    items: rows.map((row) => toSpellSummary(row, costs.get(row.id) ?? null)),
-  };
+  return paginateQuery(orderedQuery, query, async (rows) => {
+    const costs = await findMinTrainingCosts(rows.map((row) => row.id));
+    return rows.map((row) => toSpellSummary(row, costs.get(row.id) ?? null));
+  });
 }
 
 export async function findSpellRefs(ids: readonly number[]): Promise<Map<number, SpellRef>> {
@@ -637,25 +599,14 @@ export async function searchRecipes(
     .leftJoin('wowdb_skill_lines as skill', 'skill.id', 'recipe.skill_line_id');
 
   if (input.skillLine && input.skillLine.length > 0) {
-    const likePattern = `%${escapeLike(input.skillLine)}%`;
-    base = base.where((eb) =>
-      eb.or([eb('skill.name_zh', 'ilike', likePattern), eb('skill.name_en', 'ilike', likePattern)]),
-    );
+    const skillLine = input.skillLine;
+    base = base.where((eb) => keywordCondition(eb, skillLine, ['skill.name_zh', 'skill.name_en']));
   }
   if (input.productQ && input.productQ.length > 0) {
     const keyword = input.productQ;
-    const likePattern = `%${escapeLike(keyword)}%`;
-    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
-    base = base.where((eb) => {
-      const conditions = [
-        eb('product.name_zh', 'ilike', likePattern),
-        eb('product.name_en', 'ilike', likePattern),
-      ];
-      if (numericId !== null && Number.isSafeInteger(numericId)) {
-        conditions.push(eb('product.id', '=', numericId));
-      }
-      return eb.or(conditions);
-    });
+    base = base.where((eb) =>
+      keywordCondition(eb, keyword, ['product.name_zh', 'product.name_en'], 'product.id'),
+    );
   }
   if (input.reagentItemId !== undefined) {
     const reagentItemId = input.reagentItemId;
@@ -677,32 +628,20 @@ export async function searchRecipes(
     base = base.where('product.item_level', '>=', input.minItemLevel);
   }
 
-  const offset = (pagination.page - 1) * pagination.pageSize;
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    base
-      .select([
-        ...RECIPE_COLUMNS,
-        'product.name_zh as product_name_zh',
-        'product.name_en as product_name_en',
-        'product.icon as product_icon',
-        'product.quality as product_quality',
-        'product.item_level as product_item_level',
-      ])
-      .orderBy('recipe.skill_line_id', 'asc')
-      .orderBy('recipe.req_skill_value', 'asc')
-      .orderBy('recipe.spell_id', 'asc')
-      .limit(pagination.pageSize)
-      .offset(offset)
-      .execute(),
-  ]);
+  const dataQuery = base
+    .select([
+      ...RECIPE_COLUMNS,
+      'product.name_zh as product_name_zh',
+      'product.name_en as product_name_en',
+      'product.icon as product_icon',
+      'product.quality as product_quality',
+      'product.item_level as product_item_level',
+    ])
+    .orderBy('recipe.skill_line_id', 'asc')
+    .orderBy('recipe.req_skill_value', 'asc')
+    .orderBy('recipe.spell_id', 'asc');
 
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: pagination.page,
-    pageSize: pagination.pageSize,
-    items: rows,
-  };
+  return paginateQuery(dataQuery, pagination, (rows) => rows);
 }
 
 /** NPC 可施放法术：spell_relations relation_type='npc_cast' 且 ref_id = creatureId */
@@ -835,20 +774,6 @@ const MOUNT_COLUMNS = [
   'creature.name_zh as creature_name_zh',
 ] as const;
 
-/** 阵营筛选与 item.repo 的 sideCondition 同口径（按缰绳物品的种族掩码） */
-function mountSideCondition(side: MountSummary['side']) {
-  const allianceBits = sql<number>`(item.allowable_race_mask & ${RACE_MASK_ALLIANCE})`;
-  const hordeBits = sql<number>`(item.allowable_race_mask & ${RACE_MASK_HORDE})`;
-  switch (side) {
-    case 'alliance':
-      return sql<boolean>`${allianceBits} <> 0 AND ${hordeBits} = 0`;
-    case 'horde':
-      return sql<boolean>`${hordeBits} <> 0 AND ${allianceBits} = 0`;
-    case 'both':
-      return sql<boolean>`(mount.item_id IS NULL OR ((${allianceBits} = 0 AND ${hordeBits} = 0) OR (${allianceBits} <> 0 AND ${hordeBits} <> 0)))`;
-  }
-}
-
 export async function listMounts(query: MountListQuery): Promise<PaginatedResult<MountSummary>> {
   const db = getDb();
   let base = db
@@ -859,18 +784,9 @@ export async function listMounts(query: MountListQuery): Promise<PaginatedResult
 
   if (query.q && query.q.length > 0) {
     const keyword = query.q;
-    const likePattern = `%${escapeLike(keyword)}%`;
-    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
-    base = base.where((eb) => {
-      const conditions = [
-        eb('mount.name_zh', 'ilike', likePattern),
-        eb('mount.name_en', 'ilike', likePattern),
-      ];
-      if (numericId !== null && Number.isSafeInteger(numericId)) {
-        conditions.push(eb('mount.spell_id', '=', numericId));
-      }
-      return eb.or(conditions);
-    });
+    base = base.where((eb) =>
+      keywordCondition(eb, keyword, ['mount.name_zh', 'mount.name_en'], 'mount.spell_id'),
+    );
   }
 
   if (query.mountType !== undefined) base = base.where('mount.mount_type', '=', query.mountType);
@@ -878,9 +794,15 @@ export async function listMounts(query: MountListQuery): Promise<PaginatedResult
     const sourceMask = MOUNT_SOURCE_TYPE_MASKS[query.sourceType];
     base = base.where(sql<boolean>`(mount.source_mask & ${sourceMask}) <> 0`);
   }
-  if (query.side !== undefined) base = base.where(mountSideCondition(query.side));
+  if (query.side !== undefined) {
+    base = base.where(
+      sideCondition(query.side, {
+        column: 'item.allowable_race_mask',
+        nullColumn: 'mount.item_id',
+      }),
+    );
+  }
 
-  const offset = (query.page - 1) * query.pageSize;
   const speed = sql<number>`GREATEST(mount.speed_ground, mount.speed_flying)`;
   const orderBy: Record<MountSort, () => typeof base> = {
     id: () => base.orderBy('mount.spell_id', 'asc'),
@@ -891,21 +813,9 @@ export async function listMounts(query: MountListQuery): Promise<PaginatedResult
     '-speed': () => base.orderBy(speed, 'desc').orderBy('mount.spell_id', 'asc'),
   };
 
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    orderBy[query.sort]()
-      .select([...MOUNT_COLUMNS])
-      .limit(query.pageSize)
-      .offset(offset)
-      .execute(),
-  ]);
+  const dataQuery = orderBy[query.sort]().select([...MOUNT_COLUMNS]);
 
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: query.page,
-    pageSize: query.pageSize,
-    items: rows.map(toMountSummary),
-  };
+  return paginateQuery(dataQuery, query, (rows) => rows.map(toMountSummary));
 }
 
 export interface MountLookup {

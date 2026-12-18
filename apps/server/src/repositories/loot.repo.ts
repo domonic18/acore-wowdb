@@ -2,6 +2,7 @@ import type { LootIndexTable } from '@acore-wowdb/db';
 import type { NpcDrop, PaginatedResult, PaginationQuery } from '@acore-wowdb/shared';
 
 import { getDb } from '../db/kysely.js';
+import { paginateQuery } from './sql-helpers.js';
 
 /** wowdb_loot_index join wowdb_items 的投影行（掉落 / 分解 / 容器等所有 loot_type 共用） */
 export interface LootDropRow {
@@ -77,26 +78,13 @@ export async function findLootDrops(
     .innerJoin('wowdb_items as item', 'item.id', 'loot.item_id')
     .where('loot.loot_type', '=', lootType)
     .where('loot.source_id', '=', sourceId);
-  const offset = (pagination.page - 1) * pagination.pageSize;
+  const dataQuery = base
+    .select([...LOOT_DROP_COLUMNS])
+    .orderBy('loot.drop_chance', 'desc')
+    .orderBy('loot.item_id', 'asc')
+    .orderBy('loot.id', 'asc');
 
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    base
-      .select([...LOOT_DROP_COLUMNS])
-      .orderBy('loot.drop_chance', 'desc')
-      .orderBy('loot.item_id', 'asc')
-      .orderBy('loot.id', 'asc')
-      .limit(pagination.pageSize)
-      .offset(offset)
-      .execute(),
-  ]);
-
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: pagination.page,
-    pageSize: pagination.pageSize,
-    items: rows.map(toLootDrop),
-  };
+  return paginateQuery(dataQuery, pagination, (rows) => rows.map(toLootDrop));
 }
 
 /** MCP get_loot_table：按难度 / 最低品质 / 最低掉率过滤并分页，带难度标签原样返回 */
@@ -117,25 +105,12 @@ export async function findLootTableRows(
   }
   if (filter.minQuality !== undefined) base = base.where('item.quality', '>=', filter.minQuality);
   if (filter.minChance !== undefined) base = base.where('loot.drop_chance', '>=', filter.minChance);
-  const offset = (pagination.page - 1) * pagination.pageSize;
+  const dataQuery = base
+    .select([...LOOT_DROP_COLUMNS, 'loot.difficulty_tag as difficulty_tag'])
+    .orderBy('loot.drop_chance', 'desc')
+    .orderBy('item.quality', 'desc')
+    .orderBy('loot.item_id', 'asc')
+    .orderBy('loot.id', 'asc');
 
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    base
-      .select([...LOOT_DROP_COLUMNS, 'loot.difficulty_tag as difficulty_tag'])
-      .orderBy('loot.drop_chance', 'desc')
-      .orderBy('item.quality', 'desc')
-      .orderBy('loot.item_id', 'asc')
-      .orderBy('loot.id', 'asc')
-      .limit(pagination.pageSize)
-      .offset(offset)
-      .execute(),
-  ]);
-
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: pagination.page,
-    pageSize: pagination.pageSize,
-    items: rows,
-  };
+  return paginateQuery(dataQuery, pagination, (rows) => rows);
 }

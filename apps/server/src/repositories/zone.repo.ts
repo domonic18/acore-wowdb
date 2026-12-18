@@ -1,6 +1,5 @@
 import type { ZonesTable } from '@acore-wowdb/db';
 import {
-  CU_FLAGS,
   zoneDetailJsonSchema,
   type PaginatedResult,
   type PaginationQuery,
@@ -14,7 +13,7 @@ import {
 import { sql, type Selectable } from 'kysely';
 
 import { getDb } from '../db/kysely.js';
-import { escapeLike, parseJsonColumn } from './item.repo.js';
+import { keywordCondition, paginateQuery, parseJsonColumn, visibleOnly } from './sql-helpers.js';
 
 /** 「该区域的生物 / 物体」向下收录的子区域层数（AreaTable 最多 4 级嵌套） */
 const ZONE_DESCENDANT_DEPTH = 3;
@@ -51,15 +50,7 @@ export async function listZones(query: ZoneListQuery): Promise<PaginatedResult<Z
 
   if (query.q && query.q.length > 0) {
     const keyword = query.q;
-    const likePattern = `%${escapeLike(keyword)}%`;
-    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
-    base = base.where((eb) => {
-      const conditions = [eb('name_zh', 'ilike', likePattern), eb('name_en', 'ilike', likePattern)];
-      if (numericId !== null && Number.isSafeInteger(numericId)) {
-        conditions.push(eb('id', '=', numericId));
-      }
-      return eb.or(conditions);
-    });
+    base = base.where((eb) => keywordCondition(eb, keyword, ['name_zh', 'name_en'], 'id'));
   }
 
   if (query.type !== undefined) base = base.where('zone_type', '=', query.type);
@@ -69,24 +60,13 @@ export async function listZones(query: ZoneListQuery): Promise<PaginatedResult<Z
   if (query.mapId !== undefined) base = base.where('map_id', '=', query.mapId);
 
   const sortSpec = SORT_COLUMNS[query.sort];
-  const offset = (query.page - 1) * query.pageSize;
 
   let dataQuery = base.selectAll().orderBy(sortSpec.column, sortSpec.direction);
   if (sortSpec.column !== 'id') {
     dataQuery = dataQuery.orderBy('id', 'asc');
   }
 
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    dataQuery.limit(query.pageSize).offset(offset).execute(),
-  ]);
-
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: query.page,
-    pageSize: query.pageSize,
-    items: rows.map(toZoneSummary),
-  };
+  return paginateQuery(dataQuery, query, (rows) => rows.map(toZoneSummary));
 }
 
 export async function findZoneById(id: number): Promise<ZoneDetail | null> {
@@ -134,8 +114,6 @@ export async function findZoneWithDescendantIds(id: number): Promise<number[]> {
   return ids;
 }
 
-const visibleCreature = sql<boolean>`(creature.cu_flags & ${CU_FLAGS.EXCLUDE_FOR_LISTVIEW}) = 0`;
-
 export async function findZoneCreatures(
   zoneIds: readonly number[],
   pagination: PaginationQuery,
@@ -146,7 +124,7 @@ export async function findZoneCreatures(
     .innerJoin('wowdb_creatures as creature', 'creature.id', 'spawn.entity_id')
     .where('spawn.entity_type', '=', 'creature')
     .where('spawn.zone_id', 'in', [...zoneIds])
-    .where(visibleCreature);
+    .where(visibleOnly('creature'));
   const offset = (pagination.page - 1) * pagination.pageSize;
 
   const [countRow, rows] = await Promise.all([
@@ -189,8 +167,6 @@ export async function findZoneCreatures(
   };
 }
 
-const visibleObject = sql<boolean>`(object.cu_flags & ${CU_FLAGS.EXCLUDE_FOR_LISTVIEW}) = 0`;
-
 export async function findZoneObjects(
   zoneIds: readonly number[],
   pagination: PaginationQuery,
@@ -201,7 +177,7 @@ export async function findZoneObjects(
     .innerJoin('wowdb_objects as object', 'object.id', 'spawn.entity_id')
     .where('spawn.entity_type', '=', 'gameobject')
     .where('spawn.zone_id', 'in', [...zoneIds])
-    .where(visibleObject);
+    .where(visibleOnly('object'));
   const offset = (pagination.page - 1) * pagination.pageSize;
 
   const [countRow, rows] = await Promise.all([
@@ -284,7 +260,7 @@ export async function findZoneBosses(
     .where('spawn.entity_type', '=', 'creature')
     .where('spawn.zone_id', 'in', [...zoneIds])
     .where('creature.is_boss', '=', true)
-    .where(visibleCreature)
+    .where(visibleOnly('creature'))
     .groupBy('creature.id')
     .orderBy('spawn_count', 'desc')
     .orderBy('creature.id', 'asc')

@@ -1,6 +1,5 @@
 import type { JsonValue, QuestRelationType, QuestsTable } from '@acore-wowdb/db';
 import {
-  CU_FLAGS,
   QUEST_FLAGS,
   questDetailJsonSchema,
   questRewardItemJsonSchema,
@@ -22,7 +21,14 @@ import { sql, type Selectable } from 'kysely';
 import { z } from 'zod';
 
 import { getDb } from '../db/kysely.js';
-import { escapeLike, parseJsonColumn } from './item.repo.js';
+import {
+  escapeLike,
+  keywordCondition,
+  paginateQuery,
+  parseJsonColumn,
+  uniquePositive,
+  visibleOnly,
+} from './sql-helpers.js';
 
 /** 列表行需要的 detail_json 子集：分类名 / 类型名与奖励件数（避免为每行解析完整 POI） */
 const listLabelsSchema = questDetailJsonSchema.pick({
@@ -35,8 +41,6 @@ type ListLabels = z.infer<typeof listLabelsSchema>;
 
 const rewardSlotListSchema = z.array(questRewardItemJsonSchema);
 type RewardSlotList = z.infer<typeof rewardSlotListSchema>;
-
-const visibleQuest = sql<boolean>`(quest.cu_flags & ${CU_FLAGS.EXCLUDE_FOR_LISTVIEW}) = 0`;
 
 type QuestSortColumn = 'quest.id' | 'quest.quest_level' | 'quest.title_zh';
 
@@ -113,22 +117,13 @@ export async function listQuests(
   zoneIds: readonly number[] | null,
 ): Promise<PaginatedResult<QuestSummary>> {
   // Kysely 的 select() 是追加语义：base 不带列，计数与数据查询各自补列
-  let base = questWithZone().where(visibleQuest);
+  let base = questWithZone().where(visibleOnly('quest'));
 
   if (query.q && query.q.length > 0) {
     const keyword = query.q;
-    const likePattern = `%${escapeLike(keyword)}%`;
-    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
-    base = base.where((eb) => {
-      const conditions = [
-        eb('quest.title_zh', 'ilike', likePattern),
-        eb('quest.title_en', 'ilike', likePattern),
-      ];
-      if (numericId !== null && Number.isSafeInteger(numericId)) {
-        conditions.push(eb('quest.id', '=', numericId));
-      }
-      return eb.or(conditions);
-    });
+    base = base.where((eb) =>
+      keywordCondition(eb, keyword, ['quest.title_zh', 'quest.title_en'], 'quest.id'),
+    );
   }
 
   if (query.category !== undefined) base = base.where('quest.zone_or_sort', '=', -query.category);
@@ -175,7 +170,6 @@ export async function listQuests(
   }
 
   const sortSpec = SORT_COLUMNS[query.sort];
-  const offset = (query.page - 1) * query.pageSize;
 
   const dataQuery = base
     .selectAll('quest')
@@ -184,17 +178,7 @@ export async function listQuests(
   const orderedQuery =
     sortSpec.column === 'quest.id' ? dataQuery : dataQuery.orderBy('quest.id', 'asc');
 
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    orderedQuery.limit(query.pageSize).offset(offset).execute(),
-  ]);
-
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: query.page,
-    pageSize: query.pageSize,
-    items: rows.map(toQuestSummary),
-  };
+  return paginateQuery(orderedQuery, query, (rows) => rows.map(toQuestSummary));
 }
 
 /** QuestSort 分类（zone_or_sort < 0 取负）：按任务数降序；分类名存于 detail_json，同组内恒等故取 MAX */
@@ -208,7 +192,7 @@ export async function listQuestCategories(): Promise<QuestCategoryList> {
       sql<string | null>`MAX(quest.detail_json->>'sortNameEn')`.as('name_en'),
     ])
     .where('quest.zone_or_sort', '<', 0)
-    .where(visibleQuest)
+    .where(visibleOnly('quest'))
     .groupBy('quest.zone_or_sort')
     .orderBy('quest_count', 'desc')
     .orderBy('quest.zone_or_sort', 'desc')
@@ -276,17 +260,9 @@ async function findVisibleQuestRefsByIds(ids: readonly number[]): Promise<Map<nu
     .selectFrom('wowdb_quests')
     .selectAll()
     .where('id', 'in', [...ids])
-    .where(sql<boolean>`(cu_flags & ${CU_FLAGS.EXCLUDE_FOR_LISTVIEW}) = 0`)
+    .where(visibleOnly())
     .execute();
   return new Map(rows.map((row) => [row.id, toQuestRef(row)]));
-}
-
-function uniquePositive(values: readonly (number | null | undefined)[]): number[] {
-  return [
-    ...new Set(
-      values.filter((value): value is number => value !== null && value !== undefined && value > 0),
-    ),
-  ];
 }
 
 export async function findQuestDetailParts(questId: number): Promise<QuestDetailParts | null> {
@@ -422,7 +398,7 @@ async function findQuestsByRelation(
     .select(['rel.relation_type as relation_type'])
     .where('rel.relation_type', 'in', [...types])
     .where('rel.ref_id', '=', refId)
-    .where(visibleQuest)
+    .where(visibleOnly('quest'))
     .orderBy('rel.relation_type', 'asc')
     .orderBy('quest.quest_level', 'asc')
     .orderBy('quest.id', 'asc')

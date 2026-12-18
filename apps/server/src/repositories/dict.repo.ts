@@ -43,18 +43,7 @@ import {
 import { sql, type Selectable } from 'kysely';
 
 import { getDb } from '../db/kysely.js';
-import { escapeLike } from './item.repo.js';
-
-export function parseJsonLoose(raw: JsonValue | null): unknown {
-  if (typeof raw === 'string') {
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return null;
-    }
-  }
-  return raw ?? null;
-}
+import { keywordCondition, paginateQuery, parseJsonLoose, visibleOnly } from './sql-helpers.js';
 
 // ------------------------------------------------------------
 // 套装
@@ -107,18 +96,9 @@ export async function listItemSets(
 
   if (query.q && query.q.length > 0) {
     const keyword = query.q;
-    const likePattern = `%${escapeLike(keyword)}%`;
-    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
-    base = base.where((eb) => {
-      const conditions = [
-        eb('item_set.name_zh', 'ilike', likePattern),
-        eb('item_set.name_en', 'ilike', likePattern),
-      ];
-      if (numericId !== null && Number.isSafeInteger(numericId)) {
-        conditions.push(eb('item_set.id', '=', numericId));
-      }
-      return eb.or(conditions);
-    });
+    base = base.where((eb) =>
+      keywordCondition(eb, keyword, ['item_set.name_zh', 'item_set.name_en'], 'item_set.id'),
+    );
   }
 
   // 职业 ID 1–11 → AllowableClass 位（职业 1 = 位 0）
@@ -131,25 +111,13 @@ export async function listItemSets(
   }
 
   const sortSpec = ITEM_SET_SORT_COLUMNS[query.sort];
-  const offset = (query.page - 1) * query.pageSize;
 
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    base
-      .selectAll('item_set')
-      .orderBy(sortSpec.column, sortSpec.direction)
-      .orderBy('item_set.id', 'asc')
-      .limit(query.pageSize)
-      .offset(offset)
-      .execute(),
-  ]);
+  const dataQuery = base
+    .selectAll('item_set')
+    .orderBy(sortSpec.column, sortSpec.direction)
+    .orderBy('item_set.id', 'asc');
 
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: query.page,
-    pageSize: query.pageSize,
-    items: rows.map(toItemSetSummary),
-  };
+  return paginateQuery(dataQuery, query, (rows) => rows.map(toItemSetSummary));
 }
 
 export async function findItemSetById(id: number): Promise<ItemSetRow | null> {
@@ -259,22 +227,11 @@ export async function listAchievements(
   let base = getDb()
     .selectFrom('wowdb_achievements as a')
     .leftJoin('wowdb_achievement_categories as c', 'c.id', 'a.category_id')
-    .where(sql<boolean>`(a.cu_flags & ${CU_FLAGS.EXCLUDE_FOR_LISTVIEW}) = 0`);
+    .where(visibleOnly('a'));
 
   if (query.q && query.q.length > 0) {
     const keyword = query.q;
-    const likePattern = `%${escapeLike(keyword)}%`;
-    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
-    base = base.where((eb) => {
-      const conditions = [
-        eb('a.name_zh', 'ilike', likePattern),
-        eb('a.name_en', 'ilike', likePattern),
-      ];
-      if (numericId !== null && Number.isSafeInteger(numericId)) {
-        conditions.push(eb('a.id', '=', numericId));
-      }
-      return eb.or(conditions);
-    });
+    base = base.where((eb) => keywordCondition(eb, keyword, ['a.name_zh', 'a.name_en'], 'a.id'));
   }
 
   // 分类筛选含子分类：命中本分类或挂在它下面的任一子分类
@@ -287,38 +244,26 @@ export async function listAchievements(
   if (query.side !== undefined) base = base.where('a.side', '=', query.side);
 
   const sortSpec = ACHIEVEMENT_SORT_COLUMNS[query.sort];
-  const offset = (query.page - 1) * query.pageSize;
 
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    base
-      .select([
-        'a.id',
-        'a.name_zh',
-        'a.name_en',
-        'a.description_zh',
-        'a.category_id',
-        'a.parent_category_id',
-        'a.points',
-        'a.side',
-        'a.icon',
-        'a.reward_zh',
-        'c.name_zh as category_name_zh',
-        'c.name_en as category_name_en',
-      ])
-      .orderBy(sortSpec.column, sortSpec.direction)
-      .orderBy('a.id', 'asc')
-      .limit(query.pageSize)
-      .offset(offset)
-      .execute(),
-  ]);
+  const dataQuery = base
+    .select([
+      'a.id',
+      'a.name_zh',
+      'a.name_en',
+      'a.description_zh',
+      'a.category_id',
+      'a.parent_category_id',
+      'a.points',
+      'a.side',
+      'a.icon',
+      'a.reward_zh',
+      'c.name_zh as category_name_zh',
+      'c.name_en as category_name_en',
+    ])
+    .orderBy(sortSpec.column, sortSpec.direction)
+    .orderBy('a.id', 'asc');
 
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: query.page,
-    pageSize: query.pageSize,
-    items: rows.map(toAchievementSummary),
-  };
+  return paginateQuery(dataQuery, query, (rows) => rows.map(toAchievementSummary));
 }
 
 export interface AchievementDetailParts {
@@ -393,7 +338,7 @@ export async function countVisibleAchievementsByCategory(): Promise<Map<number, 
   const rows = await getDb()
     .selectFrom('wowdb_achievements')
     .select((eb) => ['category_id', eb.fn.countAll<number>().as('cnt')])
-    .where(sql<boolean>`(cu_flags & ${CU_FLAGS.EXCLUDE_FOR_LISTVIEW}) = 0`)
+    .where(visibleOnly())
     .groupBy('category_id')
     .execute();
   return new Map(rows.map((row) => [row.category_id, Number(row.cnt)]));
@@ -453,18 +398,9 @@ export async function listFactions(
 
   if (query.q && query.q.length > 0) {
     const keyword = query.q;
-    const likePattern = `%${escapeLike(keyword)}%`;
-    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
-    base = base.where((eb) => {
-      const conditions = [
-        eb('faction.name_zh', 'ilike', likePattern),
-        eb('faction.name_en', 'ilike', likePattern),
-      ];
-      if (numericId !== null && Number.isSafeInteger(numericId)) {
-        conditions.push(eb('faction.id', '=', numericId));
-      }
-      return eb.or(conditions);
-    });
+    base = base.where((eb) =>
+      keywordCondition(eb, keyword, ['faction.name_zh', 'faction.name_en'], 'faction.id'),
+    );
   }
 
   if (query.side !== undefined) base = base.where('faction.side', '=', query.side);
@@ -473,26 +409,14 @@ export async function listFactions(
   }
 
   const sortSpec = FACTION_SORT_COLUMNS[query.sort];
-  const offset = (query.page - 1) * query.pageSize;
 
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    base
-      .selectAll('faction')
-      .select(['parent.name_zh as parent_name_zh', 'parent.name_en as parent_name_en'])
-      .orderBy(sortSpec.column, sortSpec.direction)
-      .orderBy('faction.id', 'asc')
-      .limit(query.pageSize)
-      .offset(offset)
-      .execute(),
-  ]);
+  const dataQuery = base
+    .selectAll('faction')
+    .select(['parent.name_zh as parent_name_zh', 'parent.name_en as parent_name_en'])
+    .orderBy(sortSpec.column, sortSpec.direction)
+    .orderBy('faction.id', 'asc');
 
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: query.page,
-    pageSize: query.pageSize,
-    items: rows.map(toFactionSummary),
-  };
+  return paginateQuery(dataQuery, query, (rows) => rows.map(toFactionSummary));
 }
 
 export type FactionDetailRow = FactionWithParentRow;
@@ -548,42 +472,21 @@ export async function listSkills(query: SkillListQuery): Promise<PaginatedResult
 
   if (query.q && query.q.length > 0) {
     const keyword = query.q;
-    const likePattern = `%${escapeLike(keyword)}%`;
-    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
-    base = base.where((eb) => {
-      const conditions = [
-        eb('skill.name_zh', 'ilike', likePattern),
-        eb('skill.name_en', 'ilike', likePattern),
-      ];
-      if (numericId !== null && Number.isSafeInteger(numericId)) {
-        conditions.push(eb('skill.id', '=', numericId));
-      }
-      return eb.or(conditions);
-    });
+    base = base.where((eb) =>
+      keywordCondition(eb, keyword, ['skill.name_zh', 'skill.name_en'], 'skill.id'),
+    );
   }
 
   if (query.category !== undefined) base = base.where('skill.category_id', '=', query.category);
 
   const sortSpec = SKILL_SORT_COLUMNS[query.sort];
-  const offset = (query.page - 1) * query.pageSize;
 
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    base
-      .selectAll('skill')
-      .orderBy(sortSpec.column, sortSpec.direction)
-      .orderBy('skill.id', 'asc')
-      .limit(query.pageSize)
-      .offset(offset)
-      .execute(),
-  ]);
+  const dataQuery = base
+    .selectAll('skill')
+    .orderBy(sortSpec.column, sortSpec.direction)
+    .orderBy('skill.id', 'asc');
 
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: query.page,
-    pageSize: query.pageSize,
-    items: rows.map(toSkillSummary),
-  };
+  return paginateQuery(dataQuery, query, (rows) => rows.map(toSkillSummary));
 }
 
 export async function findSkillLineById(id: number): Promise<SkillLineRow | null> {
@@ -645,37 +548,14 @@ export async function listEvents(query: EventListQuery): Promise<PaginatedResult
 
   if (query.q && query.q.length > 0) {
     const keyword = query.q;
-    const likePattern = `%${escapeLike(keyword)}%`;
-    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
-    base = base.where((eb) => {
-      const conditions = [
-        eb('event.name_zh', 'ilike', likePattern),
-        eb('event.name_en', 'ilike', likePattern),
-      ];
-      if (numericId !== null && Number.isSafeInteger(numericId)) {
-        conditions.push(eb('event.id', '=', numericId));
-      }
-      return eb.or(conditions);
-    });
+    base = base.where((eb) =>
+      keywordCondition(eb, keyword, ['event.name_zh', 'event.name_en'], 'event.id'),
+    );
   }
 
-  const offset = (query.page - 1) * query.pageSize;
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    base
-      .selectAll('event')
-      .orderBy('event.id', 'asc')
-      .limit(query.pageSize)
-      .offset(offset)
-      .execute(),
-  ]);
+  const dataQuery = base.selectAll('event').orderBy('event.id', 'asc');
 
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: query.page,
-    pageSize: query.pageSize,
-    items: rows.map(toEventSummary),
-  };
+  return paginateQuery(dataQuery, query, (rows) => rows.map(toEventSummary));
 }
 
 export async function findEventById(id: number): Promise<EventRow | null> {
@@ -709,40 +589,21 @@ export async function listTitles(query: TitleListQuery): Promise<PaginatedResult
 
   if (query.q && query.q.length > 0) {
     const keyword = query.q;
-    const likePattern = `%${escapeLike(keyword)}%`;
-    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
-    base = base.where((eb) => {
-      const conditions = [
-        eb('title.name_male_zh', 'ilike', likePattern),
-        eb('title.name_female_zh', 'ilike', likePattern),
-        eb('title.name_en', 'ilike', likePattern),
-      ];
-      if (numericId !== null && Number.isSafeInteger(numericId)) {
-        conditions.push(eb('title.id', '=', numericId));
-      }
-      return eb.or(conditions);
-    });
+    base = base.where((eb) =>
+      keywordCondition(
+        eb,
+        keyword,
+        ['title.name_male_zh', 'title.name_female_zh', 'title.name_en'],
+        'title.id',
+      ),
+    );
   }
 
   if (query.side !== undefined) base = base.where('title.side', '=', query.side);
 
-  const offset = (query.page - 1) * query.pageSize;
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    base
-      .selectAll('title')
-      .orderBy('title.id', 'asc')
-      .limit(query.pageSize)
-      .offset(offset)
-      .execute(),
-  ]);
+  const dataQuery = base.selectAll('title').orderBy('title.id', 'asc');
 
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: query.page,
-    pageSize: query.pageSize,
-    items: rows.map(toTitleSummary),
-  };
+  return paginateQuery(dataQuery, query, (rows) => rows.map(toTitleSummary));
 }
 
 export async function findTitleById(id: number): Promise<TitleRow | null> {
@@ -789,41 +650,18 @@ export async function listCurrencies(
 
   if (query.q && query.q.length > 0) {
     const keyword = query.q;
-    const likePattern = `%${escapeLike(keyword)}%`;
-    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
-    base = base.where((eb) => {
-      const conditions = [
-        eb('currency.name_zh', 'ilike', likePattern),
-        eb('currency.name_en', 'ilike', likePattern),
-      ];
-      if (numericId !== null && Number.isSafeInteger(numericId)) {
-        conditions.push(eb('currency.id', '=', numericId));
-      }
-      return eb.or(conditions);
-    });
+    base = base.where((eb) =>
+      keywordCondition(eb, keyword, ['currency.name_zh', 'currency.name_en'], 'currency.id'),
+    );
   }
 
   if (query.category !== undefined) {
     base = base.where('currency.category_id', '=', query.category);
   }
 
-  const offset = (query.page - 1) * query.pageSize;
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    base
-      .selectAll('currency')
-      .orderBy('currency.id', 'asc')
-      .limit(query.pageSize)
-      .offset(offset)
-      .execute(),
-  ]);
+  const dataQuery = base.selectAll('currency').orderBy('currency.id', 'asc');
 
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: query.page,
-    pageSize: query.pageSize,
-    items: rows.map(toCurrencySummary),
-  };
+  return paginateQuery(dataQuery, query, (rows) => rows.map(toCurrencySummary));
 }
 
 export async function findCurrencyById(id: number): Promise<CurrencyRow | null> {

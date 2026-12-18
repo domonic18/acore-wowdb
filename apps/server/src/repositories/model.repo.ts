@@ -2,7 +2,7 @@ import type { JsonValue } from '@acore-wowdb/db';
 import { modelTexturesSchema, type EntityModel, type ModelKind } from '@acore-wowdb/shared';
 
 import { getDb } from '../db/kysely.js';
-import { parseJsonLoose } from './dict.repo.js';
+import { parseJsonLoose } from './sql-helpers.js';
 
 export interface ModelRow {
   readonly m2_key: string;

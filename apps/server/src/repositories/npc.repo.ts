@@ -1,6 +1,5 @@
-import type { CreaturesTable, JsonValue, SpawnsTable } from '@acore-wowdb/db';
+import type { CreaturesTable, SpawnsTable } from '@acore-wowdb/db';
 import {
-  CU_FLAGS,
   npcDetailJsonSchema,
   type NpcDetail,
   type NpcListQuery,
@@ -13,16 +12,13 @@ import {
 import { sql, type Selectable } from 'kysely';
 
 import { getDb } from '../db/kysely.js';
-import { escapeLike, parseJsonColumn } from './item.repo.js';
-
-function parseDifficultyIds(raw: JsonValue | null): number[] {
-  if (raw === null) return [];
-  const parsed: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
-  if (!Array.isArray(parsed)) return [];
-  return parsed.filter(
-    (value): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0,
-  );
-}
+import {
+  keywordCondition,
+  paginateQuery,
+  parseJsonColumn,
+  parsePositiveIdList,
+  visibleOnly,
+} from './sql-helpers.js';
 
 export function toNpcSummary(row: Selectable<CreaturesTable>): NpcSummary {
   // 类型 / 家族中文名物理上存于 detail_json（DBC 为真相源），列表拍平以便筛选面板直接用
@@ -46,7 +42,7 @@ export function toNpcSummary(row: Selectable<CreaturesTable>): NpcSummary {
     npcFlags: row.npc_flags,
     zoneId: row.zone_id,
     baseCreatureId: row.base_creature_id,
-    difficultyIds: parseDifficultyIds(row.difficulty_ids_json),
+    difficultyIds: parsePositiveIdList(row.difficulty_ids_json),
     isBoss: row.is_boss,
     cuFlags: row.cu_flags,
     side: row.side,
@@ -125,21 +121,11 @@ const SORT_COLUMNS: Record<NpcSort, { column: keyof CreaturesTable; direction: '
 
 export async function listNpcs(query: NpcListQuery): Promise<PaginatedResult<NpcSummary>> {
   const db = getDb();
-  let base = db
-    .selectFrom('wowdb_creatures')
-    .where(sql<boolean>`(cu_flags & ${CU_FLAGS.EXCLUDE_FOR_LISTVIEW}) = 0`);
+  let base = db.selectFrom('wowdb_creatures').where(visibleOnly());
 
   if (query.q && query.q.length > 0) {
     const keyword = query.q;
-    const likePattern = `%${escapeLike(keyword)}%`;
-    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
-    base = base.where((eb) => {
-      const conditions = [eb('name_zh', 'ilike', likePattern), eb('name_en', 'ilike', likePattern)];
-      if (numericId !== null && Number.isSafeInteger(numericId)) {
-        conditions.push(eb('id', '=', numericId));
-      }
-      return eb.or(conditions);
-    });
+    base = base.where((eb) => keywordCondition(eb, keyword, ['name_zh', 'name_en'], 'id'));
   }
 
   if (query.type !== undefined) base = base.where('creature_type', '=', query.type);
@@ -156,24 +142,13 @@ export async function listNpcs(query: NpcListQuery): Promise<PaginatedResult<Npc
   }
 
   const sortSpec = SORT_COLUMNS[query.sort];
-  const offset = (query.page - 1) * query.pageSize;
 
   let dataQuery = base.selectAll().orderBy(sortSpec.column, sortSpec.direction);
   if (sortSpec.column !== 'id') {
     dataQuery = dataQuery.orderBy('id', 'asc');
   }
 
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    dataQuery.limit(query.pageSize).offset(offset).execute(),
-  ]);
-
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: query.page,
-    pageSize: query.pageSize,
-    items: rows.map(toNpcSummary),
-  };
+  return paginateQuery(dataQuery, query, (rows) => rows.map(toNpcSummary));
 }
 
 export async function findNpcById(id: number): Promise<NpcDetail | null> {
@@ -196,27 +171,14 @@ export async function findEntitySpawns(
     .leftJoin('wowdb_zones as zone', 'zone.id', 'spawn.zone_id')
     .where('spawn.entity_type', '=', entityType)
     .where('spawn.entity_id', '=', entityId);
-  const offset = (pagination.page - 1) * pagination.pageSize;
+  const dataQuery = base
+    .selectAll('spawn')
+    .select(['zone.name_zh as zone_name_zh', 'zone.name_en as zone_name_en'])
+    .orderBy('spawn.map_id', 'asc')
+    .orderBy('spawn.guid', 'asc')
+    .orderBy('spawn.id', 'asc');
 
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    base
-      .selectAll('spawn')
-      .select(['zone.name_zh as zone_name_zh', 'zone.name_en as zone_name_en'])
-      .orderBy('spawn.map_id', 'asc')
-      .orderBy('spawn.guid', 'asc')
-      .orderBy('spawn.id', 'asc')
-      .limit(pagination.pageSize)
-      .offset(offset)
-      .execute(),
-  ]);
-
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: pagination.page,
-    pageSize: pagination.pageSize,
-    items: rows.map(toNpcSpawn),
-  };
+  return paginateQuery(dataQuery, pagination, (rows) => rows.map(toNpcSpawn));
 }
 
 export async function findNpcSpawns(

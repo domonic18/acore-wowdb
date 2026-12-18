@@ -1,6 +1,5 @@
 import type { Database, SearchIndexTable } from '@acore-wowdb/db';
 import {
-  CU_FLAGS,
   type McpSearchType,
   type PaginatedResult,
   type SearchHit,
@@ -19,7 +18,7 @@ import {
 } from 'kysely';
 
 import { getDb } from '../db/kysely.js';
-import { escapeLike } from './item.repo.js';
+import { escapeLike, paginateQuery, visibleOnly } from './sql-helpers.js';
 
 type SearchIndexEb = ExpressionBuilder<Database, 'wowdb_search_index'>;
 type SearchIndexRow = Selectable<SearchIndexTable>;
@@ -112,10 +111,6 @@ function buildKeywordPlan(keyword: string): KeywordPlan {
   return { where, relevance, numericId: safeNumericId };
 }
 
-function visibleOnly() {
-  return sql<boolean>`(cu_flags & ${CU_FLAGS.EXCLUDE_FOR_LISTVIEW}) = 0`;
-}
-
 export async function searchEntities(query: SearchQuery): Promise<PaginatedResult<SearchHit>> {
   const db = getDb();
   const plan = buildKeywordPlan(query.q);
@@ -126,27 +121,14 @@ export async function searchEntities(query: SearchQuery): Promise<PaginatedResul
   }
   base = base.where(plan.where);
 
-  const offset = (query.page - 1) * query.pageSize;
+  const dataQuery = base
+    .selectAll()
+    .orderBy(plan.relevance, 'asc')
+    .orderBy('popularity', 'desc')
+    .orderBy('item_level', 'desc')
+    .orderBy('entity_id', 'asc');
 
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    base
-      .selectAll()
-      .orderBy(plan.relevance, 'asc')
-      .orderBy('popularity', 'desc')
-      .orderBy('item_level', 'desc')
-      .orderBy('entity_id', 'asc')
-      .limit(query.pageSize)
-      .offset(offset)
-      .execute(),
-  ]);
-
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: query.page,
-    pageSize: query.pageSize,
-    items: rows.map(toSearchHit),
-  };
+  return paginateQuery(dataQuery, query, (rows) => rows.map(toSearchHit));
 }
 
 /** MCP search_database 入参：类型子集（空 = 全部）与 includeHidden 仅 read_full 可置 true */

@@ -1,6 +1,5 @@
 import type { ObjectsTable } from '@acore-wowdb/db';
 import {
-  CU_FLAGS,
   objectDetailJsonSchema,
   type ObjectDetail,
   type ObjectListQuery,
@@ -8,10 +7,10 @@ import {
   type ObjectSummary,
   type PaginatedResult,
 } from '@acore-wowdb/shared';
-import { sql, type Selectable } from 'kysely';
+import type { Selectable } from 'kysely';
 
 import { getDb } from '../db/kysely.js';
-import { escapeLike, parseJsonColumn } from './item.repo.js';
+import { keywordCondition, paginateQuery, parseJsonColumn, visibleOnly } from './sql-helpers.js';
 
 export function toObjectSummary(row: Selectable<ObjectsTable>): ObjectSummary {
   return {
@@ -50,21 +49,11 @@ const SORT_COLUMNS: Record<ObjectSort, { column: keyof ObjectsTable; direction: 
 
 export async function listObjects(query: ObjectListQuery): Promise<PaginatedResult<ObjectSummary>> {
   const db = getDb();
-  let base = db
-    .selectFrom('wowdb_objects')
-    .where(sql<boolean>`(cu_flags & ${CU_FLAGS.EXCLUDE_FOR_LISTVIEW}) = 0`);
+  let base = db.selectFrom('wowdb_objects').where(visibleOnly());
 
   if (query.q && query.q.length > 0) {
     const keyword = query.q;
-    const likePattern = `%${escapeLike(keyword)}%`;
-    const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
-    base = base.where((eb) => {
-      const conditions = [eb('name_zh', 'ilike', likePattern), eb('name_en', 'ilike', likePattern)];
-      if (numericId !== null && Number.isSafeInteger(numericId)) {
-        conditions.push(eb('id', '=', numericId));
-      }
-      return eb.or(conditions);
-    });
+    base = base.where((eb) => keywordCondition(eb, keyword, ['name_zh', 'name_en'], 'id'));
   }
 
   if (query.type !== undefined) base = base.where('object_type', '=', query.type);
@@ -73,24 +62,13 @@ export async function listObjects(query: ObjectListQuery): Promise<PaginatedResu
   }
 
   const sortSpec = SORT_COLUMNS[query.sort];
-  const offset = (query.page - 1) * query.pageSize;
 
   let dataQuery = base.selectAll().orderBy(sortSpec.column, sortSpec.direction);
   if (sortSpec.column !== 'id') {
     dataQuery = dataQuery.orderBy('id', 'asc');
   }
 
-  const [countRow, rows] = await Promise.all([
-    base.select((eb) => eb.fn.countAll<number>().as('total')).executeTakeFirst(),
-    dataQuery.limit(query.pageSize).offset(offset).execute(),
-  ]);
-
-  return {
-    total: Number(countRow?.total ?? 0),
-    page: query.page,
-    pageSize: query.pageSize,
-    items: rows.map(toObjectSummary),
-  };
+  return paginateQuery(dataQuery, query, (rows) => rows.map(toObjectSummary));
 }
 
 export async function findObjectById(id: number): Promise<ObjectDetail | null> {
