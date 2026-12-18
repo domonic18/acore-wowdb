@@ -1,4 +1,4 @@
--- acore-wowdb 业务表 DDL（PostgreSQL 16，35 张，参与影子表事务化原子切换；3 张 wowdb_sys_* 控制表见 002_sys_tables.sql，全库合计 38 张）
+-- acore-wowdb 业务表 DDL（PostgreSQL 16，35 张，参与影子表事务化原子切换；4 张 wowdb_sys_* 控制表见 002_sys_tables.sql，全库合计 39 张）
 -- 执行前置：全文索引 ft_* 的操作符类在 DDL 里写 gin_bigm_ops（中文 2-gram）；apps/sync migrate 按目标库实际可用的扩展三档自适应——
 --   有 pg_bigm 原样执行；否则改用 pg_trgm（PG 13+ trusted 扩展，能装则装，opclass 替换为 gin_trgm_ops：≥3 字走索引、2 字中文词退化为顺序扫描）；都装不上则跳过这 3 条索引
 -- 命名与字段规范见 docs/arch/02-数据库与同步架构设计.md §2：

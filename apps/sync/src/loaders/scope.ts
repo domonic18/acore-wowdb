@@ -3,8 +3,10 @@ import type { ContentTable } from '@acore-wowdb/db';
 import type { CarryOverOwners } from './carry-over.js';
 
 /**
- * 本轮（M1a-1 物品闭环）参与影子表与原子切换的表。
- * 其余业务表保持空表不切，后续每接入一类实体就把对应表加入本清单，渐进收敛到 33 张。
+ * 物品闭环（M1a-1）参与影子表与原子切换的表。
+ * 全部实体 *_SCOPE_TABLES 的并集覆盖 CONTENT_TABLES 35 张中除 wowdb_item_enchants /
+ * wowdb_item_random_enchants / wowdb_scaling_stats（尚无管道写入）外的 32 张，缺口由 scope.test.ts 钉住；
+ * 新表接入时挂到对应实体的清单，不得游离在 scope 之外。
  */
 export const ITEM_SCOPE_TABLES = [
   'wowdb_items',
