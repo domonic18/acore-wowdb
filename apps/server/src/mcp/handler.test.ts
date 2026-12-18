@@ -34,6 +34,13 @@ const restrictedContext = {
   dailyLimit: 100,
 };
 
+vi.mock('../db/kysely.js', () => ({
+  getDb: () => {
+    throw new Error('unit test 无数据库');
+  },
+  closeDb: async () => undefined,
+}));
+
 vi.mock('../db/redis.js', () => ({
   getReadyRedis: vi.fn().mockRejectedValue(new Error('redis down in unit test')),
   getRedis: vi.fn(),

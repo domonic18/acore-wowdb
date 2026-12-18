@@ -1,7 +1,7 @@
 import type { Generated } from 'kysely';
 
 /**
- * 派生库 38 张表的 Kysely 强类型定义（35 张 wowdb_* 业务表 + 3 张 wowdb_sys_* 控制表，PostgreSQL 16）。
+ * 派生库 39 张表的 Kysely 强类型定义（35 张 wowdb_* 业务表 + 4 张 wowdb_sys_* 控制表，PostgreSQL 16）。
  * 与 migrations/*.sql 一一对应；字段命名严格 snake_case，主键统一 id（天然法术标识用 spell_id）。
  *
  * 类型映射约定（连接池须对 int8 / numeric 注册 pg.types.setTypeParser 转为 number）：
@@ -616,6 +616,14 @@ export interface SysMcpAuditTable {
   created_at: Generated<Date>;
 }
 
+export interface SysConfigTable {
+  config_key: string;
+  config_value: string;
+  is_secret: boolean;
+  updated_by: string;
+  updated_at: Date;
+}
+
 export interface Database {
   wowdb_items: ItemsTable;
   wowdb_creatures: CreaturesTable;
@@ -655,4 +663,5 @@ export interface Database {
   wowdb_sys_sync_runs: SysSyncRunsTable;
   wowdb_sys_mcp_tokens: SysMcpTokensTable;
   wowdb_sys_mcp_audit: SysMcpAuditTable;
+  wowdb_sys_config: SysConfigTable;
 }

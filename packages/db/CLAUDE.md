@@ -4,7 +4,7 @@
 
 ## 1. 定位 / 技术栈
 
-- **定位**：派生库 Schema 的**单一真相源**——38 张表（35 业务 + 3 控制）的 PostgreSQL DDL、Kysely 强类型定义与权威表清单，另有连接串解析纯函数 `parsePgUrl`；不承载任何业务逻辑、查询编排与连接池管理。
+- **定位**：派生库 Schema 的**单一真相源**——39 张表（35 业务 + 4 控制）的 PostgreSQL DDL、Kysely 强类型定义与权威表清单，另有连接串解析纯函数 `parsePgUrl`；不承载任何业务逻辑、查询编排与连接池管理。
 - **技术栈**：TypeScript 5.9（NodeNext ESM）+ Kysely 0.29（仅类型）；SQL（PostgreSQL 16 方言）手写维护于 `migrations/`；构建产物 `dist/`（`tsc`）。
 
 ## 2. 开发命令
@@ -22,9 +22,9 @@ pnpm --filter @acore-wowdb/db test       # DDL ↔ 表清单一致性单测
 ```
 migrations/
 ├── 001_content_tables.sql   # 35 张业务表完整列集（参与影子表事务化切表）；前置 CREATE EXTENSION pg_bigm
-└── 002_sys_tables.sql       # 3 张控制表（独立持久维护，绝不切表）
+└── 002_sys_tables.sql       # 4 张控制表（sync_runs / mcp_tokens / mcp_audit / config，独立持久维护，绝不切表）
 src/
-├── schema.ts   # 38 个 Kysely 表接口 + Database 聚合类型
+├── schema.ts   # 39 个 Kysely 表接口 + Database 聚合类型
 ├── tables.ts   # CONTENT_TABLES / SYS_TABLES / 影子表名等权威清单
 ├── pg-url.ts   # parsePgUrl：postgresql://用户:密码@主机[:端口]/库名 → PgConnectionString（非法返回 null；apps/server 与 apps/sync 的 env.ts 用它把 WOWDB_PG_URL 解析为 pgConn）
 ├── index.ts    # 唯一对外出口 + 编译期表清单一致性守卫
@@ -33,7 +33,7 @@ src/
 
 **变更约定（迁移基线已重铺，不再拆增量文件）**：全部语句 `IF NOT EXISTS`，幂等不依赖错误码。新增列：同时改 `001` 的 `CREATE TABLE` 列集（新库一步到位）**并**在 `001` 末尾追加 `ALTER TABLE … ADD COLUMN IF NOT EXISTS`（老库幂等补列）；新增索引：对应表下方追加 `CREATE INDEX IF NOT EXISTS`；新增表：直接在 `001` / `002` 里 `CREATE TABLE IF NOT EXISTS` 并登记 `CONTENT_TABLES` / `SYS_TABLES`。每张业务表必须有 `PRIMARY KEY`（影子表 `LIKE … INCLUDING ALL` 据此复制）。
 
-**索引与约束命名（PG 的索引名属于 schema 而非表，全库必须唯一）**：`idx_<表名去 wowdb_ / wowdb_sys_ 前缀>_<用途>` / `uk_<同>_<列>` / `ft_<同>_<列>`；枚举 CHECK 为 `ck_<表名段>_<列>`；索引 / 唯一键一律写成独立的 `CREATE [UNIQUE] INDEX IF NOT EXISTS`，不写在 `CREATE TABLE` 内。`tables.test.ts` 按 `^CREATE TABLE IF NOT EXISTS` 扫描全部迁移文件断言恰好 38 张，并静态拦截 MySQL 残留（`ENGINE=` / `utf8mb4` / `UNSIGNED` / `ENUM(` / `AUTO_INCREMENT` / `TINYINT` / `DATETIME` 等）。
+**索引与约束命名（PG 的索引名属于 schema 而非表，全库必须唯一）**：`idx_<表名去 wowdb_ / wowdb_sys_ 前缀>_<用途>` / `uk_<同>_<列>` / `ft_<同>_<列>`；枚举 CHECK 为 `ck_<表名段>_<列>`；索引 / 唯一键一律写成独立的 `CREATE [UNIQUE] INDEX IF NOT EXISTS`，不写在 `CREATE TABLE` 内。`tables.test.ts` 按 `^CREATE TABLE IF NOT EXISTS` 扫描全部迁移文件断言恰好 39 张，并静态拦截 MySQL 残留（`ENGINE=` / `utf8mb4` / `UNSIGNED` / `ENUM(` / `AUTO_INCREMENT` / `TINYINT` / `DATETIME` 等）。
 
 **依赖方向（强制）**：运行时依赖仅 `kysely`（类型用途）；禁止引入任何 `apps/*` 包、`pg`、`mysql2`、ioredis、React、Express（ESLint 静态阻断）。
 
@@ -68,7 +68,7 @@ src/
 ### 架构强制项（违反视为事故级）
 
 1. **DDL 与 `src/schema.ts` 必须同时改**：新增表 / 字段时，`migrations/*.sql`、`schema.ts`、`tables.ts` 三处同提交；`src/index.ts` 的编译期守卫与 `tables.test.ts` 会拦漏改。
-2. **35 / 3 的划分不可模糊**：业务表才参与影子表切表，控制表（`wowdb_sys_*`）永不进入 `CONTENT_TABLES`。
+2. **35 / 4 的划分不可模糊**：业务表才参与影子表切表，控制表（`wowdb_sys_*`）永不进入 `CONTENT_TABLES`。
 3. 键列（主键、外键、过滤维度）一律 `NOT NULL`；可选外键显式 `NULL` 并在 TS 侧标 `| null`。
 4. 新增索引必须写明用途注释或对应查询场景，禁止无查询依据的“预防性索引”。
 5. 枚举值统一 `text` + 命名 `CHECK (ck_…)` 并在 TS 侧写成字符串字面量联合类型，禁止用魔法数字。
@@ -78,7 +78,7 @@ src/
 ## 5. 测试规范
 
 - 单测**就近放置**（`src/**/*.test.ts`），纯文件解析 + 纯内存断言，零数据库连接。
-- 必测不变量：表数量（35 / 3 / 38）、DDL 与清单集合相等、前缀规则、每表 `PRIMARY KEY`、索引命名前缀与全库唯一、`ft_*` 必须 `gin_bigm_ops`、CHECK 命名 `ck_`、无 MySQL 残留、影子表命名。
+- 必测不变量：表数量（35 / 4 / 39）、DDL 与清单集合相等、前缀规则、每表 `PRIMARY KEY`、索引命名前缀与全库唯一、`ft_*` 必须 `gin_bigm_ops`、CHECK 命名 `ck_`、无 MySQL 残留、影子表命名。
 - 新增表后必须跑 `pnpm --filter @acore-wowdb/db test`，红灯即视为 DDL 未同步。
 
 ## 6. 任务完成后检查清单

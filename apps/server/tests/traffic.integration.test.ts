@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { closeRedis, getRedis } from '../src/db/redis.js';
+import { resetSystemConfigCache } from '../src/services/system-config.service.js';
 
 const BROWSER_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -62,6 +63,7 @@ describe('访问统计采集与导出（真实 Redis）', () => {
   beforeAll(async () => {
     env.TRAFFIC_TRACK_ENABLED = true;
     env.TRAFFIC_EXPORT_TOKEN = TOKEN;
+    resetSystemConfigCache();
     await clearTrafficKeys();
   });
 
@@ -69,6 +71,7 @@ describe('访问统计采集与导出（真实 Redis）', () => {
     await clearTrafficKeys();
     env.TRAFFIC_TRACK_ENABLED = originalTrack;
     env.TRAFFIC_EXPORT_TOKEN = originalToken;
+    resetSystemConfigCache();
     await closeRedis();
   });
 

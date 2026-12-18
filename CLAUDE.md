@@ -15,7 +15,7 @@
 **三条不可妥协的边界**：
 
 - 对 `acore_world` **严格只读、零 DDL**；线上服务不持有源库凭据。
-- 运行时只读派生库 `acore_wowdb`（PostgreSQL 16，35 张 `wowdb_*` 业务表 + 3 张 `wowdb_sys_*` 控制表）。
+- 运行时只读派生库 `acore_wowdb`（PostgreSQL 16，35 张 `wowdb_*` 业务表 + 4 张 `wowdb_sys_*` 控制表）。
 - `apps/sync` 源码与源库凭据**绝不进入生产镜像**。
 
 ## 2. 代码目录登记表
@@ -27,7 +27,7 @@
 | `apps/embed` | `@acore-wowdb/embed` | 零运行时依赖 Tooltip SDK → `dist/power.js`（≤15KB gzip） | [apps/embed/CLAUDE.md](apps/embed/CLAUDE.md) |
 | `apps/sync` | `@acore-wowdb/sync` | 离线 ETL 同步器 `wowdb-sync`（五段式管道 + 原子切表；独立资产管线 `assets upload` 图标 → COS、`assets maps upload` MPQ 世界地图贴图 4×3 拼图 + ffmpeg → PNG → COS、`assets models upload` MPQ 3D 模型 M2 / SKIN / BLP → COS、`assets previews upload` acore-resouces 生态预览图 → COS） | [apps/sync/CLAUDE.md](apps/sync/CLAUDE.md) |
 | `packages/shared` | `@acore-wowdb/shared` | 零框架契约层（zod 契约 + 3.3.5a 常量 + 纯工具） | [packages/shared/CLAUDE.md](packages/shared/CLAUDE.md) |
-| `packages/db` | `@acore-wowdb/db` | 38 张表 PostgreSQL DDL + Kysely 强类型 + 权威表清单 + 连接串解析 `parsePgUrl` | [packages/db/CLAUDE.md](packages/db/CLAUDE.md) |
+| `packages/db` | `@acore-wowdb/db` | 39 张表 PostgreSQL DDL + Kysely 强类型 + 权威表清单 + 连接串解析 `parsePgUrl` | [packages/db/CLAUDE.md](packages/db/CLAUDE.md) |
 | `e2e` | `@acore-wowdb/e2e` | 顶层 Playwright 端到端测试 | —（规则同 `docs/arch/04`） |
 | `docker/` | — | `Dockerfile`（SCF 单镜像）+ `postgres/`（派生库镜像：PG 16 + pg_bigm + 三库初始化）+ 生产/开发 compose | `docs/arch/05` |
 | `scripts/` | — | `deploy/`（SCF 更新镜像）、`backup/`（pg_dump 逻辑备份） | `docs/arch/05` |
@@ -49,6 +49,7 @@ make test-integration  # 真实测试库（acore_wowdb_test）+ Redis 集成测�
 make build             # 全仓构建（含 power.js 体积门禁）
 make migrate           # 应用 packages/db/migrations/*.sql（幂等）
 make sync              # 本地同步器（默认 verify；支持 ARGS="full --entities items"）
+make config            # 运行期系统配置 CLI（wowdb_sys_config：list / set / unset / set-traffic-token）
 make backup            # PostgreSQL 逻辑备份 + 14 天清理
 ```
 

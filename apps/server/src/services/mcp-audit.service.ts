@@ -1,8 +1,8 @@
 import { mcpAuditRecordSchema, type McpAuditRecord } from '@acore-wowdb/shared';
 
-import { env } from '../config/env.js';
 import { logger } from '../middleware/logger.js';
 import * as auditRepo from '../repositories/mcp-audit.repo.js';
+import { getSystemConfig } from './system-config.service.js';
 
 const ARGS_SUMMARY_MAX = 255;
 const SENSITIVE_KEY_RE = /token|secret|password|authorization|cookie/i;
@@ -37,12 +37,13 @@ export function summarizeArgs(args: unknown): string {
  */
 export async function writeMcpAudit(record: McpAuditRecord): Promise<void> {
   const parsed = mcpAuditRecordSchema.parse(record);
+  const { mcpAuditTimeoutMs } = await getSystemConfig();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
       auditRepo.insertMcpAudit(parsed),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('MCP 审计写入超时')), env.MCP_AUDIT_TIMEOUT_MS);
+        timer = setTimeout(() => reject(new Error('MCP 审计写入超时')), mcpAuditTimeoutMs);
       }),
     ]);
   } catch (error) {

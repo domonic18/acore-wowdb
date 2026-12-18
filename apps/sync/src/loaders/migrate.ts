@@ -30,11 +30,11 @@ export interface MigrateResult {
   readonly appliedStatements: number;
   readonly skippedExisting: number;
   readonly tableCount: number;
-  /** 是否已给运行时角色 wowdb_app 授予 MCP 两表写权限（角色不存在的环境——如本地用超级用户直连——为 false） */
+  /** 是否已给运行时角色 wowdb_app 授予控制表写权限（角色不存在的环境——如本地用超级用户直连——为 false） */
   readonly runtimeGrants: boolean;
 }
 
-/** 线上运行时角色（docker/postgres/init/01-init.sh 建库时创建）：SELECT / 序列 USAGE 来自建库时的默认权限，MCP 两表的写权限只能等表建好后在这里补 */
+/** 线上运行时角色（docker/postgres/init/01-init.sh 建库时创建）：SELECT / 序列 USAGE 来自建库时的默认权限，控制表的写权限只能等表建好后在这里补 */
 const RUNTIME_ROLE = 'wowdb_app';
 
 /** 已存在对象的 SQLSTATE：表（42P07）、列（42701）、索引 / 序列等对象（42712）；DDL 全部 IF NOT EXISTS，正常不会触发 */
@@ -67,6 +67,10 @@ async function ensureRuntimeGrants(db: WowDbClient): Promise<boolean> {
   // 令牌 CLI（create / rotate / revoke / cleanup）与函数进程同用运行时角色：tokens 要 INSERT，audit 的 DELETE 只供 cleanup 清理旧行
   await db.execute(`GRANT INSERT, SELECT, DELETE ON TABLE wowdb_sys_mcp_audit TO ${RUNTIME_ROLE}`);
   await db.execute(`GRANT INSERT, SELECT, UPDATE ON TABLE wowdb_sys_mcp_tokens TO ${RUNTIME_ROLE}`);
+  // 系统配置：函数进程读（SELECT），`make config` CLI 写（INSERT / UPDATE / DELETE），与函数共用运行时角色
+  await db.execute(
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE wowdb_sys_config TO ${RUNTIME_ROLE}`,
+  );
   return true;
 }
 

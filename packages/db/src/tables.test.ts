@@ -33,10 +33,10 @@ function ddlTableNames(): string[] {
 }
 
 describe('权威表清单', () => {
-  it('业务表 35 张、系统控制表 3 张，合计 38 张', () => {
+  it('业务表 35 张、系统控制表 4 张，合计 39 张', () => {
     expect(CONTENT_TABLES).toHaveLength(35);
-    expect(SYS_TABLES).toHaveLength(3);
-    expect(ALL_TABLES).toHaveLength(38);
+    expect(SYS_TABLES).toHaveLength(4);
+    expect(ALL_TABLES).toHaveLength(39);
   });
 
   it('两张清单互不重叠且无重复表名', () => {
@@ -74,9 +74,9 @@ describe('权威表清单', () => {
 describe('DDL 与表清单一致性', () => {
   const ddlNames = ddlTableNames();
 
-  it('DDL 恰好声明 38 张表，无重复', () => {
-    expect(ddlNames).toHaveLength(38);
-    expect(new Set(ddlNames).size).toBe(38);
+  it('DDL 恰好声明 39 张表，无重复', () => {
+    expect(ddlNames).toHaveLength(39);
+    expect(new Set(ddlNames).size).toBe(39);
   });
 
   it('DDL 表名与清单完全一致（漏表 / 多表都算失败）', () => {

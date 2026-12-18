@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { env } from '../src/config/env.js';
 import { createApp } from '../src/app.js';
+import { resetSystemConfigCache } from '../src/services/system-config.service.js';
 
 vi.mock('../src/db/kysely.js', () => ({
   getDb: () => {
@@ -50,6 +51,7 @@ const RANGE = { from: '2026-12-17T02:00:00Z', to: '2026-12-18T02:00:00Z' };
 
 afterEach(() => {
   env.TRAFFIC_EXPORT_TOKEN = 'test-traffic-token';
+  resetSystemConfigCache();
   redisState.hashes.clear();
   redisState.hll.clear();
 });
@@ -99,6 +101,7 @@ describe('GET /api/internal/traffic', () => {
 
   it('当服务端未配置令牌时应与不存在路径同为 404', async () => {
     env.TRAFFIC_EXPORT_TOKEN = '';
+    resetSystemConfigCache();
     const app = createApp({ publicDir: null });
     const response = await request(app).get('/api/internal/traffic').set(AUTH);
     const unknown = await request(app).get('/api/internal/nothing');

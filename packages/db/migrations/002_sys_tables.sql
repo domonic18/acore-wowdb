@@ -1,6 +1,7 @@
--- acore-wowdb 系统控制表 DDL（PostgreSQL 16，3 张，独立持久维护，绝不参与影子表事务化原子切换；35 张业务表见 001_content_tables.sql）
--- 运行时账号 wowdb_app 的权限：wowdb_sys_sync_runs 仅 SELECT；wowdb_sys_mcp_tokens 仅 SELECT + UPDATE；
---   wowdb_sys_mcp_audit 仅 INSERT（90 天留存清理由 CLI cleanup 以 DDL 账号执行 DELETE）
+-- acore-wowdb 系统控制表 DDL（PostgreSQL 16，4 张，独立持久维护，绝不参与影子表事务化原子切换；35 张业务表见 001_content_tables.sql）
+-- 运行时账号 wowdb_app 的权限（由 wowdb-sync migrate 的 ensureRuntimeGrants 补表级授权）：
+--   wowdb_sys_sync_runs 仅 SELECT；wowdb_sys_mcp_tokens 仅 SELECT + UPDATE；wowdb_sys_config 读写（服务端 SELECT、配置 CLI INSERT / UPDATE / DELETE）；
+--   wowdb_sys_mcp_audit 仅 INSERT + DELETE（90 天留存清理由 CLI cleanup 执行 DELETE）
 -- 类型映射与命名约定同 001：枚举列 → text + 命名 CHECK；AUTO_INCREMENT → identity；DATETIME(3) → timestamptz(3)，
 --   时间一律由写入侧显式给值（now() 或参数化 Date），禁止依赖会话时区
 -- 幂等：全部 IF NOT EXISTS，可重复执行
@@ -62,3 +63,15 @@ CREATE TABLE IF NOT EXISTS wowdb_sys_mcp_audit (
 CREATE INDEX IF NOT EXISTS idx_mcp_audit_token_time ON wowdb_sys_mcp_audit (token_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_mcp_audit_tool_time ON wowdb_sys_mcp_audit (tool_name, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_mcp_audit_created_at ON wowdb_sys_mcp_audit (created_at);
+
+-- 运行期系统配置（DB 优先、未录入的行回落环境变量 / 默认值；改库后服务端 ≤30s 热生效，管理入口为 `make config`）
+-- 密钥类配置只存 SHA-256 哈希（is_secret 标记，CLI 掩码回显），绝不落明文
+CREATE TABLE IF NOT EXISTS wowdb_sys_config (
+  config_key    varchar(64) NOT NULL,
+  config_value  text NOT NULL,
+  is_secret     boolean NOT NULL DEFAULT false,
+  updated_by    varchar(64) NOT NULL DEFAULT '',
+  updated_at    timestamptz(3) NOT NULL DEFAULT now(),
+  PRIMARY KEY (config_key),
+  CONSTRAINT ck_config_key CHECK (config_key ~ '^[a-z][a-z0-9_]{1,63}$')
+);

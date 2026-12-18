@@ -1,14 +1,15 @@
 import type { Request, Response } from 'express';
 
-import { env } from '../config/env.js';
 import { AppError } from '../errors/app-error.js';
 import { createIpRateLimiter } from '../middleware/rate-limit.js';
 import { consumeTokenQuota } from '../services/mcp-quota.service.js';
 import { authenticateMcpToken, type McpTokenAuthContext } from '../services/mcp-token.service.js';
+import { peekSystemConfig } from '../services/system-config.service.js';
 import type { AnyMcpToolDefinition } from './context.js';
 import { MCP_TOOL_BY_NAME } from './tools.js';
 
-const mcpIpLimiter = createIpRateLimiter({ domain: 'mcp', rpm: env.MCP_IP_RPM });
+// 快照由先于 MCP 路由挂载的 trafficTracker 每请求预热；未预热时 peek 回落环境变量
+const mcpIpLimiter = createIpRateLimiter({ domain: 'mcp', rpm: () => peekSystemConfig().mcpIpRpm });
 const BEARER_RE = /^Bearer\s+(\S+)$/i;
 const CLIENT_IP_MAX = 45;
 

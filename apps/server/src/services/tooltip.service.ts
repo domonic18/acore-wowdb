@@ -31,7 +31,6 @@ import {
   type TooltipPayload,
 } from '@acore-wowdb/shared';
 
-import { env } from '../config/env.js';
 import { AppError } from '../errors/app-error.js';
 import { findTooltipBatchSummaries, type ParsedTooltipKey } from '../repositories/tooltip.repo.js';
 import { LruCache, getDataVersion, getOrSetCached } from './cache.service.js';
@@ -40,6 +39,7 @@ import { getNpcDetail } from './npc.service.js';
 import { getObjectDetail } from './object.service.js';
 import { getQuestDetail } from './quest.service.js';
 import { getSpellDetail } from './spell.service.js';
+import { getSystemConfig } from './system-config.service.js';
 
 export const TOOLTIP_BATCH_MAX_KEYS = 50;
 export const TOOLTIP_DYNAMIC_LRU_LIMIT = 500;
@@ -548,6 +548,7 @@ export async function getTooltip(
   id: number,
   params?: TooltipDynamicParams,
 ): Promise<TooltipPayload> {
+  const { publicBaseUrl } = await getSystemConfig();
   // NPC / 物体 / 任务 / 法术没有附魔 / 宝石 / 套装概念，动态参数无意义，恒走版本化 Redis 缓存
   if (
     entityType === 'npc' ||
@@ -566,18 +567,18 @@ export async function getTooltip(
     const cached = await getOrSetCached(`tooltip:${entityType}:${id}`, async () => {
       if (entityType === 'npc') {
         const npc = await getNpcDetail(id);
-        return buildNpcTooltipPayload(npc, env.PUBLIC_BASE_URL);
+        return buildNpcTooltipPayload(npc, publicBaseUrl);
       }
       if (entityType === 'object') {
         const object = await getObjectDetail(id);
-        return buildObjectTooltipPayload(object, env.PUBLIC_BASE_URL);
+        return buildObjectTooltipPayload(object, publicBaseUrl);
       }
       if (entityType === 'quest') {
         const quest = await getQuestDetail(id);
-        return buildQuestTooltipPayload(quest, env.PUBLIC_BASE_URL);
+        return buildQuestTooltipPayload(quest, publicBaseUrl);
       }
       const spell = await getSpellDetail(id);
-      return buildSpellTooltipPayload(spell, env.PUBLIC_BASE_URL);
+      return buildSpellTooltipPayload(spell, publicBaseUrl);
     });
     if (!cached) {
       throw AppError.notFound(`${label} ${id} 不存在`);
@@ -592,7 +593,7 @@ export async function getTooltip(
   if (!hasDynamicParams(params)) {
     const cached = await getOrSetCached(`tooltip:item:${id}`, async () => {
       const item = await getItemDetail(id);
-      return buildItemTooltipPayload(item, env.PUBLIC_BASE_URL);
+      return buildItemTooltipPayload(item, publicBaseUrl);
     });
     if (!cached) {
       throw AppError.notFound(`物品 ${id} 不存在`);
@@ -607,7 +608,7 @@ export async function getTooltip(
   if (hit) return hit;
 
   const item = await getItemDetail(id);
-  const payload = buildItemTooltipPayload(item, env.PUBLIC_BASE_URL, params);
+  const payload = buildItemTooltipPayload(item, publicBaseUrl, params);
   dynamicTooltipLru.set(lruKey, payload);
   return payload;
 }

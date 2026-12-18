@@ -7,7 +7,8 @@ import { logger } from './logger.js';
 
 export interface IpRateLimitOptions {
   readonly domain: string;
-  readonly rpm: number;
+  /** 固定数值或每次请求求值（运行期配置热更新，经 peekSystemConfig） */
+  readonly rpm: number | (() => number);
 }
 
 const WINDOW_SEC = 60;
@@ -42,7 +43,7 @@ export function createIpRateLimiter(options: IpRateLimitOptions) {
       next();
       return;
     }
-    if (count > options.rpm) {
+    if (count > (typeof options.rpm === 'function' ? options.rpm() : options.rpm)) {
       const retryAfterSec = Math.max(1, Math.ceil((WINDOW_MS - (now % WINDOW_MS)) / 1000));
       next(AppError.rateLimited('请求过于频繁，请稍后再试', retryAfterSec));
       return;

@@ -29,7 +29,8 @@ const envSchema = z.object({
   REDIS_URL: z.string().url(),
   REDIS_KEY_PREFIX: z.string().min(1).default('wowdb:dev:'),
 
-  PUBLIC_BASE_URL: z.string().url(),
+  // 以下 6 项运行时配置以 wowdb_sys_config 表为准（`make config` 写入，≤30s 热生效），env 仅作回落 / 默认值
+  PUBLIC_BASE_URL: z.string().url().optional(),
   CORS_ALLOWED_ORIGINS: z.string().default(''),
   VITE_ASSET_BASE_URL: z.string().default(''),
 
@@ -54,10 +55,6 @@ export const env: Env = envSchema.parse(process.env);
 
 /** 派生库连接参数（host / port / user / password / database），连接池与集成测试的 *_test 安全守卫共用 */
 export const pgConn: PgConnectionString = env.WOWDB_PG_URL;
-
-export const corsAllowedOrigins: string[] = env.CORS_ALLOWED_ORIGINS.split(',')
-  .map((origin) => origin.trim())
-  .filter((origin) => origin.length > 0);
 
 function parseOrigin(url: string): string | null {
   const trimmed = url.trim();

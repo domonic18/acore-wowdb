@@ -3,7 +3,7 @@ PROJECT := acore-wowdb
 COMPOSE_DEV := docker compose -f docker/docker-compose.dev.yml -p $(PROJECT) --env-file .env
 COMPOSE_PROD := docker compose -f docker/docker-compose.yml -p $(PROJECT) --env-file .env
 
-.PHONY: help install dev dev-up dev-down build check test test-integration test-e2e up down logs migrate sync backup mcp-token
+.PHONY: help install dev dev-up dev-down build check test test-integration test-e2e up down logs migrate sync backup mcp-token config
 
 help: ## 显示可用命令
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -51,7 +51,7 @@ logs: ## 查看本地全栈容器日志
 sync: ## 本地执行离线同步器 wowdb-sync（默认 verify；例：make sync ARGS="full --entities items --limit 500"）
 	pnpm --filter @acore-wowdb/sync start -- $(if $(ARGS),$(ARGS),verify)
 
-migrate: ## 对派生库应用 packages/db/migrations/*.sql（幂等，需 .env 的 WOWDB_PG_URL；表齐后给运行时角色 wowdb_app 补 MCP 两表写权限）
+migrate: ## 对派生库应用 packages/db/migrations/*.sql（幂等，需 .env 的 WOWDB_PG_URL；表齐后给运行时角色 wowdb_app 补控制表写权限）
 	pnpm --filter @acore-wowdb/sync start -- migrate
 
 backup: ## 执行 PostgreSQL 逻辑备份（pg_dump -Fc）并自动清理 14 天前旧包
@@ -59,3 +59,6 @@ backup: ## 执行 PostgreSQL 逻辑备份（pg_dump -Fc）并自动清理 14 天
 
 mcp-token: ## 执行 MCP 令牌 CLI（示例：make mcp-token ARGS="list"）
 	pnpm --filter @acore-wowdb/server mcp:token -- $(ARGS)
+
+config: ## 执行运行期系统配置 CLI（示例：make config ARGS="list"；写入 / 删除 / 令牌见 help）
+	pnpm --filter @acore-wowdb/server run config -- $(ARGS)

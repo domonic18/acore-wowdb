@@ -11,7 +11,8 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
     "test": "vitest run",
-    "mcp:token": "tsx --env-file-if-exists=../../.env src/cli/mcp-token.ts"
+    "mcp:token": "tsx --env-file-if-exists=../../.env src/cli/mcp-token.ts",
+    "config": "tsx --env-file-if-exists=../../.env src/cli/config.ts"
   },
   "dependencies": {
     "@acore-wowdb/db": "workspace:*",

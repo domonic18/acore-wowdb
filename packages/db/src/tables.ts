@@ -50,11 +50,12 @@ export const CONTENT_TABLES = [
 
 export type ContentTable = (typeof CONTENT_TABLES)[number];
 
-/** 独立持久维护、绝不参与切表的 3 张系统控制表 */
+/** 独立持久维护、绝不参与切表的 4 张系统控制表 */
 export const SYS_TABLES = [
   'wowdb_sys_sync_runs',
   'wowdb_sys_mcp_tokens',
   'wowdb_sys_mcp_audit',
+  'wowdb_sys_config',
 ] as const satisfies readonly (keyof Database)[];
 
 export type SysTable = (typeof SYS_TABLES)[number];

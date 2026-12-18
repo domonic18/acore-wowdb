@@ -27,7 +27,6 @@ import {
 } from '@acore-wowdb/shared';
 import type { z } from 'zod';
 
-import { env } from '../config/env.js';
 import { AppError } from '../errors/app-error.js';
 import * as dictService from '../services/dict.service.js';
 import * as itemService from '../services/item.service.js';
@@ -38,6 +37,7 @@ import * as questService from '../services/quest.service.js';
 import * as searchService from '../services/search.service.js';
 import * as siteService from '../services/site.service.js';
 import * as spellService from '../services/spell.service.js';
+import { peekSystemConfig } from '../services/system-config.service.js';
 import * as tooltipService from '../services/tooltip.service.js';
 import * as zoneService from '../services/zone.service.js';
 import type {
@@ -84,7 +84,7 @@ function defineTool<S extends z.ZodType>(spec: McpToolDefinition<S>): AnyMcpTool
 }
 
 function urlFor(entityType: EntityType, id: number): string {
-  return buildEntityUrl(env.PUBLIC_BASE_URL, ENTITY_PATH_SEGMENTS[entityType], id);
+  return buildEntityUrl(peekSystemConfig().publicBaseUrl, ENTITY_PATH_SEGMENTS[entityType], id);
 }
 
 const REF_TYPE_ENTITY: Readonly<Record<string, EntityType>> = {
@@ -488,7 +488,7 @@ const getItemTool = defineTool({
     };
     if (include.has('tooltip')) {
       output.tooltipLines = tooltipService
-        .buildItemTooltipPayload(item, env.PUBLIC_BASE_URL)
+        .buildItemTooltipPayload(item, peekSystemConfig().publicBaseUrl)
         .lines.map((line) => line.text);
     }
     if (include.has('sources')) {
@@ -939,7 +939,7 @@ const getMountTool = defineTool({
           descriptionZh: itemDetail.descriptionZh,
           detail: itemDetail.detail,
           tooltipLines: tooltipService
-            .buildItemTooltipPayload(itemDetail, env.PUBLIC_BASE_URL)
+            .buildItemTooltipPayload(itemDetail, peekSystemConfig().publicBaseUrl)
             .lines.map((line) => line.text),
         };
         const sources = await itemService.getItemSources(itemDetail.id, {

@@ -82,7 +82,7 @@ async function countStatements(dir: string): Promise<number> {
 }
 
 describe('migrateWowDb', () => {
-  it('当目标库为空且 pg_bigm 已安装时应按文件名顺序执行全部语句并确认 38 张表齐全', async () => {
+  it('当目标库为空且 pg_bigm 已安装时应按文件名顺序执行全部语句并确认 39 张表齐全', async () => {
     const { db, executed } = makeStub({});
     const result = await migrateWowDb(db);
     expect(result.files).toEqual(['001_content_tables.sql', '002_sys_tables.sql']);
@@ -125,8 +125,8 @@ describe('migrateWowDb', () => {
       const { db, executed } = makeStub({ failOn: { match, code } });
       const result = await migrateWowDb(db, dir);
       expect(result.skippedExisting).toBe(1);
-      // executed 末尾还有两条给 wowdb_app 的 GRANT，不计入 appliedStatements
-      expect(result.appliedStatements).toBe(executed.length - 1 - 2);
+      // executed 末尾还有三条给 wowdb_app 的 GRANT，不计入 appliedStatements
+      expect(result.appliedStatements).toBe(executed.length - 1 - 3);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -145,7 +145,7 @@ describe('migrateWowDb', () => {
     expect(executed).toHaveLength(0);
   });
 
-  it('当运行时角色 wowdb_app 存在时应在全部 DDL 之后授予 MCP 两表写权限', async () => {
+  it('当运行时角色 wowdb_app 存在时应在全部 DDL 之后授予控制表写权限', async () => {
     const { db, executed } = makeStub({});
     const result = await migrateWowDb(db);
     expect(result.runtimeGrants).toBe(true);
@@ -153,8 +153,9 @@ describe('migrateWowDb', () => {
     expect(grants).toEqual([
       'GRANT INSERT, SELECT, DELETE ON TABLE wowdb_sys_mcp_audit TO wowdb_app',
       'GRANT INSERT, SELECT, UPDATE ON TABLE wowdb_sys_mcp_tokens TO wowdb_app',
+      'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE wowdb_sys_config TO wowdb_app',
     ]);
-    expect(executed.indexOf(grants[0]!)).toBe(executed.length - 2);
+    expect(executed.indexOf(grants[0]!)).toBe(executed.length - 3);
     expect(executed.indexOf('CREATE TABLE IF NOT EXISTS wowdb_sys_mcp_audit')).toBeLessThan(
       executed.indexOf(grants[0]!),
     );

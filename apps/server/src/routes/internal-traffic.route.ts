@@ -10,7 +10,7 @@ import * as trafficService from '../services/traffic.service.js';
 export const internalTrafficRouter: IRouter = Router();
 
 internalTrafficRouter.get('/traffic', async (req, res, next) => {
-  const auth = trafficService.authorizeTrafficExport(req.headers.authorization);
+  const auth = await trafficService.authorizeTrafficExport(req.headers.authorization);
   if (auth === 'disabled') {
     next();
     return;

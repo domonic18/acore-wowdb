@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '../config/env.js';
 import { createApp } from '../app.js';
 import { recordTraffic } from '../services/traffic.service.js';
+import { resetSystemConfigCache } from '../services/system-config.service.js';
 import type * as TrafficService from '../services/traffic.service.js';
 
 vi.mock('../db/kysely.js', () => ({
@@ -35,11 +36,13 @@ function recordedSamples() {
 // vitest.config 默认旁路采集（单测零网络），本文件显式开启验证采集行为
 beforeEach(() => {
   env.TRAFFIC_TRACK_ENABLED = true;
+  resetSystemConfigCache();
   vi.mocked(recordTraffic).mockClear();
 });
 
 afterEach(() => {
   env.TRAFFIC_TRACK_ENABLED = false;
+  resetSystemConfigCache();
 });
 
 describe('trafficTracker', () => {
@@ -77,6 +80,7 @@ describe('trafficTracker', () => {
 
   it('当统计开关关闭时任何请求都不计数', async () => {
     env.TRAFFIC_TRACK_ENABLED = false;
+    resetSystemConfigCache();
     const app = createApp({ publicDir: null });
 
     await request(app).get('/healthz');

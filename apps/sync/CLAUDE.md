@@ -11,7 +11,7 @@
 ## 2. 开发命令
 
 ```bash
-make migrate                                                         # 幂等建表（38 张表：35 业务 + 3 控制；前置校验 pg_bigm 扩展，表齐后若存在运行时角色 wowdb_app 则授予 MCP 两表写权限：tokens INSERT / UPDATE、audit INSERT / DELETE）
+make migrate                                                         # 幂等建表（39 张表：35 业务 + 4 控制；前置校验 pg_bigm 扩展，表齐后若存在运行时角色 wowdb_app 则授予控制表写权限：tokens INSERT / UPDATE、audit INSERT / SELECT / DELETE、config SELECT / INSERT / UPDATE / DELETE）
 pnpm --filter @acore-wowdb/sync start -- verify                      # 本地只读校验
 pnpm --filter @acore-wowdb/sync start -- verify --target staging     # 校验 staging 命名空间（版本键前缀 wowdb:staging:）
 pnpm --filter @acore-wowdb/sync start -- full --entities items       # 全量物品同步（原子切表）
@@ -103,7 +103,7 @@ tests/
 ### 架构强制项（违反视为事故级）
 
 1. **源库只读**：`acore_world` 账号只有 `SELECT`，代码中禁止出现针对源库的 `INSERT/UPDATE/DELETE/DDL`。
-2. **切表必须走影子表且按实体 scope**：写入 `wowdb_*__next`，质量守卫通过后在**单事务**内切换该实体的 scope 表（`SET LOCAL lock_timeout = '10s'` → 每表 `ALTER TABLE x RENAME TO x__old` / `x__next RENAME TO x` / `DROP TABLE x__old` → 把 LIKE 复制出的 `__next` 默认索引名与 identity 序列名改回原名，任一语句失败整体 ROLLBACK、线上表原样；`ITEM / NPC / ZONE / OBJECT / VENDOR / QUEST / SPELL / DICT / MODEL / PREVIEW_SCOPE_TABLES`，最终收敛至 `CONTENT_TABLES` 全部 35 张）；`wowdb_sys_*` 三张控制表永不参与切表。失败只 drop 影子表并记 `failed`，绝不带病切表。
+2. **切表必须走影子表且按实体 scope**：写入 `wowdb_*__next`，质量守卫通过后在**单事务**内切换该实体的 scope 表（`SET LOCAL lock_timeout = '10s'` → 每表 `ALTER TABLE x RENAME TO x__old` / `x__next RENAME TO x` / `DROP TABLE x__old` → 把 LIKE 复制出的 `__next` 默认索引名与 identity 序列名改回原名，任一语句失败整体 ROLLBACK、线上表原样；`ITEM / NPC / ZONE / OBJECT / VENDOR / QUEST / SPELL / DICT / MODEL / PREVIEW_SCOPE_TABLES`，最终收敛至 `CONTENT_TABLES` 全部 35 张）；`wowdb_sys_*` 四张控制表永不参与切表。失败只 drop 影子表并记 `failed`，绝不带病切表。
 3. **切换必须写 `wowdb_sys_sync_runs`**（`sync_version`、`target_env`、`status`、`dbc_fingerprint`、`stats_json`、`duration_ms`）并刷新 Redis 版本键；多实体逐实体各写一行。`started_at` / `finished_at` 为 `timestamptz(3)`，一律由库端 `now()` 写入；`id` 经 `INSERT … RETURNING id` 取回。
 4. **可见性软标记**：数据全量入库，噪音靠 `cu_flags` 屏蔽，禁止物理删除行。
 5. **共享表跨 scope 必须 carry-over**（`loaders/carry-over.ts`）：`search_index` / `spawns` / `loot_index` / `item_sources` 同属多个 scope，每个管道在 `*_CARRY_OVER_OWNERS` 里声明自己重建的「归属」行（`entity_type` / `loot_type` / `(source_type, ref_type)`），其余行从线上表原样带入影子表并由守卫核对行数；新实体接入共享表时必须声明归属，不得让任一管道清空他人行。**全量顺序固定 `npcs,zones,objects,vendors,quests,spells,items,dict,models,previews`**：区域等级区间读同轮生物，任务根区域沿同轮区域上溯、关系与来源只留线上已有实体，物体 / 商人 / 任务 / 法术写 `item_sources`（法术写 `craft`），物品管道最后叠加 `source_mask`，字典管道读同轮物品 / 法术 / 专业只物化线上已有实体，模型管道读同轮物品 / 生物的 display 集合，预览图管道读同轮物品 / 法术 / 生物的 id 集合。物品管道带入的 `wowdb_item_sources` / `wowdb_loot_index` 行按**本轮**物品集过滤：源库删物品后，物体 / 商人 / 任务 / 法术管道上一轮按旧物品集写入的行会悬空，而归属管道在物品切表前读不到新物品集，不剔除守卫永远无法通过——剔除数以 warn 记日志，下一轮归属管道重建后自然对齐（因此删物品后要跑两轮才全量收敛）。空库冷启动：`full` 全量（不带 `--limit`、实体列表含 `items`）检测到线上 `wowdb_items` 为空时自动先单独同步一轮物品作种子（物体 / 商人 / 任务 / 法术 / 字典 / 模型 / 预览都读线上物品集，而 `items` 排在它们之后），坐骑 `source_mask` 同样第二轮才收敛。

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '../config/env.js';
 import { getReadyRedis } from '../db/redis.js';
 import { AppError } from '../errors/app-error.js';
+import { resetSystemConfigCache } from './system-config.service.js';
 import {
   authorizeTrafficExport,
   classifyRequest,
@@ -13,6 +14,13 @@ import {
   recordTraffic,
   resolveTrafficRange,
 } from './traffic.service.js';
+
+vi.mock('../db/kysely.js', () => ({
+  getDb: () => {
+    throw new Error('unit test 无数据库');
+  },
+  closeDb: async () => undefined,
+}));
 
 vi.mock('../db/redis.js', () => ({
   getReadyRedis: vi.fn(),
@@ -102,6 +110,7 @@ beforeEach(() => {
 
 afterEach(() => {
   env.TRAFFIC_EXPORT_TOKEN = 'test-traffic-token';
+  resetSystemConfigCache();
 });
 
 describe('classifyRequest', () => {
@@ -209,14 +218,15 @@ describe('resolveTrafficRange', () => {
 });
 
 describe('authorizeTrafficExport', () => {
-  it('当令牌未配置时应返回 disabled', () => {
+  it('当令牌未配置时应返回 disabled', async () => {
     env.TRAFFIC_EXPORT_TOKEN = '';
-    expect(authorizeTrafficExport('Bearer anything')).toBe('disabled');
-    expect(authorizeTrafficExport(undefined)).toBe('disabled');
+    resetSystemConfigCache();
+    await expect(authorizeTrafficExport('Bearer anything')).resolves.toBe('disabled');
+    await expect(authorizeTrafficExport(undefined)).resolves.toBe('disabled');
   });
 
-  it('当 Bearer 匹配时应返回 ok', () => {
-    expect(authorizeTrafficExport('Bearer test-traffic-token')).toBe('ok');
+  it('当 Bearer 匹配时应返回 ok', async () => {
+    await expect(authorizeTrafficExport('Bearer test-traffic-token')).resolves.toBe('ok');
   });
 
   it.each([
@@ -225,8 +235,8 @@ describe('authorizeTrafficExport', () => {
     ['错误令牌', 'Bearer wrong-token'],
     ['空令牌', 'Bearer '],
     ['令牌含空格', 'Bearer test traffic token'],
-  ])('当 %s 时应返回 unauthorized', (_label, header) => {
-    expect(authorizeTrafficExport(header)).toBe('unauthorized');
+  ])('当 %s 时应返回 unauthorized', async (_label, header) => {
+    await expect(authorizeTrafficExport(header)).resolves.toBe('unauthorized');
   });
 });
 

@@ -16,7 +16,7 @@ const envSchema = z.object({
   ACORE_WORLD_MYSQL_PASSWORD: z.string().default(''),
   ACORE_WORLD_MYSQL_DATABASE: z.string().min(1),
 
-  // 目标库：派生库 acore_wowdb（PostgreSQL 16，35 张业务表事务化切表 + 3 张控制表）
+  // 目标库：派生库 acore_wowdb（PostgreSQL 16，35 张业务表事务化切表 + 4 张控制表）
   // 连接串（与 acore-manager 的 ACM_DB_URL 同口径）装载时即解析为连接参数，见下方 pgConn
   WOWDB_PG_URL: z.string().transform((value, ctx) => {
     const parsed = parsePgUrl(value);

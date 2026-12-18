@@ -6,7 +6,7 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 
-import { assetOrigin, corsAllowedOrigins } from './config/env.js';
+import { assetOrigin } from './config/env.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { httpLogger } from './middleware/logger.js';
 import { requestId } from './middleware/request-id.js';
@@ -16,6 +16,7 @@ import { compatRouter } from './routes/compat.route.js';
 import { healthzRouter } from './routes/healthz.route.js';
 import { internalTrafficRouter } from './routes/internal-traffic.route.js';
 import { mcpRouter } from './routes/mcp.route.js';
+import { getSystemConfig } from './services/system-config.service.js';
 
 export interface CreateAppOptions {
   /** 静态 SPA 目录覆写（生产容器默认 ./dist/public，测试可按需指定） */
@@ -64,7 +65,17 @@ export function createApp(options?: CreateAppOptions): Express {
       },
     }),
   );
-  app.use(cors({ origin: corsAllowedOrigins.length > 0 ? corsAllowedOrigins : false }));
+  // CORS 允许列表取自运行期配置（wowdb_sys_config，≤30s 热生效），避免启动时固化
+  app.use(
+    cors((_req, callback) => {
+      void getSystemConfig()
+        .then((config) => {
+          const allowed = config.corsAllowedOrigins;
+          callback(null, { origin: allowed.length > 0 ? [...allowed] : false });
+        })
+        .catch(() => callback(null, { origin: false }));
+    }),
+  );
   // 流量计数必须先于一切业务路由（含 MCP），才能覆盖 API / 静态 / SPA 全部出口
   app.use(trafficTracker);
   // MCP 端点自带 64 KiB 原始体解析与五重安全闸门（含分域 IP 限流），必须挂在全局 express.json 之前

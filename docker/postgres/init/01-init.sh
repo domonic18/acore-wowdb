@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # 首次初始化（数据目录为空时由官方入口脚本以超级用户执行一次；手动重放：docker compose exec postgres bash /docker-entrypoint-initdb.d/01-init.sh）
-# 职责：建角色（wowdb_sync 建表 / 切表 = 三库 owner，wowdb_app 线上运行时只读 + MCP 两表写入，wowdb_dev 仅开发且密码非空时才建）、
+# 职责：建角色（wowdb_sync 建表 / 切表 = 三库 owner，wowdb_app 线上运行时只读 + 控制表写入，wowdb_dev 仅开发且密码非空时才建）、
 #       建三库（C 排序 = 汉字按码点且不受 glibc 排序版本漂移影响、C.UTF-8 ctype = lower() 对带重音拉丁字母有效、template0 才允许指定排序规则）、
 #       每库装 pg_bigm、为后续建表者预设默认权限（SELECT / identity 序列 USAGE 授予 wowdb_app）。
-# 两张 MCP 控制表的写权限（tokens INSERT / UPDATE、audit INSERT / DELETE）是表级权限，建不出表时无从授予，由 wowdb-sync migrate 在表建好后补（ensureRuntimeGrants）。
+# 控制表的写权限（tokens INSERT / UPDATE、audit INSERT / SELECT / DELETE、config SELECT / INSERT / UPDATE / DELETE）是表级权限，建不出表时无从授予，由 wowdb-sync migrate 在表建好后补（ensureRuntimeGrants）。
 set -euo pipefail
 
 : "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 未设置}"

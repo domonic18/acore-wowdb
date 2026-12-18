@@ -1,7 +1,14 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../src/app.js';
+
+vi.mock('../src/db/kysely.js', () => ({
+  getDb: () => {
+    throw new Error('unit test 无数据库');
+  },
+  closeDb: async () => undefined,
+}));
 
 describe('GET /healthz', () => {
   it('返回状态与构建信息，并回写 RequestID', async () => {
