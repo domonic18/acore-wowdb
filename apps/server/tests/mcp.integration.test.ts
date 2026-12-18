@@ -91,6 +91,7 @@ describe('MCP /api/mcp 真实库与 Redis 集成测试', () => {
     await db.deleteFrom('wowdb_item_sources').execute();
     await db.deleteFrom('wowdb_search_index').execute();
     await db.deleteFrom('wowdb_items').execute();
+    await db.deleteFrom('wowdb_mounts').execute();
 
     await db
       .insertInto('wowdb_items')
@@ -134,6 +135,25 @@ describe('MCP /api/mcp 真实库与 Redis 集成测试', () => {
           maxCount: 1,
           maxDurability: 145,
         }),
+      })
+      .execute();
+
+    // 坐骑列表只 join 物品 / 生物取名称，缰绳与模型都缺失的坐骑也应列出并可直达详情页
+    await db
+      .insertInto('wowdb_mounts')
+      .values({
+        spell_id: 458,
+        item_id: null,
+        creature_id: null,
+        name_zh: '棕色马',
+        name_en: 'Brown Horse',
+        icon: 'ability_mount_ridinghorse',
+        mount_type: 'ground',
+        source_mask: 0,
+        speed_ground: 60,
+        speed_flying: 0,
+        cu_flags: 0,
+        detail_json: JSON.stringify({}),
       })
       .execute();
 
@@ -253,6 +273,20 @@ describe('MCP /api/mcp 真实库与 Redis 集成测试', () => {
     expect(auditRow.error_code).toBeNull();
     expect(auditRow.result_count).toBe(1);
     expect(auditRow.args_summary).toContain('49623');
+  });
+
+  it('当调用 list_mounts 命中时应把坐骑详情 URL 指向法术页而不是不存在的 /mount 路由', async () => {
+    const res = await mcPost(toolCall('list_mounts', { q: '棕色马' }), publicToken.plaintext);
+    expect(res.status).toBe(200);
+    expect(res.body.result.isError).toBeUndefined();
+    const payload = JSON.parse(res.body.result.content[0].text as string) as {
+      items: { spellId: number; url: string }[];
+    };
+    expect(payload.items).toHaveLength(1);
+    expect(payload.items[0]).toMatchObject({
+      spellId: 458,
+      url: expect.stringMatching(/\/spell\/458$/),
+    });
   });
 
   it('当调用 get_item 业务未命中时应返回 isError 结果并写入失败审计行', async () => {
