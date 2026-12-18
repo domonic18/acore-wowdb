@@ -16,19 +16,19 @@
 - **工程组织**：`pnpm workspaces` 六包 Monorepo（`apps/{web,embed,server,sync}` + `packages/{shared,db}`），仓库根 `Makefile` 为唯一命令入口；Node.js ≥ 22.14（< 23）+ pnpm 9.15.x（`packageManager` 钉版）
 - **前端与 Tooltip SDK**：`apps/web`（React 19 + TypeScript 5.9 + Vite 6 + React Router 7 + Tailwind CSS v4 + shadcn/ui + TanStack Query v5 / Table v8）；`apps/embed`（独立零依赖 IIFE → `/embed/power.js` ≤ 15KB gzipped）
 - **后端**：`apps/server`（Node.js 22 LTS + Express 5 + TypeScript 5.9 + Kysely + pg + ioredis + Zod + `@modelcontextprotocol/sdk`）
-- **数据层与同步**：`packages/db` 管理 39 张表统一 Schema（35 张 `wowdb_*` 业务表 + 4 张 `wowdb_sys_*` 控制表，PostgreSQL 16 + pg_bigm 中文 2-gram 索引）；离线同步器 `apps/sync` 只读融合 `acore_world` + `.dbc` 并走影子表 + 单事务切表
+- **数据层与同步**：`packages/db` 管理 39 张表统一 Schema（35 张 `wowdb_*` 业务表 + 4 张 `wowdb_sys_*` 控制表，PostgreSQL 16；全文索引按目标库可用扩展三档自适应：pg_bigm 中文 2-gram → pg_trgm → 无索引）；离线同步器 `apps/sync` 只读融合 `acore_world` + `.dbc` 并走影子表 + 单事务切表
 - **部署**：多阶段 `docker/Dockerfile`（`node:22.14-alpine`，端口 `9000`，`/healthz` 探针）产出单镜像（静态 SPA + API + Tooltip + MCP），可运行在任意容器 / 函数镜像平台；仓库内 `.github/workflows/` 的构建、部署与数据同步流水线是运营者参考实现
 
 ## 快速开始
 
 ### Level 0 · 空库启动（约 5 分钟）
 
-环境要求：Node.js 22.14+、corepack、Docker（本地 PostgreSQL 16 含 pg_bigm + Redis 7 依赖栈）。
+环境要求：Node.js 22.14+、corepack、Docker（本地 PostgreSQL 16 + Redis 7 依赖栈；镜像自带 pg_bigm 作为可选增强，没有也能跑，见下方「使用现成 PostgreSQL」）。
 
 ```bash
 cp .env.example .env   # 本地默认值即可直接启动；.env 永不入库
 make install           # corepack enable + pnpm install --frozen-lockfile
-make dev               # 起 PostgreSQL 16（含 pg_bigm）+ Redis 7，并行热重载 web(5173) + server(9000)
+make dev               # 起 PostgreSQL 16 + Redis 7，并行热重载 web(5173) + server(9000)
 ```
 
 打开 <http://localhost:5173> 即可看到站点骨架（`GET http://localhost:9000/healthz` 返回版本回显）。此时派生库为空：列表为空 / 接口返回空数据属预期，接上 Level 1 的数据即可完整使用。不配置任何资产时前端自动降级：图标走首字母兜底色块，地图 / 3D 模型 / 生态预览图降级为文字占位，不发任何资产请求。
@@ -66,7 +66,7 @@ make build             # 全仓构建（含 apps/embed power.js gzip ≤ 15KB �
 PostgreSQL 已由 Level 0 的 `make dev-up` 起好（`.env` 默认 `WOWDB_PG_URL` 即指向它），然后执行：
 
 ```bash
-make migrate   # 应用 packages/db/migrations/*.sql（39 张表：35 业务 + 4 控制，幂等）
+make migrate   # 应用 packages/db/migrations/*.sql（39 张表：35 业务 + 4 控制，幂等；全文索引按可用扩展自动选 pg_bigm → pg_trgm → 无，日志看 ftIndexMode）
 make sync ARGS="full --entities npcs,zones,objects,vendors,quests,spells,items,dict"
 make sync ARGS="verify"
 ```
@@ -74,8 +74,33 @@ make sync ARGS="verify"
 - 实体顺序固定：`npcs → zones → objects → vendors → quests → spells → items → dict`（后置实体读取同轮前置实体，顺序不对质量守卫会失败）；完整口径另含可选的 `models` 与 `previews`（见 Level 2）。
 - 本地 CLI 等价于 `pnpm --filter @acore-wowdb/sync start -- <ARGS>`；加 `--limit 500` 可做小样本冒烟（守卫放开全量比对）。
 - `verify` 只读核对派生库行数、残留影子表与 Redis 版本键。
-- 集成测试（可选）：`make test-integration` 需真实测试库 `acore_wowdb_test`（本地 compose 已建好）+ 上述源库 + Redis；`make check` 不需要。
+- 集成测试（可选）：`make test-integration` 需真实测试库 `<库名>_test`（由 `.env` 的 `WOWDB_PG_URL` 库名派生，本地 compose 已建好）+ 上述源库 + Redis；`make check` 不需要。
 - 数据默认相对路径（`./workspace/dbc`、`./workspace/mpq`）以**仓库根**为基准解析。
+
+### 使用现成 PostgreSQL（替代 compose 依赖栈里的数据库）
+
+任何能建库的 PostgreSQL 16（托管 / 自建均可）都能用，不需要 pg_bigm，也不需要 Docker：
+
+1. **建库与角色**（照 `docker/postgres/init/01-init.sh` 的口径；库名随意，下面的 `WOWDB_PG_URL` 指向它即可）：
+
+   ```sql
+   CREATE ROLE wowdb_sync LOGIN PASSWORD '…';   -- 建表 / 切表：库 owner
+   CREATE ROLE wowdb_app  LOGIN PASSWORD '…';   -- 线上运行时：全表 SELECT + 控制表写入
+   CREATE DATABASE acore_wowdb OWNER wowdb_sync ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C.UTF-8' TEMPLATE template0;
+   ALTER DEFAULT PRIVILEGES FOR ROLE wowdb_sync IN SCHEMA public GRANT SELECT ON TABLES TO wowdb_app;
+   ALTER DEFAULT PRIVILEGES FOR ROLE wowdb_sync IN SCHEMA public GRANT USAGE ON SEQUENCES TO wowdb_app;
+   ```
+
+   控制表（`wowdb_sys_*`）的写权限由 `make migrate` 在表建好后自动授予（角色名默认 `wowdb_app`，不同时用 `WOWDB_RUNTIME_ROLE` 改；库中不存在该角色则跳过授权）。
+2. **连接**：`.env` 的 `WOWDB_PG_URL` 指向该库（用 `wowdb_sync` 或任何有 `CREATE` 权限的角色），Redis 自备并把 `REDIS_URL` 指过去。
+3. **迁移**：`make migrate`，日志里的 `ftIndexMode` 表示全文索引落法——
+   - `bigm`：目标库已有 pg_bigm，DDL 原样执行（运营环境现状）；
+   - `trgm`：migrate 自动 `CREATE EXTENSION pg_trgm`（PG 13+ 为 trusted 扩展，迁移角色对库有 `CREATE` 权限即可装）并把三条 `ft_search_index_*` 的操作符类换成 `gin_trgm_ops`。3-gram 对 ≥ 3 字的词走索引，**2 字中文词退化为顺序扫描**（结果集不变，只是慢）；
+   - `none`：两个扩展都装不上（如托管库不给 `CREATE EXTENSION`），跳过三条全文索引并 warn 列出索引名，中文包含检索全部顺序扫描，其余功能完整。
+   扩展若装在非 `public` schema，需保证连接的 `search_path` 能看到它。
+4. **模式漂移**：`none` → 装好 `pg_trgm` / `pg_bigm` 后重跑 `make migrate` 自动补建索引；`trgm` → 想升 `bigm` 需先手工 `DROP INDEX ft_search_index_name_zh, ft_search_index_name_en, ft_search_index_sub_text_zh;` 再重跑（`CREATE INDEX IF NOT EXISTS` 不会替换已存在的索引）。
+
+用 `docker compose` 但想换库名：`.env` 设 `WOWDB_PG_DATABASE`（默认 `acore_wowdb`，仅首次初始化生效，须与 `WOWDB_PG_URL` 的库名一致，小写 / ≤ 55 字符 / 不以 `_test` 结尾），init 脚本据此建 `<基名>` / `<基名>_test` / `<基名>_staging` 三库。
 
 ### Level 2 · 可选：资产管线与部署
 
@@ -102,11 +127,11 @@ make sync ARGS="verify"
 | `make dev` / `make dev-up` / `make dev-down` | 依赖栈 + 热重载开发 / 仅起依赖栈 / 停依赖栈 |
 | `make check` | 唯一质量闸门：类型检查 + Lint/格式 + 单元测试 |
 | `make build` | 全仓构建（含 `power.js` 体积门禁） |
-| `make migrate` | 应用派生库表结构（幂等，需 `.env` 的 `WOWDB_PG_URL`） |
+| `make migrate` | 应用派生库表结构（幂等，需 `.env` 的 `WOWDB_PG_URL`；全文索引按可用扩展三档自适应） |
 | `make sync ARGS="..."` | 本地运行同步器（默认 `verify`；`dbc list/check/extract` 零数据库零网络） |
 | `make world-up` / `make world-down` | 启动 / 停止可选的本地 `acore_world` 源库（MySQL 8.0，数据保留） |
 | `make world-import ARGS="<path>"` | 向本地源库导入 AzerothCore SQL |
-| `make test-integration` | 集成测试（真实 `acore_wowdb_test` + Redis + 源库） |
+| `make test-integration` | 集成测试（真实 `<库名>_test` + Redis + 源库） |
 | `make test-e2e` | Playwright E2E（需先 `make up` 并导出 `E2E_BASE_URL`） |
 | `make up` / `make down` / `make logs` | 全栈容器模拟栈（app + postgres + redis） |
 | `make backup` | PostgreSQL 逻辑备份（`pg_dump -Fc`，保留 14 天） |
@@ -122,7 +147,7 @@ apps/embed       # 零依赖 Tooltip SDK → power.js
 apps/sync        # 离线 ETL 同步器 + 资产管线（不打入生产镜像）
 packages/shared  # 零框架契约层（Zod 契约 + 3.3.5a 常量 + 纯工具）
 packages/db      # 39 张表 DDL + Kysely 类型 + 权威表清单
-docker/          # 应用镜像 + PostgreSQL（含 pg_bigm）镜像、可选 world-mysql 源库与 compose
+docker/          # 应用镜像 + PostgreSQL（含 pg_bigm，可选增强）镜像、可选 world-mysql 源库与 compose
 scripts/         # 部署、备份与本地数据准备脚本（deploy/ backup/ dev/）
 workspace/       # 宿主机持久化目录（bind mount，9 子目录；游戏数据与资产产物请放这里，已 gitignore）
 ```
