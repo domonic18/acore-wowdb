@@ -1,9 +1,4 @@
-import type {
-  ItemSourcesTable,
-  QuestRelationsTable,
-  QuestsTable,
-  SearchIndexTable,
-} from '@acore-wowdb/db';
+import type { QuestRelationsTable, QuestsTable } from '@acore-wowdb/db';
 import type { Logger } from 'pino';
 
 import { buildQuestRecords } from '../builders/quest.builder.js';
@@ -18,6 +13,7 @@ import {
 import type { WorldDbClient } from '../extractors/world-db.js';
 import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
 import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
+import { ITEM_SOURCE_COLUMNS, SEARCH_INDEX_COLUMNS } from '../loaders/columns.js';
 import { QUEST_CARRY_OVER_OWNERS, QUEST_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
 import { dropShadowTables, recreateShadowTables } from '../loaders/shadow-tables.js';
 import {
@@ -55,31 +51,6 @@ const QUEST_RELATION_COLUMNS: readonly (keyof Omit<QuestRelationsTable, 'id'>)[]
   'quest_id',
   'relation_type',
   'ref_id',
-];
-
-const ITEM_SOURCE_COLUMNS: readonly (keyof Omit<ItemSourcesTable, 'id'>)[] = [
-  'item_id',
-  'source_type',
-  'ref_type',
-  'ref_id',
-  'difficulty_tag',
-  'zone_id',
-  'drop_chance',
-  'extra_json',
-];
-
-const SEARCH_INDEX_COLUMNS: readonly (keyof SearchIndexTable)[] = [
-  'entity_type',
-  'entity_id',
-  'name_zh',
-  'name_en',
-  'sub_text_zh',
-  'icon',
-  'quality',
-  'item_level',
-  'req_level',
-  'cu_flags',
-  'popularity',
 ];
 
 export interface QuestsSyncOptions {

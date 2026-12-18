@@ -1,4 +1,4 @@
-import type { SearchIndexTable, ZonesTable } from '@acore-wowdb/db';
+import type { ZonesTable } from '@acore-wowdb/db';
 import type { Logger } from 'pino';
 
 import { buildZoneRecords } from '../builders/zone.builder.js';
@@ -7,6 +7,7 @@ import { extractDisables } from '../extractors/disable.extractor.js';
 import { extractZoneCreatureLevels, extractZones } from '../extractors/zone.extractor.js';
 import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
 import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
+import { SEARCH_INDEX_COLUMNS } from '../loaders/columns.js';
 import { ZONE_CARRY_OVER_OWNERS, ZONE_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
 import { dropShadowTables, recreateShadowTables } from '../loaders/shadow-tables.js';
 import { computeZoneLevelRanges } from '../parsers/zone-levels.js';
@@ -36,20 +37,6 @@ const ZONE_COLUMNS: readonly (keyof ZonesTable)[] = [
   'expansion',
   'disabled',
   'detail_json',
-];
-
-const SEARCH_INDEX_COLUMNS: readonly (keyof SearchIndexTable)[] = [
-  'entity_type',
-  'entity_id',
-  'name_zh',
-  'name_en',
-  'sub_text_zh',
-  'icon',
-  'quality',
-  'item_level',
-  'req_level',
-  'cu_flags',
-  'popularity',
 ];
 
 export interface ZonesSyncOptions {

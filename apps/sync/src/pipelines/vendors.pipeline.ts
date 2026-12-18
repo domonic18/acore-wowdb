@@ -1,4 +1,4 @@
-import type { ItemExtendedCostsTable, ItemSourcesTable, VendorsTable } from '@acore-wowdb/db';
+import type { ItemExtendedCostsTable, VendorsTable } from '@acore-wowdb/db';
 import type { Logger } from 'pino';
 
 import { buildVendorRecords } from '../builders/vendor.builder.js';
@@ -7,6 +7,7 @@ import { extractLiveCreatures, extractLiveItems } from '../extractors/live.extra
 import { extractItemExtendedCosts, extractVendors } from '../extractors/vendor.extractor.js';
 import type { WorldDbClient } from '../extractors/world-db.js';
 import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
+import { ITEM_SOURCE_COLUMNS } from '../loaders/columns.js';
 import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
 import { VENDOR_CARRY_OVER_OWNERS, VENDOR_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
 import { dropShadowTables, recreateShadowTables } from '../loaders/shadow-tables.js';
@@ -36,17 +37,6 @@ const EXTENDED_COST_COLUMNS: readonly (keyof ItemExtendedCostsTable)[] = [
   'arena_points',
   'req_arena_rating',
   'req_items_json',
-];
-
-const SOURCE_COLUMNS: readonly (keyof Omit<ItemSourcesTable, 'id'>)[] = [
-  'item_id',
-  'source_type',
-  'ref_type',
-  'ref_id',
-  'difficulty_tag',
-  'zone_id',
-  'drop_chance',
-  'extra_json',
 ];
 
 export interface VendorsSyncOptions {
@@ -131,7 +121,7 @@ export async function runVendorsSync(
     );
     const insertedSources = await wowDb.insertMany(
       shadowName('wowdb_item_sources'),
-      SOURCE_COLUMNS,
+      ITEM_SOURCE_COLUMNS,
       built.itemSourceRows,
     );
     await insertCarryOver(wowDb, carryOver);

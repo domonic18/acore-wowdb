@@ -6,7 +6,6 @@ import type {
   EventsTable,
   FactionsTable,
   ItemSetsTable,
-  SearchIndexTable,
   TitlesTable,
 } from '@acore-wowdb/db';
 import type { Logger } from 'pino';
@@ -25,6 +24,7 @@ import {
 } from '../extractors/live.extractor.js';
 import type { WorldDbClient } from '../extractors/world-db.js';
 import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
+import { SEARCH_INDEX_COLUMNS } from '../loaders/columns.js';
 import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
 import { DICT_CARRY_OVER_OWNERS, DICT_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
 import { dropShadowTables, recreateShadowTables } from '../loaders/shadow-tables.js';
@@ -127,20 +127,6 @@ const EVENT_COLUMNS: readonly (keyof EventsTable)[] = [
   'description_zh',
   'icon',
   'detail_json',
-];
-
-const SEARCH_INDEX_COLUMNS: readonly (keyof SearchIndexTable)[] = [
-  'entity_type',
-  'entity_id',
-  'name_zh',
-  'name_en',
-  'sub_text_zh',
-  'icon',
-  'quality',
-  'item_level',
-  'req_level',
-  'cu_flags',
-  'popularity',
 ];
 
 export interface DictSyncOptions {

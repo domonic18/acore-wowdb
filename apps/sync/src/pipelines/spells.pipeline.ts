@@ -1,10 +1,8 @@
 import type {
   GlyphsTable,
-  ItemSourcesTable,
   MountsTable,
   RecipeReagentsTable,
   RecipesTable,
-  SearchIndexTable,
   SkillLinesTable,
   SpellRelationsTable,
   SpellsTable,
@@ -24,6 +22,7 @@ import {
 } from '../extractors/spell.extractor.js';
 import type { WorldDbClient } from '../extractors/world-db.js';
 import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
+import { ITEM_SOURCE_COLUMNS, SEARCH_INDEX_COLUMNS } from '../loaders/columns.js';
 import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
 import { SPELL_CARRY_OVER_OWNERS, SPELL_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
 import { dropShadowTables, recreateShadowTables } from '../loaders/shadow-tables.js';
@@ -157,31 +156,6 @@ const SPELL_RELATION_COLUMNS: readonly (keyof Omit<SpellRelationsTable, 'id'>)[]
   'relation_type',
   'ref_id',
   'extra_json',
-];
-
-const ITEM_SOURCE_COLUMNS: readonly (keyof Omit<ItemSourcesTable, 'id'>)[] = [
-  'item_id',
-  'source_type',
-  'ref_type',
-  'ref_id',
-  'difficulty_tag',
-  'zone_id',
-  'drop_chance',
-  'extra_json',
-];
-
-const SEARCH_INDEX_COLUMNS: readonly (keyof SearchIndexTable)[] = [
-  'entity_type',
-  'entity_id',
-  'name_zh',
-  'name_en',
-  'sub_text_zh',
-  'icon',
-  'quality',
-  'item_level',
-  'req_level',
-  'cu_flags',
-  'popularity',
 ];
 
 export interface SpellsSyncOptions {

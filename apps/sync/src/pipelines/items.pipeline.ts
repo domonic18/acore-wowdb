@@ -1,9 +1,4 @@
-import type {
-  ItemSourcesTable,
-  ItemsTable,
-  LootIndexTable,
-  SearchIndexTable,
-} from '@acore-wowdb/db';
+import type { ItemsTable } from '@acore-wowdb/db';
 import { getSourceTypeMask } from '@acore-wowdb/shared';
 import type { Logger } from 'pino';
 
@@ -21,6 +16,11 @@ import {
   readCarryOver,
   type CarryOverBundle,
 } from '../loaders/carry-over.js';
+import {
+  ITEM_SOURCE_COLUMNS,
+  LOOT_INDEX_COLUMNS,
+  SEARCH_INDEX_COLUMNS,
+} from '../loaders/columns.js';
 import { migrateWowDb, type MigrateOptions } from '../loaders/migrate.js';
 import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
 import { ITEM_CARRY_OVER_OWNERS, ITEM_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
@@ -71,45 +71,6 @@ const ITEM_COLUMNS: readonly (keyof ItemsTable)[] = [
   'stat_resil',
   'cu_flags',
   'detail_json',
-];
-
-const SOURCE_COLUMNS: readonly (keyof Omit<ItemSourcesTable, 'id'>)[] = [
-  'item_id',
-  'source_type',
-  'ref_type',
-  'ref_id',
-  'difficulty_tag',
-  'zone_id',
-  'drop_chance',
-  'extra_json',
-];
-
-const LOOT_INDEX_COLUMNS: readonly (keyof Omit<LootIndexTable, 'id'>)[] = [
-  'loot_type',
-  'source_id',
-  'item_id',
-  'drop_chance',
-  'min_count',
-  'max_count',
-  'loot_mode',
-  'difficulty_tag',
-  'is_quest_required',
-  'reference_chain',
-  'condition_desc',
-];
-
-const SEARCH_INDEX_COLUMNS: readonly (keyof SearchIndexTable)[] = [
-  'entity_type',
-  'entity_id',
-  'name_zh',
-  'name_en',
-  'sub_text_zh',
-  'icon',
-  'quality',
-  'item_level',
-  'req_level',
-  'cu_flags',
-  'popularity',
 ];
 
 export class QualityGateError extends Error {
@@ -247,7 +208,7 @@ export async function runItemsSync(
     const insertedItems = await wowDb.insertMany(shadowName('wowdb_items'), ITEM_COLUMNS, items);
     const insertedSources = await wowDb.insertMany(
       shadowName('wowdb_item_sources'),
-      SOURCE_COLUMNS,
+      ITEM_SOURCE_COLUMNS,
       sources.itemSourceRows,
     );
     const insertedLoot = await wowDb.insertMany(

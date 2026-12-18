@@ -1,4 +1,4 @@
-import type { CreaturesTable, SearchIndexTable, SpawnsTable } from '@acore-wowdb/db';
+import type { CreaturesTable } from '@acore-wowdb/db';
 import type { Logger } from 'pino';
 
 import { buildBaseCreatureIdMap, buildCreatureRecords } from '../builders/creature.builder.js';
@@ -11,6 +11,7 @@ import type { WorldDbClient } from '../extractors/world-db.js';
 import { extractZoneProjector } from '../extractors/zone.extractor.js';
 import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
 import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
+import { SEARCH_INDEX_COLUMNS, SPAWN_COLUMNS } from '../loaders/columns.js';
 import { NPC_CARRY_OVER_OWNERS, NPC_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
 import { dropShadowTables, recreateShadowTables } from '../loaders/shadow-tables.js';
 import {
@@ -46,37 +47,6 @@ const CREATURE_COLUMNS: readonly (keyof CreaturesTable)[] = [
   'is_boss',
   'cu_flags',
   'detail_json',
-];
-
-const SPAWN_COLUMNS: readonly (keyof Omit<SpawnsTable, 'id'>)[] = [
-  'entity_type',
-  'entity_id',
-  'guid',
-  'map_id',
-  'zone_id',
-  'floor',
-  'area_x',
-  'area_y',
-  'world_x',
-  'world_y',
-  'world_z',
-  'respawn_sec',
-  'spawn_mask',
-  'phase_mask',
-];
-
-const SEARCH_INDEX_COLUMNS: readonly (keyof SearchIndexTable)[] = [
-  'entity_type',
-  'entity_id',
-  'name_zh',
-  'name_en',
-  'sub_text_zh',
-  'icon',
-  'quality',
-  'item_level',
-  'req_level',
-  'cu_flags',
-  'popularity',
 ];
 
 export interface NpcsSyncOptions {

@@ -1,10 +1,4 @@
-import type {
-  ItemSourcesTable,
-  LootIndexTable,
-  ObjectsTable,
-  SearchIndexTable,
-  SpawnsTable,
-} from '@acore-wowdb/db';
+import type { ObjectsTable } from '@acore-wowdb/db';
 import type { Logger } from 'pino';
 
 import { buildObjectItemSources, buildObjectRecords } from '../builders/object.builder.js';
@@ -17,6 +11,12 @@ import { extractObjectSpawns } from '../extractors/spawn.extractor.js';
 import type { WorldDbClient } from '../extractors/world-db.js';
 import { extractZoneProjector } from '../extractors/zone.extractor.js';
 import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
+import {
+  ITEM_SOURCE_COLUMNS,
+  LOOT_INDEX_COLUMNS,
+  SEARCH_INDEX_COLUMNS,
+  SPAWN_COLUMNS,
+} from '../loaders/columns.js';
 import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
 import { OBJECT_CARRY_OVER_OWNERS, OBJECT_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
 import { dropShadowTables, recreateShadowTables } from '../loaders/shadow-tables.js';
@@ -42,62 +42,6 @@ const OBJECT_COLUMNS: readonly (keyof ObjectsTable)[] = [
   'zone_id',
   'cu_flags',
   'detail_json',
-];
-
-const SPAWN_COLUMNS: readonly (keyof Omit<SpawnsTable, 'id'>)[] = [
-  'entity_type',
-  'entity_id',
-  'guid',
-  'map_id',
-  'zone_id',
-  'floor',
-  'area_x',
-  'area_y',
-  'world_x',
-  'world_y',
-  'world_z',
-  'respawn_sec',
-  'spawn_mask',
-  'phase_mask',
-];
-
-const LOOT_INDEX_COLUMNS: readonly (keyof Omit<LootIndexTable, 'id'>)[] = [
-  'loot_type',
-  'source_id',
-  'item_id',
-  'drop_chance',
-  'min_count',
-  'max_count',
-  'loot_mode',
-  'difficulty_tag',
-  'is_quest_required',
-  'reference_chain',
-  'condition_desc',
-];
-
-const SOURCE_COLUMNS: readonly (keyof Omit<ItemSourcesTable, 'id'>)[] = [
-  'item_id',
-  'source_type',
-  'ref_type',
-  'ref_id',
-  'difficulty_tag',
-  'zone_id',
-  'drop_chance',
-  'extra_json',
-];
-
-const SEARCH_INDEX_COLUMNS: readonly (keyof SearchIndexTable)[] = [
-  'entity_type',
-  'entity_id',
-  'name_zh',
-  'name_en',
-  'sub_text_zh',
-  'icon',
-  'quality',
-  'item_level',
-  'req_level',
-  'cu_flags',
-  'popularity',
 ];
 
 export interface ObjectsSyncOptions {
@@ -217,7 +161,7 @@ export async function runObjectsSync(
     );
     const insertedSources = await wowDb.insertMany(
       shadowName('wowdb_item_sources'),
-      SOURCE_COLUMNS,
+      ITEM_SOURCE_COLUMNS,
       sources.itemSourceRows,
     );
     const insertedSearch = await wowDb.insertMany(
