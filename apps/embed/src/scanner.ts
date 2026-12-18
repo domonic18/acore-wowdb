@@ -2,8 +2,8 @@ import type { TooltipEntityType } from '@acore-wowdb/shared';
 
 import type { LinkRef } from './types.js';
 
-/** 站内语义路径段 → Tooltip 实体类型（item-set 为站内路由，itemset 为接口类型） */
-const PATH_SEGMENTS: Record<string, TooltipEntityType> = {
+/** 站内语义路径段 → Tooltip 实体类型（item-set 为站内路由，itemset 为接口类型）；与 shared ENTITY_PATH_SEGMENTS 的一致性由 path-segments.test.ts 守卫 */
+export const PATH_SEGMENTS: Record<string, TooltipEntityType> = {
   item: 'item',
   spell: 'spell',
   quest: 'quest',
