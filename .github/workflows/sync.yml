@@ -41,6 +41,27 @@ jobs:
     # 源库（MySQL，只读）/ 派生库（PostgreSQL 16，经 frp 隧道）/ Redis 凭据挂在 environment 上，staging 与 production 物理隔离
     environment: ${{ inputs.target }}
     timeout-minutes: 60
+    # 干净 checkout 没有 .env，同步器各子命令统一读取同一套环境变量（env.ts 模块加载时 fail-fast 校验，
+    # 资产子命令不读库也需满足 schema 必填），故整体提到 job 级；
+    # DBC_DIR / MPQ_DIR 是 runner 本机路径，由 self-hosted runner 服务环境变量提供（不进仓库与 GitHub variables）；
+    # 版本键前缀由 --target 推导为 wowdb:<target>:，与该环境服务端 REDIS_KEY_PREFIX 对齐；
+    # COS_* / ACORE_RES_* 为仓库级 secrets / vars（staging 与 production 共用同一个桶，environment 无覆盖时自动回落）
+    env:
+      ACORE_WORLD_MYSQL_HOST: ${{ secrets.ACORE_WORLD_MYSQL_HOST }}
+      ACORE_WORLD_MYSQL_PORT: ${{ secrets.ACORE_WORLD_MYSQL_PORT }}
+      ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
+      ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
+      ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
+      WOWDB_PG_URL: ${{ secrets.WOWDB_PG_URL }}
+      REDIS_URL: ${{ secrets.REDIS_URL }}
+      ACORE_RES_BASE_URL: ${{ vars.ACORE_RES_BASE_URL }}
+      ACORE_RES_USERNAME: ${{ secrets.ACORE_RES_USERNAME }}
+      ACORE_RES_PASSWORD: ${{ secrets.ACORE_RES_PASSWORD }}
+      COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
+      COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}
+      COS_BUCKET: ${{ vars.COS_BUCKET }}
+      COS_REGION: ${{ vars.COS_REGION }}
+      COS_PREFIX: ${{ vars.COS_PREFIX }}
 
     steps:
       - name: Checkout / 检出代码
@@ -66,21 +87,7 @@ jobs:
       - name: Build workspace packages / 构建共享包
         run: pnpm run build:libs
 
-      # 干净 checkout 没有 .env，同步器的 env fail-fast 只能靠这里注入；
-      # DBC_DIR / MPQ_DIR 是 runner 本机路径，由 self-hosted runner 服务环境变量提供（不进仓库与 GitHub variables）；
-      # 版本键前缀由 --target 推导为 wowdb:<target>:，与该环境服务端 REDIS_KEY_PREFIX 对齐
       - name: Verify or Sync / 校验或同步
-        env:
-          ACORE_WORLD_MYSQL_HOST: ${{ secrets.ACORE_WORLD_MYSQL_HOST }}
-          ACORE_WORLD_MYSQL_PORT: ${{ secrets.ACORE_WORLD_MYSQL_PORT }}
-          ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
-          ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
-          ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
-          WOWDB_PG_URL: ${{ secrets.WOWDB_PG_URL }}
-          REDIS_URL: ${{ secrets.REDIS_URL }}
-          ACORE_RES_BASE_URL: ${{ vars.ACORE_RES_BASE_URL }}
-          ACORE_RES_USERNAME: ${{ secrets.ACORE_RES_USERNAME }}
-          ACORE_RES_PASSWORD: ${{ secrets.ACORE_RES_PASSWORD }}
         run: |
           set -euo pipefail
           if [ "${{ inputs.dry_run }}" = "true" ]; then
@@ -97,83 +104,27 @@ jobs:
             pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items,dict,models,previews --target ${{ inputs.target }}
           fi
 
-      # 图标资产：源是 runner 本机的 acore-resouces（127.0.0.1:8000），进度记在 COS 的 wowdb/assets-manifest.json；
-      # COS_* / ACORE_RES_* 为仓库级 secrets / vars（staging 与 production 共用同一个桶，environment 无覆盖时自动回落）
+      # 图标资产：源是 runner 本机的 acore-resouces（127.0.0.1:8000），进度记在 COS 的 wowdb/assets-manifest.json
       - name: Assets Upload / 图标上传
         if: inputs.dry_run == false && inputs.sync_assets
-        env:
-          COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
-          COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}
-          COS_BUCKET: ${{ vars.COS_BUCKET }}
-          COS_REGION: ${{ vars.COS_REGION }}
-          COS_PREFIX: ${{ vars.COS_PREFIX }}
-          ACORE_RES_BASE_URL: ${{ vars.ACORE_RES_BASE_URL }}
-          ACORE_RES_USERNAME: ${{ secrets.ACORE_RES_USERNAME }}
-          ACORE_RES_PASSWORD: ${{ secrets.ACORE_RES_PASSWORD }}
-          ACORE_WORLD_MYSQL_HOST: ${{ secrets.ACORE_WORLD_MYSQL_HOST }}
-          ACORE_WORLD_MYSQL_PORT: ${{ secrets.ACORE_WORLD_MYSQL_PORT }}
-          ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
-          ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
-          ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
-          WOWDB_PG_URL: ${{ secrets.WOWDB_PG_URL }}
         run: pnpm --filter @acore-wowdb/sync start -- assets upload
 
       # 世界地图贴图：按 DBC_DIR 的 WorldMapArea / DungeonMap 从 runner 本机 MPQ 归档读 4×3 分块 BLP，拼图后 ffmpeg 转 PNG 上传
       # <COS_PREFIX>/maps/<areaId>[-<floor>].png；进度记在 COS 的 wowdb/maps-manifest.json（无贴图区域记 skipped）
       - name: Maps Upload / 地图贴图上传
         if: inputs.dry_run == false && inputs.sync_maps
-        env:
-          COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
-          COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}
-          COS_BUCKET: ${{ vars.COS_BUCKET }}
-          COS_REGION: ${{ vars.COS_REGION }}
-          COS_PREFIX: ${{ vars.COS_PREFIX }}
-          # env.ts 在模块加载时统一 parse：assets 子命令不读库，但需满足 schema 的必填校验
-          ACORE_WORLD_MYSQL_HOST: ${{ secrets.ACORE_WORLD_MYSQL_HOST }}
-          ACORE_WORLD_MYSQL_PORT: ${{ secrets.ACORE_WORLD_MYSQL_PORT }}
-          ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
-          ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
-          ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
-          WOWDB_PG_URL: ${{ secrets.WOWDB_PG_URL }}
         run: pnpm --filter @acore-wowdb/sync start -- assets maps upload
 
       # 3D 模型资产：读派生库 wowdb_models 的键集合，从 runner 本机 MPQ 提取 M2 / SKIN / BLP 上传
       # <COS_PREFIX>/models/<key>.<ext>；进度记在 COS 的 wowdb/models-manifest.json（MPQ 缺失永久跳过）
       - name: Models Upload / 模型上传
         if: inputs.dry_run == false && inputs.sync_models
-        env:
-          COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
-          COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}
-          COS_BUCKET: ${{ vars.COS_BUCKET }}
-          COS_REGION: ${{ vars.COS_REGION }}
-          COS_PREFIX: ${{ vars.COS_PREFIX }}
-          ACORE_WORLD_MYSQL_HOST: ${{ secrets.ACORE_WORLD_MYSQL_HOST }}
-          ACORE_WORLD_MYSQL_PORT: ${{ secrets.ACORE_WORLD_MYSQL_PORT }}
-          ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
-          ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
-          ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
-          WOWDB_PG_URL: ${{ secrets.WOWDB_PG_URL }}
         run: pnpm --filter @acore-wowdb/sync start -- assets models upload
 
       # 生态预览图资产：读派生库 wowdb_previews 的 image_key / source_path，从 runner 本机 acore-resouces
       # 下载原始图片上传 <COS_PREFIX>/previews/<image_key>；进度记在 COS 的 wowdb/previews-manifest.json
       - name: Previews Upload / 预览图上传
         if: inputs.dry_run == false && inputs.sync_previews
-        env:
-          COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
-          COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}
-          COS_BUCKET: ${{ vars.COS_BUCKET }}
-          COS_REGION: ${{ vars.COS_REGION }}
-          COS_PREFIX: ${{ vars.COS_PREFIX }}
-          ACORE_RES_BASE_URL: ${{ vars.ACORE_RES_BASE_URL }}
-          ACORE_RES_USERNAME: ${{ secrets.ACORE_RES_USERNAME }}
-          ACORE_RES_PASSWORD: ${{ secrets.ACORE_RES_PASSWORD }}
-          ACORE_WORLD_MYSQL_HOST: ${{ secrets.ACORE_WORLD_MYSQL_HOST }}
-          ACORE_WORLD_MYSQL_PORT: ${{ secrets.ACORE_WORLD_MYSQL_PORT }}
-          ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
-          ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
-          ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
-          WOWDB_PG_URL: ${{ secrets.WOWDB_PG_URL }}
         run: pnpm --filter @acore-wowdb/sync start -- assets previews upload
 
       - name: Summary / 输出同步摘要
