@@ -1,7 +1,6 @@
 import {
   CREATURE_RANK_COLORS,
   DAMAGE_TYPE_NAMES_ZH,
-  ENTITY_PATH_SEGMENTS,
   QUEST_SIDE_NAMES_ZH,
   QUEST_SPECIAL_FLAGS,
   REACTION_NAMES_ZH,
@@ -287,7 +286,7 @@ export function buildItemTooltipPayload(
     quality: item.quality,
     icon: item.icon,
     lines,
-    url: buildEntityUrl(publicBaseUrl, ENTITY_PATH_SEGMENTS.item, item.id),
+    url: buildEntityUrl(publicBaseUrl, 'item', item.id),
   };
 }
 
@@ -351,7 +350,7 @@ export function buildNpcTooltipPayload(npc: NpcDetail, publicBaseUrl: string): T
     quality: -1,
     icon: npc.icon,
     lines,
-    url: buildEntityUrl(publicBaseUrl, ENTITY_PATH_SEGMENTS.npc, npc.id),
+    url: buildEntityUrl(publicBaseUrl, 'npc', npc.id),
   };
 }
 
@@ -385,7 +384,7 @@ export function buildObjectTooltipPayload(
     quality: -1,
     icon: '',
     lines,
-    url: buildEntityUrl(publicBaseUrl, ENTITY_PATH_SEGMENTS.object, object.id),
+    url: buildEntityUrl(publicBaseUrl, 'object', object.id),
   };
 }
 
@@ -453,7 +452,7 @@ export function buildQuestTooltipPayload(
     quality: -1,
     icon: '',
     lines,
-    url: buildEntityUrl(publicBaseUrl, ENTITY_PATH_SEGMENTS.quest, quest.id),
+    url: buildEntityUrl(publicBaseUrl, 'quest', quest.id),
   };
 }
 
@@ -539,7 +538,7 @@ export function buildSpellTooltipPayload(
     quality: -1,
     icon: spell.icon,
     lines,
-    url: buildEntityUrl(publicBaseUrl, ENTITY_PATH_SEGMENTS.spell, spell.id),
+    url: buildEntityUrl(publicBaseUrl, 'spell', spell.id),
   };
 }
 

@@ -1,3 +1,4 @@
+import { entityDetailPath } from '@acore-wowdb/shared';
 import { Link } from 'react-router';
 
 import { useEntityName } from '../lib/i18n';
@@ -15,7 +16,7 @@ export function ZoneLink({ id, nameZh, nameEn = '', className = '' }: ZoneLinkPr
   const name = useEntityName(nameZh, nameEn);
   return (
     <Link
-      to={`/zone/${id}`}
+      to={entityDetailPath('zone', id)}
       className={`inline-flex items-center gap-2 text-ink hover:underline ${className}`}
     >
       <span>{name.primary}</span>

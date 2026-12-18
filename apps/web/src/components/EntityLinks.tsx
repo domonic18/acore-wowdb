@@ -1,3 +1,4 @@
+import { entityDetailPath, type EntityType } from '@acore-wowdb/shared';
 import { Check, Copy, ExternalLink, Link2 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -6,12 +7,11 @@ import { qualityColor } from '../lib/quality';
 import type { MessageKey } from '../lib/i18n';
 import { useLocale } from '../lib/i18n';
 import { cn } from '../lib/cn';
-import { DICT_DETAIL_PATHS, type DictEntityType } from './DictLink';
 import { Button, buttonClass } from './ui/Button';
 import { Dialog } from './ui/Dialog';
 
-export type EntityLinkType =
-  'item' | 'npc' | 'object' | 'zone' | 'quest' | 'spell' | DictEntityType;
+/** 坐骑详情是法术页，外链小件按法术生成，不单列 mount */
+export type EntityLinkType = Exclude<EntityType, 'mount'>;
 
 export interface EntityLinksProps {
   readonly type: EntityLinkType;
@@ -39,16 +39,6 @@ interface EntityRef {
   /** 仅任务链接需要（`|Hquest:{id}:{level}|h`），其余类型可省略 */
   readonly level?: number;
 }
-
-const DETAIL_PATHS: Readonly<Record<EntityLinkType, string>> = {
-  item: '/item',
-  npc: '/npc',
-  object: '/object',
-  zone: '/zone',
-  quest: '/quest',
-  spell: '/spell',
-  ...DICT_DETAIL_PATHS,
-};
 
 /** Wowhead 的查询参数名（套装是 itemset=，与站内路径 /item-set 不同） */
 const WOWHEAD_KEYS: Readonly<Record<EntityLinkType, string>> = {
@@ -99,7 +89,7 @@ function inGameCode(type: EntityLinkType, ref: EntityRef, name: string): string 
 
 /** 页面 URL / BBCode / 游戏内链接代码（英文代码仅在有英文名时附上） */
 export function buildEntityCodes(ref: EntityRef, origin: string): EntityCode[] {
-  const pageUrl = `${origin}${DETAIL_PATHS[ref.type]}/${ref.id}`;
+  const pageUrl = `${origin}${entityDetailPath(ref.type, ref.id)}`;
   const codes: EntityCode[] = [
     { labelKey: 'links.pageUrl', value: pageUrl },
     { labelKey: 'links.bbcode', value: `[url=${pageUrl}]${ref.nameZh}[/url]` },

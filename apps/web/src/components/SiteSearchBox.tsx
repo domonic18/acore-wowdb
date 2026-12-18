@@ -1,4 +1,4 @@
-import type { EntityType, SearchHit } from '@acore-wowdb/shared';
+import { entityDetailPath, type SearchHit } from '@acore-wowdb/shared';
 import { Search, X } from 'lucide-react';
 import { type FormEvent, type KeyboardEvent, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -7,7 +7,6 @@ import { useSuggest } from '../features/search/hooks';
 import { cn } from '../lib/cn';
 import { ENTITY_TYPE_LABEL_KEYS, useEntityName, useLocale } from '../lib/i18n';
 import { qualityColor } from '../lib/quality';
-import { dictDetailPathOf } from './DictLink';
 import { ItemIcon } from './ItemIcon';
 
 const SIZE_CLASSES = {
@@ -15,22 +14,9 @@ const SIZE_CLASSES = {
   lg: 'min-w-0 w-full flex-1 rounded-lg border border-edge bg-panel py-3 pr-10 pl-11 text-base text-ink placeholder:text-ink-muted/70 outline-none shadow-panel transition-[border-color,box-shadow] duration-150 hover:border-gold-dim focus:border-gold focus:ring-2 focus:ring-gold/20 [&::-webkit-search-cancel-button]:appearance-none',
 } as const;
 
-/** 已上线详情页的实体直达；其余类型回落到以名称为关键词的搜索页 */
-const LIVE_DETAIL_PATHS: Readonly<Partial<Record<EntityType, string>>> = {
-  item: '/item',
-  npc: '/npc',
-  object: '/object',
-  zone: '/zone',
-  quest: '/quest',
-  // 坐骑检索行的 entity_id 就是坐骑法术 ID，直达法术页
-  spell: '/spell',
-  mount: '/spell',
-};
-
+/** 14 种实体类型都有详情页（app-routes 契约测试绑定 App.tsx 路由），联想命中一律直达 */
 export function searchHitPath(hit: SearchHit): string {
-  const prefix = LIVE_DETAIL_PATHS[hit.entityType] ?? dictDetailPathOf(hit.entityType);
-  if (prefix !== undefined) return `${prefix}/${hit.entityId}`;
-  return `/search?${new URLSearchParams({ q: hit.nameZh })}`;
+  return entityDetailPath(hit.entityType, hit.entityId);
 }
 
 const OPTION_CLASS =

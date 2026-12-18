@@ -1,3 +1,4 @@
+import { entityDetailPath } from '@acore-wowdb/shared';
 import { Link } from 'react-router';
 
 import { useEntityName } from '../../lib/i18n';
@@ -29,7 +30,7 @@ export function ItemLink({
   return (
     <TooltipTrigger type="item" id={id}>
       <Link
-        to={`/item/${id}`}
+        to={entityDetailPath('item', id)}
         className={`inline-flex items-center gap-2 hover:underline ${className}`}
         style={{ color: qualityColor(quality) }}
       >

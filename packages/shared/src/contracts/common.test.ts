@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildEntityUrl, paginationQuerySchema } from './common.js';
+import { ENTITY_TYPES } from '../constants/game.js';
+import {
+  buildEntityUrl,
+  entityDetailPath,
+  entityDetailSegment,
+  paginationQuerySchema,
+} from './common.js';
 
 describe('paginationQuerySchema', () => {
   it('当未传分页参数时应套用默认值', () => {
@@ -28,5 +34,25 @@ describe('buildEntityUrl', () => {
     expect(buildEntityUrl('https://db.example.com/', 'item', 49623)).toBe(
       'https://db.example.com/item/49623',
     );
+  });
+
+  it('当实体类型为坐骑时应生成法术页 URL（坐骑详情由法术页承载）', () => {
+    expect(buildEntityUrl('https://db.example.com', 'mount', 458)).toBe(
+      'https://db.example.com/spell/458',
+    );
+  });
+});
+
+describe('entityDetailPath', () => {
+  it('当遍历实体类型时应生成「/路由段/id」且与 entityDetailSegment 前缀一致', () => {
+    for (const entityType of ENTITY_TYPES) {
+      const path = entityDetailPath(entityType, 1);
+      expect(path.startsWith(`${entityDetailSegment(entityType)}/`)).toBe(true);
+      expect(path).toMatch(/^\/[a-z-]+\/1$/);
+    }
+  });
+
+  it('当实体类型为套装时应使用连字符路由段', () => {
+    expect(entityDetailPath('item_set', 81)).toBe('/item-set/81');
   });
 });

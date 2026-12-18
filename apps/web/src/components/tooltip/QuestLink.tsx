@@ -1,3 +1,4 @@
+import { entityDetailPath } from '@acore-wowdb/shared';
 import { Link } from 'react-router';
 
 import { useEntityName } from '../../lib/i18n';
@@ -17,7 +18,7 @@ export function QuestLink({ id, nameZh, nameEn = '', className = '' }: QuestLink
   return (
     <TooltipTrigger type="quest" id={id}>
       <Link
-        to={`/quest/${id}`}
+        to={entityDetailPath('quest', id)}
         className={`inline-flex items-center gap-2 text-gold hover:underline ${className}`}
       >
         <span>{name.primary}</span>

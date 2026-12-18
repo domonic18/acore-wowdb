@@ -1,6 +1,5 @@
 import {
   buildEntityUrl,
-  ENTITY_PATH_SEGMENTS,
   getNpcFlagLabels,
   itemListQuerySchema,
   itemSetListQuerySchema,
@@ -84,7 +83,7 @@ function defineTool<S extends z.ZodType>(spec: McpToolDefinition<S>): AnyMcpTool
 }
 
 function urlFor(entityType: EntityType, id: number): string {
-  return buildEntityUrl(peekSystemConfig().publicBaseUrl, ENTITY_PATH_SEGMENTS[entityType], id);
+  return buildEntityUrl(peekSystemConfig().publicBaseUrl, entityType, id);
 }
 
 const REF_TYPE_ENTITY: Readonly<Record<string, EntityType>> = {

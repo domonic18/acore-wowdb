@@ -1,3 +1,4 @@
+import { entityDetailPath } from '@acore-wowdb/shared';
 import { Link } from 'react-router';
 
 import { useEntityName } from '../../lib/i18n';
@@ -31,7 +32,7 @@ export function NpcLink({
   return (
     <TooltipTrigger type="npc" id={id}>
       <Link
-        to={`/npc/${id}`}
+        to={entityDetailPath('npc', id)}
         className={`inline-flex items-center gap-2 hover:underline ${className}`}
         style={{ color }}
       >

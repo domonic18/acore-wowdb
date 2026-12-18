@@ -1,32 +1,25 @@
-import type { EntityType } from '@acore-wowdb/shared';
+import { entityDetailPath, type EntityType } from '@acore-wowdb/shared';
 import { Link } from 'react-router';
 
 import { useEntityName } from '../lib/i18n';
 import { ItemIcon } from './ItemIcon';
 
-/** 字典实体类型（与 EntityLinks 的字典子集一致），没有游戏内浮窗，只做站内跳转 */
+/** 字典实体类型（没有独立详情组件的七类），没有游戏内浮窗，只做站内跳转；详情路径由 shared 的 entityDetailPath 统一生成 */
 export type DictEntityType =
   'item_set' | 'achievement' | 'faction' | 'skill' | 'event' | 'title' | 'currency';
 
-export const DICT_DETAIL_PATHS: Readonly<Record<DictEntityType, string>> = {
-  item_set: '/item-set',
-  achievement: '/achievement',
-  faction: '/faction',
-  skill: '/skill',
-  event: '/event',
-  title: '/title',
-  currency: '/currency',
-};
-
-const DICT_ENTITY_TYPES = Object.keys(DICT_DETAIL_PATHS) as DictEntityType[];
+const DICT_ENTITY_TYPES: readonly DictEntityType[] = [
+  'item_set',
+  'achievement',
+  'faction',
+  'skill',
+  'event',
+  'title',
+  'currency',
+];
 
 export function isDictEntityType(type: EntityType): type is DictEntityType {
-  return (DICT_ENTITY_TYPES as string[]).includes(type);
-}
-
-/** 检索行直达详情页的路径前缀；非字典类型返回 undefined */
-export function dictDetailPathOf(type: EntityType): string | undefined {
-  return isDictEntityType(type) ? DICT_DETAIL_PATHS[type] : undefined;
+  return (DICT_ENTITY_TYPES as readonly string[]).includes(type);
 }
 
 export interface DictLinkProps {
@@ -54,7 +47,7 @@ export function DictLink({
   const name = useEntityName(nameZh, nameEn);
   return (
     <Link
-      to={`${DICT_DETAIL_PATHS[type]}/${id}`}
+      to={entityDetailPath(type, id)}
       className={`inline-flex items-center gap-2 text-gold hover:underline ${className}`}
     >
       {showIcon && icon !== '' && (

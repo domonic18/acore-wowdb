@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { ENTITY_TYPES } from '../constants/game.js';
+import { ENTITY_PATH_SEGMENTS, ENTITY_TYPES, type EntityType } from '../constants/game.js';
 
 export const entityTypeSchema = z.enum(ENTITY_TYPES);
 
@@ -66,7 +66,17 @@ export const optionalIntCsv = (min: number, max: number, maxItems: number) =>
     z.array(z.number().int().min(min).max(max)).min(1).max(maxItems).optional(),
   );
 
+/** 详情页路由前缀（/item）；兼容重定向要把原始 id 串原样透传时用它拼接 */
+export function entityDetailSegment(entityType: EntityType): string {
+  return `/${ENTITY_PATH_SEGMENTS[entityType]}`;
+}
+
+/** 站内详情页路径（/item/49623）：web 链接、兼容重定向、MCP / Tooltip 的 URL 都只从这里拼 */
+export function entityDetailPath(entityType: EntityType, id: number): string {
+  return `${entityDetailSegment(entityType)}/${id}`;
+}
+
 /** 生成站内详情页绝对 URL */
-export function buildEntityUrl(baseUrl: string, segment: string, id: number): string {
-  return `${baseUrl.replace(/\/+$/, '')}/${segment}/${id}`;
+export function buildEntityUrl(baseUrl: string, entityType: EntityType, id: number): string {
+  return `${baseUrl.replace(/\/+$/, '')}${entityDetailPath(entityType, id)}`;
 }

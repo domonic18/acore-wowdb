@@ -1,5 +1,6 @@
 import {
   CU_FLAGS,
+  entityDetailPath,
   formatMoney,
   formatPercent,
   getBondingName,
@@ -494,7 +495,7 @@ export function ItemDetailPage() {
           title={t('items.detail.itemSet')}
           action={
             <Link
-              to={`/item-set/${itemSet.id}`}
+              to={entityDetailPath('item_set', itemSet.id)}
               className="text-gold transition-colors duration-150 hover:text-gold-bright"
             >
               {t('items.detail.itemSetView')}

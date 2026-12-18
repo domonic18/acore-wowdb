@@ -1,4 +1,5 @@
 import {
+  entityDetailPath,
   EXPANSION_NAMES_EN,
   EXPANSION_NAMES_ZH,
   getItemSetTypeName,
@@ -341,7 +342,7 @@ const expansionLabel = (expansion: number): LocaleText => ({
   'en-US': EXPANSION_NAMES_EN[expansion] ?? String(expansion),
 });
 
-const zoneLeaf = (entry: NavRef): NavNode => refLeaf(entry, `/zone/${entry.id}`);
+const zoneLeaf = (entry: NavRef): NavNode => refLeaf(entry, entityDetailPath('zone', entry.id));
 const questZoneLeaf = (entry: NavRef): NavNode => refLeaf(entry, `/quests?zoneId=${entry.id}`);
 const questDungeonLeaf = (entry: NavRef): NavNode =>
   ZONES_WITHOUT_QUESTS.has(entry.id) ? leaf('', '', '') : questZoneLeaf(entry);
@@ -612,13 +613,13 @@ const SKILLS_CHILDREN: readonly NavNode[] = [
   group(
     '专业',
     'Professions',
-    PROFESSION_LINES.map((line) => iconLeaf(line, `/skill/${line.id}`)),
+    PROFESSION_LINES.map((line) => iconLeaf(line, entityDetailPath('skill', line.id))),
     '/skills?category=11',
   ),
   group(
     '辅助技能',
     'Secondary Skills',
-    SECONDARY_LINES.map((line) => iconLeaf(line, `/skill/${line.id}`)),
+    SECONDARY_LINES.map((line) => iconLeaf(line, entityDetailPath('skill', line.id))),
     '/skills?category=9',
   ),
 ];
