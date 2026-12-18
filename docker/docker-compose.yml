@@ -20,6 +20,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 中配置}
       WOWDB_SYNC_PASSWORD: ${WOWDB_SYNC_PASSWORD:?请在 .env 中配置}
       WOWDB_APP_PASSWORD: ${WOWDB_APP_PASSWORD:?请在 .env 中配置}
+      # 库名基名（可选，缺省 acore_wowdb）：仅首次初始化生效，须与 .env 的 WOWDB_PG_URL 库名一致
+      WOWDB_PG_DATABASE: ${WOWDB_PG_DATABASE:-acore_wowdb}
     volumes:
       - ../workspace/postgres/data:/var/lib/postgresql/data
     healthcheck:
@@ -63,7 +65,7 @@ services:
       REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-wowdb:dev:}
       # 与 SCF 线上同口径：运行时角色只有 SELECT（全表）+ MCP 两表写入，建表 / 切表走 wowdb_sync（make migrate）；
       # WOWDB_APP_PASSWORD 直接拼进连接串，只能用字母数字与 _ -（见 .env.example）
-      WOWDB_PG_URL: postgresql://wowdb_app:${WOWDB_APP_PASSWORD:?请在 .env 中配置}@postgres:5432/acore_wowdb
+      WOWDB_PG_URL: postgresql://wowdb_app:${WOWDB_APP_PASSWORD:?请在 .env 中配置}@postgres:5432/${WOWDB_PG_DATABASE:-acore_wowdb}
       REDIS_URL: redis://redis:6379/0
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:9000}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}

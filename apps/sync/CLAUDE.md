@@ -96,7 +96,7 @@ src/
 tests/
 ├── fixtures/    # 3.3.5a 黄金回归样本（loot-cases.json、迷你 DBC 等）
 ├── helpers/     # 测试构造器（wdbc-builder.ts 迷你 DBC 编码；wdbc-fixtures.ts 世界 DBC 样本：AreaTable / Map / WorldMapArea / DungeonMap / Lock / LockType；spell-fixtures.ts 法术样本；mpq-builder.ts 迷你 MPQ 夹具；blp-builder.ts 迷你 BLP2（raw BGRA）夹具）
-└── *.integration.test.ts  # 真实 acore_world + acore_wowdb_test 集成测试（items / npcs / quests / zones-objects-vendors / spells / dict；独立 vitest.integration.config.ts 内 PipelineSequencer 固定顺序 items → npcs → quests → zones-objects-vendors → spells → dict 后串行；该配置把 .env 连接串的库名重定向到 acore_wowdb_test，各文件 beforeAll 另有 pgConn.database 以 _test 结尾的守卫）
+└── *.integration.test.ts  # 真实 acore_world + <库名>_test 集成测试（items / npcs / quests / zones-objects-vendors / spells / dict；独立 vitest.integration.config.ts 内 PipelineSequencer 固定顺序 items → npcs → quests → zones-objects-vendors → spells → dict 后串行；该配置把 .env 连接串的库名重定向到 <基名>_test（基名 = 连接串库名去掉末尾 _test），各文件 beforeAll 另有 pgConn.database 以 _test 结尾的守卫）
 ```
 
 **依赖方向（强制）**：`parsers/` 必须是**零数据库 / 零文件 I/O 的纯函数**；只允许依赖 `@acore-wowdb/shared`、`@acore-wowdb/db` 与 mysql2/pg/pino/zod；禁止引入 `apps/server`、`apps/web`、`apps/embed`（ESLint 静态阻断）。`assets/` 只依赖全局 `fetch` + `cos-nodejs-sdk-v5` + `sharp` + Node 内置模块（`node:zlib` / `node:child_process` / `node:fs`），通过 `IconSource` / `Uploader` / `WebpTranscoder` / `MapTextureFileSource` / `PngTranscoder` / `ModelObjectSource` / `PreviewImageFetcher` 接口注入，单测用假实现零网络零 COS（`webp-transcoder.test.ts` 例外：真 sharp 内存转码）。BLP 解码只用 `@acore-wowdb/shared` 的 `decodeBlp`，禁止在本包再写解码器。

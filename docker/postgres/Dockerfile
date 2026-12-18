@@ -1,4 +1,4 @@
-# 派生库镜像：PostgreSQL 16 + pg_bigm（wowdb_search_index 中文 2-gram GIN 索引依赖）
+# 派生库镜像：PostgreSQL 16 + pg_bigm（wowdb_search_index 中文 2-gram GIN 索引的性能增强；非硬依赖——换用官方 postgres:16 镜像时 wowdb-sync migrate 会自动降级 pg_trgm / 无索引）
 # pg_bigm 不在 PGDG apt 仓库（bookworm-pgdg 的 amd64 / arm64 索引均无此包），只能源码编译；版本与校验和钉死，升级时同步改这两个 ARG
 # 坑注释：数据目录 /var/lib/postgresql/data 只适用于 PG ≤ 17 官方镜像（18 起改为 /var/lib/postgresql/<major>/docker），大版本升级须同步改 compose 挂载
 FROM postgres:16-bookworm

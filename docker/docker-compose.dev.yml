@@ -21,6 +21,8 @@ services:
       WOWDB_DEV_PASSWORD: ${WOWDB_DEV_PASSWORD:?请在 .env 中配置}
       WOWDB_SYNC_PASSWORD: ${WOWDB_SYNC_PASSWORD:?请在 .env 中配置}
       WOWDB_APP_PASSWORD: ${WOWDB_APP_PASSWORD:?请在 .env 中配置}
+      # 库名基名（可选，缺省 acore_wowdb）：仅首次初始化生效，须与 .env 的 WOWDB_PG_URL 库名一致
+      WOWDB_PG_DATABASE: ${WOWDB_PG_DATABASE:-acore_wowdb}
     ports:
       # 默认 15432：避免与本机已运行的 PG（5432，acore-manager 开发栈）撞端口；需要时在 .env 覆盖
       - '127.0.0.1:${DEV_PG_PORT:-15432}:5432'

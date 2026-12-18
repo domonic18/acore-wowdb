@@ -40,7 +40,7 @@ check: ## 唯一质量闸门：类型检查 + Lint/格式 + 单元测试
 test: ## 运行全仓单元测试
 	pnpm test
 
-test-integration: ## 运行集成测试（真实测试库 acore_wowdb_test + Redis；连接串取自 .env 的 WOWDB_PG_URL，由各包 vitest.integration.config.ts 重定向到 *_test 库）
+test-integration: ## 运行集成测试（真实测试库 <库名>_test + Redis；连接串取自 .env 的 WOWDB_PG_URL，由各包 vitest.integration.config.ts 把库名重定向到 <基名>_test）
 	pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build
 	cd apps/sync && REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
 	cd apps/server && REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts

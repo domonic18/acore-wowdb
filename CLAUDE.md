@@ -15,7 +15,7 @@
 **三条不可妥协的边界**：
 
 - 对 `acore_world` **严格只读、零 DDL**；线上服务不持有源库凭据。
-- 运行时只读派生库 `acore_wowdb`（PostgreSQL 16，35 张 `wowdb_*` 业务表 + 4 张 `wowdb_sys_*` 控制表）。
+- 运行时只读派生库 `acore_wowdb`（默认库名，可由 `WOWDB_PG_DATABASE` 配置；PostgreSQL 16，35 张 `wowdb_*` 业务表 + 4 张 `wowdb_sys_*` 控制表）。
 - `apps/sync` 源码与源库凭据**绝不进入生产镜像**。
 
 ## 2. 代码目录登记表
@@ -45,7 +45,7 @@
 make install           # corepack enable + pnpm install --frozen-lockfile
 make dev               # 起 PostgreSQL/Redis 依赖栈 + 并行热重载 web/server
 make check             # 类型检查 + Lint/格式 + 单元测试（提交前必跑）
-make test-integration  # 真实测试库（acore_wowdb_test）+ Redis 集成测试
+make test-integration  # 真实测试库（<库名>_test）+ Redis 集成测试
 make build             # 全仓构建（含 power.js 体积门禁）
 make migrate           # 应用 packages/db/migrations/*.sql（幂等）
 make sync              # 本地同步器（默认 verify；支持 ARGS="full --entities items" 与零数据库的 ARGS="dbc list|check|extract"）

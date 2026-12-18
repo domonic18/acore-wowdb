@@ -40,7 +40,7 @@ tests/
 ├── site.test.ts              # 站点元信息降级路径（vi.mock 掉 DB / Redis，仍返回构建三元组）
 ├── compat.test.ts            # AoWoW 兼容重定向：/?item= /?npc= /?object= /?zone= /?quest= /?spell= /?itemset= /?achievement= /?faction= /?skill= /?event= /?title= /?currency= 与 /?items= /?npcs= /?objects= /?zones= /?quests= /?spells= /?itemsets= /?achievements= /?factions= /?skills= /?events= /?titles= /?currencies= → 301/302 与 Location，/?search= → 302，非法参数放行到 SPA
 ├── internal-traffic.test.ts  # 访问统计导出端点（vi.mock 掉 Redis：200 no-store / 401 / 未配置令牌 404 / 400 / 422 / 默认 24h）
-└── *.integration.test.ts     # 真实 acore_wowdb_test + Redis 集成测试（独立 vitest.integration.config.ts，该配置把 .env 连接串的库名重定向到 acore_wowdb_test，各文件 beforeAll 另有 pgConn.database 以 _test 结尾的守卫；文件串行，共用同一测试库与 Redis 前缀；各文件 beforeAll 自行清库并 seed 所需实体——重建实体表时必须连带清空 `wowdb_search_index` / `wowdb_spawns`，否则会给全站搜索断言与 sync 集成测试的质量守卫留下悬空行；`dicts-api` 覆盖套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币与 `/items/:id/item-set`）
+└── *.integration.test.ts     # 真实 <库名>_test + Redis 集成测试（独立 vitest.integration.config.ts，该配置把 .env 连接串的库名重定向到 <基名>_test（基名 = 连接串库名去掉末尾 _test），各文件 beforeAll 另有 pgConn.database 以 _test 结尾的守卫；文件串行，共用同一测试库与 Redis 前缀；各文件 beforeAll 自行清库并 seed 所需实体——重建实体表时必须连带清空 `wowdb_search_index` / `wowdb_spawns`，否则会给全站搜索断言与 sync 集成测试的质量守卫留下悬空行；`dicts-api` 覆盖套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币与 `/items/:id/item-set`）
 ```
 
 **依赖方向（强制，ESLint 静态阻断）**：
