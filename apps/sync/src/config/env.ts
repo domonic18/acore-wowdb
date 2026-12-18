@@ -75,7 +75,6 @@ const envSchema = z.object({
 
   DBC_DIR: z.string().min(1).default('./workspace/dbc'),
   MPQ_DIR: z.string().min(1).default('./workspace/mpq'),
-  SYNC_CACHE_DIR: z.string().min(1).default('./workspace/cache'),
   /** PNG 转码（`assets maps upload` 地图贴图）：ffmpeg 可执行路径 */
   FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
 
@@ -106,7 +105,6 @@ export const env: SyncEnv = {
   ...parsedEnv,
   DBC_DIR: resolveDataDir(parsedEnv.DBC_DIR),
   MPQ_DIR: resolveDataDir(parsedEnv.MPQ_DIR),
-  SYNC_CACHE_DIR: resolveDataDir(parsedEnv.SYNC_CACHE_DIR),
   LOCAL_ASSETS_DIR: resolveDataDir(parsedEnv.LOCAL_ASSETS_DIR),
 };
 

@@ -69,7 +69,7 @@ services:
       WOWDB_PG_URL: postgresql://wowdb_app:${WOWDB_APP_PASSWORD:?请在 .env 中配置}@postgres:5432/${WOWDB_PG_DATABASE:-acore_wowdb}
       REDIS_URL: redis://redis:6379/0
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:9000}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       MCP_IP_RPM: ${MCP_IP_RPM:-120}
       MCP_AUDIT_TIMEOUT_MS: ${MCP_AUDIT_TIMEOUT_MS:-500}
       TRAFFIC_EXPORT_TOKEN: ${TRAFFIC_EXPORT_TOKEN:-}

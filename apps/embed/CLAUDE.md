@@ -15,7 +15,7 @@ pnpm --filter @acore-wowdb/embed typecheck  # tsc --noEmit（含 src）
 pnpm --filter @acore-wowdb/embed test       # 先 build 再 vitest（jsdom）
 ```
 
-体积门禁有两道：本包 `scripts/build.mjs`（构建即失败）与 `docker/Dockerfile`（镜像构建阶段）。任一超限都不得合入。
+体积门禁有三道（共用 `scripts/limits.mjs` 的 `GZIP_LIMIT`，唯一真相源）：本包 `scripts/build.mjs`（构建即失败）、`scripts/check-size.mjs`（由 `docker/Dockerfile` 镜像构建阶段调用）与 `src/bundle-size.test.ts`（`make check` / `make test`）。任一超限都不得合入。
 
 ## 3. 目录结构约定
 
@@ -29,7 +29,9 @@ src/
 ├── types.ts           # EmbedOptions / LinkRef
 ├── index.ts           # bootstrap 编排 + window.$WowdbPower 全局 API
 └── *.test.ts          # 就近 jsdom 单测（扫描、批处理、渲染、bootstrap、品质色、产物体积）
-scripts/build.mjs      # esbuild 打包 + gzip 体积校验
+scripts/build.mjs      # esbuild 打包 + gzip 体积校验（引 limits.mjs）
+scripts/check-size.mjs # 镜像构建阶段体积门禁（docker/Dockerfile 调用，引 limits.mjs）
+scripts/limits.mjs     # GZIP_LIMIT 唯一真相源（15360 字节；配 limits.d.mts 供 TS 单测 import）
 ```
 
 **依赖方向（强制）**：

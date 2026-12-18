@@ -57,7 +57,7 @@ make test-integration                                                # 真实库
 
 ```
 src/
-├── config/      # env.ts（Zod fail-fast，唯一 process.env 读取点；派生库连接串 WOWDB_PG_URL 经 parsePgUrl 解析为 pgConn 供连接池与 *_test 守卫使用，库名由连接串决定、不写死；WOWDB_RUNTIME_ROLE（默认 wowdb_app）为 migrate 授予控制表写权限的运行时角色；DBC_DIR / MPQ_DIR / SYNC_CACHE_DIR / LOCAL_ASSETS_DIR 的相对路径按仓库根解析，因 CLI 由 pnpm 在 apps/sync 下启动；
+├── config/      # env.ts（Zod fail-fast，唯一 process.env 读取点；派生库连接串 WOWDB_PG_URL 经 parsePgUrl 解析为 pgConn 供连接池与 *_test 守卫使用，库名由连接串决定、不写死；WOWDB_RUNTIME_ROLE（默认 wowdb_app）为 migrate 授予控制表写权限的运行时角色；DBC_DIR / MPQ_DIR / LOCAL_ASSETS_DIR 的相对路径按仓库根解析，因 CLI 由 pnpm 在 apps/sync 下启动；
 │                #   ICON_SOURCE ∈ acore-res | mpq（默认 acore-res）与 ASSETS_SINK ∈ cos | local（默认 cos）为资产管线的源 / 落盘开关，zod 默认 = 运营者现状、.env.example 默认 = 零私有依赖路径；
 │                #   导出 cosEnvSchema / acoreResEnvSchema 供 cli/assets.ts 按开关二次校验 fail-fast）
 ├── extractors/  # 只读批量拉取 acore_world（item / loot：creature + reference + disenchant + gameobject + item + fishing 模板 / creature_template / creature 与 gameobject 刷新点 /

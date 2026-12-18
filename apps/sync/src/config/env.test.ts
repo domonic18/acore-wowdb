@@ -20,6 +20,5 @@ describe('env 数据目录', () => {
   it('当未显式配置时应把默认相对路径解析到仓库根 workspace/ 下', () => {
     expect(env.DBC_DIR).toBe(join(repoRoot, 'workspace/dbc'));
     expect(env.MPQ_DIR).toBe(join(repoRoot, 'workspace/mpq'));
-    expect(env.SYNC_CACHE_DIR).toBe(join(repoRoot, 'workspace/cache'));
   });
 });
