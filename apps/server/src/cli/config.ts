@@ -1,7 +1,5 @@
 import { userInfo } from 'node:os';
-import { pathToFileURL } from 'node:url';
 
-import { closeDb } from '../db/kysely.js';
 import { AppError } from '../errors/app-error.js';
 import {
   generateTrafficExportToken,
@@ -11,59 +9,21 @@ import {
   unsetSystemConfigValue,
   type SystemConfigEntry,
 } from '../services/system-config.service.js';
+import { createArgvParser, type ParsedArgv } from './argv.js';
+import {
+  classifyError,
+  printTable,
+  processIo,
+  runCliEntry,
+  writeJson,
+  type CliIo as BaseCliIo,
+} from './io.js';
 
-const VALUE_FLAGS = new Set(['by']);
-const BOOLEAN_FLAGS = new Set(['json', 'help', 'h', 'generate']);
+/** config 独有的布尔开关只有 --generate（set-traffic-token 生成随机令牌） */
+export const parseArgv = createArgvParser(['by'], ['generate']);
 
-export interface ParsedArgv {
-  readonly command: string;
-  readonly positionals: readonly string[];
-  readonly values: Readonly<Record<string, string>>;
-  readonly json: boolean;
-  readonly help: boolean;
-  readonly generate: boolean;
-}
-
-export function parseArgv(argv: readonly string[]): ParsedArgv {
-  // pnpm / make 转发参数时常带一个前导 `--`，直接忽略以兼容两种调用形式
-  const args = argv[0] === '--' ? argv.slice(1) : argv;
-  const positionals: string[] = [];
-  const values: Record<string, string> = {};
-  let json = false;
-  let help = false;
-  let generate = false;
-
-  for (let i = 0; i < args.length; i += 1) {
-    const token = args[i];
-    if (token === undefined) continue;
-    if (!token.startsWith('-') || token === '-') {
-      positionals.push(token);
-      continue;
-    }
-    const normalized = token.startsWith('--') ? token.slice(2) : token.slice(1);
-    const eqIndex = normalized.indexOf('=');
-    const key = eqIndex >= 0 ? normalized.slice(0, eqIndex) : normalized;
-    const inlineValue = eqIndex >= 0 ? normalized.slice(eqIndex + 1) : undefined;
-
-    if (BOOLEAN_FLAGS.has(key)) {
-      if (key === 'json') json = true;
-      else if (key === 'generate') generate = true;
-      else help = true;
-      continue;
-    }
-    if (!VALUE_FLAGS.has(key)) {
-      throw AppError.badRequest(`未知参数：${token}`);
-    }
-    const value = inlineValue ?? args[i + 1];
-    if (value === undefined || (inlineValue === undefined && value.startsWith('--'))) {
-      throw AppError.badRequest(`参数 --${key} 缺少取值`);
-    }
-    if (inlineValue === undefined) i += 1;
-    values[key] = value;
-  }
-
-  const [command = '', ...rest] = positionals;
-  return { command, positionals: rest, values, json, help, generate };
+export interface CliIo extends BaseCliIo {
+  readonly readStdin: () => Promise<string>;
 }
 
 function defaultOperator(): string {
@@ -72,20 +32,6 @@ function defaultOperator(): string {
   } catch {
     return 'unknown';
   }
-}
-
-function printTable(headers: readonly string[], rows: readonly (readonly string[])[]): string {
-  const widths = headers.map((header, index) =>
-    Math.max(header.length, ...rows.map((row) => (row[index] ?? '').length)),
-  );
-  const pad = (value: string, width: number) => value.padEnd(width, ' ');
-  return [
-    headers.map((header, index) => pad(header, widths[index] ?? header.length)).join('  '),
-    widths.map((width) => '-'.repeat(width)).join('  '),
-    ...rows.map((row) =>
-      row.map((cell, index) => pad(cell, widths[index] ?? cell.length)).join('  '),
-    ),
-  ].join('\n');
 }
 
 function formatEntries(entries: readonly SystemConfigEntry[]): string {
@@ -124,22 +70,6 @@ function usageText(): string {
   --json                                    以 JSON 输出，便于脚本消费
   -h, --help                                显示本帮助
 `;
-}
-
-export interface CliIo {
-  readonly stdout: (text: string) => void;
-  readonly stderr: (text: string) => void;
-  readonly readStdin: () => Promise<string>;
-}
-
-function writeJson(io: CliIo, payload: unknown): void {
-  io.stdout(`${JSON.stringify(payload, null, 2)}\n`);
-}
-
-function classifyError(error: unknown): string {
-  if (error instanceof AppError) return `${error.code}: ${error.message}`;
-  if (error instanceof Error) return error.message;
-  return String(error);
 }
 
 async function executeCommand(parsed: ParsedArgv, io: CliIo): Promise<number> {
@@ -185,7 +115,7 @@ async function executeCommand(parsed: ParsedArgv, io: CliIo): Promise<number> {
       return 0;
     }
     case 'set-traffic-token': {
-      if (parsed.generate) {
+      if (parsed.flags.has('generate')) {
         const plaintext = generateTrafficExportToken();
         const update = await setTrafficExportToken(plaintext, updatedBy);
         if (parsed.json) {
@@ -242,21 +172,9 @@ async function readProcessStdin(): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-async function main(): Promise<void> {
-  const code = await runConfigCli(process.argv.slice(2), {
-    stdout: (text) => process.stdout.write(text),
-    stderr: (text) => process.stderr.write(text),
+void runCliEntry(import.meta.url, async () => {
+  process.exitCode = await runConfigCli(process.argv.slice(2), {
+    ...processIo,
     readStdin: readProcessStdin,
   });
-  process.exitCode = code;
-}
-
-const entryPath = process.argv[1];
-if (entryPath !== undefined && import.meta.url === pathToFileURL(entryPath).href) {
-  void main()
-    .catch((error: unknown) => {
-      process.stderr.write(`错误：${classifyError(error)}\n`);
-      process.exitCode = 1;
-    })
-    .finally(() => closeDb().catch(() => undefined));
-}
+});

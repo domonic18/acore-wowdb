@@ -50,8 +50,12 @@ describe('parseArgv', () => {
       positionals: ['mcp_ip_rpm', '60'],
       values: { by: 'alice' },
       json: true,
-      generate: false,
     });
+    expect(parsed.flags.has('generate')).toBe(false);
+  });
+
+  it('当 set-traffic-token 带 --generate 时应收入自有布尔开关', () => {
+    expect(parseArgv(['set-traffic-token', '--generate']).flags.has('generate')).toBe(true);
   });
 
   it('当参数未知时应抛 400', () => {

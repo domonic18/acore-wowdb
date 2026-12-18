@@ -1,5 +1,3 @@
-import { pathToFileURL } from 'node:url';
-
 import {
   POSITIVE_ID_PATTERN,
   mcpScopeSchema,
@@ -9,7 +7,6 @@ import {
   type McpToolName,
 } from '@acore-wowdb/shared';
 
-import { closeDb } from '../db/kysely.js';
 import { AppError } from '../errors/app-error.js';
 import {
   cleanupExpiredAudit,
@@ -20,12 +17,14 @@ import {
   type ToolUsageSummary,
 } from '../services/mcp-audit.service.js';
 import * as mcpTokenService from '../services/mcp-token.service.js';
+import { createArgvParser, type ParsedArgv } from './argv.js';
+import { classifyError, printTable, processIo, runCliEntry, writeJson, type CliIo } from './io.js';
 
 const DEFAULT_QPS_LIMIT = 10;
 const DEFAULT_DAILY_LIMIT = 2000;
 const DEFAULT_STATS_DAYS = 7;
 
-const VALUE_FLAGS = new Set([
+export const parseArgv = createArgvParser([
   'name',
   'scope',
   'allowed-tools',
@@ -35,55 +34,6 @@ const VALUE_FLAGS = new Set([
   'days',
   'token-id',
 ]);
-const BOOLEAN_FLAGS = new Set(['json', 'help', 'h']);
-
-export interface ParsedArgv {
-  readonly command: string;
-  readonly positionals: readonly string[];
-  readonly values: Readonly<Record<string, string>>;
-  readonly json: boolean;
-  readonly help: boolean;
-}
-
-export function parseArgv(argv: readonly string[]): ParsedArgv {
-  // pnpm / make 转发参数时常带一个前导 `--`，直接忽略以兼容两种调用形式
-  const args = argv[0] === '--' ? argv.slice(1) : argv;
-  const positionals: string[] = [];
-  const values: Record<string, string> = {};
-  let json = false;
-  let help = false;
-
-  for (let i = 0; i < args.length; i += 1) {
-    const token = args[i];
-    if (token === undefined) continue;
-    if (!token.startsWith('-') || token === '-') {
-      positionals.push(token);
-      continue;
-    }
-    const normalized = token.startsWith('--') ? token.slice(2) : token.slice(1);
-    const eqIndex = normalized.indexOf('=');
-    const key = eqIndex >= 0 ? normalized.slice(0, eqIndex) : normalized;
-    const inlineValue = eqIndex >= 0 ? normalized.slice(eqIndex + 1) : undefined;
-
-    if (BOOLEAN_FLAGS.has(key)) {
-      if (key === 'json') json = true;
-      else help = true;
-      continue;
-    }
-    if (!VALUE_FLAGS.has(key)) {
-      throw AppError.badRequest(`未知参数：${token}`);
-    }
-    const value = inlineValue ?? args[i + 1];
-    if (value === undefined || (inlineValue === undefined && value.startsWith('--'))) {
-      throw AppError.badRequest(`参数 --${key} 缺少取值`);
-    }
-    if (inlineValue === undefined) i += 1;
-    values[key] = value;
-  }
-
-  const [command = '', ...rest] = positionals;
-  return { command, positionals: rest, values, json, help };
-}
 
 function parsePositiveInt(raw: string | undefined, label: string): number | undefined {
   if (raw === undefined) return undefined;
@@ -136,21 +86,6 @@ function formatTokenInfo(token: McpTokenInfo): string[] {
   ];
 }
 
-function printTable(headers: readonly string[], rows: readonly (readonly string[])[]): string {
-  const widths = headers.map((header, index) =>
-    Math.max(header.length, ...rows.map((row) => (row[index] ?? '').length)),
-  );
-  const pad = (value: string, width: number) => value.padEnd(width, ' ');
-  const lines = [
-    headers.map((header, index) => pad(header, widths[index] ?? header.length)).join('  '),
-    widths.map((width) => '-'.repeat(width)).join('  '),
-    ...rows.map((row) =>
-      row.map((cell, index) => pad(cell, widths[index] ?? cell.length)).join('  '),
-    ),
-  ];
-  return lines.join('\n');
-}
-
 function formatUsageRows(tokens: readonly TokenUsageSummary[]): string {
   if (tokens.length === 0) return '（暂无调用记录）';
   return printTable(
@@ -199,21 +134,6 @@ function usageText(): string {
   --json                                以 JSON 输出，便于脚本消费
   -h, --help                            显示本帮助
 `;
-}
-
-export interface CliIo {
-  readonly stdout: (text: string) => void;
-  readonly stderr: (text: string) => void;
-}
-
-function writeJson(io: CliIo, payload: unknown): void {
-  io.stdout(`${JSON.stringify(payload, null, 2)}\n`);
-}
-
-function classifyError(error: unknown): string {
-  if (error instanceof AppError) return `${error.code}: ${error.message}`;
-  if (error instanceof Error) return error.message;
-  return String(error);
 }
 
 function requireId(parsed: ParsedArgv): number {
@@ -377,20 +297,6 @@ export async function runMcpTokenCli(argv: readonly string[], io: CliIo): Promis
   }
 }
 
-async function main(): Promise<void> {
-  const code = await runMcpTokenCli(process.argv.slice(2), {
-    stdout: (text) => process.stdout.write(text),
-    stderr: (text) => process.stderr.write(text),
-  });
-  process.exitCode = code;
-}
-
-const entryPath = process.argv[1];
-if (entryPath !== undefined && import.meta.url === pathToFileURL(entryPath).href) {
-  void main()
-    .catch((error: unknown) => {
-      process.stderr.write(`错误：${classifyError(error)}\n`);
-      process.exitCode = 1;
-    })
-    .finally(() => closeDb().catch(() => undefined));
-}
+void runCliEntry(import.meta.url, async () => {
+  process.exitCode = await runMcpTokenCli(process.argv.slice(2), processIo);
+});
