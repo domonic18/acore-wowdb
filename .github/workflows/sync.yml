@@ -67,6 +67,7 @@ jobs:
         run: pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build
 
       # 干净 checkout 没有 .env，同步器的 env fail-fast 只能靠这里注入；
+      # DBC_DIR / MPQ_DIR 是 runner 本机路径，由 self-hosted runner 服务环境变量提供（不进仓库与 GitHub variables）；
       # 版本键前缀由 --target 推导为 wowdb:<target>:，与该环境服务端 REDIS_KEY_PREFIX 对齐
       - name: Verify or Sync / 校验或同步
         env:
@@ -77,9 +78,6 @@ jobs:
           ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
           WOWDB_PG_URL: ${{ secrets.WOWDB_PG_URL }}
           REDIS_URL: ${{ secrets.REDIS_URL }}
-          DBC_DIR: ${{ vars.DBC_DIR }}
-          MPQ_DIR: ${{ vars.MPQ_DIR }}
-          SYNC_CACHE_DIR: ${{ vars.SYNC_CACHE_DIR }}
           ACORE_RES_BASE_URL: ${{ vars.ACORE_RES_BASE_URL }}
           ACORE_RES_USERNAME: ${{ secrets.ACORE_RES_USERNAME }}
           ACORE_RES_PASSWORD: ${{ secrets.ACORE_RES_PASSWORD }}
@@ -130,8 +128,6 @@ jobs:
           COS_BUCKET: ${{ vars.COS_BUCKET }}
           COS_REGION: ${{ vars.COS_REGION }}
           COS_PREFIX: ${{ vars.COS_PREFIX }}
-          DBC_DIR: ${{ vars.DBC_DIR }}
-          MPQ_DIR: ${{ vars.MPQ_DIR }}
           # env.ts 在模块加载时统一 parse：assets 子命令不读库，但需满足 schema 的必填校验
           ACORE_WORLD_MYSQL_HOST: ${{ secrets.ACORE_WORLD_MYSQL_HOST }}
           ACORE_WORLD_MYSQL_PORT: ${{ secrets.ACORE_WORLD_MYSQL_PORT }}
@@ -151,7 +147,6 @@ jobs:
           COS_BUCKET: ${{ vars.COS_BUCKET }}
           COS_REGION: ${{ vars.COS_REGION }}
           COS_PREFIX: ${{ vars.COS_PREFIX }}
-          MPQ_DIR: ${{ vars.MPQ_DIR }}
           ACORE_WORLD_MYSQL_HOST: ${{ secrets.ACORE_WORLD_MYSQL_HOST }}
           ACORE_WORLD_MYSQL_PORT: ${{ secrets.ACORE_WORLD_MYSQL_PORT }}
           ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}

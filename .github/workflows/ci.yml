@@ -89,7 +89,8 @@ jobs:
     name: Docker Build & Push / Docker 构建与推送
     runs-on: [self-hosted]
     needs: [quality]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+    # 部署流水线绑定本仓库的 self-hosted runner 与腾讯云账号，fork 仓库不触发（否则会无限等待不存在的 runner）
+    if: github.event_name == 'push' && github.repository == 'domonic18/acore-wowdb' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
     timeout-minutes: 20
     outputs:
       # 只传不含密钥的片段：TCR 命名空间是 secret，整条镜像地址会被 GitHub 判为含密而丢弃输出
@@ -159,7 +160,8 @@ jobs:
     name: Deploy to SCF / 部署腾讯云函数
     runs-on: [self-hosted]
     needs: [docker]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+    # 部署流水线绑定本仓库的 self-hosted runner 与腾讯云账号，fork 仓库不触发（否则会无限等待不存在的 runner）
+    if: github.event_name == 'push' && github.repository == 'domonic18/acore-wowdb' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
     timeout-minutes: 15
     # 审批等待发生在 job 分配到 runner 之前，不计入 timeout-minutes
     environment:
@@ -290,7 +292,7 @@ jobs:
     name: Notify Approval / 飞书待审批提醒
     runs-on: [self-hosted]
     needs: [docker]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.repository == 'domonic18/acore-wowdb' && github.ref == 'refs/heads/main'
     timeout-minutes: 5
 
     steps:
