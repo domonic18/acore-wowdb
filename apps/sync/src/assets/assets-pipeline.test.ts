@@ -1,9 +1,10 @@
 import pino from 'pino';
 import { describe, expect, it } from 'vitest';
 
+import { UnauthorizedError } from './acore-res-client.js';
 import { runAssetsUpload, type RunAssetsUploadOptions } from './assets-pipeline.js';
 import type { ObjectMetadata, Uploader } from './cos-uploader.js';
-import { UnauthorizedError, type IconSource } from './icon-source.js';
+import type { IconSource } from './icon-source.js';
 import { parseManifest, serializeManifest, type Manifest } from './manifest.js';
 
 const log = pino({ level: 'silent' });

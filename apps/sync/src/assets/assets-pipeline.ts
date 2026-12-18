@@ -1,8 +1,8 @@
 import type { Logger } from 'pino';
 
+import { UnauthorizedError } from './acore-res-client.js';
 import type { Uploader } from './cos-uploader.js';
 import type { IconSource } from './icon-source.js';
-import { UnauthorizedError } from './icon-source.js';
 import {
   applyResults,
   emptyManifest,

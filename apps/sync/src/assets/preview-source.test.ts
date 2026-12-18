@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { UnauthorizedError, type FetchFn } from './icon-source.js';
+import { UnauthorizedError, type FetchFn } from './acore-res-client.js';
 import {
   assertPreviewPath,
   createPreviewSource,

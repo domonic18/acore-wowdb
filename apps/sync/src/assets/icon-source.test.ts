@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  assertIconName,
-  createIconSource,
-  UnauthorizedError,
-  type FetchFn,
-  type IconSourceOptions,
-} from './icon-source.js';
+import { UnauthorizedError, type FetchFn } from './acore-res-client.js';
+import { assertIconName, createIconSource, type IconSourceOptions } from './icon-source.js';
 
 const BASE_URL = 'http://127.0.0.1:8000/';
 const WEBP = Buffer.from([0x52, 0x49, 0x46, 0x46, 0x00, 0x01, 0x02, 0x03]);

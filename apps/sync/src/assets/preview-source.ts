@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { PreviewImage, PreviewResource } from '../parsers/preview.js';
-import { UnauthorizedError, type FetchFn } from './icon-source.js';
+import { createAcoreResClient, type AcoreResClientOptions } from './acore-res-client.js';
 
 /**
  * acore-resouces 生态资源源（mount / pet / npc 与预览图）：
@@ -22,15 +22,7 @@ export interface PreviewSource {
   fetchImage(relativePath: string): Promise<Buffer | 'missing'>;
 }
 
-export interface PreviewSourceOptions {
-  readonly baseUrl: string;
-  readonly username: string;
-  readonly password: string;
-  readonly fetchFn?: FetchFn;
-  readonly timeoutMs?: number;
-}
-
-const loginResponseSchema = z.object({ token: z.string().min(1) });
+export type PreviewSourceOptions = AcoreResClientOptions;
 
 const idField = z.number().int().nullable().optional();
 
@@ -69,7 +61,6 @@ const assetsSchema = z.object({
   ),
 });
 
-const DEFAULT_TIMEOUT_MS = 30_000;
 const PAGE_SIZE = 100;
 
 function positiveInt(value: number | null | undefined): number | null {
@@ -118,62 +109,15 @@ export function previewFilePath(relativePath: string): string {
 }
 
 export function createPreviewSource(options: PreviewSourceOptions): PreviewSource {
-  const fetchFn = options.fetchFn ?? fetch;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const baseUrl = options.baseUrl.replace(/\/+$/, '');
-  let token = '';
-  let loginInFlight: Promise<string> | null = null;
-
-  async function send(path: string, init: RequestInit = {}): Promise<Response> {
-    return fetchFn(`${baseUrl}${path}`, { ...init, signal: AbortSignal.timeout(timeoutMs) });
-  }
-
-  function authorized(): RequestInit {
-    return { headers: { authorization: `Bearer ${token}` } };
-  }
-
-  function login(force = false): Promise<string> {
-    if (!force && token) return Promise.resolve(token);
-    if (loginInFlight) return loginInFlight;
-    if (force) token = '';
-    loginInFlight = (async () => {
-      const res = await send('/api/auth/login', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ username: options.username, password: options.password }),
-      });
-      // 登录失败不能抛 UnauthorizedError：那会触发上层重登，形成死循环
-      if (!res.ok) throw new Error(`login ${options.username} → HTTP ${res.status}`);
-      const parsed = loginResponseSchema.parse(await res.json());
-      token = parsed.token;
-      return token;
-    })().finally(() => {
-      loginInFlight = null;
-    });
-    return loginInFlight;
-  }
-
-  /** 已登录 GET：401 时清空令牌、共享重登一次并重试一次，仍 401 抛 UnauthorizedError */
-  async function authedGet(path: string, label: string): Promise<Response> {
-    if (!token) await login();
-    let res = await send(path, authorized());
-    if (res.status === 401) {
-      await login(true);
-      res = await send(path, authorized());
-    }
-    if (res.ok) return res;
-    if (res.status === 401) throw new UnauthorizedError(label);
-    throw new Error(`${label} → HTTP ${res.status}`);
-  }
+  const client = createAcoreResClient(options);
 
   async function authedGetJson<T>(path: string, schema: z.ZodType<T>): Promise<T> {
-    const label = `GET ${path}`;
-    const res = await authedGet(path, label);
+    const res = await client.authedGetOk(path, `GET ${path}`);
     return schema.parse(await res.json());
   }
 
   return {
-    login: () => login(),
+    login: () => client.login(),
 
     async listResources(kind) {
       const resources: PreviewResource[] = [];
@@ -212,17 +156,11 @@ export function createPreviewSource(options: PreviewSourceOptions): PreviewSourc
 
     async fetchImage(relativePath) {
       const path = previewFilePath(relativePath);
-      if (!token) await login();
-      let res = await send(path, authorized());
-      if (res.status === 401) {
-        await login(true);
-        res = await send(path, authorized());
-      }
+      const res = await client.authedGet(path);
       const body = await res.arrayBuffer();
       if (res.status === 404 || res.status === 422) return 'missing';
-      if (res.ok) return Buffer.from(body);
-      if (res.status === 401) throw new UnauthorizedError(`GET ${path}`);
-      throw new Error(`GET ${path} → HTTP ${res.status}`);
+      client.ensureOk(res, `GET ${path}`);
+      return Buffer.from(body);
     },
   };
 }
