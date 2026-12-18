@@ -1,20 +1,11 @@
 import {
-  formatLevelRange,
   formatMoney,
   formatSpellCastTime,
   formatSpellPowerCost,
   formatSpellRange,
   formatSpellTime,
-  getItemSpellTriggerName,
-  getSpellAuraName,
   getSpellCategoryName,
-  getSpellEffectName,
   getSpellSchoolName,
-  type SpellEffect,
-  type SpellItemRef,
-  type SpellNpcRef,
-  type SpellRef,
-  type TrainerNpc,
 } from '@acore-wowdb/shared';
 import { useParams } from 'react-router';
 
@@ -23,8 +14,6 @@ import { EntityLinks } from '../../../components/EntityLinks';
 import { EntityPreviewsPanel } from '../../../components/EntityPreviewsPanel';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
-import { NpcLink } from '../../../components/tooltip/NpcLink';
-import { SpellLink } from '../../../components/tooltip/SpellLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipPreviewSection } from '../../../components/tooltip/TooltipPreviewSection';
 import { Badge } from '../../../components/ui/Badge';
@@ -33,224 +22,15 @@ import { DetailLoading, DetailStatus } from '../../../components/ui/DetailStatus
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { ApiError } from '../../../lib/api';
 import { classIdsOfMask } from '../../../lib/class-icons';
-import { type MessageKey, useEntityName, useLocale } from '../../../lib/i18n';
+import { useEntityName, useLocale } from '../../../lib/i18n';
 import { schoolColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
+import { CastByNpcList } from '../components/CastByNpcList';
+import { EffectCard } from '../components/EffectCard';
+import { SpellItemList } from '../components/SpellItemList';
+import { SpellRefList } from '../components/SpellRefList';
+import { TrainerList } from '../components/TrainerList';
 import { useSpellDetail, useSpellRelated } from '../hooks';
-
-function formatEffectNumber(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/\.?0+$/, '');
-}
-
-function SpellRefList({
-  labelKey,
-  spells,
-}: {
-  readonly labelKey: MessageKey;
-  readonly spells: readonly SpellRef[];
-}) {
-  const { t } = useLocale();
-  if (spells.length === 0) return null;
-  return (
-    <div>
-      <SubHead>{t(labelKey)}</SubHead>
-      <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
-        {spells.map((spell) => (
-          <li key={spell.id}>
-            <SpellLink
-              id={spell.id}
-              nameZh={spell.nameZh}
-              nameEn={spell.nameEn}
-              rankZh={spell.rankZh}
-              schoolMask={spell.schoolMask}
-              icon={spell.icon}
-              showIcon
-            />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function SpellItemList({
-  labelKey,
-  items,
-}: {
-  readonly labelKey: MessageKey;
-  readonly items: readonly SpellItemRef[];
-}) {
-  const { locale, t } = useLocale();
-  if (items.length === 0) return null;
-  return (
-    <div>
-      <SubHead>{t(labelKey)}</SubHead>
-      <ul className="flex flex-col gap-1.5 text-sm">
-        {items.map((item, idx) => {
-          const triggerName = getItemSpellTriggerName(item.trigger, locale);
-          return (
-            <li
-              key={`${item.id}-${item.trigger}-${idx}`}
-              className="flex flex-wrap items-center gap-2"
-            >
-              <ItemLink
-                id={item.id}
-                nameZh={item.nameZh}
-                nameEn={item.nameEn}
-                quality={item.quality}
-                icon={item.icon}
-                showIcon
-              />
-              {triggerName !== '' && <Badge>{triggerName}</Badge>}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-function CastByNpcList({ npcs }: { readonly npcs: readonly SpellNpcRef[] }) {
-  const { t } = useLocale();
-  if (npcs.length === 0) return null;
-  return (
-    <div>
-      <SubHead>{t('spells.related.castByNpcs')}</SubHead>
-      <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
-        {npcs.map((npc) => (
-          <li key={npc.id} className="flex flex-wrap items-center gap-1.5">
-            <NpcLink id={npc.id} nameZh={npc.nameZh} nameEn={npc.nameEn} rankType={npc.rankType} />
-            {npc.subNameZh !== '' && (
-              <span className="text-xs text-gold">&lt;{npc.subNameZh}&gt;</span>
-            )}
-            <span className="font-mono text-xs text-ink-muted">
-              {formatLevelRange(npc.minLevel, npc.maxLevel)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function TrainerList({ trainers }: { readonly trainers: readonly TrainerNpc[] }) {
-  const { locale, t } = useLocale();
-  if (trainers.length === 0) return null;
-  return (
-    <div>
-      <SubHead>{t('spells.related.taughtByTrainers')}</SubHead>
-      <ul className="flex flex-col gap-1.5 text-sm">
-        {trainers.map((trainer, idx) => (
-          <li key={`${trainer.id}-${idx}`} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <NpcLink
-              id={trainer.id}
-              nameZh={trainer.nameZh}
-              nameEn={trainer.nameEn}
-              rankType={trainer.rankType}
-            />
-            {trainer.subNameZh !== '' && (
-              <span className="text-xs text-gold">&lt;{trainer.subNameZh}&gt;</span>
-            )}
-            {trainer.cost > 0 && (
-              <span className="text-xs text-ink-soft">
-                {t('spells.related.trainerCost', { cost: formatMoney(trainer.cost, locale) })}
-              </span>
-            )}
-            {trainer.reqLevel > 0 && (
-              <span className="text-xs text-ink-soft">
-                {t('spells.related.trainerReqLevel', { level: trainer.reqLevel })}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function EffectCard({ effect }: { readonly effect: SpellEffect }) {
-  const { locale, t } = useLocale();
-  const effectName = getSpellEffectName(effect.effect, locale);
-  const auraName = effect.aura > 0 ? getSpellAuraName(effect.aura, locale) : '';
-  const meta: string[] = [];
-  if (effect.min !== 0 || effect.max !== 0) {
-    meta.push(
-      t('spells.detail.effect.value', {
-        min: formatEffectNumber(effect.min),
-        max: formatEffectNumber(effect.max),
-      }),
-    );
-  }
-  if (effect.radiusYards > 0) {
-    meta.push(t('spells.detail.effect.radius', { radius: formatEffectNumber(effect.radiusYards) }));
-  }
-  if (effect.ticks > 0) {
-    meta.push(t('spells.detail.effect.ticks', { ticks: effect.ticks }));
-  }
-  if (effect.auraPeriodMs > 0) {
-    meta.push(
-      t('spells.detail.effect.period', { sec: formatEffectNumber(effect.auraPeriodMs / 1000) }),
-    );
-  }
-  if (effect.chainTargets > 0) {
-    meta.push(t('spells.detail.effect.chain', { count: effect.chainTargets }));
-  }
-
-  return (
-    <div className="rounded-md border border-edge-subtle bg-canvas p-3">
-      <div className="flex flex-wrap items-baseline gap-2">
-        <span className="text-xs font-bold text-gold">
-          {t('spells.detail.effect.title', { index: effect.index })}
-        </span>
-        <span className="text-sm text-ink">
-          {[effectName, auraName].filter((name) => name !== '').join(' · ') || '—'}
-        </span>
-      </div>
-      {meta.length > 0 && <p className="mt-1 text-xs text-ink-soft">{meta.join(' · ')}</p>}
-      {(effect.item !== null || effect.creature !== null || effect.triggerSpell !== null) && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm">
-          {effect.item && (
-            <span className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-ink-muted">{t('spells.detail.effect.item')}</span>
-              <ItemLink
-                id={effect.item.id}
-                nameZh={effect.item.nameZh}
-                nameEn={effect.item.nameEn}
-                quality={effect.item.quality}
-                icon={effect.item.icon}
-                showIcon
-              />
-            </span>
-          )}
-          {effect.creature && (
-            <span className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-ink-muted">{t('spells.detail.effect.creature')}</span>
-              <NpcLink
-                id={effect.creature.id}
-                nameZh={effect.creature.nameZh}
-                nameEn={effect.creature.nameEn}
-              />
-            </span>
-          )}
-          {effect.triggerSpell && (
-            <span className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-ink-muted">{t('spells.detail.effect.trigger')}</span>
-              <SpellLink
-                id={effect.triggerSpell.id}
-                nameZh={effect.triggerSpell.nameZh}
-                nameEn={effect.triggerSpell.nameEn}
-                rankZh={effect.triggerSpell.rankZh}
-                schoolMask={effect.triggerSpell.schoolMask}
-                icon={effect.triggerSpell.icon}
-                showIcon
-              />
-            </span>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export function SpellDetailPage() {
   const { locale, t } = useLocale();

@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router';
 
 import { cn } from '../lib/cn';
 import { pickText, useLocale } from '../lib/i18n';
-import type { NavEntry, NavNode } from '../lib/site';
+import type { NavEntry, NavNode } from '../lib/site-nav';
 import { ItemIcon } from './ItemIcon';
 
 /** 一级项文字盒统一 `px-1`，▾ 按钮与无子菜单项的占位同宽，保证任意相邻两项的文字间距一致 */

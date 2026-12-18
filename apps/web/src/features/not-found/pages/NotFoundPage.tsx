@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { Button } from '../../../components/ui/Button';
 import { SiteSearchBox } from '../../../components/SiteSearchBox';
 import { pickText, useLocale } from '../../../lib/i18n';
-import { getNavEntries } from '../../../lib/site';
+import { getNavEntries } from '../../../lib/site-nav';
 import { usePageTitle } from '../../../lib/use-page-title';
 
 /** 未匹配路由兜底页：404 提示 + 全站搜索 + 常用入口 */

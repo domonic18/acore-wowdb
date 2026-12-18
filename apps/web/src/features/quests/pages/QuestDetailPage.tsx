@@ -8,24 +8,17 @@ import {
   renderQuestText,
   type Locale,
   type QuestDetail,
-  type QuestItemReward,
-  type QuestObjective,
-  type QuestRelatedRef,
-  type QuestSeriesRef,
   type QuestText,
 } from '@acore-wowdb/shared';
-import { type LucideIcon, CircleCheck, Coins, Flag, ScrollText, Sparkles } from 'lucide-react';
-import { type ReactNode } from 'react';
+import { CircleCheck, Coins, Flag, ScrollText, Sparkles } from 'lucide-react';
 import { useParams } from 'react-router';
 
 import { ClassIconRow } from '../../../components/ClassIcons';
-import { EntityLink } from '../../../components/EntityLink';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { QuestLink } from '../../../components/tooltip/QuestLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipPreviewSection } from '../../../components/tooltip/TooltipPreviewSection';
-import { Badge } from '../../../components/ui/Badge';
 import { DetailLoading, DetailStatus } from '../../../components/ui/DetailStatus';
 import {
   DetailSection,
@@ -41,14 +34,14 @@ import { ApiError } from '../../../lib/api';
 import { classIdsOfMask } from '../../../lib/class-icons';
 import { type MessageKey, LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
+import { IconValue } from '../components/IconValue';
+import { ObjectiveRow } from '../components/ObjectiveRow';
 import { QuestBadges } from '../components/QuestBadges';
+import { RelatedRefList } from '../components/RelatedRefList';
+import { RewardItem } from '../components/RewardItem';
+import { SeriesList } from '../components/SeriesList';
 import { useQuestDetail } from '../hooks';
-
-const REQUIREMENT_KEYS: Readonly<Record<QuestSeriesRef['requirement'], MessageKey>> = {
-  rewarded: 'quests.detail.requirement.rewarded',
-  active: 'quests.detail.requirement.active',
-  breadcrumb: 'quests.detail.requirement.breadcrumb',
-};
+import { pickObjectiveText } from '../quest-text';
 
 const TEXT_FIELDS: readonly (readonly [field: keyof QuestText, labelKey: MessageKey])[] = [
   ['objectives', 'quests.detail.text.objectives'],
@@ -71,11 +64,6 @@ function pickText(
   return locale === 'en-US'
     ? { text: zh[field], lang: 'zh-CN' }
     : { text: en[field], lang: 'en-US' };
-}
-
-function pickObjectiveText(objective: QuestObjective, locale: Locale): string {
-  const primary = locale === 'en-US' ? objective.textEn : objective.textZh;
-  return primary !== '' ? primary : locale === 'en-US' ? objective.textZh : objective.textEn;
 }
 
 interface QuestPoiGroup {
@@ -114,150 +102,6 @@ function buildPoiGroups(
     }
   }
   return [...groups.values()];
-}
-
-// 变量名避开 ref：React Compiler 规则会把名为 ref 的标识符当作 React ref 并禁止渲染期访问
-function RelatedRefLink({ entity }: { readonly entity: QuestRelatedRef }) {
-  return (
-    <EntityLink
-      type={entity.entityType}
-      id={entity.id}
-      nameZh={entity.nameZh}
-      nameEn={entity.nameEn}
-      quality={entity.entityType === 'item' ? entity.quality : undefined}
-      icon={entity.entityType === 'item' ? entity.icon : undefined}
-      rankType={entity.entityType === 'npc' ? entity.rankType : undefined}
-      showIcon={entity.entityType === 'item'}
-    />
-  );
-}
-
-function ObjectiveRow({ objective }: { readonly objective: QuestObjective }) {
-  const { locale, t } = useLocale();
-  let content: ReactNode;
-  let description = '';
-  if (objective.type === 'player') {
-    content = <span className="text-ink">{t('quests.detail.objective.player')}</span>;
-  } else if (objective.ref) {
-    content = <RelatedRefLink entity={objective.ref} />;
-    description = pickObjectiveText(objective, locale);
-  } else {
-    const text = pickObjectiveText(objective, locale);
-    content = text ? (
-      <span className="text-ink">{text}</span>
-    ) : (
-      <span className="text-ink-muted">
-        {t('quests.detail.objective.unresolved', { id: objective.id })}
-      </span>
-    );
-  }
-  return (
-    <li className="flex flex-wrap items-center gap-2 text-sm">
-      {content}
-      {description !== '' && <span className="text-xs text-ink-soft">{description}</span>}
-      {objective.count > 1 && (
-        <span className="font-mono text-xs text-ink-soft">×{objective.count}</span>
-      )}
-    </li>
-  );
-}
-
-function SeriesList({
-  titleKey,
-  refs,
-}: {
-  readonly titleKey: MessageKey;
-  readonly refs: readonly QuestSeriesRef[];
-}) {
-  const { t } = useLocale();
-  return (
-    <div>
-      <SubHead>{t(titleKey)}</SubHead>
-      {refs.length === 0 ? (
-        <p className="text-sm text-ink-muted">{t('quests.detail.seriesEmpty')}</p>
-      ) : (
-        <ul className="space-y-1.5 text-sm">
-          {refs.map((entry) => (
-            <li key={entry.id} className="flex flex-wrap items-center gap-2">
-              <QuestLink id={entry.id} nameZh={entry.titleZh} nameEn={entry.titleEn} />
-              <Badge>{t(REQUIREMENT_KEYS[entry.requirement])}</Badge>
-              <span className="font-mono text-xs text-ink-muted">
-                {entry.questLevel > 0 ? entry.questLevel : t('quests.level.dynamic')}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-/** 事实值前缀小图标（经验 / 金钱等），图标仅装饰 */
-function IconValue({
-  icon: Icon,
-  children,
-}: {
-  readonly icon: LucideIcon;
-  readonly children: ReactNode;
-}) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <Icon className="h-3.5 w-3.5 text-gold-dim" />
-      {children}
-    </span>
-  );
-}
-
-function RelatedRefList({
-  labelKey,
-  refs,
-  icon: Icon,
-  iconClassName,
-}: {
-  readonly labelKey: MessageKey;
-  readonly refs: readonly QuestRelatedRef[];
-  readonly icon: LucideIcon;
-  readonly iconClassName: string;
-}) {
-  const { t } = useLocale();
-  if (refs.length === 0) return null;
-  return (
-    <div>
-      <SubHead>
-        <span className="inline-flex items-center gap-1.5">
-          <Icon className={`h-3.5 w-3.5 ${iconClassName}`} />
-          {t(labelKey)}
-        </span>
-      </SubHead>
-      <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
-        {refs.map((entity, idx) => (
-          <li
-            key={`${entity.entityType}-${entity.id}-${idx}`}
-            className="flex items-center gap-1.5"
-          >
-            <Icon className={`h-3.5 w-3.5 shrink-0 ${iconClassName}`} />
-            <RelatedRefLink entity={entity} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function RewardItem({ reward }: { readonly reward: QuestItemReward }) {
-  return (
-    <li className="flex flex-wrap items-center gap-2 text-sm">
-      <ItemLink
-        id={reward.id}
-        nameZh={reward.nameZh}
-        nameEn={reward.nameEn}
-        quality={reward.quality}
-        icon={reward.icon}
-        showIcon
-      />
-      {reward.count > 1 && <span className="font-mono text-xs text-ink-soft">×{reward.count}</span>}
-    </li>
-  );
 }
 
 export function QuestDetailPage() {

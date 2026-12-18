@@ -4,13 +4,13 @@ import { SiteLogo } from '../components/SiteLogo';
 import { env } from '../lib/env';
 import { pickText, useLocale } from '../lib/i18n';
 import {
-  getNavEntries,
   SITE_COPYRIGHT,
   SITE_DISCLAIMER,
   SITE_NAME_EN,
   SITE_NAME_ZH,
   SITE_TITLE,
 } from '../lib/site';
+import { getNavEntries } from '../lib/site-nav';
 import { useSiteMeta } from '../lib/site-meta';
 
 function formatDateTime(iso: string): string {

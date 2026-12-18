@@ -2,23 +2,14 @@ import {
   CU_FLAGS,
   entityDetailPath,
   formatMoney,
-  formatPercent,
   getAllowableRaceLabels,
   getBondingName,
   getInventoryTypeName,
   getItemClassName,
-  getItemSpellTriggerName,
   getItemSubText,
   getQualityName,
   getStatTypeName,
   PAGINATION,
-  type EntityType,
-  type ItemRecipes,
-  type ItemSource,
-  type ItemSpells,
-  type Locale,
-  type RecipeRef,
-  type SourceType,
 } from '@acore-wowdb/shared';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -27,17 +18,13 @@ import { ClassIconRow } from '../../../components/ClassIcons';
 import { CompareToggleButton } from '../../../components/CompareToggleButton';
 import { DictLink } from '../../../components/DictLink';
 import { DropsTable } from '../../../components/DropsTable';
-import { EntityLink } from '../../../components/EntityLink';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { EntityModelPanel } from '../../../components/EntityModelPanel';
 import { EntityPreviewsPanel } from '../../../components/EntityPreviewsPanel';
 import { ItemQuestsPanel } from '../../../components/EntityQuests';
 import { ItemIcon } from '../../../components/ItemIcon';
 import { ItemSetBonusList } from '../../../components/ItemSetBonusList';
-import { Pager } from '../../../components/Pager';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
-import { NpcLink } from '../../../components/tooltip/NpcLink';
-import { SpellLink } from '../../../components/tooltip/SpellLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipPreviewSection } from '../../../components/tooltip/TooltipPreviewSection';
 import { Badge } from '../../../components/ui/Badge';
@@ -45,13 +32,10 @@ import { FactGrid, SubHead, factsOf, type Fact } from '../../../components/ui/De
 import { DetailLoading, DetailStatus } from '../../../components/ui/DetailStatus';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { Section } from '../../../components/ui/Section';
-import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
-import { VendorPrice, VendorRestock, VendorStock } from '../../../components/VendorCells';
-import { ZoneLink } from '../../../components/ZoneLink';
 import { ApiError } from '../../../lib/api';
-import { totalPages } from '../../../lib/pagination';
 import { classIdsOfMask } from '../../../lib/class-icons';
-import { type MessageKey, LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
+import { LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
+import { totalPages } from '../../../lib/pagination';
 import { qualityColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
 import {
@@ -66,226 +50,14 @@ import {
   useItemVendors,
   useSameModelItems,
 } from '../hooks';
-
-const SOURCE_LABEL_KEYS: Readonly<Partial<Record<SourceType, MessageKey>>> = {
-  drop: 'items.source.drop',
-  vendor: 'items.source.vendor',
-  quest: 'items.source.quest',
-  craft: 'items.source.craft',
-  achievement: 'items.source.achievement',
-  container: 'items.source.container',
-  mining: 'items.source.mining',
-  herbalism: 'items.source.herbalism',
-  fishing: 'items.source.fishing',
-};
-
-function recipeSkillName(recipe: RecipeRef, locale: Locale): string {
-  const localized =
-    locale === 'en-US'
-      ? recipe.skillLineNameEn || recipe.skillLineNameZh
-      : recipe.skillLineNameZh || recipe.skillLineNameEn;
-  return localized !== '' ? localized : recipe.skillLineId > 0 ? `#${recipe.skillLineId}` : '';
-}
-
-const SOURCE_REF_ENTITY_TYPES: Readonly<Partial<Record<string, EntityType>>> = {
-  creature: 'npc',
-  gameobject: 'object',
-  zone: 'zone',
-  quest: 'quest',
-};
-
-/** 来源引用实体按 refType 渲染站内链接；容器（item）行没有品质快照，退化为纯文本 */
-function SourceRef({ src }: { readonly src: ItemSource }) {
-  const label = src.refNameZh || src.refNameEn || `${src.refType} #${src.refId}`;
-  const nameEn = src.refNameZh ? src.refNameEn : '';
-  return (
-    <EntityLink
-      type={SOURCE_REF_ENTITY_TYPES[src.refType] ?? null}
-      id={src.refId}
-      nameZh={label}
-      nameEn={src.refType === 'zone' ? '' : nameEn}
-    />
-  );
-}
-
-function ItemSpellsSection({ spells }: { readonly spells: ItemSpells }) {
-  const { locale, t } = useLocale();
-  if (spells.casts.length === 0 && spells.teaches.length === 0) return null;
-  return (
-    <Section title={t('items.detail.spells')}>
-      <div className="space-y-4">
-        {spells.casts.length > 0 && (
-          <div>
-            <SubHead>{t('items.spells.casts')}</SubHead>
-            <ul className="flex flex-col gap-1.5 text-sm">
-              {spells.casts.map((entry, idx) => (
-                <li
-                  key={`${entry.trigger}-${entry.spell?.id ?? 0}-${idx}`}
-                  className="flex flex-wrap items-center gap-2"
-                >
-                  {entry.spell !== null ? (
-                    <SpellLink
-                      id={entry.spell.id}
-                      nameZh={entry.spell.nameZh}
-                      nameEn={entry.spell.nameEn}
-                      rankZh={entry.spell.rankZh}
-                      schoolMask={entry.spell.schoolMask}
-                      icon={entry.spell.icon}
-                      showIcon
-                    />
-                  ) : (
-                    <span className="font-mono text-xs text-ink-muted">—</span>
-                  )}
-                  <span className="text-xs text-ink-muted">{t('items.spells.trigger')}</span>
-                  <Badge>
-                    {getItemSpellTriggerName(entry.trigger, locale) || `#${entry.trigger}`}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {spells.teaches.length > 0 && (
-          <div>
-            <SubHead>{t('items.spells.teaches')}</SubHead>
-            <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
-              {spells.teaches.map((spell) => (
-                <li key={spell.id}>
-                  <SpellLink
-                    id={spell.id}
-                    nameZh={spell.nameZh}
-                    nameEn={spell.nameEn}
-                    rankZh={spell.rankZh}
-                    schoolMask={spell.schoolMask}
-                    icon={spell.icon}
-                    showIcon
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-    </Section>
-  );
-}
-
-function ItemRecipesSection({ recipes }: { readonly recipes: ItemRecipes }) {
-  const { locale, t } = useLocale();
-  if (recipes.craftedBy.length === 0 && recipes.reagentFor.length === 0) return null;
-  return (
-    <Section title={t('items.detail.recipes')}>
-      <div className="space-y-4">
-        {recipes.craftedBy.length > 0 && (
-          <div>
-            <SubHead>{t('items.recipes.craftedBy')}</SubHead>
-            <ul className="flex flex-col gap-2">
-              {recipes.craftedBy.map((recipe) => {
-                const skillName = recipeSkillName(recipe, locale);
-                return (
-                  <li
-                    key={recipe.id}
-                    className="rounded-md border border-edge-subtle bg-canvas p-3"
-                  >
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                      <SpellLink
-                        id={recipe.id}
-                        nameZh={recipe.nameZh}
-                        nameEn={recipe.nameEn}
-                        rankZh={recipe.rankZh}
-                        schoolMask={recipe.schoolMask}
-                        icon={recipe.icon}
-                        showIcon
-                      />
-                      {skillName !== '' && (
-                        <span className="text-xs text-ink-soft">
-                          {t('items.recipes.skillValue', {
-                            name: skillName,
-                            value: recipe.reqSkillValue,
-                          })}
-                        </span>
-                      )}
-                      <span className="text-xs text-ink-muted">
-                        {t('items.recipes.thresholdLine', {
-                          orange: recipe.orangeLevel,
-                          yellow: recipe.yellowLevel,
-                          green: recipe.greenLevel,
-                          gray: recipe.grayLevel,
-                        })}
-                      </span>
-                    </div>
-                    {recipe.reagents.length > 0 && (
-                      <div className="mt-2">
-                        <SubHead>{t('items.recipes.reagents')}</SubHead>
-                        <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
-                          {recipe.reagents.map((reagent) => (
-                            <li key={reagent.itemId} className="flex items-center gap-1">
-                              <ItemLink
-                                id={reagent.itemId}
-                                nameZh={reagent.nameZh}
-                                nameEn={reagent.nameEn}
-                                quality={reagent.quality}
-                                icon={reagent.icon}
-                                showIcon
-                              />
-                              {reagent.count > 1 && (
-                                <span className="font-mono text-xs text-ink-soft">
-                                  ×{reagent.count}
-                                </span>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-        {recipes.reagentFor.length > 0 && (
-          <div>
-            <SubHead>{t('items.recipes.reagentFor')}</SubHead>
-            <ul className="flex flex-col gap-1.5 text-sm">
-              {recipes.reagentFor.map((recipe) => {
-                const skillName = recipeSkillName(recipe, locale);
-                return (
-                  <li key={recipe.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <SpellLink
-                      id={recipe.id}
-                      nameZh={recipe.nameZh}
-                      nameEn={recipe.nameEn}
-                      rankZh={recipe.rankZh}
-                      schoolMask={recipe.schoolMask}
-                      icon={recipe.icon}
-                      showIcon
-                    />
-                    {skillName !== '' && (
-                      <span className="text-xs text-ink-soft">
-                        {t('items.recipes.skillValue', {
-                          name: skillName,
-                          value: recipe.reqSkillValue,
-                        })}
-                      </span>
-                    )}
-                    <span className="text-xs text-ink-muted">
-                      {t('items.recipes.product')} #{recipe.productItemId}
-                      {recipe.productCount > 1 ? ` ×${recipe.productCount}` : ''}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-      </div>
-    </Section>
-  );
-}
+import { ItemContainedInSection } from '../components/ItemContainedInSection';
+import { ItemRecipesSection } from '../components/ItemRecipesSection';
+import { ItemSourcesSection } from '../components/ItemSourcesSection';
+import { ItemSpellsSection } from '../components/ItemSpellsSection';
+import { ItemVendorsSection } from '../components/ItemVendorsSection';
 
 export function ItemDetailPage() {
-  const { locale, t, tn } = useLocale();
+  const { locale, t } = useLocale();
   const { id: rawId } = useParams();
   const id = rawId && /^[1-9]\d*$/.test(rawId) ? Number(rawId) : 0;
   const [sourcePage, setSourcePage] = useState(1);
@@ -523,148 +295,24 @@ export function ItemDetailPage() {
         </Section>
       )}
 
-      <Section
-        title={t('items.detail.sources')}
-        count={
-          sources && t('items.detail.sourcesTotal', { count: sources.total.toLocaleString(locale) })
-        }
-      >
-        {sourcesPending && (
-          <p className="text-sm text-ink-soft">{t('items.detail.sourcesLoading')}</p>
-        )}
-        {sources && sources.items.length === 0 && (
-          <p className="text-sm text-ink-muted">{t('items.detail.sourcesEmpty')}</p>
-        )}
-        {sources && sources.items.length > 0 && (
-          <>
-            <DataTable
-              wrapperClassName="rounded-md shadow-none"
-              columns={[
-                { label: t('items.detail.sourcesCol.name') },
-                { label: t('items.detail.sourcesCol.type') },
-                { label: t('items.detail.sourcesCol.level'), align: 'right' },
-                { label: t('items.detail.sourcesCol.chance'), align: 'right' },
-              ]}
-            >
-              {sources.items.map((src) => (
-                <tr
-                  key={`${src.sourceType}:${src.refType}:${src.refId}:${src.difficultyTag}`}
-                  className={TR_CLASS}
-                >
-                  <td className={TD_NAME_CLASS}>
-                    <SourceRef src={src} />
-                    <span className="ml-2 font-mono text-xs text-ink-muted">#{src.refId}</span>
-                  </td>
-                  <td className={TD_CLASS}>
-                    {SOURCE_LABEL_KEYS[src.sourceType]
-                      ? t(SOURCE_LABEL_KEYS[src.sourceType] as MessageKey)
-                      : src.sourceType}
-                  </td>
-                  <td className={`${TD_CLASS} text-right font-mono`}>
-                    {src.refLevel > 0 ? src.refLevel : '—'}
-                  </td>
-                  <td className={`${TD_CLASS} text-right font-mono text-gold`}>
-                    {src.dropChance !== null ? formatPercent(src.dropChance) : '—'}
-                  </td>
-                </tr>
-              ))}
-            </DataTable>
-            {sources.total > PAGINATION.defaultPageSize && (
-              <Pager page={sources.page} totalPages={sourceTotalPages} onChange={setSourcePage} />
-            )}
-          </>
-        )}
-      </Section>
+      <ItemSourcesSection
+        sources={sources}
+        pending={sourcesPending}
+        totalPages={sourceTotalPages}
+        onPageChange={setSourcePage}
+      />
 
-      {vendors && vendors.total > 0 && (
-        <Section
-          title={t('items.detail.vendors')}
-          count={tn('items.detail.vendorsTotal', vendors.total)}
-        >
-          {vendors.items.length > 0 && (
-            <>
-              <DataTable
-                wrapperClassName="rounded-md shadow-none"
-                columns={[
-                  { label: t('common.col.vendor') },
-                  { label: t('common.col.zone') },
-                  { label: t('common.col.price') },
-                  { label: t('common.col.stock'), align: 'right' },
-                  { label: t('common.col.restock'), align: 'right' },
-                ]}
-              >
-                {vendors.items.map((vendor) => (
-                  <tr key={vendor.creatureId} className={TR_CLASS}>
-                    <td className={TD_NAME_CLASS}>
-                      <NpcLink
-                        id={vendor.creatureId}
-                        nameZh={vendor.nameZh}
-                        nameEn={vendor.nameEn}
-                      />
-                      {vendor.subNameZh && (
-                        <span className="ml-2 text-xs text-gold">&lt;{vendor.subNameZh}&gt;</span>
-                      )}
-                    </td>
-                    <td className={`${TD_CLASS} text-xs`}>
-                      {vendor.zoneId !== null ? (
-                        <ZoneLink
-                          id={vendor.zoneId}
-                          nameZh={vendor.zoneNameZh || `#${vendor.zoneId}`}
-                          nameEn={vendor.zoneNameEn}
-                        />
-                      ) : (
-                        <span className="text-ink-muted">—</span>
-                      )}
-                    </td>
-                    <td className={TD_CLASS}>
-                      <VendorPrice
-                        buyPrice={vendor.buyPrice}
-                        honorPoints={vendor.honorPoints}
-                        arenaPoints={vendor.arenaPoints}
-                        reqArenaRating={vendor.reqArenaRating}
-                        reqItems={vendor.reqItems}
-                      />
-                    </td>
-                    <td className={`${TD_CLASS} text-right`}>
-                      <VendorStock maxCount={vendor.maxCount} />
-                    </td>
-                    <td className={`${TD_CLASS} text-right`}>
-                      <VendorRestock incrTimeSec={vendor.incrTimeSec} />
-                    </td>
-                  </tr>
-                ))}
-              </DataTable>
-              {vendors.total > PAGINATION.defaultPageSize && (
-                <Pager page={vendors.page} totalPages={vendorTotalPages} onChange={setVendorPage} />
-              )}
-            </>
-          )}
-        </Section>
-      )}
+      <ItemVendorsSection
+        vendors={vendors}
+        totalPages={vendorTotalPages}
+        onPageChange={setVendorPage}
+      />
 
-      {containedIn && containedIn.total > 0 && (
-        <Section
-          title={t('items.detail.containedIn')}
-          count={tn('items.detail.containedInTotal', containedIn.total)}
-        >
-          {containedIn.items.length > 0 && (
-            <>
-              <DropsTable
-                drops={containedIn.items}
-                hideLootMode
-                nameLabelKey="common.col.container"
-              />
-              {containedIn.total > PAGINATION.defaultPageSize && (
-                <Pager
-                  page={containedIn.page}
-                  totalPages={containedTotalPages}
-                  onChange={setContainedPage}
-                />
-              )}
-            </>
-          )}
-        </Section>
-      )}
+      <ItemContainedInSection
+        containedIn={containedIn}
+        totalPages={containedTotalPages}
+        onPageChange={setContainedPage}
+      />
 
       <ItemQuestsPanel quests={quests} pending={questsPending} />
 

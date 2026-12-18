@@ -8,7 +8,8 @@ import { NavMenu } from '../components/NavMenu';
 import { SiteLogo } from '../components/SiteLogo';
 import { SiteSearchBox } from '../components/SiteSearchBox';
 import { useCompareItems } from '../lib/compare';
-import { getNavEntries, SITE_NAME_EN, SITE_NAME_ZH } from '../lib/site';
+import { SITE_NAME_EN, SITE_NAME_ZH } from '../lib/site';
+import { getNavEntries } from '../lib/site-nav';
 import { SiteFooter } from './SiteFooter';
 
 /** `?embed=1` 时隐藏导航与页脚，供 iframe 嵌入（与同生态站点共用协议） */

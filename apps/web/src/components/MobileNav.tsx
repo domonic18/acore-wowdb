@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 
 import { cn } from '../lib/cn';
 import { pickText, useLocale } from '../lib/i18n';
-import { getNavEntries, type NavNode } from '../lib/site';
+import { getNavEntries, type NavNode } from '../lib/site-nav';
 import { ItemIcon } from './ItemIcon';
 import { IconButton } from './ui/Button';
 
