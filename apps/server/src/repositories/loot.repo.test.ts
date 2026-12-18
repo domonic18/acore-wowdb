@@ -14,7 +14,7 @@ describe('toLootDrop', () => {
       min_count: 1,
       max_count: 2,
       loot_mode: 1,
-      is_quest_required: 1,
+      is_quest_required: true,
       reference_chain: '36497',
       condition_desc: null,
     });

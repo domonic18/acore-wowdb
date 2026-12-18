@@ -105,7 +105,7 @@ export interface InsertMcpTokenInput {
 }
 
 export async function insertMcpToken(input: InsertMcpTokenInput): Promise<McpTokenRow> {
-  const result = await getDb()
+  const row = await getDb()
     .insertInto('wowdb_sys_mcp_tokens')
     .values({
       name: input.name,
@@ -118,15 +118,12 @@ export async function insertMcpToken(input: InsertMcpTokenInput): Promise<McpTok
       qps_limit: input.qpsLimit,
       daily_limit: input.dailyLimit,
       expires_at: input.expiresAt,
-      // 默认值 CURRENT_TIMESTAMP(3) 跟随数据库会话时区，这里显式写 UTC 与全仓约定保持一致
-      created_at: sql<Date>`UTC_TIMESTAMP(3)`,
+      // timestamptz 由库端 now() 写入（列默认值同源），不依赖会话时区
+      created_at: sql<Date>`now()`,
     })
+    .returning(TOKEN_COLUMNS)
     .executeTakeFirstOrThrow();
-  const row = await findMcpTokenById(Number(result.insertId));
-  if (!row) {
-    throw new Error('插入 MCP 令牌后未能读回记录');
-  }
-  return row;
+  return mapTokenRow(row);
 }
 
 /** 轮换密钥：替换哈希与掩码串并恢复 active；令牌不存在返回 null */
@@ -157,11 +154,11 @@ export async function revokeMcpToken(id: number): Promise<McpTokenRow | null> {
   return findMcpTokenById(id);
 }
 
-/** 回写最近使用时间：DATETIME 按 UTC 解释，写入侧统一 UTC_TIMESTAMP(3) */
+/** 回写最近使用时间：timestamptz 由库端 now() 写入，不依赖会话时区 */
 export async function touchMcpTokenUsed(id: number): Promise<void> {
   await getDb()
     .updateTable('wowdb_sys_mcp_tokens')
-    .set({ last_used_at: sql<Date>`UTC_TIMESTAMP(3)` })
+    .set({ last_used_at: sql<Date>`now()` })
     .where('id', '=', id)
     .execute();
 }

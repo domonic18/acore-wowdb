@@ -68,9 +68,9 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
   const app = createApp({ publicDir: null });
 
   beforeAll(async () => {
-    if (!env.WOWDB_MYSQL_DATABASE.endsWith('_test')) {
+    if (!env.WOWDB_PG_DATABASE.endsWith('_test')) {
       throw new Error(
-        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_MYSQL_DATABASE=${env.WOWDB_MYSQL_DATABASE}`,
+        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_PG_DATABASE=${env.WOWDB_PG_DATABASE}`,
       );
     }
 
@@ -103,7 +103,7 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
         max_level: 83,
         floor_count: 1,
         expansion: 2,
-        disabled: 0,
+        disabled: false,
         detail_json: null,
       })
       .execute();
@@ -138,7 +138,7 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
           zone_id: 4812,
           base_creature_id: null,
           difficulty_ids_json: JSON.stringify([36853]),
-          is_boss: 1,
+          is_boss: true,
           cu_flags: 0,
           detail_json: JSON.stringify({
             typeNameZh: '龙类',
@@ -169,7 +169,7 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
           zone_id: 67,
           base_creature_id: null,
           difficulty_ids_json: null,
-          is_boss: 0,
+          is_boss: false,
           cu_flags: 0,
           detail_json: JSON.stringify({ typeNameZh: '野兽', familyNameZh: '狼' }),
         },
@@ -192,7 +192,7 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
           zone_id: null,
           base_creature_id: null,
           difficulty_ids_json: null,
-          is_boss: 0,
+          is_boss: false,
           cu_flags: CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
           detail_json: null,
         },
@@ -265,7 +265,7 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
           max_count: 1,
           loot_mode: 1,
           difficulty_tag: '',
-          is_quest_required: 0,
+          is_quest_required: false,
           reference_chain: '36497',
           condition_desc: null,
         },
@@ -278,7 +278,7 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
           max_count: 2,
           loot_mode: 1,
           difficulty_tag: '',
-          is_quest_required: 1,
+          is_quest_required: true,
           reference_chain: '36497',
           condition_desc: null,
         },
@@ -291,7 +291,7 @@ describe('NPC REST / Tooltip API 真实库与 Redis 集成测试', () => {
           max_count: 1,
           loot_mode: 1,
           difficulty_tag: '',
-          is_quest_required: 0,
+          is_quest_required: false,
           reference_chain: null,
           condition_desc: null,
         },

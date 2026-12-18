@@ -73,9 +73,9 @@ describe('MCP /api/mcp 真实库与 Redis 集成测试', () => {
   let rotatedOldPlaintext: string;
 
   beforeAll(async () => {
-    if (!env.WOWDB_MYSQL_DATABASE.endsWith('_test')) {
+    if (!env.WOWDB_PG_DATABASE.endsWith('_test')) {
       throw new Error(
-        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_MYSQL_DATABASE=${env.WOWDB_MYSQL_DATABASE}`,
+        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_PG_DATABASE=${env.WOWDB_PG_DATABASE}`,
       );
     }
 
@@ -249,7 +249,7 @@ describe('MCP /api/mcp 真实库与 Redis 集成测试', () => {
       .where('tool_name', '=', 'get_item')
       .orderBy('id', 'desc')
       .executeTakeFirstOrThrow();
-    expect(Number(auditRow.is_ok)).toBe(1);
+    expect(auditRow.is_ok).toBe(true);
     expect(auditRow.error_code).toBeNull();
     expect(auditRow.result_count).toBe(1);
     expect(auditRow.args_summary).toContain('49623');
@@ -271,7 +271,7 @@ describe('MCP /api/mcp 真实库与 Redis 集成测试', () => {
       .selectAll()
       .where('token_id', '=', publicToken.token.id)
       .where('tool_name', '=', 'get_item')
-      .where('is_ok', '=', 0)
+      .where('is_ok', '=', false)
       .orderBy('id', 'desc')
       .executeTakeFirstOrThrow();
     expect(auditRow.error_code).toBe('NOT_FOUND');
@@ -385,7 +385,7 @@ describe('MCP /api/mcp 真实库与 Redis 集成测试', () => {
         token_name: 'it-public',
         tool_name: 'legacy_tool',
         args_summary: '{}',
-        is_ok: 1,
+        is_ok: true,
         error_code: null,
         result_count: 1,
         duration_ms: 1,

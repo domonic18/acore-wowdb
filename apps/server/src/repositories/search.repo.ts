@@ -41,12 +41,12 @@ export function toSearchHit(row: SearchIndexRow): SearchHit {
   };
 }
 
-/** 仅当全为中文且每段 ≥ 2 字（对齐 ngram_token_size=2）时走 ngram 全文索引 */
-function buildNgramBooleanQuery(keyword: string): string | null {
+/** 仅当全为中文且每段 ≥ 2 字（pg_bigm 是 2-gram，单字用不上 GIN）时走按 token 的 LIKE 路径 */
+function buildCjkTokens(keyword: string): string[] | null {
   if (!CJK_ONLY_RE.test(keyword)) return null;
   const tokens = keyword.split(/\s+/).filter(Boolean);
   if (tokens.length === 0 || tokens.some((token) => token.length < 2)) return null;
-  return tokens.map((token) => `+"${token}"`).join(' ');
+  return tokens;
 }
 
 /** 关键词 → 匹配条件 + 相关度（精确 > 前缀 > 包含），列表 / 联想 / 总览共用同一口径 */
@@ -59,26 +59,39 @@ interface KeywordPlan {
 function buildKeywordPlan(keyword: string): KeywordPlan {
   const likePattern = `%${escapeLike(keyword)}%`;
   const prefixPattern = `${escapeLike(keyword)}%`;
+  // 相关度的精确档不能直接用原文：`%` / `_` 会被当通配符、结尾的 `\` 会让 LIKE 报「转义符结尾」错误
+  const exactKeyword = escapeLike(keyword);
   const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
   const safeNumericId = numericId !== null && Number.isSafeInteger(numericId) ? numericId : null;
-  const ngramQuery = buildNgramBooleanQuery(keyword);
+  const cjkTokens = buildCjkTokens(keyword);
 
   let where: (eb: SearchIndexEb) => Expression<SqlBool>;
   if (safeNumericId !== null) {
     where = (eb) =>
       eb.or([
         eb('entity_id', '=', safeNumericId),
-        eb('name_zh', 'like', likePattern),
-        eb('name_en', 'like', likePattern),
+        eb('name_zh', 'ilike', likePattern),
+        eb('name_en', 'ilike', likePattern),
       ]);
-  } else if (ngramQuery !== null) {
-    where = () => sql<boolean>`MATCH(name_zh, sub_text_zh) AGAINST (${ngramQuery} IN BOOLEAN MODE)`;
+  } else if (cjkTokens !== null) {
+    // 纯中文多 token：每 token 一组 (name_zh LIKE OR sub_text_zh LIKE) 走 pg_bigm GIN（ft_search_index_*），token 间 AND
+    where = (eb) =>
+      eb.and(
+        cjkTokens.map((token) => {
+          const tokenPattern = `%${escapeLike(token)}%`;
+          return eb.or([
+            eb('name_zh', 'like', tokenPattern),
+            eb('sub_text_zh', 'like', tokenPattern),
+          ]);
+        }),
+      );
   } else {
+    // 混合 / 拉丁 / 单字：大小写不敏感包含匹配（无索引，16 万行顺序扫描可接受）
     where = (eb) =>
       eb.or([
-        eb('name_zh', 'like', likePattern),
-        eb('name_en', 'like', likePattern),
-        eb('sub_text_zh', 'like', likePattern),
+        eb('name_zh', 'ilike', likePattern),
+        eb('name_en', 'ilike', likePattern),
+        eb('sub_text_zh', 'ilike', likePattern),
       ]);
   }
 
@@ -86,13 +99,13 @@ function buildKeywordPlan(keyword: string): KeywordPlan {
     safeNumericId !== null
       ? sql<number>`CASE
           WHEN entity_id = ${safeNumericId} THEN 0
-          WHEN name_zh = ${keyword} THEN 1
-          WHEN name_zh LIKE ${prefixPattern} THEN 2
+          WHEN name_zh ILIKE ${exactKeyword} THEN 1
+          WHEN name_zh ILIKE ${prefixPattern} THEN 2
           ELSE 3
         END`
       : sql<number>`CASE
-          WHEN name_zh = ${keyword} OR name_en = ${keyword} THEN 0
-          WHEN name_zh LIKE ${prefixPattern} OR name_en LIKE ${prefixPattern} THEN 1
+          WHEN name_zh ILIKE ${exactKeyword} OR name_en ILIKE ${exactKeyword} THEN 0
+          WHEN name_zh ILIKE ${prefixPattern} OR name_en ILIKE ${prefixPattern} THEN 1
           ELSE 2
         END`;
 
@@ -203,8 +216,9 @@ async function containsRows(
 }
 
 /**
- * 联想：精确 ID 直达永远排第一；前缀命中优先（name_zh / name_en 各自走前缀索引，分两次查询
- * 避免 OR 退化成全表扫描）；不足上限时用包含匹配补齐。
+ * 联想：精确 ID 直达永远排第一；前缀命中优先（name_zh / name_en 各自走 lower() 表达式前缀索引，分两次查询
+ * 避免 OR 退化成全表扫描；写成 `lower(col) LIKE 'abc%'` 而不是 ILIKE，因为 ILIKE 用不上 B-tree 前缀索引）；
+ * 不足上限时用包含匹配补齐。
  */
 export async function suggestEntities(query: SearchKeywordQuery): Promise<SearchHit[]> {
   const keyword = query.q;
@@ -232,8 +246,9 @@ export async function suggestEntities(query: SearchKeywordQuery): Promise<Search
     );
   }
 
-  const prefix = `${escapeLike(keyword)}%`;
-  const exactFirst = sql<number>`CASE WHEN name_zh = ${keyword} THEN 0 ELSE 1 END`;
+  const prefix = `${escapeLike(keyword).toLowerCase()}%`;
+  const lowered = keyword.toLowerCase();
+  const exactFirst = sql<number>`CASE WHEN lower(name_zh) = ${lowered} THEN 0 ELSE 1 END`;
   for (const column of ['name_zh', 'name_en'] as const) {
     if (merged.size >= SEARCH_SUGGEST_LIMIT) break;
     push(
@@ -241,7 +256,7 @@ export async function suggestEntities(query: SearchKeywordQuery): Promise<Search
         .selectFrom('wowdb_search_index')
         .selectAll()
         .where(visibleOnly())
-        .where(column, 'like', prefix)
+        .where(sql<boolean>`lower(${sql.ref(column)}) LIKE ${prefix}`)
         .orderBy(exactFirst, 'asc')
         .orderBy('popularity', 'desc')
         .orderBy('item_level', 'desc')

@@ -47,7 +47,7 @@ export function toNpcSummary(row: Selectable<CreaturesTable>): NpcSummary {
     zoneId: row.zone_id,
     baseCreatureId: row.base_creature_id,
     difficultyIds: parseDifficultyIds(row.difficulty_ids_json),
-    isBoss: row.is_boss === 1,
+    isBoss: row.is_boss,
     cuFlags: row.cu_flags,
     side: row.side,
   };
@@ -134,7 +134,7 @@ export async function listNpcs(query: NpcListQuery): Promise<PaginatedResult<Npc
     const likePattern = `%${escapeLike(keyword)}%`;
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
-      const conditions = [eb('name_zh', 'like', likePattern), eb('name_en', 'like', likePattern)];
+      const conditions = [eb('name_zh', 'ilike', likePattern), eb('name_en', 'ilike', likePattern)];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('id', '=', numericId));
       }
@@ -148,7 +148,7 @@ export async function listNpcs(query: NpcListQuery): Promise<PaginatedResult<Npc
   // NPC 等级是区间：筛选区间与 [min_level, max_level] 有交集即命中
   if (query.minLevel !== undefined) base = base.where('max_level', '>=', query.minLevel);
   if (query.maxLevel !== undefined) base = base.where('min_level', '<=', query.maxLevel);
-  if (query.isBoss !== undefined) base = base.where('is_boss', '=', query.isBoss ? 1 : 0);
+  if (query.isBoss !== undefined) base = base.where('is_boss', '=', query.isBoss);
   if (query.side !== undefined) base = base.where('side', '=', query.side);
   if (query.zoneId !== undefined) base = base.where('zone_id', '=', query.zoneId);
   if (query.npcFlags !== undefined) {

@@ -28,9 +28,9 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
   const app = createApp({ publicDir: null });
 
   beforeAll(async () => {
-    if (!env.WOWDB_MYSQL_DATABASE.endsWith('_test')) {
+    if (!env.WOWDB_PG_DATABASE.endsWith('_test')) {
       throw new Error(
-        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_MYSQL_DATABASE=${env.WOWDB_MYSQL_DATABASE}`,
+        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_PG_DATABASE=${env.WOWDB_PG_DATABASE}`,
       );
     }
 
@@ -423,7 +423,7 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
           max_count: 2,
           loot_mode: 1,
           difficulty_tag: '',
-          is_quest_required: 0,
+          is_quest_required: false,
           reference_chain: null,
           condition_desc: null,
         },
@@ -436,7 +436,7 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
           max_count: 3,
           loot_mode: 1,
           difficulty_tag: '',
-          is_quest_required: 0,
+          is_quest_required: false,
           reference_chain: null,
           condition_desc: null,
         },

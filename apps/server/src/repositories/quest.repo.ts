@@ -79,8 +79,8 @@ export function toQuestRef(row: Selectable<QuestsTable>): QuestRef {
     questLevel: row.quest_level,
     minLevel: row.min_level,
     side: toQuestSide(row.side),
-    isDaily: row.is_daily === 1,
-    isRepeatable: row.is_repeatable === 1,
+    isDaily: row.is_daily,
+    isRepeatable: row.is_repeatable,
   };
 }
 
@@ -121,8 +121,8 @@ export async function listQuests(
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
       const conditions = [
-        eb('quest.title_zh', 'like', likePattern),
-        eb('quest.title_en', 'like', likePattern),
+        eb('quest.title_zh', 'ilike', likePattern),
+        eb('quest.title_en', 'ilike', likePattern),
       ];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('quest.id', '=', numericId));
@@ -138,7 +138,7 @@ export async function listQuests(
   if (query.typeName && query.typeName.length > 0) {
     const likePattern = `%${escapeLike(query.typeName)}%`;
     base = base.where(
-      sql<boolean>`(JSON_UNQUOTE(JSON_EXTRACT(quest.detail_json, '$.typeNameZh')) LIKE ${likePattern} OR JSON_UNQUOTE(JSON_EXTRACT(quest.detail_json, '$.typeNameEn')) LIKE ${likePattern})`,
+      sql<boolean>`(quest.detail_json->>'typeNameZh' ILIKE ${likePattern} OR quest.detail_json->>'typeNameEn' ILIKE ${likePattern})`,
     );
   }
   if (query.starterNpcId !== undefined) {
@@ -204,12 +204,8 @@ export async function listQuestCategories(): Promise<QuestCategoryList> {
     .select((eb) => [
       sql<number>`-quest.zone_or_sort`.as('id'),
       eb.fn.countAll<number>().as('quest_count'),
-      sql<string | null>`MAX(JSON_UNQUOTE(JSON_EXTRACT(quest.detail_json, '$.sortNameZh')))`.as(
-        'name_zh',
-      ),
-      sql<string | null>`MAX(JSON_UNQUOTE(JSON_EXTRACT(quest.detail_json, '$.sortNameEn')))`.as(
-        'name_en',
-      ),
+      sql<string | null>`MAX(quest.detail_json->>'sortNameZh')`.as('name_zh'),
+      sql<string | null>`MAX(quest.detail_json->>'sortNameEn')`.as('name_en'),
     ])
     .where('quest.zone_or_sort', '<', 0)
     .where(visibleQuest)
@@ -475,7 +471,7 @@ function parseRewardSlotList(raw: unknown): RewardSlotList {
   return Array.isArray(parsed) ? rewardSlotListSchema.parse(parsed) : [];
 }
 
-/** 每个任务发放该物品的数量：固定奖励优先于可选奖励；JSON_EXTRACT 只取两个槽位数组，不拉完整 detail_json */
+/** 每个任务发放该物品的数量：固定奖励优先于可选奖励；只取两个槽位数组（jsonb ->），不拉完整 detail_json */
 async function findRewardCounts(
   questIds: readonly number[],
   itemId: number,
@@ -485,8 +481,8 @@ async function findRewardCounts(
     .selectFrom('wowdb_quests')
     .select([
       'id',
-      sql<JsonValue>`JSON_EXTRACT(detail_json, '$.rewardItems')`.as('reward_items'),
-      sql<JsonValue>`JSON_EXTRACT(detail_json, '$.choiceItems')`.as('choice_items'),
+      sql<JsonValue>`detail_json->'rewardItems'`.as('reward_items'),
+      sql<JsonValue>`detail_json->'choiceItems'`.as('choice_items'),
     ])
     .where('id', 'in', [...questIds])
     .execute();

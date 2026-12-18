@@ -115,7 +115,7 @@ export function toSpellSummary(row: SpellRow, trainingCost: number | null): Spel
     castTimeMs: row.cast_time_ms,
     cooldownMs: row.cooldown_ms,
     durationMs: row.duration_ms,
-    isMount: row.is_mount === 1,
+    isMount: row.is_mount,
     trainingCost,
     cuFlags: row.cu_flags,
   };
@@ -161,8 +161,8 @@ export async function listSpells(query: SpellListQuery): Promise<PaginatedResult
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
       const conditions = [
-        eb('spell.name_zh', 'like', likePattern),
-        eb('spell.name_en', 'like', likePattern),
+        eb('spell.name_zh', 'ilike', likePattern),
+        eb('spell.name_en', 'ilike', likePattern),
       ];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('spell.id', '=', numericId));
@@ -639,7 +639,7 @@ export async function searchRecipes(
   if (input.skillLine && input.skillLine.length > 0) {
     const likePattern = `%${escapeLike(input.skillLine)}%`;
     base = base.where((eb) =>
-      eb.or([eb('skill.name_zh', 'like', likePattern), eb('skill.name_en', 'like', likePattern)]),
+      eb.or([eb('skill.name_zh', 'ilike', likePattern), eb('skill.name_en', 'ilike', likePattern)]),
     );
   }
   if (input.productQ && input.productQ.length > 0) {
@@ -648,8 +648,8 @@ export async function searchRecipes(
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
       const conditions = [
-        eb('product.name_zh', 'like', likePattern),
-        eb('product.name_en', 'like', likePattern),
+        eb('product.name_zh', 'ilike', likePattern),
+        eb('product.name_en', 'ilike', likePattern),
       ];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('product.id', '=', numericId));
@@ -752,7 +752,8 @@ export async function findItemSpellRelations(itemId: number): Promise<ItemSpellR
     ])
     .where('rel.ref_id', '=', itemId)
     .where('rel.relation_type', 'in', ['item_trigger', 'item_teach'])
-    .orderBy('spell.id', 'asc')
+    // 左连接未命中线上法术的槽位在前（PG 的 ASC 默认 NULLS LAST，与 MySQL 口径相反）
+    .orderBy(sql`spell.id ASC NULLS FIRST`)
     .execute();
 
   return rows.map((row) => ({
@@ -862,8 +863,8 @@ export async function listMounts(query: MountListQuery): Promise<PaginatedResult
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
       const conditions = [
-        eb('mount.name_zh', 'like', likePattern),
-        eb('mount.name_en', 'like', likePattern),
+        eb('mount.name_zh', 'ilike', likePattern),
+        eb('mount.name_en', 'ilike', likePattern),
       ];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('mount.spell_id', '=', numericId));

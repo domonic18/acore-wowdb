@@ -91,7 +91,7 @@ function makeCreatureRow(
     zone_id: null,
     base_creature_id: null,
     difficulty_ids_json: null,
-    is_boss: 0,
+    is_boss: false,
     cu_flags: 0,
     detail_json: null,
     ...overrides,
@@ -102,9 +102,9 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
   const app = createApp({ publicDir: null });
 
   beforeAll(async () => {
-    if (!env.WOWDB_MYSQL_DATABASE.endsWith('_test')) {
+    if (!env.WOWDB_PG_DATABASE.endsWith('_test')) {
       throw new Error(
-        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_MYSQL_DATABASE=${env.WOWDB_MYSQL_DATABASE}`,
+        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_PG_DATABASE=${env.WOWDB_PG_DATABASE}`,
       );
     }
 
@@ -147,7 +147,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
           max_level: 60,
           floor_count: 0,
           expansion: 0,
-          disabled: 0,
+          disabled: false,
           detail_json: JSON.stringify({ mapNameZh: '东部王国', mapDirectory: 'Azeroth' }),
         },
         {
@@ -162,7 +162,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
           max_level: 20,
           floor_count: 0,
           expansion: 0,
-          disabled: 0,
+          disabled: false,
           detail_json: JSON.stringify({
             areaBit: 36,
             explorationLevel: 5,
@@ -187,7 +187,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
           max_level: 10,
           floor_count: 0,
           expansion: 0,
-          disabled: 0,
+          disabled: false,
           detail_json: JSON.stringify({ mapNameZh: '东部王国', hasMapTexture: true }),
         },
         {
@@ -202,7 +202,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
           max_level: 45,
           floor_count: 4,
           expansion: 0,
-          disabled: 0,
+          disabled: false,
           detail_json: null,
         },
         {
@@ -217,7 +217,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
           max_level: 83,
           floor_count: 4,
           expansion: 2,
-          disabled: 0,
+          disabled: false,
           detail_json: JSON.stringify({
             areaLevel: 80,
             maxPlayers: 25,
@@ -550,7 +550,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
           max_count: 2,
           loot_mode: 1,
           difficulty_tag: '',
-          is_quest_required: 0,
+          is_quest_required: false,
           reference_chain: null,
           condition_desc: null,
         },
@@ -563,7 +563,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
           max_count: 1,
           loot_mode: 1,
           difficulty_tag: '',
-          is_quest_required: 0,
+          is_quest_required: false,
           reference_chain: null,
           condition_desc: null,
         },
@@ -576,7 +576,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
           max_count: 1,
           loot_mode: 1,
           difficulty_tag: '',
-          is_quest_required: 0,
+          is_quest_required: false,
           reference_chain: null,
           condition_desc: null,
         },
@@ -589,7 +589,7 @@ describe('世界（区域 / 物体 / 商人）REST + Tooltip 真实库与 Redis 
           max_count: 1,
           loot_mode: 1,
           difficulty_tag: '',
-          is_quest_required: 0,
+          is_quest_required: false,
           reference_chain: null,
           condition_desc: null,
         },

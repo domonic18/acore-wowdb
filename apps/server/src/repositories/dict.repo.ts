@@ -111,8 +111,8 @@ export async function listItemSets(
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
       const conditions = [
-        eb('item_set.name_zh', 'like', likePattern),
-        eb('item_set.name_en', 'like', likePattern),
+        eb('item_set.name_zh', 'ilike', likePattern),
+        eb('item_set.name_en', 'ilike', likePattern),
       ];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('item_set.id', '=', numericId));
@@ -169,8 +169,8 @@ export async function findItemSetContainingItem(itemId: number): Promise<ItemSet
       .selectFrom('wowdb_item_sets')
       .selectAll()
       .where(
-        // JSON_CONTAINS 的 path 参数不允许通配符，先用 -> 把全部部件 ID 取成数组再判包含
-        sql<boolean>`JSON_CONTAINS(items_json->'$.pieces[*].itemId', ${String(itemId)})`,
+        // jsonb 包含：pieces 数组里存在 itemId 等于该物品的部件对象（包含匹配只比较给出的键）
+        sql<boolean>`items_json->'pieces' @> ${JSON.stringify([{ itemId }])}::jsonb`,
       )
       .orderBy('id', 'asc')
       .limit(1)
@@ -267,8 +267,8 @@ export async function listAchievements(
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
       const conditions = [
-        eb('a.name_zh', 'like', likePattern),
-        eb('a.name_en', 'like', likePattern),
+        eb('a.name_zh', 'ilike', likePattern),
+        eb('a.name_en', 'ilike', likePattern),
       ];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('a.id', '=', numericId));
@@ -457,8 +457,8 @@ export async function listFactions(
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
       const conditions = [
-        eb('faction.name_zh', 'like', likePattern),
-        eb('faction.name_en', 'like', likePattern),
+        eb('faction.name_zh', 'ilike', likePattern),
+        eb('faction.name_en', 'ilike', likePattern),
       ];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('faction.id', '=', numericId));
@@ -552,8 +552,8 @@ export async function listSkills(query: SkillListQuery): Promise<PaginatedResult
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
       const conditions = [
-        eb('skill.name_zh', 'like', likePattern),
-        eb('skill.name_en', 'like', likePattern),
+        eb('skill.name_zh', 'ilike', likePattern),
+        eb('skill.name_en', 'ilike', likePattern),
       ];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('skill.id', '=', numericId));
@@ -607,7 +607,8 @@ export async function findSkillCategories(): Promise<CategoryCount[]> {
       eb.fn.countAll<number>().as('cnt'),
     ])
     .groupBy('category_id')
-    .orderBy('category_id', 'asc')
+    // 未归类（NULL → id=0）排最前：PG 的 ASC 默认 NULLS LAST，与 MySQL 口径相反
+    .orderBy(sql`category_id ASC NULLS FIRST`)
     .execute();
   return rows.map((row) => ({
     id: row.category_id ?? 0,
@@ -648,8 +649,8 @@ export async function listEvents(query: EventListQuery): Promise<PaginatedResult
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
       const conditions = [
-        eb('event.name_zh', 'like', likePattern),
-        eb('event.name_en', 'like', likePattern),
+        eb('event.name_zh', 'ilike', likePattern),
+        eb('event.name_en', 'ilike', likePattern),
       ];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('event.id', '=', numericId));
@@ -712,9 +713,9 @@ export async function listTitles(query: TitleListQuery): Promise<PaginatedResult
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
       const conditions = [
-        eb('title.name_male_zh', 'like', likePattern),
-        eb('title.name_female_zh', 'like', likePattern),
-        eb('title.name_en', 'like', likePattern),
+        eb('title.name_male_zh', 'ilike', likePattern),
+        eb('title.name_female_zh', 'ilike', likePattern),
+        eb('title.name_en', 'ilike', likePattern),
       ];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('title.id', '=', numericId));
@@ -792,8 +793,8 @@ export async function listCurrencies(
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
       const conditions = [
-        eb('currency.name_zh', 'like', likePattern),
-        eb('currency.name_en', 'like', likePattern),
+        eb('currency.name_zh', 'ilike', likePattern),
+        eb('currency.name_en', 'ilike', likePattern),
       ];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('currency.id', '=', numericId));
@@ -846,7 +847,8 @@ export async function findCurrencyCategories(): Promise<CategoryCount[]> {
       eb.fn.countAll<number>().as('cnt'),
     ])
     .groupBy('category_id')
-    .orderBy('category_id', 'asc')
+    // 未归类（NULL → id=0）排最前：PG 的 ASC 默认 NULLS LAST，与 MySQL 口径相反
+    .orderBy(sql`category_id ASC NULLS FIRST`)
     .execute();
   return rows.map((row) => ({
     id: row.category_id ?? 0,

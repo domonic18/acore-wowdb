@@ -11,11 +11,11 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(9000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 
-  WOWDB_MYSQL_HOST: z.string().min(1),
-  WOWDB_MYSQL_PORT: z.coerce.number().int().min(1).max(65535).default(3306),
-  WOWDB_MYSQL_USER: z.string().min(1),
-  WOWDB_MYSQL_PASSWORD: z.string().default(''),
-  WOWDB_MYSQL_DATABASE: z.string().min(1),
+  WOWDB_PG_HOST: z.string().min(1),
+  WOWDB_PG_PORT: z.coerce.number().int().min(1).max(65535).default(5432),
+  WOWDB_PG_USER: z.string().min(1),
+  WOWDB_PG_PASSWORD: z.string().default(''),
+  WOWDB_PG_DATABASE: z.string().min(1),
 
   REDIS_URL: z.string().url(),
   REDIS_KEY_PREFIX: z.string().min(1).default('wowdb:dev:'),

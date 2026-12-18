@@ -11,13 +11,13 @@ export async function insertMcpAudit(record: McpAuditRecord): Promise<void> {
       token_name: record.tokenName,
       tool_name: record.toolName,
       args_summary: record.argsSummary,
-      is_ok: record.isOk ? 1 : 0,
+      is_ok: record.isOk,
       error_code: record.errorCode,
       result_count: record.resultCount,
       duration_ms: record.durationMs,
       client_ip: record.clientIp,
-      // 默认值 CURRENT_TIMESTAMP(3) 跟随数据库会话时区，这里显式写 UTC 与全仓约定保持一致
-      created_at: sql<Date>`UTC_TIMESTAMP(3)`,
+      // timestamptz 由库端 now() 写入（列默认值同源），不依赖会话时区
+      created_at: sql<Date>`now()`,
     })
     .execute();
 }
@@ -39,11 +39,9 @@ export async function summarizeAuditByToken(since: Date): Promise<TokenAuditSumm
       'token_id',
       'token_name',
       eb.fn.countAll<number>().as('total_calls'),
+      eb.fn.sum<number>(sql<number>`CASE WHEN ${eb.ref('is_ok')} THEN 1 ELSE 0 END`).as('ok_calls'),
       eb.fn
-        .sum<number>(sql<number>`CASE WHEN ${eb.ref('is_ok')} = 1 THEN 1 ELSE 0 END`)
-        .as('ok_calls'),
-      eb.fn
-        .sum<number>(sql<number>`CASE WHEN ${eb.ref('is_ok')} = 0 THEN 1 ELSE 0 END`)
+        .sum<number>(sql<number>`CASE WHEN NOT ${eb.ref('is_ok')} THEN 1 ELSE 0 END`)
         .as('error_calls'),
       eb.fn.avg<number>('duration_ms').as('avg_duration_ms'),
       eb.fn.max<Date>('created_at').as('last_called_at'),
@@ -81,11 +79,9 @@ export async function summarizeAuditByTool(
     .select((eb) => [
       'tool_name',
       eb.fn.countAll<number>().as('total_calls'),
+      eb.fn.sum<number>(sql<number>`CASE WHEN ${eb.ref('is_ok')} THEN 1 ELSE 0 END`).as('ok_calls'),
       eb.fn
-        .sum<number>(sql<number>`CASE WHEN ${eb.ref('is_ok')} = 1 THEN 1 ELSE 0 END`)
-        .as('ok_calls'),
-      eb.fn
-        .sum<number>(sql<number>`CASE WHEN ${eb.ref('is_ok')} = 0 THEN 1 ELSE 0 END`)
+        .sum<number>(sql<number>`CASE WHEN NOT ${eb.ref('is_ok')} THEN 1 ELSE 0 END`)
         .as('error_calls'),
       eb.fn.avg<number>('duration_ms').as('avg_duration_ms'),
       eb.fn.max<Date>('created_at').as('last_called_at'),

@@ -230,7 +230,7 @@ interface LootTableRowLike {
   readonly min_count: number;
   readonly max_count: number;
   readonly loot_mode: number;
-  readonly is_quest_required: number;
+  readonly is_quest_required: boolean;
   readonly reference_chain: string | null;
   readonly condition_desc: string | null;
   readonly difficulty_tag: string;
@@ -247,7 +247,7 @@ function compactLootTableRow(row: LootTableRowLike, readFull: boolean) {
     minCount: row.min_count,
     maxCount: row.max_count,
     difficulty: row.difficulty_tag || null,
-    isQuestRequired: row.is_quest_required === 1,
+    isQuestRequired: row.is_quest_required,
     ...(readFull
       ? {
           lootMode: row.loot_mode,

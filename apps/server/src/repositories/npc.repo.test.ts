@@ -26,7 +26,7 @@ function makeCreatureRow(
     zone_id: 4812,
     base_creature_id: null,
     difficulty_ids_json: [36853, 38435],
-    is_boss: 1,
+    is_boss: true,
     cu_flags: 0,
     detail_json: {
       typeNameZh: '龙类',
@@ -77,7 +77,7 @@ describe('toNpcSummary', () => {
         difficulty_ids_json: null,
         display_id: null,
         zone_id: null,
-        is_boss: 0,
+        is_boss: false,
       }),
     );
 

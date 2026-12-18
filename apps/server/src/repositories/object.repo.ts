@@ -59,7 +59,7 @@ export async function listObjects(query: ObjectListQuery): Promise<PaginatedResu
     const likePattern = `%${escapeLike(keyword)}%`;
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
-      const conditions = [eb('name_zh', 'like', likePattern), eb('name_en', 'like', likePattern)];
+      const conditions = [eb('name_zh', 'ilike', likePattern), eb('name_en', 'ilike', likePattern)];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('id', '=', numericId));
       }

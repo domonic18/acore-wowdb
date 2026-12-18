@@ -53,7 +53,7 @@ function makeSpellRow(overrides: Partial<Selectable<SpellsTable>> = {}): Selecta
     cooldown_ms: 0,
     duration_ms: 0,
     range_max: 30,
-    is_mount: 0,
+    is_mount: false,
     cu_flags: 0,
     detail_json: {},
     ...overrides,

@@ -32,7 +32,7 @@ export function toZoneSummary(row: Selectable<ZonesTable>): ZoneSummary {
     maxLevel: row.max_level,
     floorCount: row.floor_count,
     expansion: row.expansion,
-    disabled: row.disabled !== 0,
+    disabled: row.disabled,
   };
 }
 
@@ -54,7 +54,7 @@ export async function listZones(query: ZoneListQuery): Promise<PaginatedResult<Z
     const likePattern = `%${escapeLike(keyword)}%`;
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
-      const conditions = [eb('name_zh', 'like', likePattern), eb('name_en', 'like', likePattern)];
+      const conditions = [eb('name_zh', 'ilike', likePattern), eb('name_en', 'ilike', likePattern)];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('id', '=', numericId));
       }
@@ -183,7 +183,7 @@ export async function findZoneCreatures(
       minLevel: row.min_level,
       maxLevel: row.max_level,
       rankType: row.rank_type,
-      isBoss: row.is_boss === 1,
+      isBoss: row.is_boss,
       spawnCount: Number(row.spawn_count),
     })),
   };
@@ -262,7 +262,7 @@ export async function findMainZoneIdByMapId(mapId: number): Promise<number | nul
   return row === undefined ? null : row.id;
 }
 
-/** 副本 Boss（is_boss = 1）及其刷新点数，按刷新点数降序 */
+/** 副本 Boss（is_boss 为真）及其刷新点数，按刷新点数降序 */
 export async function findZoneBosses(
   zoneIds: readonly number[],
   limit: number,
@@ -283,7 +283,7 @@ export async function findZoneBosses(
     ])
     .where('spawn.entity_type', '=', 'creature')
     .where('spawn.zone_id', 'in', [...zoneIds])
-    .where('creature.is_boss', '=', 1)
+    .where('creature.is_boss', '=', true)
     .where(visibleCreature)
     .groupBy('creature.id')
     .orderBy('spawn_count', 'desc')
@@ -298,7 +298,7 @@ export async function findZoneBosses(
     minLevel: row.min_level,
     maxLevel: row.max_level,
     rankType: row.rank_type,
-    isBoss: row.is_boss === 1,
+    isBoss: row.is_boss,
     spawnCount: Number(row.spawn_count),
   }));
 }

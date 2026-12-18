@@ -32,7 +32,7 @@ function makeSpellRow(overrides: Partial<Selectable<SpellsTable>> = {}): Selecta
     cooldown_ms: 0,
     duration_ms: 0,
     range_max: 30,
-    is_mount: 0,
+    is_mount: false,
     cu_flags: 0,
     detail_json: {},
     ...overrides,
@@ -82,9 +82,9 @@ describe('toSpellRef', () => {
 });
 
 describe('toSpellSummary', () => {
-  it('当行 is_mount 为 1 且传入训练费用时应映射 isMount=true 与 trainingCost', () => {
+  it('当行 is_mount 为 true 且传入训练费用时应映射 isMount=true 与 trainingCost', () => {
     const summary = toSpellSummary(
-      makeSpellRow({ id: 33388, is_mount: 1, category_type: 8 }),
+      makeSpellRow({ id: 33388, is_mount: true, category_type: 8 }),
       9000,
     );
 
@@ -105,7 +105,7 @@ describe('toSpellSummary', () => {
     });
   });
 
-  it('当行 is_mount 为 0 且未传费用时应映射 isMount=false 与 trainingCost=null', () => {
+  it('当行 is_mount 为 false 且未传费用时应映射 isMount=false 与 trainingCost=null', () => {
     expect(toSpellSummary(makeSpellRow(), null)).toMatchObject({
       isMount: false,
       trainingCost: null,

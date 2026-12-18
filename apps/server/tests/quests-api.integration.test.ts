@@ -74,8 +74,8 @@ function makeQuestRow(
     quest_type: 0,
     side: 3,
     quest_flags: 0,
-    is_daily: 0,
-    is_repeatable: 0,
+    is_daily: false,
+    is_repeatable: false,
     exclusive_group: 0,
     reward_xp: 100,
     reward_money: 0,
@@ -154,7 +154,7 @@ function makeCreatureRow(
     zone_id: null,
     base_creature_id: null,
     difficulty_ids_json: null,
-    is_boss: 0,
+    is_boss: false,
     cu_flags: 0,
     detail_json: null,
     ...overrides,
@@ -192,9 +192,9 @@ describe('任务 REST + Tooltip 真实库与 Redis 集成测试', () => {
   const app = createApp({ publicDir: null });
 
   beforeAll(async () => {
-    if (!env.WOWDB_MYSQL_DATABASE.endsWith('_test')) {
+    if (!env.WOWDB_PG_DATABASE.endsWith('_test')) {
       throw new Error(
-        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_MYSQL_DATABASE=${env.WOWDB_MYSQL_DATABASE}`,
+        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_PG_DATABASE=${env.WOWDB_PG_DATABASE}`,
       );
     }
 
@@ -232,7 +232,7 @@ describe('任务 REST + Tooltip 真实库与 Redis 集成测试', () => {
           max_level: 60,
           floor_count: 0,
           expansion: 0,
-          disabled: 0,
+          disabled: false,
           detail_json: null,
         },
         {
@@ -247,7 +247,7 @@ describe('任务 REST + Tooltip 真实库与 Redis 集成测试', () => {
           max_level: 20,
           floor_count: 0,
           expansion: 0,
-          disabled: 0,
+          disabled: false,
           detail_json: null,
         },
         {
@@ -262,7 +262,7 @@ describe('任务 REST + Tooltip 真实库与 Redis 集成测试', () => {
           max_level: 10,
           floor_count: 0,
           expansion: 0,
-          disabled: 0,
+          disabled: false,
           detail_json: null,
         },
       ])
@@ -359,7 +359,7 @@ describe('任务 REST + Tooltip 真实库与 Redis 集成测试', () => {
           quest_level: 5,
           side: 1,
           quest_flags: QUEST_FLAGS.DAILY,
-          is_daily: 1,
+          is_daily: true,
           cu_flags: CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
         }),
         makeQuestRow(4005, '英雄：死亡矿井', {
@@ -369,7 +369,7 @@ describe('任务 REST + Tooltip 真实库与 Redis 集成测试', () => {
           quest_type: 81,
           side: 2,
           quest_flags: QUEST_FLAGS.WEEKLY,
-          is_repeatable: 1,
+          is_repeatable: true,
           exclusive_group: 7,
           detail_json: makeDetail({
             typeNameZh: '地下城',

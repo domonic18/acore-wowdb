@@ -41,6 +41,7 @@ export function parseJsonColumn(raw: JsonValue | null): Record<string, unknown> 
   return {};
 }
 
+/** PG 的 LIKE / ILIKE 默认转义符同为 `\`（escapeLike 的转义在两边通用） */
 export function escapeLike(input: string): string {
   return input.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
@@ -151,7 +152,7 @@ export async function listItems(query: ItemListQuery): Promise<PaginatedResult<I
     const likePattern = `%${escapeLike(keyword)}%`;
     const numericId = /^\d+$/.test(keyword) ? Number(keyword) : null;
     base = base.where((eb) => {
-      const conditions = [eb('name_zh', 'like', likePattern), eb('name_en', 'like', likePattern)];
+      const conditions = [eb('name_zh', 'ilike', likePattern), eb('name_en', 'ilike', likePattern)];
       if (numericId !== null && Number.isSafeInteger(numericId)) {
         conditions.push(eb('id', '=', numericId));
       }
