@@ -1,4 +1,9 @@
-import { NPC_SORT_VALUES, getCreatureRankName, getNpcFlagLabels } from '@acore-wowdb/shared';
+import {
+  formatLevelRange,
+  getCreatureRankName,
+  getNpcFlagLabels,
+  NPC_SORT_VALUES,
+} from '@acore-wowdb/shared';
 
 import { BossBadge, NpcRankIcon } from '../../../components/NpcRankIcon';
 import { ListPageLayout } from '../../../components/ListPageLayout';
@@ -13,10 +18,6 @@ import { NpcFilterBar, type NpcFilterValues } from '../components/NpcFilterBar';
 import { useNpcs } from '../hooks';
 
 const PAGE_SIZE = 20;
-
-function formatLevelRange(minLevel: number, maxLevel: number): string {
-  return minLevel === maxLevel ? String(maxLevel) : `${minLevel} - ${maxLevel}`;
-}
 
 export function NpcListPage() {
   const { locale, t, tn } = useLocale();

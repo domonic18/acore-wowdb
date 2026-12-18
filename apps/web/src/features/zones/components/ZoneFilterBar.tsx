@@ -2,6 +2,7 @@ import {
   EXPANSION_NAMES_EN,
   EXPANSION_NAMES_ZH,
   getZoneTypeName,
+  pickNameTable,
   ZONE_TYPES,
   type ZoneSort,
   type ZoneType,
@@ -43,7 +44,7 @@ const SORT_OPTIONS: readonly { value: ZoneSort; labelKey: MessageKey }[] = [
 
 export function ZoneFilterBar({ values, onChange, onReset }: ZoneFilterBarProps) {
   const { locale, t } = useLocale();
-  const expansionNames = locale === 'en-US' ? EXPANSION_NAMES_EN : EXPANSION_NAMES_ZH;
+  const expansionNames = pickNameTable(EXPANSION_NAMES_ZH, EXPANSION_NAMES_EN, locale);
   const activeCount =
     (values.q.trim() !== '' ? 1 : 0) +
     (values.typeValue !== '' ? 1 : 0) +

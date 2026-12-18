@@ -1,4 +1,5 @@
 import {
+  formatLevelRange,
   formatMoney,
   formatSpellCastTime,
   formatSpellPowerCost,
@@ -123,7 +124,7 @@ function CastByNpcList({ npcs }: { readonly npcs: readonly SpellNpcRef[] }) {
               <span className="text-xs text-gold">&lt;{npc.subNameZh}&gt;</span>
             )}
             <span className="font-mono text-xs text-ink-muted">
-              {npc.minLevel === npc.maxLevel ? npc.maxLevel : `${npc.minLevel} - ${npc.maxLevel}`}
+              {formatLevelRange(npc.minLevel, npc.maxLevel)}
             </span>
           </li>
         ))}

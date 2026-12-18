@@ -11,6 +11,7 @@ import {
   getItemSubText,
   getQualityName,
   getStatTypeName,
+  type EntityType,
   type ItemRecipes,
   type ItemSource,
   type ItemSpells,
@@ -24,6 +25,8 @@ import { Link, useParams } from 'react-router';
 import { ClassIconRow } from '../../../components/ClassIcons';
 import { CompareToggleButton } from '../../../components/CompareToggleButton';
 import { DictLink } from '../../../components/DictLink';
+import { DropsTable } from '../../../components/DropsTable';
+import { EntityLink } from '../../../components/EntityLink';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { EntityModelPanel } from '../../../components/EntityModelPanel';
 import { EntityPreviewsPanel } from '../../../components/EntityPreviewsPanel';
@@ -33,8 +36,6 @@ import { ItemSetBonusList } from '../../../components/ItemSetBonusList';
 import { Pager } from '../../../components/Pager';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
-import { ObjectLink } from '../../../components/tooltip/ObjectLink';
-import { QuestLink } from '../../../components/tooltip/QuestLink';
 import { SpellLink } from '../../../components/tooltip/SpellLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipPreviewSection } from '../../../components/tooltip/TooltipPreviewSection';
@@ -86,23 +87,25 @@ function recipeSkillName(recipe: RecipeRef, locale: Locale): string {
   return localized !== '' ? localized : recipe.skillLineId > 0 ? `#${recipe.skillLineId}` : '';
 }
 
+const SOURCE_REF_ENTITY_TYPES: Readonly<Partial<Record<string, EntityType>>> = {
+  creature: 'npc',
+  gameobject: 'object',
+  zone: 'zone',
+  quest: 'quest',
+};
+
 /** 来源引用实体按 refType 渲染站内链接；容器（item）行没有品质快照，退化为纯文本 */
 function SourceRef({ src }: { readonly src: ItemSource }) {
   const label = src.refNameZh || src.refNameEn || `${src.refType} #${src.refId}`;
   const nameEn = src.refNameZh ? src.refNameEn : '';
-  if (src.refType === 'creature') {
-    return <NpcLink id={src.refId} nameZh={label} nameEn={nameEn} />;
-  }
-  if (src.refType === 'gameobject') {
-    return <ObjectLink id={src.refId} nameZh={label} nameEn={nameEn} />;
-  }
-  if (src.refType === 'zone') {
-    return <ZoneLink id={src.refId} nameZh={label} />;
-  }
-  if (src.refType === 'quest') {
-    return <QuestLink id={src.refId} nameZh={label} nameEn={nameEn} />;
-  }
-  return <span className="text-ink">{label}</span>;
+  return (
+    <EntityLink
+      type={SOURCE_REF_ENTITY_TYPES[src.refType] ?? null}
+      id={src.refId}
+      nameZh={label}
+      nameEn={src.refType === 'zone' ? '' : nameEn}
+    />
+  );
 }
 
 function ItemSpellsSection({ spells }: { readonly spells: ItemSpells }) {
@@ -648,41 +651,11 @@ export function ItemDetailPage() {
         >
           {containedIn.items.length > 0 && (
             <>
-              <DataTable
-                wrapperClassName="rounded-md shadow-none"
-                columns={[
-                  { label: t('common.col.container') },
-                  { label: t('common.col.level'), align: 'right' },
-                  { label: t('common.col.chance'), align: 'right' },
-                  { label: t('common.col.count'), align: 'right' },
-                ]}
-              >
-                {containedIn.items.map((container) => (
-                  <tr key={container.itemId} className={TR_CLASS}>
-                    <td className={TD_NAME_CLASS}>
-                      <ItemLink
-                        id={container.itemId}
-                        nameZh={container.nameZh}
-                        nameEn={container.nameEn}
-                        quality={container.quality}
-                        icon={container.icon}
-                        showIcon
-                      />
-                    </td>
-                    <td className={`${TD_CLASS} text-right font-mono text-gold`}>
-                      {container.itemLevel}
-                    </td>
-                    <td className={`${TD_CLASS} text-right font-mono text-gold`}>
-                      {formatPercent(container.dropChance)}
-                    </td>
-                    <td className={`${TD_CLASS} text-right font-mono`}>
-                      {container.minCount === container.maxCount
-                        ? container.minCount
-                        : `${container.minCount} - ${container.maxCount}`}
-                    </td>
-                  </tr>
-                ))}
-              </DataTable>
+              <DropsTable
+                drops={containedIn.items}
+                hideLootMode
+                nameLabelKey="common.col.container"
+              />
               {containedIn.total > SUB_PAGE_SIZE && (
                 <Pager
                   page={containedIn.page}
@@ -719,38 +692,11 @@ export function ItemDetailPage() {
             <p className="text-sm text-ink-muted">{t('items.detail.disenchantEmpty')}</p>
           )}
           {disenchantDrops && disenchantDrops.length > 0 && (
-            <DataTable
-              wrapperClassName="rounded-md shadow-none"
-              columns={[
-                { label: t('common.col.item') },
-                { label: t('common.col.level'), align: 'right' },
-                { label: t('items.detail.col.chance'), align: 'right' },
-                { label: t('common.col.count'), align: 'right' },
-              ]}
-            >
-              {disenchantDrops.map((drop) => (
-                <tr key={drop.itemId} className={TR_CLASS}>
-                  <td className={TD_NAME_CLASS}>
-                    <ItemLink
-                      id={drop.itemId}
-                      nameZh={drop.nameZh}
-                      quality={drop.quality}
-                      icon={drop.icon}
-                      showIcon
-                    />
-                  </td>
-                  <td className={`${TD_CLASS} text-right font-mono text-gold`}>{drop.itemLevel}</td>
-                  <td className={`${TD_CLASS} text-right font-mono text-gold`}>
-                    {formatPercent(drop.dropChance)}
-                  </td>
-                  <td className={`${TD_CLASS} text-right font-mono`}>
-                    {drop.minCount === drop.maxCount
-                      ? drop.minCount
-                      : `${drop.minCount} - ${drop.maxCount}`}
-                  </td>
-                </tr>
-              ))}
-            </DataTable>
+            <DropsTable
+              drops={disenchantDrops}
+              hideLootMode
+              chanceLabelKey="items.detail.col.chance"
+            />
           )}
         </Section>
       )}

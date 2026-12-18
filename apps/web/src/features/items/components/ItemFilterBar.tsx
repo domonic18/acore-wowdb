@@ -8,6 +8,7 @@ import {
   getInventoryTypeName,
   getItemSubclassName,
   getQualityName,
+  pickNameTable,
   type ItemSide,
   type ItemSort,
   type Locale,
@@ -72,7 +73,7 @@ function toggleValue(list: readonly number[], value: number): number[] {
 }
 
 function buildClassOptions(locale: Locale): { value: string; label: string }[] {
-  const table = locale === 'en-US' ? ITEM_CLASS_NAMES_EN : ITEM_CLASS_NAMES_ZH;
+  const table = pickNameTable(ITEM_CLASS_NAMES_ZH, ITEM_CLASS_NAMES_EN, locale);
   return Object.entries(table).map(([key, label]) => ({ value: key, label }));
 }
 
@@ -80,7 +81,7 @@ function buildSubclassOptions(
   locale: Locale,
   classNum: number,
 ): { value: string; label: string }[] {
-  const table = locale === 'en-US' ? ITEM_SUBCLASS_NAMES_EN : ITEM_SUBCLASS_NAMES_ZH;
+  const table = pickNameTable(ITEM_SUBCLASS_NAMES_ZH, ITEM_SUBCLASS_NAMES_EN, locale);
   const subclassMap = table[classNum];
   if (!subclassMap) return [];
   return Object.keys(subclassMap).map((key) => ({
@@ -90,7 +91,7 @@ function buildSubclassOptions(
 }
 
 function subclassName(classNum: number, subclass: number, locale: Locale): string {
-  const table = locale === 'en-US' ? ITEM_SUBCLASS_NAMES_EN : ITEM_SUBCLASS_NAMES_ZH;
+  const table = pickNameTable(ITEM_SUBCLASS_NAMES_ZH, ITEM_SUBCLASS_NAMES_EN, locale);
   return (
     getItemSubclassName(classNum, subclass, locale) || table[classNum]?.[subclass] || `#${subclass}`
   );

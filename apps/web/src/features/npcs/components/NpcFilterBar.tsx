@@ -1,6 +1,7 @@
 import {
   CREATURE_RANK_NAMES_EN,
   CREATURE_RANK_NAMES_ZH,
+  pickNameTable,
   SIDE_NAMES_EN,
   SIDE_NAMES_ZH,
   type Locale,
@@ -46,12 +47,12 @@ const SORT_OPTIONS: readonly { value: NpcSort; labelKey: MessageKey }[] = [
 ];
 
 function buildRankOptions(locale: Locale): { value: string; label: string }[] {
-  const table = locale === 'en-US' ? CREATURE_RANK_NAMES_EN : CREATURE_RANK_NAMES_ZH;
+  const table = pickNameTable(CREATURE_RANK_NAMES_ZH, CREATURE_RANK_NAMES_EN, locale);
   return Object.entries(table).map(([key, label]) => ({ value: key, label }));
 }
 
 function buildSideOptions(locale: Locale): { value: string; label: string }[] {
-  const table = locale === 'en-US' ? SIDE_NAMES_EN : SIDE_NAMES_ZH;
+  const table = pickNameTable(SIDE_NAMES_ZH, SIDE_NAMES_EN, locale);
   return [1, 2, 3].map((side) => ({ value: String(side), label: table[side] ?? String(side) }));
 }
 

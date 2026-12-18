@@ -1,6 +1,7 @@
 import {
   GAMEOBJECT_TYPE_NAMES_EN,
   GAMEOBJECT_TYPE_NAMES_ZH,
+  pickNameTable,
   type ObjectSort,
 } from '@acore-wowdb/shared';
 import { Search } from 'lucide-react';
@@ -35,7 +36,7 @@ const SORT_OPTIONS: readonly { value: ObjectSort; labelKey: MessageKey }[] = [
 
 export function ObjectFilterBar({ values, onChange, onReset }: ObjectFilterBarProps) {
   const { locale, t } = useLocale();
-  const typeNames = locale === 'en-US' ? GAMEOBJECT_TYPE_NAMES_EN : GAMEOBJECT_TYPE_NAMES_ZH;
+  const typeNames = pickNameTable(GAMEOBJECT_TYPE_NAMES_ZH, GAMEOBJECT_TYPE_NAMES_EN, locale);
   const activeCount =
     (values.q.trim() !== '' ? 1 : 0) +
     (values.typeValue !== '' ? 1 : 0) +

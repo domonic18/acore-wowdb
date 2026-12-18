@@ -2,12 +2,7 @@ import { ENTITY_TYPES, type EntityType, type SearchHit } from '@acore-wowdb/shar
 import { Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 
-import { DictLink, isDictEntityType } from '../../../components/DictLink';
-import { ItemLink } from '../../../components/tooltip/ItemLink';
-import { NpcLink } from '../../../components/tooltip/NpcLink';
-import { ObjectLink } from '../../../components/tooltip/ObjectLink';
-import { QuestLink } from '../../../components/tooltip/QuestLink';
-import { SpellLink } from '../../../components/tooltip/SpellLink';
+import { EntityLink } from '../../../components/EntityLink';
 import { Section } from '../../../components/ui/Section';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { ErrorState } from '../../../components/ui/ErrorState';
@@ -15,9 +10,7 @@ import { Pagination } from '../../../components/ui/Pagination';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { Tabs } from '../../../components/ui/Tabs';
 import { TextInput } from '../../../components/ui/TextInput';
-import { ZoneLink } from '../../../components/ZoneLink';
-import { ENTITY_TYPE_LABEL_KEYS, useEntityName, useLocale } from '../../../lib/i18n';
-import { qualityColor } from '../../../lib/quality';
+import { ENTITY_TYPE_LABEL_KEYS, useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { useSearch, useSearchOverview } from '../hooks';
 
@@ -25,60 +18,6 @@ const PAGE_SIZE = 20;
 
 function parseType(raw: string | null): EntityType | undefined {
   return raw && (ENTITY_TYPES as readonly string[]).includes(raw) ? (raw as EntityType) : undefined;
-}
-
-function HitName({ hit }: { hit: SearchHit }) {
-  const name = useEntityName(hit.nameZh, hit.nameEn);
-  if (hit.entityType === 'item') {
-    return (
-      <ItemLink
-        id={hit.entityId}
-        nameZh={hit.nameZh}
-        nameEn={hit.nameEn}
-        quality={hit.quality}
-        icon={hit.icon}
-        showIcon
-      />
-    );
-  }
-  if (hit.entityType === 'npc') {
-    return (
-      <NpcLink id={hit.entityId} nameZh={hit.nameZh} nameEn={hit.nameEn} icon={hit.icon} showIcon />
-    );
-  }
-  if (hit.entityType === 'object') {
-    return <ObjectLink id={hit.entityId} nameZh={hit.nameZh} nameEn={hit.nameEn} />;
-  }
-  if (hit.entityType === 'quest') {
-    return <QuestLink id={hit.entityId} nameZh={hit.nameZh} nameEn={hit.nameEn} />;
-  }
-  if (hit.entityType === 'zone') {
-    return <ZoneLink id={hit.entityId} nameZh={hit.nameZh} nameEn={hit.nameEn} />;
-  }
-  if (hit.entityType === 'spell' || hit.entityType === 'mount') {
-    return (
-      <SpellLink
-        id={hit.entityId}
-        nameZh={hit.nameZh}
-        nameEn={hit.nameEn}
-        icon={hit.icon}
-        showIcon
-      />
-    );
-  }
-  if (isDictEntityType(hit.entityType)) {
-    return (
-      <DictLink
-        type={hit.entityType}
-        id={hit.entityId}
-        nameZh={hit.nameZh}
-        nameEn={hit.nameEn}
-        icon={hit.icon}
-        showIcon
-      />
-    );
-  }
-  return <span style={{ color: qualityColor(hit.quality) }}>{name.primary}</span>;
 }
 
 function HitTable({ hits, showType }: { hits: readonly SearchHit[]; showType: boolean }) {
@@ -95,7 +34,15 @@ function HitTable({ hits, showType }: { hits: readonly SearchHit[]; showType: bo
       {hits.map((hit) => (
         <tr key={`${hit.entityType}:${hit.entityId}`} className={TR_CLASS}>
           <td className={TD_NAME_CLASS}>
-            <HitName hit={hit} />
+            <EntityLink
+              type={hit.entityType}
+              id={hit.entityId}
+              nameZh={hit.nameZh}
+              nameEn={hit.nameEn}
+              quality={hit.quality}
+              icon={hit.icon}
+              showIcon
+            />
           </td>
           <td className={TD_CLASS}>{hit.subTextZh || '—'}</td>
           {showType && (

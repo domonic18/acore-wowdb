@@ -2,6 +2,7 @@ import {
   formatDuration,
   formatMoney,
   getAllowableRaceLabels,
+  pickNameTable,
   QUEST_SIDE_NAMES_EN,
   QUEST_SIDE_NAMES_ZH,
   renderQuestText,
@@ -18,10 +19,9 @@ import { type ReactNode } from 'react';
 import { useParams } from 'react-router';
 
 import { ClassIconRow } from '../../../components/ClassIcons';
+import { EntityLink } from '../../../components/EntityLink';
 import { EntityLinks } from '../../../components/EntityLinks';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
-import { NpcLink } from '../../../components/tooltip/NpcLink';
-import { ObjectLink } from '../../../components/tooltip/ObjectLink';
 import { QuestLink } from '../../../components/tooltip/QuestLink';
 import { useTooltip } from '../../../components/tooltip/hooks';
 import { TooltipPreviewSection } from '../../../components/tooltip/TooltipPreviewSection';
@@ -118,27 +118,16 @@ function buildPoiGroups(
 
 // 变量名避开 ref：React Compiler 规则会把名为 ref 的标识符当作 React ref 并禁止渲染期访问
 function RelatedRefLink({ entity }: { readonly entity: QuestRelatedRef }) {
-  if (entity.entityType === 'npc') {
-    return (
-      <NpcLink
-        id={entity.id}
-        nameZh={entity.nameZh}
-        nameEn={entity.nameEn}
-        rankType={entity.rankType}
-      />
-    );
-  }
-  if (entity.entityType === 'object') {
-    return <ObjectLink id={entity.id} nameZh={entity.nameZh} nameEn={entity.nameEn} />;
-  }
   return (
-    <ItemLink
+    <EntityLink
+      type={entity.entityType}
       id={entity.id}
       nameZh={entity.nameZh}
       nameEn={entity.nameEn}
-      quality={entity.quality}
-      icon={entity.icon}
-      showIcon
+      quality={entity.entityType === 'item' ? entity.quality : undefined}
+      icon={entity.entityType === 'item' ? entity.icon : undefined}
+      rankType={entity.entityType === 'npc' ? entity.rankType : undefined}
+      showIcon={entity.entityType === 'item'}
     />
   );
 }
@@ -316,7 +305,7 @@ export function QuestDetailPage() {
 
   const { detail } = quest;
   const req = detail.requirements;
-  const sideNames = locale === 'en-US' ? QUEST_SIDE_NAMES_EN : QUEST_SIDE_NAMES_ZH;
+  const sideNames = pickNameTable(QUEST_SIDE_NAMES_ZH, QUEST_SIDE_NAMES_EN, locale);
   const typeName =
     locale === 'en-US'
       ? detail.typeNameEn || detail.typeNameZh

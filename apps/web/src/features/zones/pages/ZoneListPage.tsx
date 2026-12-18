@@ -1,8 +1,9 @@
 import {
-  ZONE_SORT_VALUES,
-  ZONE_TYPES,
+  formatLevelRange,
   getExpansionName,
   getZoneTypeName,
+  ZONE_SORT_VALUES,
+  ZONE_TYPES,
 } from '@acore-wowdb/shared';
 
 import { ListPageLayout } from '../../../components/ListPageLayout';
@@ -18,11 +19,6 @@ import { ZoneFilterBar, type ZoneFilterValues } from '../components/ZoneFilterBa
 import { useZones } from '../hooks';
 
 const PAGE_SIZE = 20;
-
-function formatLevelRange(minLevel: number, maxLevel: number): string {
-  if (maxLevel <= 0) return '—';
-  return minLevel === maxLevel ? String(maxLevel) : `${minLevel} - ${maxLevel}`;
-}
 
 export function ZoneListPage() {
   const { locale, t, tn } = useLocale();

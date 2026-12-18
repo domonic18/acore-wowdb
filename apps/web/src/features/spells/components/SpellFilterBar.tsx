@@ -1,5 +1,6 @@
 import {
   getSpellCategoryName,
+  pickNameTable,
   PLAYER_CLASS_MASK_NAMES_EN,
   PLAYER_CLASS_MASK_NAMES_ZH,
   SPELL_CATEGORY_TYPES,
@@ -53,8 +54,8 @@ const GLYPH_TYPE_OPTIONS: readonly { value: '1' | '2'; labelKey: MessageKey }[] 
 
 export function SpellFilterBar({ values, onChange, onReset }: SpellFilterBarProps) {
   const { locale, t } = useLocale();
-  const schoolNames = locale === 'en-US' ? SPELL_SCHOOL_NAMES_EN : SPELL_SCHOOL_NAMES_ZH;
-  const classNames = locale === 'en-US' ? PLAYER_CLASS_MASK_NAMES_EN : PLAYER_CLASS_MASK_NAMES_ZH;
+  const schoolNames = pickNameTable(SPELL_SCHOOL_NAMES_ZH, SPELL_SCHOOL_NAMES_EN, locale);
+  const classNames = pickNameTable(PLAYER_CLASS_MASK_NAMES_ZH, PLAYER_CLASS_MASK_NAMES_EN, locale);
   const isGlyphCategory = values.categoryValue === '9';
   const activeCount =
     (values.q.trim() !== '' ? 1 : 0) +

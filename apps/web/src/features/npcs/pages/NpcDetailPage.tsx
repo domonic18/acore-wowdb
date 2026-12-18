@@ -1,5 +1,6 @@
 import {
   CU_FLAGS,
+  formatLevelRange,
   formatMoney,
   getCreatureRankName,
   getNpcFlagLabels,
@@ -124,10 +125,7 @@ export function NpcDetailPage() {
 
   const facts: readonly Fact[] = [
     ['npcs.detail.fact.id', `#${npc.id}`],
-    [
-      'npcs.detail.fact.level',
-      npc.minLevel === npc.maxLevel ? String(npc.maxLevel) : `${npc.minLevel} - ${npc.maxLevel}`,
-    ],
+    ['npcs.detail.fact.level', formatLevelRange(npc.minLevel, npc.maxLevel)],
     [
       'npcs.detail.fact.rank',
       <span key="rank" className="inline-flex items-center gap-1.5" style={{ color }}>

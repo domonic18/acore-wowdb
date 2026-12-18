@@ -1,4 +1,5 @@
 import {
+  formatLevelRange,
   getCreatureRankName,
   getExpansionName,
   getGameObjectTypeName,
@@ -33,11 +34,6 @@ const SUB_PAGE_SIZE = 20;
 const CHILD_PAGE_SIZE = 50;
 
 type Fact = readonly [label: string, value: ReactNode];
-
-function formatLevelRange(minLevel: number, maxLevel: number): string {
-  if (maxLevel <= 0) return '—';
-  return minLevel === maxLevel ? String(maxLevel) : `${minLevel} - ${maxLevel}`;
-}
 
 /** 副本入口只保留所在区域地图编号，入口坐标改由地图呈现 */
 function formatEntrance(zone: ZoneDetail): string {

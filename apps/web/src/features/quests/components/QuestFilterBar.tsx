@@ -1,4 +1,9 @@
-import { QUEST_SIDE_NAMES_EN, QUEST_SIDE_NAMES_ZH, type QuestSort } from '@acore-wowdb/shared';
+import {
+  pickNameTable,
+  QUEST_SIDE_NAMES_EN,
+  QUEST_SIDE_NAMES_ZH,
+  type QuestSort,
+} from '@acore-wowdb/shared';
 import { Search } from 'lucide-react';
 
 import { Field } from '../../../components/ui/Field';
@@ -34,7 +39,7 @@ const SORT_OPTIONS: readonly { value: QuestSort; labelKey: MessageKey }[] = [
 
 export function QuestFilterBar({ values, onChange, onReset }: QuestFilterBarProps) {
   const { locale, t } = useLocale();
-  const sideNames = locale === 'en-US' ? QUEST_SIDE_NAMES_EN : QUEST_SIDE_NAMES_ZH;
+  const sideNames = pickNameTable(QUEST_SIDE_NAMES_ZH, QUEST_SIDE_NAMES_EN, locale);
   const { data: categories } = useQuestCategories();
   const activeCount =
     (values.q.trim() !== '' ? 1 : 0) +

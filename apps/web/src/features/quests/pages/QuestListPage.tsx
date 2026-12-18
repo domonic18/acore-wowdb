@@ -1,4 +1,5 @@
 import {
+  pickNameTable,
   QUEST_SIDE_NAMES_EN,
   QUEST_SIDE_NAMES_ZH,
   QUEST_SORT_VALUES,
@@ -51,7 +52,7 @@ export function QuestListPage() {
   };
 
   const { data, isPending, isError, refetch } = useQuests(queryParams);
-  const sideNames = locale === 'en-US' ? QUEST_SIDE_NAMES_EN : QUEST_SIDE_NAMES_ZH;
+  const sideNames = pickNameTable(QUEST_SIDE_NAMES_ZH, QUEST_SIDE_NAMES_EN, locale);
   const zoneFilterName = (() => {
     if (zoneId === undefined) return '';
     const zone = findNavZone(zoneId);
