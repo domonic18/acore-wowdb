@@ -182,7 +182,7 @@ const worldDbConfig = {
 async function cmdMigrate(): Promise<void> {
   const wowDb = createWowDb(wowDbConfig);
   try {
-    await runMigrate(wowDb, logger);
+    await runMigrate(wowDb, logger, { runtimeRole: env.WOWDB_RUNTIME_ROLE });
   } finally {
     await wowDb.close();
   }

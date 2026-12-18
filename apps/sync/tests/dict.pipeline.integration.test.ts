@@ -78,7 +78,7 @@ describe('dict 管道真实库集成测试', () => {
   // 排在 items / npcs / quests / zones-objects-vendors / spells 之后：套装部件 / 货币物品只物化线上已有实体，
   // skill 检索行按线上 wowdb_skill_lines 逐行生成；抽样库下物品只是子集，套装 / 货币可能为空（守卫降级为告警）
   it('当执行字典同步时应组装八张字典表、保留他方共享行并原子切表', async () => {
-    const migrateResult = await migrateWowDb(wowDb);
+    const migrateResult = await migrateWowDb(wowDb, { runtimeRole: 'wowdb_app' });
     expect(migrateResult.tableCount).toBe(ALL_TABLES.length);
 
     const before = await readSharedCounts(wowDb);

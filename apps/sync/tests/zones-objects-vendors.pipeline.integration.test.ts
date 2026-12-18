@@ -151,7 +151,7 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
   // 文件按字母序串行执行（fileParallelism: false）：本用例依赖 items / npcs 用例留下的限量物品、生物与刷新点，
   // 既作为共享表 carry-over 的真实来源，也作为区域等级区间与商人「线上实体」过滤的输入。
   it('当依次执行区域、物体、商人同步时应按 DBC 组装实体、保留他方共享行并原子切表', async () => {
-    const migrateResult = await migrateWowDb(wowDb);
+    const migrateResult = await migrateWowDb(wowDb, { runtimeRole: 'wowdb_app' });
     expect(migrateResult.tableCount).toBe(ALL_TABLES.length);
 
     const before = await readLiveCounts(wowDb);

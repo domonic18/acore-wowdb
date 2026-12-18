@@ -68,7 +68,7 @@ describe('spells 管道真实库集成测试', () => {
   // 排在 items / npcs / quests / zones-objects-vendors 之后：坐骑来源与配方产物只保留线上已有物品 / 生物，
   // 本用例不改写他方共享行（carry-over 核对），真实 DBC 经 FileDbcSource 读取（Spell.dbc 234 字段不适合迷你编码）
   it('当执行法术同步时应组装法术域十二张表、保留他方共享行并原子切表', async () => {
-    const migrateResult = await migrateWowDb(wowDb);
+    const migrateResult = await migrateWowDb(wowDb, { runtimeRole: 'wowdb_app' });
     expect(migrateResult.tableCount).toBe(ALL_TABLES.length);
 
     const before = await readSharedCounts(wowDb);

@@ -1,5 +1,5 @@
 -- acore-wowdb 系统控制表 DDL（PostgreSQL 16，4 张，独立持久维护，绝不参与影子表事务化原子切换；35 张业务表见 001_content_tables.sql）
--- 运行时账号 wowdb_app 的权限（由 wowdb-sync migrate 的 ensureRuntimeGrants 补表级授权）：
+-- 运行时账号（默认 wowdb_app，由 WOWDB_RUNTIME_ROLE 配置）的权限（由 wowdb-sync migrate 的 ensureRuntimeGrants 补表级授权）：
 --   wowdb_sys_sync_runs 仅 SELECT；wowdb_sys_mcp_tokens 仅 SELECT + UPDATE；wowdb_sys_config 读写（服务端 SELECT、配置 CLI INSERT / UPDATE / DELETE）；
 --   wowdb_sys_mcp_audit 仅 INSERT + DELETE（90 天留存清理由 CLI cleanup 执行 DELETE）
 -- 类型映射与命名约定同 001：枚举列 → text + 命名 CHECK；AUTO_INCREMENT → identity；DATETIME(3) → timestamptz(3)，

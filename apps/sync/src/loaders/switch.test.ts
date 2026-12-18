@@ -12,13 +12,18 @@ describe('normalizeIndexDef', () => {
     expect(normalizeIndexDef(shadow)).toBe('UNIQUE btree (item_id)');
   });
 
-  it('当索引为普通索引或 pg_bigm GIN 时应保留方法与操作符类', () => {
+  it('当索引为普通索引或全文 GIN（pg_bigm / pg_trgm 两档）时应保留方法与操作符类', () => {
     expect(normalizeIndexDef('CREATE INDEX i ON public.t USING btree (a)')).toBe('btree (a)');
     expect(
       normalizeIndexDef(
         'CREATE INDEX ft_search_index_name_zh ON public.wowdb_search_index USING gin (name_zh gin_bigm_ops)',
       ),
     ).toBe('gin (name_zh gin_bigm_ops)');
+    expect(
+      normalizeIndexDef(
+        'CREATE INDEX ft_search_index_name_zh ON public.wowdb_search_index USING gin (name_zh gin_trgm_ops)',
+      ),
+    ).toBe('gin (name_zh gin_trgm_ops)');
   });
 
   it('当定义含多余空白时应折叠为单空格', () => {

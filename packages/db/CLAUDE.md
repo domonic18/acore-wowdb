@@ -15,13 +15,13 @@ pnpm --filter @acore-wowdb/db typecheck  # 含就近单测的类型检查
 pnpm --filter @acore-wowdb/db test       # DDL ↔ 表清单一致性单测
 ```
 
-迁移执行不在本包内：由 `apps/sync` 的 `make migrate` 读取 `migrations/*.sql` 按文件名顺序应用（先校验 `pg_bigm` 扩展，全部语句 `IF NOT EXISTS` 幂等）；`apps/server` 只消费 Kysely 类型。
+迁移执行不在本包内：由 `apps/sync` 的 `make migrate` 读取 `migrations/*.sql` 按文件名顺序应用（全文索引按目标库可用扩展三档自适应：有 `pg_bigm` 原样执行 / 否则 `pg_trgm`（能装则装，opclass 换 `gin_trgm_ops`）/ 都装不上跳过 `ft_*`；全部语句 `IF NOT EXISTS` 幂等）；`apps/server` 只消费 Kysely 类型。
 
 ## 3. 目录结构约定
 
 ```
 migrations/
-├── 001_content_tables.sql   # 35 张业务表完整列集（参与影子表事务化切表）；前置 CREATE EXTENSION pg_bigm
+├── 001_content_tables.sql   # 35 张业务表完整列集（参与影子表事务化切表）；ft_* 全文索引在文件内写 gin_bigm_ops，运行时由 migrate 按可用扩展自适应
 └── 002_sys_tables.sql       # 4 张控制表（sync_runs / mcp_tokens / mcp_audit / config，独立持久维护，绝不切表）
 src/
 ├── schema.ts   # 39 个 Kysely 表接口 + Database 聚合类型
@@ -73,12 +73,12 @@ src/
 4. 新增索引必须写明用途注释或对应查询场景，禁止无查询依据的“预防性索引”。
 5. 枚举值统一 `text` + 命名 `CHECK (ck_…)` 并在 TS 侧写成字符串字面量联合类型，禁止用魔法数字。
 6. **单一方言**：`migrations/` 只允许 PostgreSQL 语法，MySQL 残留由 `tables.test.ts` 静态拦截。
-7. **库级前置**：建库 `ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C.UTF-8' TEMPLATE template0`（汉字按码点序，不受 glibc 排序版本漂移影响）+ `CREATE EXTENSION pg_bigm`（中文 2-gram GIN；装不上时仅 DDL 差异，查询退化为无索引 LIKE）。
+7. **库级前置**：建库 `ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C.UTF-8' TEMPLATE template0`（汉字按码点序，不受 glibc 排序版本漂移影响）；`CREATE EXTENSION pg_bigm` 可选（中文 2-gram GIN；缺失时 migrate 自动改用 pg_trgm 或跳过 ft_*，查询退化为无索引 LIKE，结果集不变）。
 
 ## 5. 测试规范
 
 - 单测**就近放置**（`src/**/*.test.ts`），纯文件解析 + 纯内存断言，零数据库连接。
-- 必测不变量：表数量（35 / 4 / 39）、DDL 与清单集合相等、前缀规则、每表 `PRIMARY KEY`、索引命名前缀与全库唯一、`ft_*` 必须 `gin_bigm_ops`、CHECK 命名 `ck_`、无 MySQL 残留、影子表命名。
+- 必测不变量：表数量（35 / 4 / 39）、DDL 与清单集合相等、前缀规则、每表 `PRIMARY KEY`、索引命名前缀与全库唯一、`ft_*` 在 DDL 文件内必须 `gin_bigm_ops`（运行时可被 migrate 替换 / 跳过）、CHECK 命名 `ck_`、无 MySQL 残留、影子表命名。
 - 新增表后必须跑 `pnpm --filter @acore-wowdb/db test`，红灯即视为 DDL 未同步。
 
 ## 6. 任务完成后检查清单

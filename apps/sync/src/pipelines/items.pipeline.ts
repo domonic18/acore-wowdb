@@ -21,7 +21,7 @@ import {
   readCarryOver,
   type CarryOverBundle,
 } from '../loaders/carry-over.js';
-import { migrateWowDb } from '../loaders/migrate.js';
+import { migrateWowDb, type MigrateOptions } from '../loaders/migrate.js';
 import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
 import { ITEM_CARRY_OVER_OWNERS, ITEM_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
 import { recreateShadowTables, dropShadowTables } from '../loaders/shadow-tables.js';
@@ -317,8 +317,18 @@ export async function runItemsSync(
   }
 }
 
-export async function runMigrate(wowDb: WowDbClient, log: Logger): Promise<void> {
-  const result = await migrateWowDb(wowDb);
+export async function runMigrate(
+  wowDb: WowDbClient,
+  log: Logger,
+  options: Pick<MigrateOptions, 'runtimeRole'>,
+): Promise<void> {
+  const result = await migrateWowDb(wowDb, options);
+  if (result.ftIndexMode === 'none') {
+    log.warn(
+      { skippedFtIndexes: result.skippedFtIndexes, note: result.ftIndexNote },
+      '全文检索索引未建立：中文包含检索退化为顺序扫描，装好 pg_trgm / pg_bigm 后重跑 migrate 即可补建',
+    );
+  }
   log.info(
     {
       files: result.files,
@@ -326,6 +336,7 @@ export async function runMigrate(wowDb: WowDbClient, log: Logger): Promise<void>
       skippedExisting: result.skippedExisting,
       tables: result.tableCount,
       runtimeGrants: result.runtimeGrants,
+      ftIndexMode: result.ftIndexMode,
     },
     '迁移完成',
   );

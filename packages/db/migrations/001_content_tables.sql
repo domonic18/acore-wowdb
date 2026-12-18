@@ -1,5 +1,6 @@
 -- acore-wowdb 业务表 DDL（PostgreSQL 16，35 张，参与影子表事务化原子切换；3 张 wowdb_sys_* 控制表见 002_sys_tables.sql，全库合计 38 张）
--- 执行前置：目标库已由管理员执行 `CREATE EXTENSION pg_bigm`（中文 2-gram GIN 检索索引 ft_* 依赖它；apps/sync migrate 会先校验并给出明确报错）
+-- 执行前置：全文索引 ft_* 的操作符类在 DDL 里写 gin_bigm_ops（中文 2-gram）；apps/sync migrate 按目标库实际可用的扩展三档自适应——
+--   有 pg_bigm 原样执行；否则改用 pg_trgm（PG 13+ trusted 扩展，能装则装，opclass 替换为 gin_trgm_ops：≥3 字走索引、2 字中文词退化为顺序扫描）；都装不上则跳过这 3 条索引
 -- 命名与字段规范见 docs/arch/02-数据库与同步架构设计.md §2：
 --   表前缀 wowdb_<复数蛇形>；主键统一 id（天然法术标识用 spell_id，ID 重叠的合并 DBC 用联合自然主键）；
 --   外键统一 <单数实体名>_id；字段全小写 snake_case；键列强制 NOT NULL
@@ -625,7 +626,8 @@ CREATE TABLE IF NOT EXISTS wowdb_search_index (
     'item','npc','quest','spell','object','achievement',
     'zone','faction','item_set','mount','title','currency','event','skill'))
 );
--- 中文 2-gram 检索（pg_bigm）：`LIKE '%双字词%'` 走 GIN；服务端不再用 FULLTEXT MATCH，只发 LIKE / ILIKE
+-- 全文包含检索：`LIKE '%双字词%'` 走 pg_bigm GIN；服务端不再用 FULLTEXT MATCH，只发 LIKE / ILIKE。
+-- 运行时操作符类由 wowdb-sync migrate 按目标库可用扩展决定（gin_bigm_ops / gin_trgm_ops / 无此索引）
 CREATE INDEX IF NOT EXISTS ft_search_index_name_zh ON wowdb_search_index USING gin (name_zh gin_bigm_ops);
 CREATE INDEX IF NOT EXISTS ft_search_index_name_en ON wowdb_search_index USING gin (name_en gin_bigm_ops);
 CREATE INDEX IF NOT EXISTS ft_search_index_sub_text_zh ON wowdb_search_index USING gin (sub_text_zh gin_bigm_ops);

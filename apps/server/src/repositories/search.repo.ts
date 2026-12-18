@@ -41,7 +41,7 @@ export function toSearchHit(row: SearchIndexRow): SearchHit {
   };
 }
 
-/** 仅当全为中文且每段 ≥ 2 字（pg_bigm 是 2-gram，单字用不上 GIN）时走按 token 的 LIKE 路径 */
+/** 仅当全为中文且每段 ≥ 2 字（pg_bigm 是 2-gram，单字用不上 GIN；pg_trgm 档 2 字词退化为顺序扫描）时走按 token 的 LIKE 路径 */
 function buildCjkTokens(keyword: string): string[] | null {
   if (!CJK_ONLY_RE.test(keyword)) return null;
   const tokens = keyword.split(/\s+/).filter(Boolean);
@@ -74,7 +74,7 @@ function buildKeywordPlan(keyword: string): KeywordPlan {
         eb('name_en', 'ilike', likePattern),
       ]);
   } else if (cjkTokens !== null) {
-    // 纯中文多 token：每 token 一组 (name_zh LIKE OR sub_text_zh LIKE) 走 pg_bigm GIN（ft_search_index_*），token 间 AND
+    // 纯中文多 token：每 token 一组 (name_zh LIKE OR sub_text_zh LIKE) 走全文 GIN（ft_search_index_*：pg_bigm 或 migrate 降级出的 pg_trgm，缺失时顺序扫描），token 间 AND
     where = (eb) =>
       eb.and(
         cjkTokens.map((token) => {

@@ -26,7 +26,7 @@ const envSchema = z.object({
   ACORE_WORLD_MYSQL_PASSWORD: z.string().default(''),
   ACORE_WORLD_MYSQL_DATABASE: z.string().min(1),
 
-  // 目标库：派生库 acore_wowdb（PostgreSQL 16，35 张业务表事务化切表 + 4 张控制表）
+  // 目标库：派生库（PostgreSQL 16，35 张业务表事务化切表 + 4 张控制表；库名由连接串决定，本地 compose 默认 acore_wowdb）
   // 连接串（与 acore-manager 的 ACM_DB_URL 同口径）装载时即解析为连接参数，见下方 pgConn
   WOWDB_PG_URL: z.string().transform((value, ctx) => {
     const parsed = parsePgUrl(value);
@@ -40,6 +40,13 @@ const envSchema = z.object({
     }
     return parsed;
   }),
+  // migrate 表齐后授予控制表写权限的运行时角色（docker/postgres/init/01-init.sh 建库时创建，托管 PG 可改名）。
+  // 仅小写：PG 对未加引号的角色名折叠为小写，带大写会查不到角色而静默跳过授权；63 = PG 标识符上限
+  WOWDB_RUNTIME_ROLE: z
+    .string()
+    .regex(/^[a-z_][a-z0-9_]*$/)
+    .max(63)
+    .default('wowdb_app'),
 
   REDIS_URL: z.string().url().optional(),
   REDIS_KEY_PREFIX: z.string().min(1).default('wowdb:dev:'),

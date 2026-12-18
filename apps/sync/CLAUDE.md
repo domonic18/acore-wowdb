@@ -11,7 +11,7 @@
 ## 2. 开发命令
 
 ```bash
-make migrate                                                         # 幂等建表（39 张表：35 业务 + 4 控制；前置校验 pg_bigm 扩展，表齐后若存在运行时角色 wowdb_app 则授予控制表写权限：tokens INSERT / UPDATE、audit INSERT / SELECT / DELETE、config SELECT / INSERT / UPDATE / DELETE）
+make migrate                                                         # 幂等建表（39 张表：35 业务 + 4 控制；全文索引 ft_* 按目标库可用扩展三档自适应：有 pg_bigm 原样执行 → 否则 pg_trgm（能装则装，opclass 换 gin_trgm_ops，2 字中文词退化为顺序扫描）→ 都不行跳过并 warn；表齐后若存在运行时角色 WOWDB_RUNTIME_ROLE（默认 wowdb_app）则授予控制表写权限：tokens INSERT / UPDATE、audit INSERT / SELECT / DELETE、config SELECT / INSERT / UPDATE / DELETE）
 pnpm --filter @acore-wowdb/sync start -- verify                      # 本地只读校验
 pnpm --filter @acore-wowdb/sync start -- verify --target staging     # 校验 staging 命名空间（版本键前缀 wowdb:staging:）
 pnpm --filter @acore-wowdb/sync start -- full --entities items       # 全量物品同步（原子切表）
@@ -57,7 +57,7 @@ make test-integration                                                # 真实库
 
 ```
 src/
-├── config/      # env.ts（Zod fail-fast，唯一 process.env 读取点；派生库连接串 WOWDB_PG_URL 经 parsePgUrl 解析为 pgConn 供连接池与 *_test 守卫使用；DBC_DIR / MPQ_DIR / SYNC_CACHE_DIR / LOCAL_ASSETS_DIR 的相对路径按仓库根解析，因 CLI 由 pnpm 在 apps/sync 下启动；
+├── config/      # env.ts（Zod fail-fast，唯一 process.env 读取点；派生库连接串 WOWDB_PG_URL 经 parsePgUrl 解析为 pgConn 供连接池与 *_test 守卫使用，库名由连接串决定、不写死；WOWDB_RUNTIME_ROLE（默认 wowdb_app）为 migrate 授予控制表写权限的运行时角色；DBC_DIR / MPQ_DIR / SYNC_CACHE_DIR / LOCAL_ASSETS_DIR 的相对路径按仓库根解析，因 CLI 由 pnpm 在 apps/sync 下启动；
 │                #   ICON_SOURCE ∈ acore-res | mpq（默认 acore-res）与 ASSETS_SINK ∈ cos | local（默认 cos）为资产管线的源 / 落盘开关，zod 默认 = 运营者现状、.env.example 默认 = 零私有依赖路径）
 ├── extractors/  # 只读批量拉取 acore_world（item / loot：creature + reference + disenchant + gameobject + item + fishing 模板 / creature_template / creature 与 gameobject 刷新点 /
 │                #   npc_vendor / 区域等级区间 / quest_template + quest_template_addon + zhCN locale + quest_offer_reward / quest_request_items + quest_poi + 任务起止关系 + quest_money_reward /
@@ -78,7 +78,7 @@ src/
 │                #   3D 模型解析（model.ts：M2 贴图表头 / 物品模型名与纹理槽 / 生物模型路径解析）、
 │                #   生态预览图解析（preview.ts：资源目标解析 resolvePreviewTargets / image_key 与标签 / 记录构建 buildPreviewRecords）
 ├── builders/    # 组装业务宽表与反查表记录流（item / item-source：生物掉落 + 分解产物 + 箱子 / 容器 / 钓鱼 / 采集 / 商人来源 / creature / spawn / search-index / object / vendor / zone：detail_json 带 floorCount（DungeonMap 唯一楼层数）/ worldMapAreaIds / bounds / floorBounds / disabled（运营禁用来源 · 难度 · 备注，`resolveZoneDisabled` 按 disables 地图位与 keep-out 行判定，`disabled` 列同步落 true / false）/ quest：任务 POI 经同轮区域的 WMA 行包围盒与实例楼层包围盒换算 zoneId 与每点 areaX / areaY（无匹配置 null、原始点保留）/ spell：法术域十二张表 + craft 来源 / dict：字典域八张表 + 七类检索行 / model：wowdb_models 物品与生物模型行）
-├── loaders/     # 迁移（先校验 pg_bigm，SQLSTATE 42P07 / 42701 / 42712 视为幂等跳过）、scope（ITEM / NPC / ZONE / OBJECT / VENDOR / QUEST / SPELL / DICT / MODEL / PREVIEW_SCOPE_TABLES + 各自 CARRY_OVER_OWNERS）、
+├── loaders/     # 迁移（全文索引三档自适应 bigm → trgm → none，SQLSTATE 42P07 / 42701 / 42712 视为幂等跳过）、scope（ITEM / NPC / ZONE / OBJECT / VENDOR / QUEST / SPELL / DICT / MODEL / PREVIEW_SCOPE_TABLES + 各自 CARRY_OVER_OWNERS）、
 │                #   carry-over（共享表按归属列带入他方行）、影子表建表/写入（LIKE … INCLUDING ALL）、质量守卫、单事务切表（含索引 / identity 序列改名复原）、sync_runs、Redis 版本键
 ├── pipelines/   # 按实体串联五段式同步管道（items / npcs / zones / objects / vendors / quests / spells / dict / models / previews .pipeline.ts，结构同构）
 ├── assets/      # 独立组装/资产管线：图标（不读库）icon-source.ts（IconSource 接口：login / listIcons / fetchIcon，可选 close；acore-resouces HTTP 实现：401 抛 UnauthorizedError、404 / 422 → 'missing'；assertIconName 防对象键穿越）、
