@@ -150,7 +150,9 @@ jobs:
 
   # ============================================================
   # Stage 3: 部署到腾讯云 SCF
-  #   develop → staging 命名空间    main → production 命名空间
+  #   develop → staging 命名空间（无保护规则，构建完直接发）
+  #   main    → production 命名空间（GitHub environment 闸门：构建完成后挂起，
+  #              等待 production 环境的 required reviewers 在 Run 页面批准）
   # 只换函数镜像，不动环境变量/端口/超时等其余控制台配置
   # ============================================================
   deploy-scf:
@@ -159,6 +161,10 @@ jobs:
     needs: [docker]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
     timeout-minutes: 15
+    # 审批等待发生在 job 分配到 runner 之前，不计入 timeout-minutes
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+      url: ${{ github.ref == 'refs/heads/main' && 'https://db.lokta.cn/healthz' || 'https://db.staging.lokta.cn/healthz' }}
     env:
       SCF_REGION: ${{ vars.SCF_REGION || 'ap-beijing' }}
       TENCENT_SECRET_ID: ${{ secrets.TENCENT_SECRET_ID }}
@@ -177,22 +183,25 @@ jobs:
             develop)
               namespace="${{ vars.SCF_STAGING_NAMESPACE || 'staging' }}"
               function="${{ vars.SCF_STAGING_FUNCTION || 'acore-wowdb' }}"
+              base_url="${{ vars.SCF_STAGING_BASE_URL || 'https://db.staging.lokta.cn' }}"
               label="测试(staging)"
               ;;
             main)
               namespace="${{ vars.SCF_PRODUCTION_NAMESPACE || 'production' }}"
               function="${{ vars.SCF_PRODUCTION_FUNCTION || 'acore-wowdb' }}"
+              base_url="${{ vars.SCF_PRODUCTION_BASE_URL || 'https://db.lokta.cn' }}"
               label="生产(production)"
               ;;
             *)
-              echo "::error::不支持的分支 $GITHUB_REF_NAME，拒绝部署"
+              echo "::error::不支持的分支 ${GITHUB_REF_NAME}，拒绝部署"
               exit 1
               ;;
           esac
           echo "namespace=${namespace}" >> "$GITHUB_OUTPUT"
           echo "function=${function}" >> "$GITHUB_OUTPUT"
           echo "label=${label}" >> "$GITHUB_OUTPUT"
-          echo "目标环境: ${label}(命名空间 ${namespace},函数 ${function})"
+          echo "base_url=${base_url}" >> "$GITHUB_OUTPUT"
+          echo "目标环境: ${label}(命名空间 ${namespace},函数 ${function},探活 ${base_url}/healthz)"
 
       # 不用 actions/setup-node：它从 github.com 下载 node，国内基本拉不动；self-hosted runner 自带 node
       - name: Install Dependencies / 安装部署工具依赖
@@ -218,3 +227,93 @@ jobs:
           export SCF_IMAGE_URI="${REGISTRY}/${TCR_NAMESPACE}/${IMAGE_NAME}:${IMAGE_TAG}@${IMAGE_DIGEST}"
           echo "目标镜像: ${SCF_IMAGE_URI}"
           npm run deploy:scf
+
+      # 函数 Active 不等于新镜像已在服务：必须打到公网域名并核对本轮 buildSha，
+      # 否则网关仍路由旧实例时也会报部署成功（首次 production 域名未绑定时在此红灯，属预期）
+      - name: Health Check / 部署后健康检查
+        env:
+          BASE_URL: ${{ steps.target.outputs.base_url }}
+          IMAGE_TAG: ${{ needs.docker.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          SHA="${IMAGE_TAG##*-}"
+          for i in $(seq 1 12); do
+            if BODY=$(curl -sf --max-time 10 "$BASE_URL/healthz") && \
+               node -e 'const b=JSON.parse(process.argv[1]);process.exit(b.buildSha===process.argv[2]?0:1)' "$BODY" "$SHA"; then
+              echo "健康检查通过：$BASE_URL/healthz buildSha=$SHA"
+              echo "$BODY"
+              exit 0
+            fi
+            echo "第 $i/12 次探活未就绪（期望 buildSha=${SHA}），10s 后重试"
+            sleep 10
+          done
+          echo "::error::健康检查超时：$BASE_URL/healthz 未返回 buildSha=$SHA"
+          exit 1
+
+      # 结果播报只对 main 生效；卡片发不出去不能改变部署结论，故 continue-on-error
+      - name: Feishu / 飞书结果卡片
+        if: always() && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          IMAGE_TAG: ${{ needs.docker.outputs.image_tag }}
+          JOB_STATUS: ${{ job.status }}
+          ACTOR: ${{ github.actor }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+          BASE_URL: ${{ steps.target.outputs.base_url }}
+        run: |
+          set -euo pipefail
+          TITLE=$(printf '%s' "$HEAD_MSG" | head -n 1)
+          SHA="${IMAGE_TAG##*-}"
+          CARD="$RUNNER_TEMP/wowdb-deploy-result.md"
+          if [ "$JOB_STATUS" = "success" ]; then
+            RESULT="成功"
+          else
+            RESULT="失败（${JOB_STATUS}）"
+          fi
+          cat > "$CARD" <<EOF
+          ## wowdb 生产部署$RESULT
+
+          - **提交**：\`${SHA}\` ${TITLE}
+          - **镜像**：\`${IMAGE_TAG}\`
+          - **操作人**：${ACTOR}
+          - **健康检查**：${BASE_URL}/healthz
+          - **Run**：${RUN_URL}
+          EOF
+          "$HOME/.local/bin/lark-send" --md "$CARD" --task "wowdb 生产部署"
+
+  # ============================================================
+  # Stage 3b: 生产部署待审批提醒
+  # 与 deploy-scf 并行启动（后者卡在 production 环境闸门），镜像构建完成即发飞书卡片
+  # ============================================================
+  notify-approval:
+    name: Notify Approval / 飞书待审批提醒
+    runs-on: [self-hosted]
+    needs: [docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    timeout-minutes: 5
+
+    steps:
+      - name: Feishu / 飞书待审批卡片
+        continue-on-error: true
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          IMAGE_TAG: ${{ needs.docker.outputs.image_tag }}
+          ACTOR: ${{ github.actor }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          TITLE=$(printf '%s' "$HEAD_MSG" | head -n 1)
+          SHA="${IMAGE_TAG##*-}"
+          CARD="$RUNNER_TEMP/wowdb-deploy-approval.md"
+          cat > "$CARD" <<EOF
+          ## wowdb 生产部署待审批
+
+          - **提交**：\`${SHA}\` ${TITLE}
+          - **镜像**：\`${IMAGE_TAG}\`（已构建并推送）
+          - **操作人**：${ACTOR}
+
+          请打开 Run 页面点击 **Review deployments** 批准，批准后自动更新 production 云函数并做健康检查：
+          ${RUN_URL}
+          EOF
+          "$HOME/.local/bin/lark-send" --md "$CARD" --task "wowdb 生产部署待审批"
