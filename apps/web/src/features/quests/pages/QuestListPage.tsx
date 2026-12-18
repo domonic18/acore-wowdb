@@ -1,4 +1,5 @@
 import {
+  PAGINATION,
   pickNameTable,
   QUEST_SIDE_NAMES_EN,
   QUEST_SIDE_NAMES_ZH,
@@ -12,6 +13,7 @@ import { QuestLink } from '../../../components/tooltip/QuestLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { pickText, useLocale } from '../../../lib/i18n';
+import { totalPages as calcTotalPages } from '../../../lib/pagination';
 import { useListUrlState } from '../../../lib/list-url-state';
 import { findNavZone } from '../../../lib/nav-data';
 import { parseEnum, parseOptionalInt, parsePage } from '../../../lib/url-params';
@@ -19,8 +21,6 @@ import { usePageTitle } from '../../../lib/use-page-title';
 import { QuestFilterBar, type QuestFilterValues } from '../components/QuestFilterBar';
 import { SummaryBadges } from '../components/QuestBadges';
 import { useQuests } from '../hooks';
-
-const PAGE_SIZE = 20;
 
 export function QuestListPage() {
   const { locale, t, tn } = useLocale();
@@ -48,7 +48,7 @@ export function QuestListPage() {
     maxQuestLevel: parseOptionalInt(filterValues.maxLevel),
     sort: filterValues.sort,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize: PAGINATION.defaultPageSize,
   };
 
   const { data, isPending, isError, refetch } = useQuests(queryParams);
@@ -76,7 +76,7 @@ export function QuestListPage() {
     );
   }
 
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const totalPages = data ? calcTotalPages(data.total, data.pageSize) : 1;
 
   return (
     <ListPageLayout

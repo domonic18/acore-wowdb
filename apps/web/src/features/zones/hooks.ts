@@ -1,3 +1,5 @@
+import { PAGINATION } from '@acore-wowdb/shared';
+
 import { useQuery } from '@tanstack/react-query';
 
 import {
@@ -24,7 +26,7 @@ export function useZoneDetail(id: number) {
   });
 }
 
-export function useZoneCreatures(id: number, page = 1, pageSize = 20) {
+export function useZoneCreatures(id: number, page = 1, pageSize = PAGINATION.defaultPageSize) {
   return useQuery({
     queryKey: ['zone-creatures', id, page, pageSize],
     queryFn: () => fetchZoneCreatures(id, { page, pageSize }),
@@ -32,7 +34,7 @@ export function useZoneCreatures(id: number, page = 1, pageSize = 20) {
   });
 }
 
-export function useZoneObjects(id: number, page = 1, pageSize = 20) {
+export function useZoneObjects(id: number, page = 1, pageSize = PAGINATION.defaultPageSize) {
   return useQuery({
     queryKey: ['zone-objects', id, page, pageSize],
     queryFn: () => fetchZoneObjects(id, { page, pageSize }),

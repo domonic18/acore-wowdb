@@ -3,6 +3,7 @@ import {
   getCreatureRankName,
   getNpcFlagLabels,
   NPC_SORT_VALUES,
+  PAGINATION,
 } from '@acore-wowdb/shared';
 
 import { BossBadge, NpcRankIcon } from '../../../components/NpcRankIcon';
@@ -10,14 +11,13 @@ import { ListPageLayout } from '../../../components/ListPageLayout';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { LIST_SEPARATOR, useLocale } from '../../../lib/i18n';
+import { totalPages as calcTotalPages } from '../../../lib/pagination';
 import { useListUrlState } from '../../../lib/list-url-state';
 import { rankColor } from '../../../lib/quality';
 import { parseEnum, parseOptionalInt, parsePage } from '../../../lib/url-params';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { NpcFilterBar, type NpcFilterValues } from '../components/NpcFilterBar';
 import { useNpcs } from '../hooks';
-
-const PAGE_SIZE = 20;
 
 export function NpcListPage() {
   const { locale, t, tn } = useLocale();
@@ -49,7 +49,7 @@ export function NpcListPage() {
     side: parseOptionalInt(filterValues.sideValue),
     sort: filterValues.sort,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize: PAGINATION.defaultPageSize,
   };
 
   const { data, isPending, isError, refetch } = useNpcs(queryParams);
@@ -72,7 +72,7 @@ export function NpcListPage() {
     );
   }
 
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const totalPages = data ? calcTotalPages(data.total, data.pageSize) : 1;
 
   return (
     <ListPageLayout

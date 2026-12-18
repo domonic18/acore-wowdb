@@ -1,9 +1,10 @@
 import {
+  getItemClassName,
+  getItemSubText,
+  getQualityName,
   ITEM_SIDES,
   ITEM_SORT_VALUES,
-  getItemClassName,
-  getQualityName,
-  getItemSubText,
+  PAGINATION,
 } from '@acore-wowdb/shared';
 
 import { CompareToggleButton } from '../../../components/CompareToggleButton';
@@ -11,6 +12,7 @@ import { ListPageLayout } from '../../../components/ListPageLayout';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { useLocale } from '../../../lib/i18n';
+import { totalPages as calcTotalPages } from '../../../lib/pagination';
 import { useListUrlState } from '../../../lib/list-url-state';
 import { qualityColor } from '../../../lib/quality';
 import {
@@ -23,8 +25,6 @@ import {
 import { usePageTitle } from '../../../lib/use-page-title';
 import { ItemFilterBar, type ItemFilterValues } from '../components/ItemFilterBar';
 import { useItems } from '../hooks';
-
-const PAGE_SIZE = 20;
 
 export function ItemListPage() {
   const { locale, t, tn } = useLocale();
@@ -65,7 +65,7 @@ export function ItemListPage() {
     side: filterValues.sideValue || undefined,
     sort: filterValues.sort,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize: PAGINATION.defaultPageSize,
   };
 
   const { data, isPending, isError, refetch } = useItems(queryParams);
@@ -91,7 +91,7 @@ export function ItemListPage() {
     );
   }
 
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const totalPages = data ? calcTotalPages(data.total, data.pageSize) : 1;
 
   return (
     <ListPageLayout

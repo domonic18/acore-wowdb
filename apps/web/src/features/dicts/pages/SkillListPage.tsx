@@ -1,7 +1,8 @@
-import { SKILL_SORT_VALUES, type SkillSort } from '@acore-wowdb/shared';
+import { PAGINATION, SKILL_SORT_VALUES, type SkillSort } from '@acore-wowdb/shared';
 
 import { DictLink } from '../../../components/DictLink';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
+import { totalPages as calcTotalPages } from '../../../lib/pagination';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { CategorySidebar, CategoryRef } from '../components/CategorySidebar';
 import { DictFilterBar } from '../components/DictFilterBar';
@@ -9,8 +10,6 @@ import { DictListLayout, DictTable, TD_CLASS, TR_CLASS } from '../components/Dic
 import { useSkillCategories, useSkills } from '../hooks';
 import { useListUrlState } from '../../../lib/list-url-state';
 import { parseBoundedInt, parseEnum, parsePage } from '../../../lib/url-params';
-
-const PAGE_SIZE = 20;
 
 const SORT_OPTIONS: readonly { value: SkillSort; labelKey: MessageKey }[] = [
   { value: 'id', labelKey: 'dicts.sort.idAsc' },
@@ -36,10 +35,10 @@ export function SkillListPage() {
     category: categoryId,
     sort,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize: PAGINATION.defaultPageSize,
   });
 
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const totalPages = data ? calcTotalPages(data.total, data.pageSize) : 1;
   const changeFilter = (patch: Record<string, string | undefined>) =>
     update({ q, category: categoryValue, sort, ...patch }, { sort: 'id' });
 

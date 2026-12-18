@@ -1,3 +1,5 @@
+import { PAGINATION } from '@acore-wowdb/shared';
+
 import { useQuery } from '@tanstack/react-query';
 
 import {
@@ -30,7 +32,7 @@ export function useItemDetail(id: number) {
   });
 }
 
-export function useItemSources(id: number, page = 1, pageSize = 20) {
+export function useItemSources(id: number, page = 1, pageSize = PAGINATION.defaultPageSize) {
   return useQuery({
     queryKey: ['item-sources', id, page, pageSize],
     queryFn: () => fetchItemSources(id, { page, pageSize }),
@@ -54,7 +56,7 @@ export function useItemDisenchantDrops(id: number, disenchantId: number) {
   });
 }
 
-export function useItemVendors(id: number, page = 1, pageSize = 20) {
+export function useItemVendors(id: number, page = 1, pageSize = PAGINATION.defaultPageSize) {
   return useQuery({
     queryKey: ['item-vendors', id, page, pageSize],
     queryFn: () => fetchItemVendors(id, { page, pageSize }),
@@ -62,7 +64,7 @@ export function useItemVendors(id: number, page = 1, pageSize = 20) {
   });
 }
 
-export function useItemContainedIn(id: number, page = 1, pageSize = 20) {
+export function useItemContainedIn(id: number, page = 1, pageSize = PAGINATION.defaultPageSize) {
   return useQuery({
     queryKey: ['item-contained-in', id, page, pageSize],
     queryFn: () => fetchItemContainedIn(id, { page, pageSize }),

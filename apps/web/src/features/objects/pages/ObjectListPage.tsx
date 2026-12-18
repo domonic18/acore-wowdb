@@ -1,17 +1,16 @@
-import { OBJECT_SORT_VALUES, getGameObjectTypeName } from '@acore-wowdb/shared';
+import { getGameObjectTypeName, OBJECT_SORT_VALUES, PAGINATION } from '@acore-wowdb/shared';
 
 import { ListPageLayout } from '../../../components/ListPageLayout';
 import { ObjectLink } from '../../../components/tooltip/ObjectLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { useLocale } from '../../../lib/i18n';
+import { totalPages as calcTotalPages } from '../../../lib/pagination';
 import { useListUrlState } from '../../../lib/list-url-state';
 import { parseEnum, parseOptionalInt, parsePage } from '../../../lib/url-params';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { ObjectFilterBar, type ObjectFilterValues } from '../components/ObjectFilterBar';
 import { useObjects } from '../hooks';
-
-const PAGE_SIZE = 20;
 
 export function ObjectListPage() {
   const { locale, t, tn } = useLocale();
@@ -33,7 +32,7 @@ export function ObjectListPage() {
     reqSkillId: parseOptionalInt(filterValues.reqSkillValue),
     sort: filterValues.sort,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize: PAGINATION.defaultPageSize,
   };
 
   const { data, isPending, isError, refetch } = useObjects(queryParams);
@@ -51,7 +50,7 @@ export function ObjectListPage() {
     );
   }
 
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const totalPages = data ? calcTotalPages(data.total, data.pageSize) : 1;
 
   return (
     <ListPageLayout

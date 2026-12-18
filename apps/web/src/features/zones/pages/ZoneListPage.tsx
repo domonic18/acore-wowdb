@@ -2,6 +2,7 @@ import {
   formatLevelRange,
   getExpansionName,
   getZoneTypeName,
+  PAGINATION,
   ZONE_SORT_VALUES,
   ZONE_TYPES,
 } from '@acore-wowdb/shared';
@@ -12,13 +13,12 @@ import { ExpansionIcon, ZoneTypeIcon } from '../../../components/ZoneIcons';
 import { Badge } from '../../../components/ui/Badge';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { useLocale } from '../../../lib/i18n';
+import { totalPages as calcTotalPages } from '../../../lib/pagination';
 import { useListUrlState } from '../../../lib/list-url-state';
 import { parseEnum, parseOptionalInt, parsePage } from '../../../lib/url-params';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { ZoneFilterBar, type ZoneFilterValues } from '../components/ZoneFilterBar';
 import { useZones } from '../hooks';
-
-const PAGE_SIZE = 20;
 
 export function ZoneListPage() {
   const { locale, t, tn } = useLocale();
@@ -44,7 +44,7 @@ export function ZoneListPage() {
     topOnly: filterValues.topOnly || undefined,
     sort: filterValues.sort,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize: PAGINATION.defaultPageSize,
   };
 
   const { data, isPending, isError, refetch } = useZones(queryParams);
@@ -64,7 +64,7 @@ export function ZoneListPage() {
     );
   }
 
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const totalPages = data ? calcTotalPages(data.total, data.pageSize) : 1;
 
   return (
     <ListPageLayout

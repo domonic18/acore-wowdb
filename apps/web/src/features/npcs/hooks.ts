@@ -1,3 +1,5 @@
+import { PAGINATION } from '@acore-wowdb/shared';
+
 import { useQuery } from '@tanstack/react-query';
 
 import {
@@ -26,7 +28,7 @@ export function useNpcDetail(id: number) {
   });
 }
 
-export function useNpcDrops(id: number, page = 1, pageSize = 20) {
+export function useNpcDrops(id: number, page = 1, pageSize = PAGINATION.defaultPageSize) {
   return useQuery({
     queryKey: ['npc-drops', id, page, pageSize],
     queryFn: () => fetchNpcDrops(id, { page, pageSize }),
@@ -34,7 +36,7 @@ export function useNpcDrops(id: number, page = 1, pageSize = 20) {
   });
 }
 
-export function useNpcSpawns(id: number, page = 1, pageSize = 20) {
+export function useNpcSpawns(id: number, page = 1, pageSize = PAGINATION.defaultPageSize) {
   return useQuery({
     queryKey: ['npc-spawns', id, page, pageSize],
     queryFn: () => fetchNpcSpawns(id, { page, pageSize }),
@@ -43,7 +45,12 @@ export function useNpcSpawns(id: number, page = 1, pageSize = 20) {
 }
 
 /** 仅商人位 NPC 才请求（调用方按 npcFlags & NPC_VENDOR_MASK 决定 enabled） */
-export function useNpcSells(id: number, page = 1, pageSize = 20, enabled = true) {
+export function useNpcSells(
+  id: number,
+  page = 1,
+  pageSize = PAGINATION.defaultPageSize,
+  enabled = true,
+) {
   return useQuery({
     queryKey: ['npc-sells', id, page, pageSize],
     queryFn: () => fetchNpcSells(id, { page, pageSize }),

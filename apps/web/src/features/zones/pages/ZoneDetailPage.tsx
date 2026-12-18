@@ -5,6 +5,7 @@ import {
   getGameObjectTypeName,
   getSideName,
   getZoneTypeName,
+  PAGINATION,
   type ZoneDetail,
 } from '@acore-wowdb/shared';
 import { MapPin } from 'lucide-react';
@@ -25,13 +26,11 @@ import { PageHeader } from '../../../components/ui/PageHeader';
 import { Section } from '../../../components/ui/Section';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { ApiError } from '../../../lib/api';
+import { totalPages } from '../../../lib/pagination';
 import { useEntityName, useLocale } from '../../../lib/i18n';
 import { rankColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { useZoneCreatures, useZoneDetail, useZoneObjects, useZones } from '../hooks';
-
-const SUB_PAGE_SIZE = 20;
-const CHILD_PAGE_SIZE = 50;
 
 type Fact = readonly [label: string, value: ReactNode];
 
@@ -116,18 +115,18 @@ export function ZoneDetailPage() {
 
   const { data: zone, isPending, isError, error } = useZoneDetail(id);
   const { data: children } = useZones(
-    { parent: id, pageSize: CHILD_PAGE_SIZE, sort: 'id' },
+    { parent: id, pageSize: PAGINATION.maxPageSize, sort: 'id' },
     id > 0,
   );
   const { data: creatures, isPending: creaturesPending } = useZoneCreatures(
     id,
     creaturePage,
-    SUB_PAGE_SIZE,
+    PAGINATION.defaultPageSize,
   );
   const { data: objects, isPending: objectsPending } = useZoneObjects(
     id,
     objectPage,
-    SUB_PAGE_SIZE,
+    PAGINATION.defaultPageSize,
   );
   const name = useEntityName(zone?.nameZh ?? '', zone?.nameEn ?? '');
   usePageTitle(zone ? t('zones.detail.pageTitle', { name: name.primary }) : t('zones.title'));
@@ -165,10 +164,8 @@ export function ZoneDetailPage() {
     );
   }
 
-  const creatureTotalPages = creatures
-    ? Math.max(1, Math.ceil(creatures.total / creatures.pageSize))
-    : 1;
-  const objectTotalPages = objects ? Math.max(1, Math.ceil(objects.total / objects.pageSize)) : 1;
+  const creatureTotalPages = creatures ? totalPages(creatures.total, creatures.pageSize) : 1;
+  const objectTotalPages = objects ? totalPages(objects.total, objects.pageSize) : 1;
 
   return (
     <section className="space-y-6">
@@ -294,7 +291,7 @@ export function ZoneDetailPage() {
                 </tr>
               ))}
             </DataTable>
-            {creatures.total > SUB_PAGE_SIZE && (
+            {creatures.total > PAGINATION.defaultPageSize && (
               <Pager
                 page={creatures.page}
                 totalPages={creatureTotalPages}
@@ -339,7 +336,7 @@ export function ZoneDetailPage() {
                 </tr>
               ))}
             </DataTable>
-            {objects.total > SUB_PAGE_SIZE && (
+            {objects.total > PAGINATION.defaultPageSize && (
               <Pager page={objects.page} totalPages={objectTotalPages} onChange={setObjectPage} />
             )}
           </>

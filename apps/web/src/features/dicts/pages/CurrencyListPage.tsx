@@ -1,6 +1,9 @@
+import { PAGINATION } from '@acore-wowdb/shared';
+
 import { DictLink } from '../../../components/DictLink';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { useLocale } from '../../../lib/i18n';
+import { totalPages as calcTotalPages } from '../../../lib/pagination';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { CategorySidebar, CategoryRef } from '../components/CategorySidebar';
 import { Dash } from '../components/DictDetailFrame';
@@ -9,8 +12,6 @@ import { DictListLayout, DictTable, TD_CLASS, TR_CLASS } from '../components/Dic
 import { useCurrencies, useCurrencyCategories } from '../hooks';
 import { useListUrlState } from '../../../lib/list-url-state';
 import { parseBoundedInt, parsePage } from '../../../lib/url-params';
-
-const PAGE_SIZE = 20;
 
 export function CurrencyListPage() {
   const { t, tn } = useLocale();
@@ -27,10 +28,10 @@ export function CurrencyListPage() {
     q: q.trim() || undefined,
     category: categoryId,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize: PAGINATION.defaultPageSize,
   });
 
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const totalPages = data ? calcTotalPages(data.total, data.pageSize) : 1;
 
   return (
     <DictListLayout

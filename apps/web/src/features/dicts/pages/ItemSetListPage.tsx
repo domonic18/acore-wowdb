@@ -2,12 +2,14 @@ import {
   getItemSetTypeName,
   ITEM_SET_SORT_VALUES,
   ITEM_SET_TYPES,
+  PAGINATION,
   type ItemSetSort,
 } from '@acore-wowdb/shared';
 
 import { ClassIconRow } from '../../../components/ClassIcons';
 import { DictLink } from '../../../components/DictLink';
 import { classIdsOfMask, classLabel, PLAYER_CLASS_IDS } from '../../../lib/class-icons';
+import { totalPages as calcTotalPages } from '../../../lib/pagination';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
 import { useListUrlState } from '../../../lib/list-url-state';
 import { parseBoundedInt, parseEnum, parseOptionalEnum, parsePage } from '../../../lib/url-params';
@@ -15,8 +17,6 @@ import { usePageTitle } from '../../../lib/use-page-title';
 import { DictFilterBar } from '../components/DictFilterBar';
 import { DictListLayout, DictTable, TD_CLASS, TR_CLASS } from '../components/DictListLayout';
 import { useItemSets } from '../hooks';
-
-const PAGE_SIZE = 20;
 
 const SORT_OPTIONS: readonly { value: ItemSetSort; labelKey: MessageKey }[] = [
   { value: 'id', labelKey: 'dicts.sort.idAsc' },
@@ -47,10 +47,10 @@ export function ItemSetListPage() {
     setType: setType ?? undefined,
     sort,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize: PAGINATION.defaultPageSize,
   });
 
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const totalPages = data ? calcTotalPages(data.total, data.pageSize) : 1;
   const allClasses = t('dicts.itemSets.allClasses');
   const changeFilter = (patch: Record<string, string | undefined>) =>
     update({ q, class: classValue, setType: typeValue, sort, ...patch }, { sort: 'id' });

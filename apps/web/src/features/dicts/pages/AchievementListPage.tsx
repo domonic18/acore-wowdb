@@ -1,7 +1,13 @@
-import { ACHIEVEMENT_SORT_VALUES, getSideName, type AchievementSort } from '@acore-wowdb/shared';
+import {
+  ACHIEVEMENT_SORT_VALUES,
+  getSideName,
+  PAGINATION,
+  type AchievementSort,
+} from '@acore-wowdb/shared';
 
 import { DictLink } from '../../../components/DictLink';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
+import { totalPages as calcTotalPages } from '../../../lib/pagination';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { AchievementCategorySidebar, CategoryRef } from '../components/CategorySidebar';
 import { Dash } from '../components/DictDetailFrame';
@@ -10,8 +16,6 @@ import { DictListLayout, DictTable, TD_CLASS, TR_CLASS } from '../components/Dic
 import { useAchievementCategories, useAchievements } from '../hooks';
 import { useListUrlState } from '../../../lib/list-url-state';
 import { parseBoundedInt, parseEnum, parsePage } from '../../../lib/url-params';
-
-const PAGE_SIZE = 20;
 
 const SORT_OPTIONS: readonly { value: AchievementSort; labelKey: MessageKey }[] = [
   { value: 'id', labelKey: 'dicts.sort.idAsc' },
@@ -46,10 +50,10 @@ export function AchievementListPage() {
     side,
     sort,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize: PAGINATION.defaultPageSize,
   });
 
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const totalPages = data ? calcTotalPages(data.total, data.pageSize) : 1;
   const changeFilter = (patch: Record<string, string | undefined>) =>
     update({ q, category: categoryValue, side: sideValue, sort, ...patch }, { sort: 'id' });
 

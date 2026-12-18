@@ -7,6 +7,7 @@ import {
   getReactionName,
   getUnitClassName,
   NPC_VENDOR_MASK,
+  PAGINATION,
 } from '@acore-wowdb/shared';
 import { useState } from 'react';
 import { useParams } from 'react-router';
@@ -36,6 +37,7 @@ import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../component
 import { VendorPrice, VendorRestock, VendorStock } from '../../../components/VendorCells';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { ApiError } from '../../../lib/api';
+import { totalPages } from '../../../lib/pagination';
 import { type MessageKey, LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
 import { rankColor } from '../../../lib/quality';
 import { usePageTitle } from '../../../lib/use-page-title';
@@ -47,8 +49,6 @@ import {
   useNpcSpawns,
   useNpcTrains,
 } from '../hooks';
-
-const SUB_PAGE_SIZE = 20;
 
 const TRAINER_TYPE_KEYS: readonly MessageKey[] = [
   'npcs.detail.trainerType.0',
@@ -67,15 +67,23 @@ export function NpcDetailPage() {
 
   const { data: npc, isPending, isError, error } = useNpcDetail(id);
   const { data: tooltip } = useTooltip('npc', id, id > 0);
-  const { data: drops, isPending: dropsPending } = useNpcDrops(id, dropPage, SUB_PAGE_SIZE);
-  const { data: spawns, isPending: spawnsPending } = useNpcSpawns(id, spawnPage, SUB_PAGE_SIZE);
+  const { data: drops, isPending: dropsPending } = useNpcDrops(
+    id,
+    dropPage,
+    PAGINATION.defaultPageSize,
+  );
+  const { data: spawns, isPending: spawnsPending } = useNpcSpawns(
+    id,
+    spawnPage,
+    PAGINATION.defaultPageSize,
+  );
   const { data: quests, isPending: questsPending } = useNpcQuests(id);
   const { data: trains } = useNpcTrains(id);
   const isVendor = npc !== undefined && (npc.npcFlags & NPC_VENDOR_MASK) !== 0;
   const { data: sells, isPending: sellsPending } = useNpcSells(
     id,
     sellPage,
-    SUB_PAGE_SIZE,
+    PAGINATION.defaultPageSize,
     isVendor,
   );
   const name = useEntityName(npc?.nameZh ?? '', npc?.nameEn ?? '');
@@ -207,9 +215,9 @@ export function NpcDetailPage() {
   ];
 
   const hasVariants = npc.baseCreatureId !== null || npc.difficultyIds.length > 0;
-  const dropTotalPages = drops ? Math.max(1, Math.ceil(drops.total / drops.pageSize)) : 1;
-  const spawnTotalPages = spawns ? Math.max(1, Math.ceil(spawns.total / spawns.pageSize)) : 1;
-  const sellTotalPages = sells ? Math.max(1, Math.ceil(sells.total / sells.pageSize)) : 1;
+  const dropTotalPages = drops ? totalPages(drops.total, drops.pageSize) : 1;
+  const spawnTotalPages = spawns ? totalPages(spawns.total, spawns.pageSize) : 1;
+  const sellTotalPages = sells ? totalPages(sells.total, sells.pageSize) : 1;
 
   return (
     <section className="space-y-6">
@@ -293,7 +301,7 @@ export function NpcDetailPage() {
         {drops && drops.items.length > 0 && (
           <>
             <DropsTable drops={drops.items} />
-            {drops.total > SUB_PAGE_SIZE && (
+            {drops.total > PAGINATION.defaultPageSize && (
               <Pager page={drops.page} totalPages={dropTotalPages} onChange={setDropPage} />
             )}
           </>
@@ -354,7 +362,7 @@ export function NpcDetailPage() {
                   </tr>
                 ))}
               </DataTable>
-              {sells.total > SUB_PAGE_SIZE && (
+              {sells.total > PAGINATION.defaultPageSize && (
                 <Pager page={sells.page} totalPages={sellTotalPages} onChange={setSellPage} />
               )}
             </>
@@ -437,7 +445,7 @@ export function NpcDetailPage() {
           <div className="space-y-4">
             <SpawnMapPanel spawns={spawns.items} />
             <SpawnsTable spawns={spawns.items} />
-            {spawns.total > SUB_PAGE_SIZE && (
+            {spawns.total > PAGINATION.defaultPageSize && (
               <Pager page={spawns.page} totalPages={spawnTotalPages} onChange={setSpawnPage} />
             )}
           </div>

@@ -3,6 +3,7 @@ import {
   ITEM_SIDES,
   MOUNT_SORT_VALUES,
   MOUNT_TYPES,
+  PAGINATION,
   type ItemSide,
 } from '@acore-wowdb/shared';
 
@@ -12,13 +13,12 @@ import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { SpellLink } from '../../../components/tooltip/SpellLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
+import { totalPages as calcTotalPages } from '../../../lib/pagination';
 import { useListUrlState } from '../../../lib/list-url-state';
 import { parseEnum, parseOptionalEnum, parsePage } from '../../../lib/url-params';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { MountFilterBar, type MountFilterValues } from '../components/MountFilterBar';
 import { useMounts } from '../hooks';
-
-const PAGE_SIZE = 20;
 
 const SIDE_LABEL_KEYS: Readonly<Record<ItemSide, MessageKey>> = {
   alliance: 'mounts.side.alliance',
@@ -46,7 +46,7 @@ export function MountListPage() {
     side: parseOptionalEnum(filterValues.sideValue, ITEM_SIDES) ?? undefined,
     sort: filterValues.sort,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize: PAGINATION.defaultPageSize,
   };
 
   const { data, isPending, isError, refetch } = useMounts(queryParams);
@@ -64,7 +64,7 @@ export function MountListPage() {
     );
   }
 
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const totalPages = data ? calcTotalPages(data.total, data.pageSize) : 1;
 
   return (
     <ListPageLayout

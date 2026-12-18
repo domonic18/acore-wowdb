@@ -1,4 +1,4 @@
-import { ENTITY_TYPES, type EntityType, type SearchHit } from '@acore-wowdb/shared';
+import { ENTITY_TYPES, PAGINATION, type EntityType, type SearchHit } from '@acore-wowdb/shared';
 import { Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -11,10 +11,9 @@ import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../component
 import { Tabs } from '../../../components/ui/Tabs';
 import { TextInput } from '../../../components/ui/TextInput';
 import { ENTITY_TYPE_LABEL_KEYS, useLocale } from '../../../lib/i18n';
+import { totalPages as calcTotalPages } from '../../../lib/pagination';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { useSearch, useSearchOverview } from '../hooks';
-
-const PAGE_SIZE = 20;
 
 function parseType(raw: string | null): EntityType | undefined {
   return raw && (ENTITY_TYPES as readonly string[]).includes(raw) ? (raw as EntityType) : undefined;
@@ -73,11 +72,12 @@ export function SearchPage() {
 
   const overview = useSearchOverview(trimmed);
   // 未选类型时只展示总览分组，分页列表请求按类型 tab 才发起
-  const search = useSearch({ q: trimmed, type, page, pageSize: PAGE_SIZE }, type !== undefined);
+  const search = useSearch(
+    { q: trimmed, type, page, pageSize: PAGINATION.defaultPageSize },
+    type !== undefined,
+  );
   const groups = overview.data ?? [];
-  const totalPages = search.data
-    ? Math.max(1, Math.ceil(search.data.total / search.data.pageSize))
-    : 1;
+  const totalPages = search.data ? calcTotalPages(search.data.total, search.data.pageSize) : 1;
   usePageTitle(trimmed ? t('search.titleWithQuery', { q: trimmed }) : t('search.title'));
 
   function goToPage(nextPage: number) {
@@ -180,7 +180,7 @@ export function SearchPage() {
           </p>
           <HitTable hits={search.data.items} showType={false} />
 
-          {search.data.total > PAGE_SIZE && (
+          {search.data.total > PAGINATION.defaultPageSize && (
             <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
           )}
         </div>

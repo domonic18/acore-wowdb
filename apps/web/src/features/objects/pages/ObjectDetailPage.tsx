@@ -1,6 +1,7 @@
 import {
   formatMoney,
   getGameObjectTypeName,
+  PAGINATION,
   type Locale,
   type ObjectDetail,
 } from '@acore-wowdb/shared';
@@ -21,11 +22,10 @@ import { PageHeader } from '../../../components/ui/PageHeader';
 import { Section } from '../../../components/ui/Section';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { ApiError } from '../../../lib/api';
+import { totalPages } from '../../../lib/pagination';
 import { useEntityName, useLocale } from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { useObjectDetail, useObjectLoot, useObjectQuests, useObjectSpawns } from '../hooks';
-
-const SUB_PAGE_SIZE = 20;
 
 function buildFacts(object: ObjectDetail, locale: Locale): readonly Fact[] {
   const { detail } = object;
@@ -89,8 +89,16 @@ export function ObjectDetailPage() {
 
   const { data: object, isPending, isError, error } = useObjectDetail(id);
   const { data: tooltip } = useTooltip('object', id, id > 0);
-  const { data: loot, isPending: lootPending } = useObjectLoot(id, lootPage, SUB_PAGE_SIZE);
-  const { data: spawns, isPending: spawnsPending } = useObjectSpawns(id, spawnPage, SUB_PAGE_SIZE);
+  const { data: loot, isPending: lootPending } = useObjectLoot(
+    id,
+    lootPage,
+    PAGINATION.defaultPageSize,
+  );
+  const { data: spawns, isPending: spawnsPending } = useObjectSpawns(
+    id,
+    spawnPage,
+    PAGINATION.defaultPageSize,
+  );
   const { data: quests, isPending: questsPending } = useObjectQuests(id);
   const name = useEntityName(object?.nameZh ?? '', object?.nameEn ?? '');
   usePageTitle(object ? t('objects.detail.pageTitle', { name: name.primary }) : t('objects.title'));
@@ -129,8 +137,8 @@ export function ObjectDetailPage() {
   }
 
   const facts = buildFacts(object, locale);
-  const lootTotalPages = loot ? Math.max(1, Math.ceil(loot.total / loot.pageSize)) : 1;
-  const spawnTotalPages = spawns ? Math.max(1, Math.ceil(spawns.total / spawns.pageSize)) : 1;
+  const lootTotalPages = loot ? totalPages(loot.total, loot.pageSize) : 1;
+  const spawnTotalPages = spawns ? totalPages(spawns.total, spawns.pageSize) : 1;
   const typeName = getGameObjectTypeName(object.objectType, locale) || `#${object.objectType}`;
 
   return (
@@ -171,7 +179,7 @@ export function ObjectDetailPage() {
           <div className="space-y-4">
             <SpawnMapPanel spawns={spawns.items} tone="object" />
             <SpawnsTable spawns={spawns.items} />
-            {spawns.total > SUB_PAGE_SIZE && (
+            {spawns.total > PAGINATION.defaultPageSize && (
               <Pager page={spawns.page} totalPages={spawnTotalPages} onChange={setSpawnPage} />
             )}
           </div>
@@ -189,7 +197,7 @@ export function ObjectDetailPage() {
         {loot && loot.items.length > 0 && (
           <>
             <DropsTable drops={loot.items} />
-            {loot.total > SUB_PAGE_SIZE && (
+            {loot.total > PAGINATION.defaultPageSize && (
               <Pager page={loot.page} totalPages={lootTotalPages} onChange={setLootPage} />
             )}
           </>

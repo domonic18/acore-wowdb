@@ -3,6 +3,7 @@ import {
   getAllowableClassLabels,
   getSpellCategoryName,
   getSpellSchoolName,
+  PAGINATION,
   SPELL_SORT_VALUES,
 } from '@acore-wowdb/shared';
 
@@ -11,6 +12,7 @@ import { ListPageLayout } from '../../../components/ListPageLayout';
 import { SpellLink } from '../../../components/tooltip/SpellLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { LIST_SEPARATOR, pickText, useLocale } from '../../../lib/i18n';
+import { totalPages as calcTotalPages } from '../../../lib/pagination';
 import { useListUrlState } from '../../../lib/list-url-state';
 import { findNavSkillLine } from '../../../lib/nav-data';
 import {
@@ -23,8 +25,6 @@ import {
 import { usePageTitle } from '../../../lib/use-page-title';
 import { SpellFilterBar, type SpellFilterValues } from '../components/SpellFilterBar';
 import { useSpells } from '../hooks';
-
-const PAGE_SIZE = 20;
 
 export function SpellListPage() {
   const { locale, t, tn } = useLocale();
@@ -67,7 +67,7 @@ export function SpellListPage() {
     maxLevel: parseOptionalInt(filterValues.maxLevel),
     sort: filterValues.sort,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize: PAGINATION.defaultPageSize,
   };
 
   const { data, isPending, isError, refetch } = useSpells(queryParams);
@@ -95,7 +95,7 @@ export function SpellListPage() {
     remove(['skillLineId']);
   }
 
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const totalPages = data ? calcTotalPages(data.total, data.pageSize) : 1;
 
   return (
     <ListPageLayout

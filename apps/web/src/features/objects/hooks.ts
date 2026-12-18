@@ -1,3 +1,5 @@
+import { PAGINATION } from '@acore-wowdb/shared';
+
 import { useQuery } from '@tanstack/react-query';
 
 import {
@@ -24,7 +26,7 @@ export function useObjectDetail(id: number) {
   });
 }
 
-export function useObjectSpawns(id: number, page = 1, pageSize = 20) {
+export function useObjectSpawns(id: number, page = 1, pageSize = PAGINATION.defaultPageSize) {
   return useQuery({
     queryKey: ['object-spawns', id, page, pageSize],
     queryFn: () => fetchObjectSpawns(id, { page, pageSize }),
@@ -32,7 +34,7 @@ export function useObjectSpawns(id: number, page = 1, pageSize = 20) {
   });
 }
 
-export function useObjectLoot(id: number, page = 1, pageSize = 20) {
+export function useObjectLoot(id: number, page = 1, pageSize = PAGINATION.defaultPageSize) {
   return useQuery({
     queryKey: ['object-loot', id, page, pageSize],
     queryFn: () => fetchObjectLoot(id, { page, pageSize }),

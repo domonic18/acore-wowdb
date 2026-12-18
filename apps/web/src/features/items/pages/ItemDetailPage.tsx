@@ -3,14 +3,15 @@ import {
   entityDetailPath,
   formatMoney,
   formatPercent,
-  getBondingName,
   getAllowableRaceLabels,
+  getBondingName,
   getInventoryTypeName,
   getItemClassName,
   getItemSpellTriggerName,
   getItemSubText,
   getQualityName,
   getStatTypeName,
+  PAGINATION,
   type EntityType,
   type ItemRecipes,
   type ItemSource,
@@ -48,6 +49,7 @@ import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../component
 import { VendorPrice, VendorRestock, VendorStock } from '../../../components/VendorCells';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { ApiError } from '../../../lib/api';
+import { totalPages } from '../../../lib/pagination';
 import { classIdsOfMask } from '../../../lib/class-icons';
 import { type MessageKey, LIST_SEPARATOR, useEntityName, useLocale } from '../../../lib/i18n';
 import { qualityColor } from '../../../lib/quality';
@@ -64,8 +66,6 @@ import {
   useItemVendors,
   useSameModelItems,
 } from '../hooks';
-
-const SUB_PAGE_SIZE = 20;
 
 const SOURCE_LABEL_KEYS: Readonly<Partial<Record<SourceType, MessageKey>>> = {
   drop: 'items.source.drop',
@@ -297,15 +297,15 @@ export function ItemDetailPage() {
   const { data: sources, isPending: sourcesPending } = useItemSources(
     id,
     sourcePage,
-    SUB_PAGE_SIZE,
+    PAGINATION.defaultPageSize,
   );
   const { data: sameModel } = useSameModelItems(id, item?.displayId ?? 0);
   const { data: disenchantDrops, isPending: disenchantPending } = useItemDisenchantDrops(
     id,
     item?.detail.disenchantId ?? 0,
   );
-  const { data: vendors } = useItemVendors(id, vendorPage, SUB_PAGE_SIZE);
-  const { data: containedIn } = useItemContainedIn(id, containedPage, SUB_PAGE_SIZE);
+  const { data: vendors } = useItemVendors(id, vendorPage, PAGINATION.defaultPageSize);
+  const { data: containedIn } = useItemContainedIn(id, containedPage, PAGINATION.defaultPageSize);
   const { data: quests, isPending: questsPending } = useItemQuests(id);
   const { data: itemSpells } = useItemSpells(id);
   const { data: itemRecipes } = useItemRecipes(id);
@@ -417,11 +417,9 @@ export function ItemDetailPage() {
         : []),
   ]) satisfies readonly Fact[];
 
-  const sourceTotalPages = sources ? Math.max(1, Math.ceil(sources.total / sources.pageSize)) : 1;
-  const vendorTotalPages = vendors ? Math.max(1, Math.ceil(vendors.total / vendors.pageSize)) : 1;
-  const containedTotalPages = containedIn
-    ? Math.max(1, Math.ceil(containedIn.total / containedIn.pageSize))
-    : 1;
+  const sourceTotalPages = sources ? totalPages(sources.total, sources.pageSize) : 1;
+  const vendorTotalPages = vendors ? totalPages(vendors.total, vendors.pageSize) : 1;
+  const containedTotalPages = containedIn ? totalPages(containedIn.total, containedIn.pageSize) : 1;
 
   return (
     <section className="space-y-6">
@@ -571,7 +569,7 @@ export function ItemDetailPage() {
                 </tr>
               ))}
             </DataTable>
-            {sources.total > SUB_PAGE_SIZE && (
+            {sources.total > PAGINATION.defaultPageSize && (
               <Pager page={sources.page} totalPages={sourceTotalPages} onChange={setSourcePage} />
             )}
           </>
@@ -636,7 +634,7 @@ export function ItemDetailPage() {
                   </tr>
                 ))}
               </DataTable>
-              {vendors.total > SUB_PAGE_SIZE && (
+              {vendors.total > PAGINATION.defaultPageSize && (
                 <Pager page={vendors.page} totalPages={vendorTotalPages} onChange={setVendorPage} />
               )}
             </>
@@ -656,7 +654,7 @@ export function ItemDetailPage() {
                 hideLootMode
                 nameLabelKey="common.col.container"
               />
-              {containedIn.total > SUB_PAGE_SIZE && (
+              {containedIn.total > PAGINATION.defaultPageSize && (
                 <Pager
                   page={containedIn.page}
                   totalPages={containedTotalPages}
