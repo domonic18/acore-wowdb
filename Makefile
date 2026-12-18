@@ -12,7 +12,7 @@ install: ## 安装全部 workspace 依赖（锁定 lockfile）
 	corepack enable
 	pnpm install --frozen-lockfile
 
-dev-up: ## 启动本地 MySQL 8 + Redis 7 开发依赖栈
+dev-up: ## 启动本地 PostgreSQL 16（含 pg_bigm）+ Redis 7 开发依赖栈（首次启动自动初始化三库与角色）
 	$(COMPOSE_DEV) up -d
 
 dev-down: ## 停止本地开发依赖栈
@@ -33,13 +33,13 @@ test: ## 运行全仓单元测试
 
 test-integration: ## 运行集成测试（依赖本地 .env 指向 acore_wowdb_test 与 Redis）
 	pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build
-	cd apps/sync && WOWDB_MYSQL_DATABASE=acore_wowdb_test REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
-	cd apps/server && WOWDB_MYSQL_DATABASE=acore_wowdb_test REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
+	cd apps/sync && WOWDB_PG_DATABASE=acore_wowdb_test REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
+	cd apps/server && WOWDB_PG_DATABASE=acore_wowdb_test REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
 
 test-e2e: ## 运行顶层 Playwright E2E 测试（需先 make up 并导出 E2E_BASE_URL）
 	pnpm --dir e2e test:e2e
 
-up: ## 启动本地全栈容器模拟栈（app + mysql + redis）
+up: ## 启动本地全栈容器模拟栈（app + postgres + redis）
 	$(COMPOSE_PROD) up -d --build
 
 down: ## 停止本地全栈容器模拟栈
@@ -51,11 +51,11 @@ logs: ## 查看本地全栈容器日志
 sync: ## 本地执行离线同步器 wowdb-sync（默认 verify；例：make sync ARGS="full --entities items --limit 500"）
 	pnpm --filter @acore-wowdb/sync start -- $(if $(ARGS),$(ARGS),verify)
 
-migrate: ## 对派生库应用 packages/db/migrations/*.sql（幂等，需 .env 的 WOWDB_MYSQL_*）
+migrate: ## 对派生库应用 packages/db/migrations/*.sql（幂等，需 .env 的 WOWDB_PG_*；表齐后给运行时角色 wowdb_app 补 MCP 两表写权限）
 	pnpm --filter @acore-wowdb/sync start -- migrate
 
-backup: ## 执行 MySQL 逻辑备份并自动清理 14 天前旧包
-	bash scripts/backup/backup-mysql.sh
+backup: ## 执行 PostgreSQL 逻辑备份（pg_dump -Fc）并自动清理 14 天前旧包
+	bash scripts/backup/backup-pg.sh
 
 mcp-token: ## 执行 MCP 令牌 CLI（示例：make mcp-token ARGS="list"）
 	pnpm --filter @acore-wowdb/server mcp:token -- $(ARGS)

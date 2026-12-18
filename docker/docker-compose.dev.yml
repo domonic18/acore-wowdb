@@ -1,4 +1,4 @@
-# 本地开发依赖栈：仅启动 MySQL 8 + Redis 7，应用本体在宿主机热重载
+# 本地开发依赖栈：仅启动 PostgreSQL 16（含 pg_bigm）+ Redis 7，应用本体在宿主机热重载
 # 统一通过 Makefile 调用：docker compose -f docker/docker-compose.dev.yml -p acore-wowdb --env-file .env up -d
 # 数据一律 bind mount 至 ../workspace/（禁用 named volume），重置 = 删对应目录
 
@@ -9,23 +9,26 @@ x-logging: &default-logging
     max-file: '3'
 
 services:
-  mysql:
-    image: mysql:8.0.41
+  postgres:
+    build:
+      context: ./postgres
+    # 与 docker-compose.yml 共用同一镜像，避免两份 compose 各构建一份
+    image: acore-wowdb-postgres:16-pg-bigm
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中配置}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-acore_wowdb}
-    command:
-      - --character-set-server=utf8mb4
-      - --collation-server=utf8mb4_unicode_ci
+      # 首次启动（数据目录为空）时 init/01-init.sh 按 POSTGRES_USER（默认 postgres）+ 以下密码建角色与三库；之后改密码不会自动生效
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 中配置}
+      WOWDB_DEV_PASSWORD: ${WOWDB_DEV_PASSWORD:?请在 .env 中配置}
+      WOWDB_SYNC_PASSWORD: ${WOWDB_SYNC_PASSWORD:?请在 .env 中配置}
+      WOWDB_APP_PASSWORD: ${WOWDB_APP_PASSWORD:?请在 .env 中配置}
     ports:
-      # 默认 13306：避免与本机已运行的 acore 栈（3306）撞端口；需要时在 .env 覆盖
-      - '127.0.0.1:${DEV_MYSQL_PORT:-13306}:3306'
+      # 默认 15432：避免与本机已运行的 PG（5432，acore-manager 开发栈）撞端口；需要时在 .env 覆盖
+      - '127.0.0.1:${DEV_PG_PORT:-15432}:5432'
     volumes:
-      # mysqld --initialize 要求数据目录为空，故与 .gitkeep 隔离为 data 子目录
-      - ../workspace/mysql/data:/var/lib/mysql
+      # initdb 要求数据目录为空，故与 .gitkeep 隔离为 data 子目录；PG 16 数据目录路径见 docker/postgres/Dockerfile 坑注释
+      - ../workspace/postgres/data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres']
       interval: 10s
       timeout: 5s
       retries: 10

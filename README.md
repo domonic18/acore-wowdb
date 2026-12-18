@@ -13,8 +13,8 @@
 
 - **工程组织**：`pnpm workspaces` 六包 Monorepo（`apps/{web,embed,server,sync}` + `packages/{shared,db}`），仓库根 `Makefile` 为唯一命令入口（`make dev` / `make check` / `make sync` / `make mcp-token` / `make backup`）
 - **前端与 Tooltip SDK**：`apps/web`（React 19 + TypeScript 5.9 + Vite 6 + React Router 7 + Tailwind CSS v4 + shadcn/ui + TanStack Query v5 / Table v8）；`apps/embed`（独立零依赖 IIFE → `/embed/power.js` ≤ 15KB gzipped）
-- **后端**：`apps/server`（Node.js 22 LTS + Express 5 + TypeScript 5.9 + Kysely + mysql2 + ioredis + Zod + `@modelcontextprotocol/sdk`）
-- **数据层与同步**：`packages/db` 管理 42 张表统一 Schema（39 张 `wowdb_*` 业务表 + 3 张 `wowdb_sys_*` 控制表）；离线同步器 `apps/sync` 通过 GitHub Actions `sync.yml` 在 `self-hosted` runner 手动按环境触发（只读融合 `acore_world` + `.dbc`），`staging` / `production` 各自对接独立 schema `acore_wowdb`；图标资产（约 2.6 万张 WebP）、世界地图贴图（MPQ 提取 WorldMap 贴图 4×3 拼图 + ffmpeg 转 PNG）、3D 模型资产（MPQ 提取 M2 / SKIN / BLP）与生态预览图（acore-resouces 坐骑 / 宠物 / NPC 截图）由同一工作流增量上传至自有腾讯云 COS（公共读 + 长缓存，进度记在桶内 manifest），主站与 `power.js` 共用同一份
+- **后端**：`apps/server`（Node.js 22 LTS + Express 5 + TypeScript 5.9 + Kysely + pg + ioredis + Zod + `@modelcontextprotocol/sdk`）
+- **数据层与同步**：`packages/db` 管理 38 张表统一 Schema（35 张 `wowdb_*` 业务表 + 3 张 `wowdb_sys_*` 控制表，PostgreSQL 16 + pg_bigm 中文 2-gram 索引）；离线同步器 `apps/sync` 通过 GitHub Actions `sync.yml` 在 `self-hosted` runner 手动按环境触发（只读融合 `acore_world` + `.dbc`），`staging` / `production` 各自对接独立数据库 `acore_wowdb`；图标资产（约 2.6 万张 WebP）、世界地图贴图（MPQ 提取 WorldMap 贴图 4×3 拼图 + ffmpeg 转 PNG）、3D 模型资产（MPQ 提取 M2 / SKIN / BLP）与生态预览图（acore-resouces 坐骑 / 宠物 / NPC 截图）由同一工作流增量上传至自有腾讯云 COS（公共读 + 长缓存，进度记在桶内 manifest），主站与 `power.js` 共用同一份
 - **部署**：多阶段 `docker/Dockerfile`（`node:22.14-alpine`，端口 `9000`，`/healthz` 探针，独立子域名如 `https://db.example.com` 根路径部署）→ GitHub Actions 推 TCR → 腾讯云 SCF 容器镜像函数（`UpdateFunctionCode`）
 
 ## 快速开始
@@ -22,7 +22,7 @@
 ```bash
 cp .env.example .env   # 本地默认值即可直接启动；.env 永不入库
 make install           # corepack enable + pnpm install --frozen-lockfile（Node 22.14 / pnpm 9.15.9）
-make dev               # 起 MySQL 8 + Redis 7 依赖栈，并行热重载 web(5173) + server(9000)
+make dev               # 起 PostgreSQL 16（含 pg_bigm）+ Redis 7 依赖栈，并行热重载 web(5173) + server(9000)
 make check             # 唯一质量闸门：类型检查 + Lint/格式 + 单元测试
 make build             # 全仓构建（含 apps/embed power.js gzip ≤ 15KB 门禁）
 ```

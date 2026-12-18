@@ -20,9 +20,9 @@ coverage/
 
 # workspace 宿主机持久化目录：仅保留各子目录 .gitkeep，忽略全部运行期数据
 workspace/*
-!workspace/mysql/
-workspace/mysql/*
-!workspace/mysql/.gitkeep
+!workspace/postgres/
+workspace/postgres/*
+!workspace/postgres/.gitkeep
 !workspace/redis/
 workspace/redis/*
 !workspace/redis/.gitkeep
