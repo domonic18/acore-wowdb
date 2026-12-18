@@ -6,7 +6,6 @@ import type {
   NpcTrains,
   PaginatedResult,
   PaginationQuery,
-  RecipeReagent,
   SpellDetail,
   SpellListQuery,
   SpellRef,
@@ -98,13 +97,11 @@ export async function getMountByCriteria(lookup: mountRepo.MountLookup): Promise
   return mountRepo.toMountSummary(row);
 }
 
-export type RecipeSearchItem = recipeRepo.RecipeSearchRow & { readonly reagents: RecipeReagent[] };
-
-/** MCP list_recipes：配方检索并在服务层拼齐材料清单 */
+/** MCP list_recipes：技能区间校验后交仓储检索，材料清单由仓储层拼齐 */
 export async function listRecipes(
   input: recipeRepo.RecipeSearchInput,
   pagination: PaginationQuery,
-): Promise<PaginatedResult<RecipeSearchItem>> {
+): Promise<PaginatedResult<recipeRepo.RecipeSearchItem>> {
   if (
     input.minSkill !== undefined &&
     input.maxSkill !== undefined &&
@@ -112,15 +109,7 @@ export async function listRecipes(
   ) {
     throw AppError.badRequest('minSkill 不能大于 maxSkill');
   }
-  const result = await recipeRepo.searchRecipes(input, pagination);
-  const reagentsBySpell = await recipeRepo.findReagentsOfRecipes(result.items.map((row) => row.id));
-  return {
-    ...result,
-    items: result.items.map((row) => ({
-      ...row,
-      reagents: reagentsBySpell.get(row.id) ?? [],
-    })),
-  };
+  return recipeRepo.searchRecipes(input, pagination);
 }
 
 /** MCP get_npc 展开项：NPC 可施放法术（npc_cast 关系） */

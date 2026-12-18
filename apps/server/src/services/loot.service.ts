@@ -1,5 +1,5 @@
 import type { LootIndexTable } from '@acore-wowdb/db';
-import type { PaginatedResult, PaginationQuery } from '@acore-wowdb/shared';
+import type { EntityType, PaginatedResult, PaginationQuery } from '@acore-wowdb/shared';
 
 import { AppError } from '../errors/app-error.js';
 import * as lootRepo from '../repositories/loot.repo.js';
@@ -10,7 +10,20 @@ import { getObjectDetail } from './object.service.js';
 import { getSpellDetail } from './spell.service.js';
 import { getZoneDetail } from './zone.service.js';
 
-export interface LootTableResult extends PaginatedResult<lootRepo.LootTableRow> {
+export type { LootTableDrop } from '../repositories/loot.repo.js';
+
+/** loot_type → 源实体类型；分解 / 剥皮 / 拾取等没有对应详情页的类型不在表内 */
+export const LOOT_SOURCE_ENTITY: Readonly<
+  Partial<Record<LootIndexTable['loot_type'], EntityType>>
+> = {
+  creature: 'npc',
+  gameobject: 'object',
+  item: 'item',
+  spell: 'spell',
+  fishing: 'zone',
+};
+
+export interface LootTableResult extends PaginatedResult<lootRepo.LootTableDrop> {
   readonly source: {
     readonly lootType: LootIndexTable['loot_type'];
     readonly sourceId: number;
@@ -24,12 +37,12 @@ async function resolveSourceName(
   lootType: LootIndexTable['loot_type'],
   sourceId: number,
 ): Promise<{ nameZh: string; nameEn: string }> {
-  switch (lootType) {
-    case 'creature': {
+  switch (LOOT_SOURCE_ENTITY[lootType]) {
+    case 'npc': {
       const npc = await getNpcDetail(sourceId);
       return { nameZh: npc.nameZh, nameEn: npc.nameEn };
     }
-    case 'gameobject': {
+    case 'object': {
       const object = await getObjectDetail(sourceId);
       return { nameZh: object.nameZh, nameEn: object.nameEn };
     }
@@ -41,7 +54,7 @@ async function resolveSourceName(
       const spell = await getSpellDetail(sourceId);
       return { nameZh: spell.nameZh, nameEn: spell.nameEn };
     }
-    case 'fishing': {
+    case 'zone': {
       try {
         const zone = await getZoneDetail(sourceId);
         return { nameZh: zone.nameZh, nameEn: zone.nameEn };
@@ -65,7 +78,7 @@ export async function getLootTable(
   pagination: PaginationQuery,
 ): Promise<LootTableResult> {
   const cacheSegment = [
-    'loot',
+    'loot-table',
     lootType,
     sourceId,
     filter.difficultyTag ?? '*',

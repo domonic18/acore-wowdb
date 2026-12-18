@@ -26,9 +26,14 @@ export interface LootTableFilter {
   readonly minChance?: number;
 }
 
-/** MCP get_loot_table 行：在通用掉落投影上补难度标签 */
-export interface LootTableRow extends LootDropRow {
+/** MCP get_loot_table 的行投影：在通用掉落投影上补难度标签 */
+interface LootTableRow extends LootDropRow {
   readonly difficulty_tag: string;
+}
+
+/** MCP get_loot_table 行 DTO：通用掉落 DTO + 难度标签 */
+export interface LootTableDrop extends NpcDrop {
+  readonly difficultyTag: string;
 }
 
 const LOOT_DROP_COLUMNS = [
@@ -63,6 +68,10 @@ export function toLootDrop(row: LootDropRow): NpcDrop {
   };
 }
 
+export function toLootTableDrop(row: LootTableRow): LootTableDrop {
+  return { ...toLootDrop(row), difficultyTag: row.difficulty_tag };
+}
+
 /**
  * 按 (loot_type, source_id) 读预计算掉落表并 join 物品表：source_id 语义随 loot_type 变化
  * （creature → 生物 entry，disenchant → 分解 ID，gameobject → 物体 entry）。
@@ -87,13 +96,13 @@ export async function findLootDrops(
   return paginateQuery(dataQuery, pagination, (rows) => rows.map(toLootDrop));
 }
 
-/** MCP get_loot_table：按难度 / 最低品质 / 最低掉率过滤并分页，带难度标签原样返回 */
+/** MCP get_loot_table：按难度 / 最低品质 / 最低掉率过滤并分页，映射为带难度标签的掉落 DTO */
 export async function findLootTableRows(
   lootType: LootIndexTable['loot_type'],
   sourceId: number,
   filter: LootTableFilter,
   pagination: PaginationQuery,
-): Promise<PaginatedResult<LootTableRow>> {
+): Promise<PaginatedResult<LootTableDrop>> {
   const db = getDb();
   let base = db
     .selectFrom('wowdb_loot_index as loot')
@@ -112,5 +121,5 @@ export async function findLootTableRows(
     .orderBy('loot.item_id', 'asc')
     .orderBy('loot.id', 'asc');
 
-  return paginateQuery(dataQuery, pagination, (rows) => rows);
+  return paginateQuery(dataQuery, pagination, (rows) => rows.map(toLootTableDrop));
 }

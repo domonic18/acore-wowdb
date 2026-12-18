@@ -1,7 +1,12 @@
 import { itemRecipesSchema, type RecipeReagent } from '@acore-wowdb/shared';
 import { describe, expect, it } from 'vitest';
 
-import { assembleItemRecipes, type RecipeRow } from './recipe.repo.js';
+import {
+  assembleItemRecipes,
+  toRecipeSearchItem,
+  type RecipeRow,
+  type RecipeSearchRow,
+} from './recipe.repo.js';
 
 function makeRecipeRow(overrides: Partial<RecipeRow> = {}): RecipeRow {
   return {
@@ -81,5 +86,84 @@ describe('assembleItemRecipes', () => {
 
   it('当无配方时应返回空列表', () => {
     expect(assembleItemRecipes([], [], new Map())).toEqual({ craftedBy: [], reagentFor: [] });
+  });
+});
+
+function makeRecipeSearchRow(overrides: Partial<RecipeSearchRow> = {}): RecipeSearchRow {
+  return {
+    ...makeRecipeRow(),
+    product_name_zh: '青铜锭',
+    product_name_en: 'Bronze Bar',
+    product_icon: 'inv_ingot_03',
+    product_quality: 1,
+    product_item_level: 10,
+    ...overrides,
+  };
+}
+
+describe('toRecipeSearchItem', () => {
+  it('当配方检索行带材料清单时应映射为 camelCase 并按 MCP 契约顺序输出键', () => {
+    const reagents: RecipeReagent[] = [
+      {
+        itemId: 2840,
+        nameZh: '铜锭',
+        nameEn: 'Copper Bar',
+        icon: 'inv_ingot_02',
+        quality: 1,
+        count: 1,
+      },
+    ];
+    const item = toRecipeSearchItem(makeRecipeSearchRow(), reagents);
+
+    expect(Object.keys(item)).toEqual([
+      'spellId',
+      'nameZh',
+      'nameEn',
+      'rankZh',
+      'icon',
+      'skillLineId',
+      'skillLineNameZh',
+      'skillLineNameEn',
+      'productItemId',
+      'productNameZh',
+      'productNameEn',
+      'productCount',
+      'productQuality',
+      'productItemLevel',
+      'reqSkillValue',
+      'orangeLevel',
+      'yellowLevel',
+      'greenLevel',
+      'grayLevel',
+      'reagents',
+    ]);
+    expect(item).toMatchObject({
+      spellId: 2366,
+      nameZh: '熔炼青铜',
+      nameEn: 'Smelt Bronze',
+      skillLineId: 186,
+      skillLineNameZh: '炼金术',
+      skillLineNameEn: '',
+      productItemId: 2841,
+      productNameZh: '青铜锭',
+      productNameEn: 'Bronze Bar',
+      productCount: 2,
+      productQuality: 1,
+      productItemLevel: 10,
+      reqSkillValue: 1,
+      orangeLevel: 1,
+      yellowLevel: 25,
+      greenLevel: 45,
+      grayLevel: 65,
+      reagents,
+    });
+    expect(item.reagents).not.toBe(reagents);
+  });
+
+  it('当配方没有材料时应在末位回落空数组', () => {
+    const item = toRecipeSearchItem(makeRecipeSearchRow(), []);
+
+    expect(item.reagents).toEqual([]);
+    expect(Object.keys(item).at(-1)).toBe('reagents');
   });
 });

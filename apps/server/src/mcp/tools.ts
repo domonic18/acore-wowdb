@@ -17,6 +17,7 @@ import {
   type NpcSpawn,
   type NpcSummary,
   type ObjectDetail,
+  type PaginatedResult,
   type PaginationQuery,
   type QuestDetail,
   type QuestSummary,
@@ -30,6 +31,7 @@ import { AppError } from '../errors/app-error.js';
 import * as dictService from '../services/dict.service.js';
 import * as itemService from '../services/item.service.js';
 import * as lootService from '../services/loot.service.js';
+import type { LootTableDrop } from '../services/loot.service.js';
 import * as npcService from '../services/npc.service.js';
 import * as objectService from '../services/object.service.js';
 import * as questService from '../services/quest.service.js';
@@ -219,42 +221,37 @@ function compactSpawn(spawn: NpcSpawn) {
   };
 }
 
-interface LootTableRowLike {
-  readonly item_id: number;
-  readonly name_zh: string;
-  readonly icon: string;
-  readonly quality: number;
-  readonly item_level: number;
-  readonly drop_chance: number;
-  readonly min_count: number;
-  readonly max_count: number;
-  readonly loot_mode: number;
-  readonly is_quest_required: boolean;
-  readonly reference_chain: string | null;
-  readonly condition_desc: string | null;
-  readonly difficulty_tag: string;
-}
-
-function compactLootTableRow(row: LootTableRowLike, readFull: boolean) {
+function compactLootTableRow(row: LootTableDrop, readFull: boolean) {
   return {
-    itemId: row.item_id,
-    nameZh: row.name_zh,
+    itemId: row.itemId,
+    nameZh: row.nameZh,
     icon: row.icon,
     quality: row.quality,
-    itemLevel: row.item_level,
-    dropChance: row.drop_chance,
-    minCount: row.min_count,
-    maxCount: row.max_count,
-    difficulty: row.difficulty_tag || null,
-    isQuestRequired: row.is_quest_required,
+    itemLevel: row.itemLevel,
+    dropChance: row.dropChance,
+    minCount: row.minCount,
+    maxCount: row.maxCount,
+    difficulty: row.difficultyTag || null,
+    isQuestRequired: row.isQuestRequired,
     ...(readFull
       ? {
-          lootMode: row.loot_mode,
-          referenceChain: row.reference_chain,
-          conditionDesc: row.condition_desc,
+          lootMode: row.lootMode,
+          referenceChain: row.referenceChain,
+          conditionDesc: row.conditionDesc,
         }
       : {}),
-    url: urlFor('item', row.item_id),
+    url: urlFor('item', row.itemId),
+  };
+}
+
+/** list_* 工具的分页信封：hasMore 按页码推算（get_* 的截断视图用 total > items.length，语义不同勿混用） */
+function pagedOutput<T>(result: PaginatedResult<unknown>, items: readonly T[]) {
+  return {
+    total: result.total,
+    page: result.page,
+    pageSize: result.pageSize,
+    hasMore: result.page * result.pageSize < result.total,
+    items,
   };
 }
 
@@ -282,6 +279,16 @@ async function mapSources(sources: readonly ItemSource[]) {
       url: refUrl(source.refType, source.refId),
     };
   });
+}
+
+/** 物品获取途径截断视图：只取第一页 sourcePerKindMax 条，hasMore 按总数判断 */
+async function sourcesOutput(itemId: number) {
+  const sources = await itemService.getItemSources(itemId, {
+    page: 1,
+    pageSize: MCP_LIMITS.sourcePerKindMax,
+  });
+  const items = await mapSources(sources.items);
+  return { total: sources.total, hasMore: sources.total > items.length, items };
 }
 
 function formatItemSet(set: ItemSetDetail) {
@@ -491,16 +498,7 @@ const getItemTool = defineTool({
         .lines.map((line) => line.text);
     }
     if (include.has('sources')) {
-      const sources = await itemService.getItemSources(input.id, {
-        page: 1,
-        pageSize: MCP_LIMITS.sourcePerKindMax,
-      });
-      const items = await mapSources(sources.items);
-      output.sources = {
-        total: sources.total,
-        hasMore: sources.total > items.length,
-        items,
-      };
+      output.sources = await sourcesOutput(input.id);
     }
     if (include.has('usedIn')) {
       const [recipes, spells, quests] = await Promise.all([
@@ -567,16 +565,7 @@ const listItemsTool = defineTool({
     });
     const result = await itemService.listItems(query);
     const items = result.items.map(compactItem);
-    return {
-      output: {
-        total: result.total,
-        page: result.page,
-        pageSize: result.pageSize,
-        hasMore: result.page * result.pageSize < result.total,
-        items,
-      },
-      resultCount: items.length,
-    };
+    return { output: pagedOutput(result, items), resultCount: items.length };
   },
 });
 
@@ -668,38 +657,10 @@ const listRecipesTool = defineTool({
       pagination,
     );
     const items = result.items.map((row) => ({
-      spellId: row.id,
-      nameZh: row.name_zh,
-      nameEn: row.name_en,
-      rankZh: row.rank_zh,
-      icon: row.icon,
-      skillLineId: row.skill_line_id,
-      skillLineNameZh: row.skill_line_name_zh ?? '',
-      skillLineNameEn: row.skill_line_name_en ?? '',
-      productItemId: row.product_item_id,
-      productNameZh: row.product_name_zh,
-      productNameEn: row.product_name_en,
-      productCount: row.product_count,
-      productQuality: row.product_quality,
-      productItemLevel: row.product_item_level,
-      reqSkillValue: row.req_skill_value,
-      orangeLevel: row.orange_level,
-      yellowLevel: row.yellow_level,
-      greenLevel: row.green_level,
-      grayLevel: row.gray_level,
-      reagents: row.reagents,
-      url: urlFor('item', row.product_item_id),
+      ...row,
+      url: urlFor('item', row.productItemId),
     }));
-    return {
-      output: {
-        total: result.total,
-        page: result.page,
-        pageSize: result.pageSize,
-        hasMore: result.page * result.pageSize < result.total,
-        items,
-      },
-      resultCount: items.length,
-    };
+    return { output: pagedOutput(result, items), resultCount: items.length };
   },
 });
 
@@ -826,16 +787,7 @@ const listQuestsTool = defineTool({
     });
     const result = await questService.listQuests(query);
     const items = result.items.map(compactQuest);
-    return {
-      output: {
-        total: result.total,
-        page: result.page,
-        pageSize: result.pageSize,
-        hasMore: result.page * result.pageSize < result.total,
-        items,
-      },
-      resultCount: items.length,
-    };
+    return { output: pagedOutput(result, items), resultCount: items.length };
   },
 });
 
@@ -874,16 +826,7 @@ const listMountsTool = defineTool({
       creatureNameZh: mount.creatureNameZh,
       url: urlFor('mount', mount.spellId),
     }));
-    return {
-      output: {
-        total: result.total,
-        page: result.page,
-        pageSize: result.pageSize,
-        hasMore: result.page * result.pageSize < result.total,
-        items,
-      },
-      resultCount: items.length,
-    };
+    return { output: pagedOutput(result, items), resultCount: items.length };
   },
 });
 
@@ -941,16 +884,7 @@ const getMountTool = defineTool({
             .buildItemTooltipPayload(itemDetail, peekSystemConfig().publicBaseUrl)
             .lines.map((line) => line.text),
         };
-        const sources = await itemService.getItemSources(itemDetail.id, {
-          page: 1,
-          pageSize: MCP_LIMITS.sourcePerKindMax,
-        });
-        const items = await mapSources(sources.items);
-        output.sources = {
-          total: sources.total,
-          hasMore: sources.total > items.length,
-          items,
-        };
+        output.sources = await sourcesOutput(itemDetail.id);
       }
     }
     if (mount.creatureId !== null) {
@@ -1105,16 +1039,7 @@ const listNpcsTool = defineTool({
     });
     const result = await npcService.listNpcs(query);
     const items = result.items.map(compactNpc);
-    return {
-      output: {
-        total: result.total,
-        page: result.page,
-        pageSize: result.pageSize,
-        hasMore: result.page * result.pageSize < result.total,
-        items,
-      },
-      resultCount: items.length,
-    };
+    return { output: pagedOutput(result, items), resultCount: items.length };
   },
 });
 
@@ -1237,14 +1162,7 @@ const getLootTableTool = defineTool({
       pagination,
     );
     const items = result.items.map((row) => compactLootTableRow(row, readFull));
-    const sourceEntity: Partial<Record<string, EntityType>> = {
-      creature: 'npc',
-      gameobject: 'object',
-      item: 'item',
-      spell: 'spell',
-      fishing: 'zone',
-    };
-    const sourceType = sourceEntity[result.source.lootType];
+    const sourceType = lootService.LOOT_SOURCE_ENTITY[result.source.lootType];
     return {
       output: {
         source: {
@@ -1254,11 +1172,7 @@ const getLootTableTool = defineTool({
           nameEn: result.source.nameEn,
           url: sourceType ? urlFor(sourceType, result.source.sourceId) : null,
         },
-        total: result.total,
-        page: result.page,
-        pageSize: result.pageSize,
-        hasMore: result.page * result.pageSize < result.total,
-        items,
+        ...pagedOutput(result, items),
       },
       resultCount: items.length,
     };

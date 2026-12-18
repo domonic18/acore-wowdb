@@ -130,10 +130,63 @@ export interface RecipeSearchRow extends RecipeRow {
   readonly product_item_level: number;
 }
 
+/** MCP list_recipes 行 DTO：配方法术 + 专业 + 产物摘要 + 材料清单 */
+export interface RecipeSearchItem {
+  readonly spellId: number;
+  readonly nameZh: string;
+  readonly nameEn: string;
+  readonly rankZh: string;
+  readonly icon: string;
+  readonly skillLineId: number;
+  readonly skillLineNameZh: string;
+  readonly skillLineNameEn: string;
+  readonly productItemId: number;
+  readonly productNameZh: string;
+  readonly productNameEn: string;
+  readonly productCount: number;
+  readonly productQuality: number;
+  readonly productItemLevel: number;
+  readonly reqSkillValue: number;
+  readonly orangeLevel: number;
+  readonly yellowLevel: number;
+  readonly greenLevel: number;
+  readonly grayLevel: number;
+  readonly reagents: RecipeReagent[];
+}
+
+export function toRecipeSearchItem(
+  row: RecipeSearchRow,
+  reagents: readonly RecipeReagent[],
+): RecipeSearchItem {
+  return {
+    spellId: row.id,
+    nameZh: row.name_zh,
+    nameEn: row.name_en,
+    rankZh: row.rank_zh,
+    icon: row.icon,
+    skillLineId: row.skill_line_id,
+    skillLineNameZh: row.skill_line_name_zh ?? '',
+    skillLineNameEn: row.skill_line_name_en ?? '',
+    productItemId: row.product_item_id,
+    productNameZh: row.product_name_zh,
+    productNameEn: row.product_name_en,
+    productCount: row.product_count,
+    productQuality: row.product_quality,
+    productItemLevel: row.product_item_level,
+    reqSkillValue: row.req_skill_value,
+    orangeLevel: row.orange_level,
+    yellowLevel: row.yellow_level,
+    greenLevel: row.green_level,
+    grayLevel: row.gray_level,
+    reagents: [...reagents],
+  };
+}
+
+/** MCP list_recipes：多条件筛选配方并分页，材料清单按当页法术一次补齐 */
 export async function searchRecipes(
   input: RecipeSearchInput,
   pagination: PaginationQuery,
-): Promise<PaginatedResult<RecipeSearchRow>> {
+): Promise<PaginatedResult<RecipeSearchItem>> {
   const db = getDb();
   let base = db
     .selectFrom('wowdb_recipes as recipe')
@@ -184,7 +237,12 @@ export async function searchRecipes(
     .orderBy('recipe.req_skill_value', 'asc')
     .orderBy('recipe.spell_id', 'asc');
 
-  return paginateQuery(dataQuery, pagination, (rows) => rows);
+  const result = await paginateQuery(dataQuery, pagination, (rows) => rows);
+  const reagentsBySpell = await findReagentsOfRecipes(result.items.map((row) => row.id));
+  return {
+    ...result,
+    items: result.items.map((row) => toRecipeSearchItem(row, reagentsBySpell.get(row.id) ?? [])),
+  };
 }
 
 export const ITEM_CRAFTED_BY_MAX = 20;
