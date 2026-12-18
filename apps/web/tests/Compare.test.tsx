@@ -213,7 +213,8 @@ describe('对比栏组件与列表入口', () => {
       </QueryClientProvider>,
     );
 
-    const button = await screen.findByRole('button', { name: '对比 影之哀伤' });
+    // 全仓并行跑测时整页 AppShell + 列表首渲染可能超过 findByRole 默认 1s
+    const button = await screen.findByRole('button', { name: '对比 影之哀伤' }, { timeout: 3000 });
     fireEvent.click(button);
     expect(button.getAttribute('aria-pressed')).toBe('true');
 
