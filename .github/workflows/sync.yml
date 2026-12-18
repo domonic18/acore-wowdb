@@ -75,11 +75,7 @@ jobs:
           ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
           ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
           ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
-          WOWDB_PG_HOST: ${{ secrets.WOWDB_PG_HOST }}
-          WOWDB_PG_PORT: ${{ secrets.WOWDB_PG_PORT }}
-          WOWDB_PG_USER: ${{ secrets.WOWDB_PG_USER }}
-          WOWDB_PG_PASSWORD: ${{ secrets.WOWDB_PG_PASSWORD }}
-          WOWDB_PG_DATABASE: ${{ secrets.WOWDB_PG_DATABASE }}
+          WOWDB_PG_URL: ${{ secrets.WOWDB_PG_URL }}
           REDIS_URL: ${{ secrets.REDIS_URL }}
           DBC_DIR: ${{ vars.DBC_DIR }}
           MPQ_DIR: ${{ vars.MPQ_DIR }}
@@ -121,11 +117,7 @@ jobs:
           ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
           ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
           ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
-          WOWDB_PG_HOST: ${{ secrets.WOWDB_PG_HOST }}
-          WOWDB_PG_PORT: ${{ secrets.WOWDB_PG_PORT }}
-          WOWDB_PG_USER: ${{ secrets.WOWDB_PG_USER }}
-          WOWDB_PG_PASSWORD: ${{ secrets.WOWDB_PG_PASSWORD }}
-          WOWDB_PG_DATABASE: ${{ secrets.WOWDB_PG_DATABASE }}
+          WOWDB_PG_URL: ${{ secrets.WOWDB_PG_URL }}
         run: pnpm --filter @acore-wowdb/sync start -- assets upload
 
       # 世界地图贴图：按 DBC_DIR 的 WorldMapArea / DungeonMap 从 runner 本机 MPQ 归档读 4×3 分块 BLP，拼图后 ffmpeg 转 PNG 上传
@@ -146,11 +138,7 @@ jobs:
           ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
           ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
           ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
-          WOWDB_PG_HOST: ${{ secrets.WOWDB_PG_HOST }}
-          WOWDB_PG_PORT: ${{ secrets.WOWDB_PG_PORT }}
-          WOWDB_PG_USER: ${{ secrets.WOWDB_PG_USER }}
-          WOWDB_PG_PASSWORD: ${{ secrets.WOWDB_PG_PASSWORD }}
-          WOWDB_PG_DATABASE: ${{ secrets.WOWDB_PG_DATABASE }}
+          WOWDB_PG_URL: ${{ secrets.WOWDB_PG_URL }}
         run: pnpm --filter @acore-wowdb/sync start -- assets maps upload
 
       # 3D 模型资产：读派生库 wowdb_models 的键集合，从 runner 本机 MPQ 提取 M2 / SKIN / BLP 上传
@@ -169,11 +157,7 @@ jobs:
           ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
           ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
           ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
-          WOWDB_PG_HOST: ${{ secrets.WOWDB_PG_HOST }}
-          WOWDB_PG_PORT: ${{ secrets.WOWDB_PG_PORT }}
-          WOWDB_PG_USER: ${{ secrets.WOWDB_PG_USER }}
-          WOWDB_PG_PASSWORD: ${{ secrets.WOWDB_PG_PASSWORD }}
-          WOWDB_PG_DATABASE: ${{ secrets.WOWDB_PG_DATABASE }}
+          WOWDB_PG_URL: ${{ secrets.WOWDB_PG_URL }}
         run: pnpm --filter @acore-wowdb/sync start -- assets models upload
 
       # 生态预览图资产：读派生库 wowdb_previews 的 image_key / source_path，从 runner 本机 acore-resouces
@@ -194,11 +178,7 @@ jobs:
           ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
           ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
           ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
-          WOWDB_PG_HOST: ${{ secrets.WOWDB_PG_HOST }}
-          WOWDB_PG_PORT: ${{ secrets.WOWDB_PG_PORT }}
-          WOWDB_PG_USER: ${{ secrets.WOWDB_PG_USER }}
-          WOWDB_PG_PASSWORD: ${{ secrets.WOWDB_PG_PASSWORD }}
-          WOWDB_PG_DATABASE: ${{ secrets.WOWDB_PG_DATABASE }}
+          WOWDB_PG_URL: ${{ secrets.WOWDB_PG_URL }}
         run: pnpm --filter @acore-wowdb/sync start -- assets previews upload
 
       - name: Summary / 输出同步摘要

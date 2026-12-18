@@ -4,7 +4,7 @@
 
 ## 1. 定位 / 技术栈
 
-- **定位**：派生库 Schema 的**单一真相源**——38 张表（35 业务 + 3 控制）的 PostgreSQL DDL、Kysely 强类型定义与权威表清单；不承载任何业务逻辑、查询编排与连接管理。
+- **定位**：派生库 Schema 的**单一真相源**——38 张表（35 业务 + 3 控制）的 PostgreSQL DDL、Kysely 强类型定义与权威表清单，另有连接串解析纯函数 `parsePgUrl`；不承载任何业务逻辑、查询编排与连接池管理。
 - **技术栈**：TypeScript 5.9（NodeNext ESM）+ Kysely 0.29（仅类型）；SQL（PostgreSQL 16 方言）手写维护于 `migrations/`；构建产物 `dist/`（`tsc`）。
 
 ## 2. 开发命令
@@ -26,6 +26,7 @@ migrations/
 src/
 ├── schema.ts   # 38 个 Kysely 表接口 + Database 聚合类型
 ├── tables.ts   # CONTENT_TABLES / SYS_TABLES / 影子表名等权威清单
+├── pg-url.ts   # parsePgUrl：postgresql://用户:密码@主机[:端口]/库名 → PgConnectionString（非法返回 null；apps/server 与 apps/sync 的 env.ts 用它把 WOWDB_PG_URL 解析为 pgConn）
 ├── index.ts    # 唯一对外出口 + 编译期表清单一致性守卫
 └── *.test.ts   # 就近单测
 ```

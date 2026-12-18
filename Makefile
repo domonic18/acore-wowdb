@@ -31,10 +31,10 @@ check: ## 唯一质量闸门：类型检查 + Lint/格式 + 单元测试
 test: ## 运行全仓单元测试
 	pnpm test
 
-test-integration: ## 运行集成测试（依赖本地 .env 指向 acore_wowdb_test 与 Redis）
+test-integration: ## 运行集成测试（真实测试库 acore_wowdb_test + Redis；连接串取自 .env 的 WOWDB_PG_URL，由各包 vitest.integration.config.ts 重定向到 *_test 库）
 	pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build
-	cd apps/sync && WOWDB_PG_DATABASE=acore_wowdb_test REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
-	cd apps/server && WOWDB_PG_DATABASE=acore_wowdb_test REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
+	cd apps/sync && REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
+	cd apps/server && REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
 
 test-e2e: ## 运行顶层 Playwright E2E 测试（需先 make up 并导出 E2E_BASE_URL）
 	pnpm --dir e2e test:e2e
@@ -51,7 +51,7 @@ logs: ## 查看本地全栈容器日志
 sync: ## 本地执行离线同步器 wowdb-sync（默认 verify；例：make sync ARGS="full --entities items --limit 500"）
 	pnpm --filter @acore-wowdb/sync start -- $(if $(ARGS),$(ARGS),verify)
 
-migrate: ## 对派生库应用 packages/db/migrations/*.sql（幂等，需 .env 的 WOWDB_PG_*；表齐后给运行时角色 wowdb_app 补 MCP 两表写权限）
+migrate: ## 对派生库应用 packages/db/migrations/*.sql（幂等，需 .env 的 WOWDB_PG_URL；表齐后给运行时角色 wowdb_app 补 MCP 两表写权限）
 	pnpm --filter @acore-wowdb/sync start -- migrate
 
 backup: ## 执行 PostgreSQL 逻辑备份（pg_dump -Fc）并自动清理 14 天前旧包

@@ -13,11 +13,7 @@ export default defineConfig({
       ACORE_WORLD_MYSQL_USER: 'acore_readonly',
       ACORE_WORLD_MYSQL_PASSWORD: 'test',
       ACORE_WORLD_MYSQL_DATABASE: 'acore_world',
-      WOWDB_PG_HOST: '127.0.0.1',
-      WOWDB_PG_PORT: '15432',
-      WOWDB_PG_USER: 'wowdb_dev',
-      WOWDB_PG_PASSWORD: 'test',
-      WOWDB_PG_DATABASE: 'acore_wowdb_test',
+      WOWDB_PG_URL: 'postgresql://wowdb_dev:test@127.0.0.1:15432/acore_wowdb_test',
     },
   },
 });

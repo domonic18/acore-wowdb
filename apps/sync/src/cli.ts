@@ -20,7 +20,7 @@ import {
   runPreviewsUpload,
   type PreviewCatalogSourceRow,
 } from './assets/previews-pipeline.js';
-import { env } from './config/env.js';
+import { env, pgConn } from './config/env.js';
 import { FileDbcSource } from './extractors/dbc/dbc-source.js';
 import { SPELL_LAYOUT, WORLD_MAP_AREA_LAYOUT } from './extractors/dbc/layouts.js';
 import { createWorldDb } from './extractors/world-db.js';
@@ -73,7 +73,7 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 --target 显式给出时，Redis 版本键前缀固定为 wowdb:<target>:（与该环境服务端 REDIS_KEY_PREFIX 对齐）；
 省略时 target 由 APP_ENV 推导、前缀取 REDIS_KEY_PREFIX（本地开发默认 wowdb:dev:）。
 
-环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_PG_* / REDIS_URL / DBC_DIR；
+环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_PG_URL / REDIS_URL / DBC_DIR；
 assets upload 另需 COS_* 与 ACORE_RES_*，进度记在 COS 的 <COS_PREFIX>/assets-manifest.json；
 assets maps upload 另需 COS_* / MPQ_DIR / DBC_DIR / FFMPEG_PATH，进度记在 COS 的 <COS_PREFIX>/maps-manifest.json；
 assets models upload 另需 COS_* / MPQ_DIR，进度记在 COS 的 <COS_PREFIX>/models-manifest.json；
@@ -159,13 +159,7 @@ function parseTargetOnly(args: readonly string[]): TargetEnv | undefined {
   return target;
 }
 
-const wowDbConfig = {
-  host: env.WOWDB_PG_HOST,
-  port: env.WOWDB_PG_PORT,
-  user: env.WOWDB_PG_USER,
-  password: env.WOWDB_PG_PASSWORD,
-  database: env.WOWDB_PG_DATABASE,
-};
+const wowDbConfig = pgConn;
 
 const worldDbConfig = {
   host: env.ACORE_WORLD_MYSQL_HOST,

@@ -22,7 +22,7 @@ pnpm --filter @acore-wowdb/server mcp:token -- list   # 令牌 CLI（或 make mc
 
 ```
 src/
-├── config/        # env.ts（Zod fail-fast，唯一 process.env 读取点，含 CSP assetOrigin）
+├── config/        # env.ts（Zod fail-fast，唯一 process.env 读取点，含 CSP assetOrigin；派生库连接串 WOWDB_PG_URL 经 parsePgUrl 解析为 pgConn）
 ├── db/            # kysely.ts（pg 连接池 + int8 / numeric → number 解析器，惰性建连）、redis.ts
 ├── errors/        # AppError 体系（code → HTTP 状态码 / JSON-RPC 错误码唯一映射）
 ├── middleware/    # request-id、pino-http 日志、error-handler、rate-limit（分域 IP 固定窗口 60s 兜底，Redis fail-open，超限 429 RATE_LIMITED + retryAfterSec）、traffic（响应完成后 Redis 计数，见 §4.11）
@@ -39,7 +39,7 @@ tests/
 ├── site.test.ts              # 站点元信息降级路径（vi.mock 掉 DB / Redis，仍返回构建三元组）
 ├── compat.test.ts            # AoWoW 兼容重定向：/?item= /?npc= /?object= /?zone= /?quest= /?spell= /?itemset= /?achievement= /?faction= /?skill= /?event= /?title= /?currency= 与 /?items= /?npcs= /?objects= /?zones= /?quests= /?spells= /?itemsets= /?achievements= /?factions= /?skills= /?events= /?titles= /?currencies= → 301/302 与 Location，/?search= → 302，非法参数放行到 SPA
 ├── internal-traffic.test.ts  # 访问统计导出端点（vi.mock 掉 Redis：200 no-store / 401 / 未配置令牌 404 / 400 / 422 / 默认 24h）
-└── *.integration.test.ts     # 真实 acore_wowdb_test + Redis 集成测试（独立 vitest.integration.config.ts；文件串行，共用同一测试库与 Redis 前缀；各文件 beforeAll 自行清库并 seed 所需实体——重建实体表时必须连带清空 `wowdb_search_index` / `wowdb_spawns`，否则会给全站搜索断言与 sync 集成测试的质量守卫留下悬空行；`dicts-api` 覆盖套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币与 `/items/:id/item-set`）
+└── *.integration.test.ts     # 真实 acore_wowdb_test + Redis 集成测试（独立 vitest.integration.config.ts，该配置把 .env 连接串的库名重定向到 acore_wowdb_test，各文件 beforeAll 另有 pgConn.database 以 _test 结尾的守卫；文件串行，共用同一测试库与 Redis 前缀；各文件 beforeAll 自行清库并 seed 所需实体——重建实体表时必须连带清空 `wowdb_search_index` / `wowdb_spawns`，否则会给全站搜索断言与 sync 集成测试的质量守卫留下悬空行；`dicts-api` 覆盖套装 / 成就 / 阵营 / 专业 / 事件 / 头衔 / 货币与 `/items/:id/item-set`）
 ```
 
 **依赖方向（强制，ESLint 静态阻断）**：

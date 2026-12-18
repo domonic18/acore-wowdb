@@ -2,7 +2,7 @@
 # PostgreSQL 逻辑备份：pg_dump 自定义格式（-Fc，可经 pg_restore 选表恢复）→ 原子 mv；自动清理超过保留期的历史备份
 # 口径说明：wowdb_* 业务表可由 wowdb-sync 重算，但 wowdb_sys_mcp_tokens 与 wowdb_sys_mcp_audit 必须纳入备份
 # 宿主机未装 pg_dump（pg_dump 版本须 ≥ 服务端 16）时改经 compose 的 postgres 容器导出：容器内走本地 socket（trust）无需密码，
-# 只适用于本机 compose 栈（忽略 WOWDB_PG_HOST / WOWDB_PG_PORT）
+# 只适用于本机 compose 栈（忽略连接串里的主机与端口）
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -16,13 +16,25 @@ if [ -f .env ]; then
 fi
 
 ENV_NAME="${APP_ENV:-development}"
-DB_HOST="${WOWDB_PG_HOST:-127.0.0.1}"
-DB_PORT="${WOWDB_PG_PORT:-5432}"
-DB_USER="${WOWDB_PG_USER:-postgres}"
-DB_NAME="${WOWDB_PG_DATABASE:-acore_wowdb}"
 BACKUP_DIR="${BACKUP_DIR:-./workspace/backups}"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-14}"
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
+
+: "${WOWDB_PG_URL:?请在 .env 中配置 WOWDB_PG_URL（postgresql://用户:密码@主机[:端口]/库名）}"
+# 连接串拆成 PG* 连接变量：密码不进 pg_dump 的进程参数列表；容器路径沿用 libpq 默认值，只复用 PGUSER / PGDATABASE
+eval "$(node - <<'NODE'
+const u = new URL(process.env.WOWDB_PG_URL);
+const sh = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+const vars = {
+  PGHOST: u.hostname,
+  PGPORT: u.port || '5432',
+  PGUSER: u.username,
+  PGPASSWORD: u.password,
+  PGDATABASE: decodeURIComponent(u.pathname.slice(1)),
+};
+console.log(Object.entries(vars).map(([k, v]) => `export ${k}=${sh(v)}`).join(' '));
+NODE
+)"
 
 mkdir -p "$BACKUP_DIR"
 TMP_FILE="${BACKUP_DIR}/wowdb_${ENV_NAME}_${TIMESTAMP}.dump.tmp"
@@ -34,24 +46,16 @@ cleanup_tmp() {
 trap cleanup_tmp EXIT
 
 if command -v pg_dump >/dev/null 2>&1; then
-  : "${WOWDB_PG_PASSWORD:?请在 .env 中配置 WOWDB_PG_PASSWORD}"
-  echo "[backup] 导出 ${DB_NAME}@${DB_HOST}:${DB_PORT} → ${FINAL_FILE}"
-  # 密码走 PGPASSWORD，避免明文出现在进程参数列表中
-  PGPASSWORD="$WOWDB_PG_PASSWORD" pg_dump \
-    --host="$DB_HOST" \
-    --port="$DB_PORT" \
-    --username="$DB_USER" \
-    --format=custom \
-    --file="$TMP_FILE" \
-    "$DB_NAME"
+  echo "[backup] 导出 ${PGDATABASE}@${PGHOST}:${PGPORT} → ${FINAL_FILE}"
+  pg_dump --format=custom --file="$TMP_FILE" "$PGDATABASE"
 else
-  echo "[backup] 宿主机未安装 pg_dump，改经 compose 容器导出 ${DB_NAME} → ${FINAL_FILE}"
+  echo "[backup] 宿主机未安装 pg_dump，改经 compose 容器导出 ${PGDATABASE} → ${FINAL_FILE}"
   # -T 关闭伪终端，保证二进制流原样落盘
   docker compose -f docker/docker-compose.dev.yml -p acore-wowdb --env-file .env \
     exec -T postgres pg_dump \
-    --username="$DB_USER" \
+    --username="$PGUSER" \
     --format=custom \
-    "$DB_NAME" >"$TMP_FILE"
+    "$PGDATABASE" >"$TMP_FILE"
 fi
 
 # pg_dump 完整成功后才 mv，杜绝中途中断留下损坏的半截备份

@@ -1,3 +1,4 @@
+import { parsePgUrl, type PgConnectionString } from '@acore-wowdb/db';
 import { z } from 'zod';
 
 /**
@@ -11,11 +12,19 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(9000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 
-  WOWDB_PG_HOST: z.string().min(1),
-  WOWDB_PG_PORT: z.coerce.number().int().min(1).max(65535).default(5432),
-  WOWDB_PG_USER: z.string().min(1),
-  WOWDB_PG_PASSWORD: z.string().default(''),
-  WOWDB_PG_DATABASE: z.string().min(1),
+  // 派生库连接串（与 acore-manager 的 ACM_DB_URL 同口径）：装载时即解析为连接参数，见下方 pgConn
+  WOWDB_PG_URL: z.string().transform((value, ctx) => {
+    const parsed = parsePgUrl(value);
+    if (!parsed) {
+      ctx.addIssue({
+        code: 'custom',
+        message: '须为 postgresql://用户:密码@主机[:端口]/库名 形式的 PostgreSQL 连接串',
+        input: value,
+      });
+      return z.NEVER;
+    }
+    return parsed;
+  }),
 
   REDIS_URL: z.string().url(),
   REDIS_KEY_PREFIX: z.string().min(1).default('wowdb:dev:'),
@@ -42,6 +51,9 @@ const envSchema = z.object({
 export type Env = z.infer<typeof envSchema>;
 
 export const env: Env = envSchema.parse(process.env);
+
+/** 派生库连接参数（host / port / user / password / database），连接池与集成测试的 *_test 安全守卫共用 */
+export const pgConn: PgConnectionString = env.WOWDB_PG_URL;
 
 export const corsAllowedOrigins: string[] = env.CORS_ALLOWED_ORIGINS.split(',')
   .map((origin) => origin.trim())

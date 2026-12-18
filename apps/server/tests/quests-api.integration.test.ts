@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
 import { createApp } from '../src/app.js';
-import { env } from '../src/config/env.js';
+import { env, pgConn } from '../src/config/env.js';
 import { closeDb, getDb } from '../src/db/kysely.js';
 import { closeRedis, getRedis } from '../src/db/redis.js';
 import { resetCacheVersionForTest } from '../src/services/cache.service.js';
@@ -192,9 +192,9 @@ describe('任务 REST + Tooltip 真实库与 Redis 集成测试', () => {
   const app = createApp({ publicDir: null });
 
   beforeAll(async () => {
-    if (!env.WOWDB_PG_DATABASE.endsWith('_test')) {
+    if (!pgConn.database.endsWith('_test')) {
       throw new Error(
-        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_PG_DATABASE=${env.WOWDB_PG_DATABASE}`,
+        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_PG_URL 指向 ${pgConn.database}`,
       );
     }
 

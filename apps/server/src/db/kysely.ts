@@ -2,7 +2,7 @@ import type { Database } from '@acore-wowdb/db';
 import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 
-import { env } from '../config/env.js';
+import { pgConn } from '../config/env.js';
 
 let db: Kysely<Database> | undefined;
 
@@ -17,11 +17,7 @@ export function getDb(): Kysely<Database> {
     pg.types.setTypeParser(pg.types.builtins.NUMERIC, (value: string) => parseFloat(value));
 
     const pool = new pg.Pool({
-      host: env.WOWDB_PG_HOST,
-      port: env.WOWDB_PG_PORT,
-      user: env.WOWDB_PG_USER,
-      password: env.WOWDB_PG_PASSWORD,
-      database: env.WOWDB_PG_DATABASE,
+      ...pgConn,
       max: 5,
       idleTimeoutMillis: 30_000,
       application_name: 'wowdb-server',

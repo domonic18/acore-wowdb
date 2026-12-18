@@ -1,6 +1,7 @@
 import type { Database } from './schema.js';
 import type { ALL_TABLES } from './tables.js';
 
+export * from './pg-url.js';
 export * from './schema.js';
 export * from './tables.js';
 

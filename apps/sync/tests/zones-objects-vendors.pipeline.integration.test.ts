@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ALL_TABLES } from '@acore-wowdb/db';
 
-import { env } from '../src/config/env.js';
+import { env, pgConn } from '../src/config/env.js';
 import { InMemoryDbcSource } from '../src/extractors/dbc/dbc-source.js';
 import { extractZoneCreatureLevels } from '../src/extractors/zone.extractor.js';
 import { createWorldDb, type WorldDbClient } from '../src/extractors/world-db.js';
@@ -120,9 +120,9 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
   let redis: Redis | undefined;
 
   beforeAll(async () => {
-    if (!env.WOWDB_PG_DATABASE.endsWith('_test')) {
+    if (!pgConn.database.endsWith('_test')) {
       throw new Error(
-        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_PG_DATABASE=${env.WOWDB_PG_DATABASE}`,
+        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_PG_URL 指向 ${pgConn.database}`,
       );
     }
     worldDb = createWorldDb({
@@ -132,13 +132,7 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
       password: env.ACORE_WORLD_MYSQL_PASSWORD,
       database: env.ACORE_WORLD_MYSQL_DATABASE,
     });
-    wowDb = createWowDb({
-      host: env.WOWDB_PG_HOST,
-      port: env.WOWDB_PG_PORT,
-      user: env.WOWDB_PG_USER,
-      password: env.WOWDB_PG_PASSWORD,
-      database: env.WOWDB_PG_DATABASE,
-    });
+    wowDb = createWowDb(pgConn);
     if (env.REDIS_URL) {
       redis = new Redis(env.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 2 });
       await redis.connect();
