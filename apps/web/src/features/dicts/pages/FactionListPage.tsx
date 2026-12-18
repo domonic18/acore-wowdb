@@ -8,8 +8,8 @@ import { usePageTitle } from '../../../lib/use-page-title';
 import { DictFilterBar } from '../components/DictFilterBar';
 import { DictListLayout, DictTable, TD_CLASS, TR_CLASS } from '../components/DictListLayout';
 import { useFactions } from '../hooks';
-import { useListUrlState } from '../list-url-state';
-import { parseBoundedInt, parseEnum, parsePage } from '../url-params';
+import { useListUrlState } from '../../../lib/list-url-state';
+import { parseBoundedInt, parseEnum, parsePage } from '../../../lib/url-params';
 
 const PAGE_SIZE = 20;
 

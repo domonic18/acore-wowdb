@@ -4,78 +4,49 @@ import {
   getItemClassName,
   getQualityName,
   getItemSubText,
-  type ItemSide,
-  type ItemSort,
 } from '@acore-wowdb/shared';
-import { useSearchParams } from 'react-router';
 
 import { CompareToggleButton } from '../../../components/CompareToggleButton';
 import { ListPageLayout } from '../../../components/ListPageLayout';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { useLocale } from '../../../lib/i18n';
+import { useListUrlState } from '../../../lib/list-url-state';
 import { qualityColor } from '../../../lib/quality';
-import { usePageTitle } from '../../../lib/use-page-title';
 import {
-  ItemFilterBar,
-  type GlyphTypeValue,
-  type ItemFilterValues,
-} from '../components/ItemFilterBar';
+  parseEnum,
+  parseIntList,
+  parseOptionalEnum,
+  parseOptionalInt,
+  parsePage,
+} from '../../../lib/url-params';
+import { usePageTitle } from '../../../lib/use-page-title';
+import { ItemFilterBar, type ItemFilterValues } from '../components/ItemFilterBar';
 import { useItems } from '../hooks';
 
 const PAGE_SIZE = 20;
 
-function parseOptionalInt(raw: string | null): number | undefined {
-  if (!raw || !/^\d+$/.test(raw)) return undefined;
-  return Number(raw);
-}
-
-/** URL 里的 CSV 多选（quality=4,5）→ 去重数字列表；非法片段忽略 */
-function parseIntList(raw: string | null): number[] {
-  if (!raw) return [];
-  const values = raw
-    .split(',')
-    .map((part) => parseOptionalInt(part.trim()))
-    .filter((value): value is number => value !== undefined);
-  return [...new Set(values)];
-}
-
-function parseSort(raw: string | null): ItemSort {
-  if (raw && (ITEM_SORT_VALUES as readonly string[]).includes(raw)) {
-    return raw as ItemSort;
-  }
-  return '-ilvl';
-}
-
-function parseSide(raw: string | null): ItemSide | '' {
-  return raw && (ITEM_SIDES as readonly string[]).includes(raw) ? (raw as ItemSide) : '';
-}
-
-function parseGlyphType(raw: string | null): GlyphTypeValue {
-  return raw === '1' || raw === '2' ? raw : '';
-}
-
 export function ItemListPage() {
   const { locale, t, tn } = useLocale();
   usePageTitle(t('items.title'));
-  const [params, setParams] = useSearchParams();
+  const { params, update, reset, setPage } = useListUrlState();
 
   const filterValues: ItemFilterValues = {
     q: params.get('q') ?? '',
     classValue: params.get('class') ?? '',
     subclassValue: params.get('subclass') ?? '',
-    glyphTypeValue: parseGlyphType(params.get('glyphType')),
+    glyphTypeValue: parseOptionalEnum(params.get('glyphType'), ['1', '2']) ?? '',
     qualityValues: parseIntList(params.get('quality')),
     slotValues: parseIntList(params.get('slot')),
     minIlvl: params.get('minIlvl') ?? '',
     maxIlvl: params.get('maxIlvl') ?? '',
     minReqLevel: params.get('minReqLevel') ?? '',
     maxReqLevel: params.get('maxReqLevel') ?? '',
-    sideValue: parseSide(params.get('side')),
-    sort: parseSort(params.get('sort')),
+    sideValue: parseEnum(params.get('side'), ITEM_SIDES, ''),
+    sort: parseEnum(params.get('sort'), ITEM_SORT_VALUES, '-ilvl'),
   };
 
-  const page = Math.max(1, parseOptionalInt(params.get('page')) ?? 1);
+  const page = parsePage(params.get('page'));
 
   const queryParams = {
     q: filterValues.q.trim() || undefined,
@@ -101,34 +72,23 @@ export function ItemListPage() {
 
   function updateFilters(patch: Partial<ItemFilterValues>) {
     const merged: ItemFilterValues = { ...filterValues, ...patch };
-    const next = new URLSearchParams();
-    if (merged.q) next.set('q', merged.q);
-    if (merged.classValue) next.set('class', merged.classValue);
-    if (merged.subclassValue) next.set('subclass', merged.subclassValue);
-    if (merged.glyphTypeValue) next.set('glyphType', merged.glyphTypeValue);
-    if (merged.qualityValues.length > 0) next.set('quality', merged.qualityValues.join(','));
-    if (merged.slotValues.length > 0) next.set('slot', merged.slotValues.join(','));
-    if (merged.minIlvl) next.set('minIlvl', merged.minIlvl);
-    if (merged.maxIlvl) next.set('maxIlvl', merged.maxIlvl);
-    if (merged.minReqLevel) next.set('minReqLevel', merged.minReqLevel);
-    if (merged.maxReqLevel) next.set('maxReqLevel', merged.maxReqLevel);
-    if (merged.sideValue) next.set('side', merged.sideValue);
-    if (merged.sort !== '-ilvl') next.set('sort', merged.sort);
-    setParams(next, { replace: true });
-  }
-
-  function resetFilters() {
-    setParams({}, { replace: true });
-  }
-
-  function goToPage(nextPage: number) {
-    const next = new URLSearchParams(params);
-    if (nextPage <= 1) {
-      next.delete('page');
-    } else {
-      next.set('page', String(nextPage));
-    }
-    setParams(next);
+    update(
+      {
+        q: merged.q,
+        class: merged.classValue,
+        subclass: merged.subclassValue,
+        glyphType: merged.glyphTypeValue,
+        quality: merged.qualityValues.length > 0 ? merged.qualityValues.join(',') : undefined,
+        slot: merged.slotValues.length > 0 ? merged.slotValues.join(',') : undefined,
+        minIlvl: merged.minIlvl,
+        maxIlvl: merged.maxIlvl,
+        minReqLevel: merged.minReqLevel,
+        maxReqLevel: merged.maxReqLevel,
+        side: merged.sideValue,
+        sort: merged.sort,
+      },
+      { sort: '-ilvl' },
+    );
   }
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
@@ -139,9 +99,7 @@ export function ItemListPage() {
       summary={
         data ? tn('items.summary', data.total, { page: data.page, pages: totalPages }) : undefined
       }
-      filter={
-        <ItemFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
-      }
+      filter={<ItemFilterBar values={filterValues} onChange={updateFilters} onReset={reset} />}
       isPending={isPending}
       isError={isError}
       isEmpty={data !== undefined && data.items.length === 0}
@@ -149,10 +107,10 @@ export function ItemListPage() {
       errorText={t('items.loadFailed')}
       emptyText={t('items.empty')}
       onRetry={() => void refetch()}
-      onClearFilters={resetFilters}
+      onClearFilters={reset}
       page={page}
       totalPages={totalPages}
-      onPageChange={goToPage}
+      onPageChange={setPage}
     >
       {data && data.items.length > 0 && (
         <DataTable

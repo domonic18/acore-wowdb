@@ -4,10 +4,7 @@ import {
   MOUNT_SORT_VALUES,
   MOUNT_TYPES,
   type ItemSide,
-  type MountSort,
-  type MountType,
 } from '@acore-wowdb/shared';
-import { useSearchParams } from 'react-router';
 
 import { ListPageLayout } from '../../../components/ListPageLayout';
 import { ItemLink } from '../../../components/tooltip/ItemLink';
@@ -15,6 +12,8 @@ import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { SpellLink } from '../../../components/tooltip/SpellLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
+import { useListUrlState } from '../../../lib/list-url-state';
+import { parseEnum, parseOptionalEnum, parsePage } from '../../../lib/url-params';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { MountFilterBar, type MountFilterValues } from '../components/MountFilterBar';
 import { useMounts } from '../hooks';
@@ -27,50 +26,24 @@ const SIDE_LABEL_KEYS: Readonly<Record<ItemSide, MessageKey>> = {
   both: 'mounts.side.both',
 };
 
-function parseOptionalInt(raw: string | null | undefined): number | undefined {
-  if (!raw || !/^\d+$/.test(raw)) return undefined;
-  return Number(raw);
-}
-
-function parseMountType(raw: string | null): MountType | undefined {
-  if (raw && (MOUNT_TYPES as readonly string[]).includes(raw)) {
-    return raw as MountType;
-  }
-  return undefined;
-}
-
-function parseSide(raw: string | null): ItemSide | undefined {
-  if (raw && (ITEM_SIDES as readonly string[]).includes(raw)) {
-    return raw as ItemSide;
-  }
-  return undefined;
-}
-
-function parseSort(raw: string | null): MountSort {
-  if (raw && (MOUNT_SORT_VALUES as readonly string[]).includes(raw)) {
-    return raw as MountSort;
-  }
-  return 'id';
-}
-
 export function MountListPage() {
   const { locale, t, tn } = useLocale();
   usePageTitle(t('mounts.title'));
-  const [params, setParams] = useSearchParams();
+  const { params, update, reset, setPage } = useListUrlState();
 
   const filterValues: MountFilterValues = {
     q: params.get('q') ?? '',
     typeValue: params.get('type') ?? '',
     sideValue: params.get('side') ?? '',
-    sort: parseSort(params.get('sort')),
+    sort: parseEnum(params.get('sort'), MOUNT_SORT_VALUES, 'id'),
   };
 
-  const page = Math.max(1, parseOptionalInt(params.get('page')) ?? 1);
+  const page = parsePage(params.get('page'));
 
   const queryParams = {
     q: filterValues.q.trim() || undefined,
-    mountType: parseMountType(filterValues.typeValue || null),
-    side: parseSide(filterValues.sideValue || null),
+    mountType: parseOptionalEnum(filterValues.typeValue, MOUNT_TYPES) ?? undefined,
+    side: parseOptionalEnum(filterValues.sideValue, ITEM_SIDES) ?? undefined,
     sort: filterValues.sort,
     page,
     pageSize: PAGE_SIZE,
@@ -80,26 +53,15 @@ export function MountListPage() {
 
   function updateFilters(patch: Partial<MountFilterValues>) {
     const merged: MountFilterValues = { ...filterValues, ...patch };
-    const next = new URLSearchParams();
-    if (merged.q) next.set('q', merged.q);
-    if (merged.typeValue) next.set('type', merged.typeValue);
-    if (merged.sideValue) next.set('side', merged.sideValue);
-    if (merged.sort !== 'id') next.set('sort', merged.sort);
-    setParams(next, { replace: true });
-  }
-
-  function resetFilters() {
-    setParams({}, { replace: true });
-  }
-
-  function goToPage(nextPage: number) {
-    const next = new URLSearchParams(params);
-    if (nextPage <= 1) {
-      next.delete('page');
-    } else {
-      next.set('page', String(nextPage));
-    }
-    setParams(next);
+    update(
+      {
+        q: merged.q,
+        type: merged.typeValue,
+        side: merged.sideValue,
+        sort: merged.sort,
+      },
+      { sort: 'id' },
+    );
   }
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
@@ -110,9 +72,7 @@ export function MountListPage() {
       summary={
         data ? tn('mounts.summary', data.total, { page: data.page, pages: totalPages }) : undefined
       }
-      filter={
-        <MountFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
-      }
+      filter={<MountFilterBar values={filterValues} onChange={updateFilters} onReset={reset} />}
       isPending={isPending}
       isError={isError}
       isEmpty={data !== undefined && data.items.length === 0}
@@ -120,10 +80,10 @@ export function MountListPage() {
       errorText={t('mounts.loadFailed')}
       emptyText={t('mounts.empty')}
       onRetry={() => void refetch()}
-      onClearFilters={resetFilters}
+      onClearFilters={reset}
       page={page}
       totalPages={totalPages}
-      onPageChange={goToPage}
+      onPageChange={setPage}
     >
       {data && data.items.length > 0 && (
         <DataTable

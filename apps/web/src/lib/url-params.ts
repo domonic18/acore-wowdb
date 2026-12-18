@@ -1,10 +1,20 @@
 /**
- * 字典列表页共用的 URL 查询串解析 / 构造：筛选值只认合法形态，非法值回落默认值而不是透传给接口。
+ * 列表页共用的 URL 查询串解析 / 构造：筛选值只认合法形态，非法值回落默认值而不是透传给接口。
  */
 export function parseOptionalInt(raw: string | null | undefined): number | undefined {
   if (!raw || !/^\d+$/.test(raw)) return undefined;
   const value = Number(raw);
   return Number.isSafeInteger(value) ? value : undefined;
+}
+
+/** URL 里的 CSV 多选（quality=4,5）→ 去重数字列表；非法片段忽略 */
+export function parseIntList(raw: string | null | undefined): number[] {
+  if (!raw) return [];
+  const values = raw
+    .split(',')
+    .map((part) => parseOptionalInt(part.trim()))
+    .filter((value): value is number => value !== undefined);
+  return [...new Set(values)];
 }
 
 export function parsePage(raw: string | null | undefined): number {

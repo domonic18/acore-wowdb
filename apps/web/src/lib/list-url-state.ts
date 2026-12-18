@@ -2,7 +2,7 @@ import { useSearchParams } from 'react-router';
 
 import { buildListParams } from './url-params';
 
-/** 字典列表页的 URL 状态：筛选值只住在查询串里，改筛选一律回第 1 页 */
+/** 列表页的 URL 状态：筛选值只住在查询串里，改筛选一律回第 1 页 */
 export function useListUrlState() {
   const [params, setParams] = useSearchParams();
 
@@ -24,5 +24,13 @@ export function useListUrlState() {
     setParams(next);
   }
 
-  return { params, update, reset, setPage };
+  /** 清除菜单 / 其它页面带入、筛选栏没有控件的参数，并把页码重置回第 1 页 */
+  function remove(keys: readonly string[]) {
+    const next = new URLSearchParams(params);
+    for (const key of keys) next.delete(key);
+    next.delete('page');
+    setParams(next, { replace: true });
+  }
+
+  return { params, update, reset, setPage, remove };
 }

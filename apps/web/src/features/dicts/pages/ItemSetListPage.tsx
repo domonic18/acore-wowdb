@@ -9,12 +9,12 @@ import { ClassIconRow } from '../../../components/ClassIcons';
 import { DictLink } from '../../../components/DictLink';
 import { classIdsOfMask, classLabel, PLAYER_CLASS_IDS } from '../../../lib/class-icons';
 import { type MessageKey, useLocale } from '../../../lib/i18n';
+import { useListUrlState } from '../../../lib/list-url-state';
+import { parseBoundedInt, parseEnum, parseOptionalEnum, parsePage } from '../../../lib/url-params';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { DictFilterBar } from '../components/DictFilterBar';
 import { DictListLayout, DictTable, TD_CLASS, TR_CLASS } from '../components/DictListLayout';
 import { useItemSets } from '../hooks';
-import { useListUrlState } from '../list-url-state';
-import { parseBoundedInt, parseEnum, parseOptionalEnum, parsePage } from '../url-params';
 
 const PAGE_SIZE = 20;
 

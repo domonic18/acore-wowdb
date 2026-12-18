@@ -1,34 +1,18 @@
-import {
-  NPC_SORT_VALUES,
-  getCreatureRankName,
-  getNpcFlagLabels,
-  type NpcSort,
-} from '@acore-wowdb/shared';
-import { useSearchParams } from 'react-router';
+import { NPC_SORT_VALUES, getCreatureRankName, getNpcFlagLabels } from '@acore-wowdb/shared';
 
 import { BossBadge, NpcRankIcon } from '../../../components/NpcRankIcon';
 import { ListPageLayout } from '../../../components/ListPageLayout';
 import { NpcLink } from '../../../components/tooltip/NpcLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { LIST_SEPARATOR, useLocale } from '../../../lib/i18n';
+import { useListUrlState } from '../../../lib/list-url-state';
 import { rankColor } from '../../../lib/quality';
+import { parseEnum, parseOptionalInt, parsePage } from '../../../lib/url-params';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { NpcFilterBar, type NpcFilterValues } from '../components/NpcFilterBar';
 import { useNpcs } from '../hooks';
 
 const PAGE_SIZE = 20;
-
-function parseOptionalInt(raw: string | null): number | undefined {
-  if (!raw || !/^\d+$/.test(raw)) return undefined;
-  return Number(raw);
-}
-
-function parseSort(raw: string | null): NpcSort {
-  if (raw && (NPC_SORT_VALUES as readonly string[]).includes(raw)) {
-    return raw as NpcSort;
-  }
-  return '-level';
-}
 
 function formatLevelRange(minLevel: number, maxLevel: number): string {
   return minLevel === maxLevel ? String(maxLevel) : `${minLevel} - ${maxLevel}`;
@@ -37,7 +21,7 @@ function formatLevelRange(minLevel: number, maxLevel: number): string {
 export function NpcListPage() {
   const { locale, t, tn } = useLocale();
   usePageTitle(t('npcs.title'));
-  const [params, setParams] = useSearchParams();
+  const { params, update, reset, setPage } = useListUrlState();
 
   const filterValues: NpcFilterValues = {
     q: params.get('q') ?? '',
@@ -48,10 +32,10 @@ export function NpcListPage() {
     minLevel: params.get('minLevel') ?? '',
     maxLevel: params.get('maxLevel') ?? '',
     sideValue: params.get('side') ?? '',
-    sort: parseSort(params.get('sort')),
+    sort: parseEnum(params.get('sort'), NPC_SORT_VALUES, '-level'),
   };
 
-  const page = Math.max(1, parseOptionalInt(params.get('page')) ?? 1);
+  const page = parsePage(params.get('page'));
 
   const queryParams = {
     q: filterValues.q.trim() || undefined,
@@ -71,31 +55,20 @@ export function NpcListPage() {
 
   function updateFilters(patch: Partial<NpcFilterValues>) {
     const merged: NpcFilterValues = { ...filterValues, ...patch };
-    const next = new URLSearchParams();
-    if (merged.q) next.set('q', merged.q);
-    if (merged.typeValue) next.set('type', merged.typeValue);
-    if (merged.familyValue) next.set('family', merged.familyValue);
-    if (merged.rankValue) next.set('rank', merged.rankValue);
-    if (merged.isBoss) next.set('isBoss', '1');
-    if (merged.minLevel) next.set('minLevel', merged.minLevel);
-    if (merged.maxLevel) next.set('maxLevel', merged.maxLevel);
-    if (merged.sideValue) next.set('side', merged.sideValue);
-    if (merged.sort !== '-level') next.set('sort', merged.sort);
-    setParams(next, { replace: true });
-  }
-
-  function resetFilters() {
-    setParams({}, { replace: true });
-  }
-
-  function goToPage(nextPage: number) {
-    const next = new URLSearchParams(params);
-    if (nextPage <= 1) {
-      next.delete('page');
-    } else {
-      next.set('page', String(nextPage));
-    }
-    setParams(next);
+    update(
+      {
+        q: merged.q,
+        type: merged.typeValue,
+        family: merged.familyValue,
+        rank: merged.rankValue,
+        isBoss: merged.isBoss ? '1' : undefined,
+        minLevel: merged.minLevel,
+        maxLevel: merged.maxLevel,
+        side: merged.sideValue,
+        sort: merged.sort,
+      },
+      { sort: '-level' },
+    );
   }
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
@@ -106,9 +79,7 @@ export function NpcListPage() {
       summary={
         data ? tn('npcs.summary', data.total, { page: data.page, pages: totalPages }) : undefined
       }
-      filter={
-        <NpcFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
-      }
+      filter={<NpcFilterBar values={filterValues} onChange={updateFilters} onReset={reset} />}
       isPending={isPending}
       isError={isError}
       isEmpty={data !== undefined && data.items.length === 0}
@@ -116,10 +87,10 @@ export function NpcListPage() {
       errorText={t('npcs.loadFailed')}
       emptyText={t('npcs.empty')}
       onRetry={() => void refetch()}
-      onClearFilters={resetFilters}
+      onClearFilters={reset}
       page={page}
       totalPages={totalPages}
-      onPageChange={goToPage}
+      onPageChange={setPage}
     >
       {data && data.items.length > 0 && (
         <DataTable

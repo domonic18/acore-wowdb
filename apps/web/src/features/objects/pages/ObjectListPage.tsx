@@ -1,42 +1,31 @@
-import { OBJECT_SORT_VALUES, getGameObjectTypeName, type ObjectSort } from '@acore-wowdb/shared';
-import { useSearchParams } from 'react-router';
+import { OBJECT_SORT_VALUES, getGameObjectTypeName } from '@acore-wowdb/shared';
 
 import { ListPageLayout } from '../../../components/ListPageLayout';
 import { ObjectLink } from '../../../components/tooltip/ObjectLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { useLocale } from '../../../lib/i18n';
+import { useListUrlState } from '../../../lib/list-url-state';
+import { parseEnum, parseOptionalInt, parsePage } from '../../../lib/url-params';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { ObjectFilterBar, type ObjectFilterValues } from '../components/ObjectFilterBar';
 import { useObjects } from '../hooks';
 
 const PAGE_SIZE = 20;
 
-function parseOptionalInt(raw: string | null): number | undefined {
-  if (!raw || !/^\d+$/.test(raw)) return undefined;
-  return Number(raw);
-}
-
-function parseSort(raw: string | null): ObjectSort {
-  if (raw && (OBJECT_SORT_VALUES as readonly string[]).includes(raw)) {
-    return raw as ObjectSort;
-  }
-  return 'id';
-}
-
 export function ObjectListPage() {
   const { locale, t, tn } = useLocale();
   usePageTitle(t('objects.title'));
-  const [params, setParams] = useSearchParams();
+  const { params, update, reset, setPage } = useListUrlState();
 
   const filterValues: ObjectFilterValues = {
     q: params.get('q') ?? '',
     typeValue: params.get('type') ?? '',
     reqSkillValue: params.get('reqSkillId') ?? '',
-    sort: parseSort(params.get('sort')),
+    sort: parseEnum(params.get('sort'), OBJECT_SORT_VALUES, 'id'),
   };
 
-  const page = Math.max(1, parseOptionalInt(params.get('page')) ?? 1);
+  const page = parsePage(params.get('page'));
 
   const queryParams = {
     q: filterValues.q.trim() || undefined,
@@ -51,26 +40,15 @@ export function ObjectListPage() {
 
   function updateFilters(patch: Partial<ObjectFilterValues>) {
     const merged: ObjectFilterValues = { ...filterValues, ...patch };
-    const next = new URLSearchParams();
-    if (merged.q) next.set('q', merged.q);
-    if (merged.typeValue) next.set('type', merged.typeValue);
-    if (merged.reqSkillValue) next.set('reqSkillId', merged.reqSkillValue);
-    if (merged.sort !== 'id') next.set('sort', merged.sort);
-    setParams(next, { replace: true });
-  }
-
-  function resetFilters() {
-    setParams({}, { replace: true });
-  }
-
-  function goToPage(nextPage: number) {
-    const next = new URLSearchParams(params);
-    if (nextPage <= 1) {
-      next.delete('page');
-    } else {
-      next.set('page', String(nextPage));
-    }
-    setParams(next);
+    update(
+      {
+        q: merged.q,
+        type: merged.typeValue,
+        reqSkillId: merged.reqSkillValue,
+        sort: merged.sort,
+      },
+      { sort: 'id' },
+    );
   }
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
@@ -81,9 +59,7 @@ export function ObjectListPage() {
       summary={
         data ? tn('objects.summary', data.total, { page: data.page, pages: totalPages }) : undefined
       }
-      filter={
-        <ObjectFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
-      }
+      filter={<ObjectFilterBar values={filterValues} onChange={updateFilters} onReset={reset} />}
       isPending={isPending}
       isError={isError}
       isEmpty={data !== undefined && data.items.length === 0}
@@ -91,10 +67,10 @@ export function ObjectListPage() {
       errorText={t('objects.loadFailed')}
       emptyText={t('objects.empty')}
       onRetry={() => void refetch()}
-      onClearFilters={resetFilters}
+      onClearFilters={reset}
       page={page}
       totalPages={totalPages}
-      onPageChange={goToPage}
+      onPageChange={setPage}
     >
       {data && data.items.length > 0 && (
         <DataTable

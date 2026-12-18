@@ -3,9 +3,7 @@ import {
   QUEST_SIDE_NAMES_ZH,
   QUEST_SORT_VALUES,
   type QuestSide,
-  type QuestSort,
 } from '@acore-wowdb/shared';
-import { useSearchParams } from 'react-router';
 
 import { ActiveFilterBanner } from '../../../components/ActiveFilterBanner';
 import { ListPageLayout } from '../../../components/ListPageLayout';
@@ -13,7 +11,9 @@ import { QuestLink } from '../../../components/tooltip/QuestLink';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { ZoneLink } from '../../../components/ZoneLink';
 import { pickText, useLocale } from '../../../lib/i18n';
+import { useListUrlState } from '../../../lib/list-url-state';
 import { findNavZone } from '../../../lib/nav-data';
+import { parseEnum, parseOptionalInt, parsePage } from '../../../lib/url-params';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { QuestFilterBar, type QuestFilterValues } from '../components/QuestFilterBar';
 import { SummaryBadges } from '../components/QuestBadges';
@@ -21,22 +21,10 @@ import { useQuests } from '../hooks';
 
 const PAGE_SIZE = 20;
 
-function parseOptionalInt(raw: string | null | undefined): number | undefined {
-  if (!raw || !/^\d+$/.test(raw)) return undefined;
-  return Number(raw);
-}
-
-function parseSort(raw: string | null): QuestSort {
-  if (raw && (QUEST_SORT_VALUES as readonly string[]).includes(raw)) {
-    return raw as QuestSort;
-  }
-  return 'id';
-}
-
 export function QuestListPage() {
   const { locale, t, tn } = useLocale();
   usePageTitle(t('quests.title'));
-  const [params, setParams] = useSearchParams();
+  const { params, update, reset, setPage, remove } = useListUrlState();
 
   const filterValues: QuestFilterValues = {
     q: params.get('q') ?? '',
@@ -44,11 +32,11 @@ export function QuestListPage() {
     sideValue: params.get('side') ?? '',
     minLevel: params.get('minQuestLevel') ?? '',
     maxLevel: params.get('maxQuestLevel') ?? '',
-    sort: parseSort(params.get('sort')),
+    sort: parseEnum(params.get('sort'), QUEST_SORT_VALUES, 'id'),
   };
   const zoneId = parseOptionalInt(params.get('zoneId'));
 
-  const page = Math.max(1, parseOptionalInt(params.get('page')) ?? 1);
+  const page = parsePage(params.get('page'));
 
   const queryParams = {
     q: filterValues.q.trim() || undefined,
@@ -72,30 +60,19 @@ export function QuestListPage() {
 
   function updateFilters(patch: Partial<QuestFilterValues>) {
     const merged: QuestFilterValues = { ...filterValues, ...patch };
-    const next = new URLSearchParams();
-    if (merged.q) next.set('q', merged.q);
-    if (merged.categoryValue) next.set('category', merged.categoryValue);
-    if (merged.sideValue) next.set('side', merged.sideValue);
-    if (merged.minLevel) next.set('minQuestLevel', merged.minLevel);
-    if (merged.maxLevel) next.set('maxQuestLevel', merged.maxLevel);
-    if (merged.sort !== 'id') next.set('sort', merged.sort);
-    // 区域页带入的区域筛选不属于筛选栏控件，更新其他条件时原样保留
-    if (zoneId !== undefined) next.set('zoneId', String(zoneId));
-    setParams(next, { replace: true });
-  }
-
-  function resetFilters() {
-    setParams({}, { replace: true });
-  }
-
-  function goToPage(nextPage: number) {
-    const next = new URLSearchParams(params);
-    if (nextPage <= 1) {
-      next.delete('page');
-    } else {
-      next.set('page', String(nextPage));
-    }
-    setParams(next);
+    update(
+      {
+        q: merged.q,
+        category: merged.categoryValue,
+        side: merged.sideValue,
+        minQuestLevel: merged.minLevel,
+        maxQuestLevel: merged.maxLevel,
+        sort: merged.sort,
+        // 区域页带入的区域筛选不属于筛选栏控件，更新其他条件时原样保留
+        zoneId: zoneId !== undefined ? String(zoneId) : undefined,
+      },
+      { sort: 'id' },
+    );
   }
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
@@ -108,16 +85,11 @@ export function QuestListPage() {
       }
       filter={
         <div className="space-y-3">
-          <QuestFilterBar values={filterValues} onChange={updateFilters} onReset={resetFilters} />
+          <QuestFilterBar values={filterValues} onChange={updateFilters} onReset={reset} />
           {zoneFilterName !== '' && (
             <ActiveFilterBanner
               text={t('quests.zoneFilter', { zone: zoneFilterName })}
-              onClear={() => {
-                const next = new URLSearchParams(params);
-                next.delete('zoneId');
-                next.delete('page');
-                setParams(next, { replace: true });
-              }}
+              onClear={() => remove(['zoneId'])}
               clearLabel={t('quests.zoneFilterClear')}
             />
           )}
@@ -130,10 +102,10 @@ export function QuestListPage() {
       errorText={t('quests.loadFailed')}
       emptyText={t('quests.empty')}
       onRetry={() => void refetch()}
-      onClearFilters={resetFilters}
+      onClearFilters={reset}
       page={page}
       totalPages={totalPages}
-      onPageChange={goToPage}
+      onPageChange={setPage}
     >
       {data && data.items.length > 0 && (
         <DataTable
