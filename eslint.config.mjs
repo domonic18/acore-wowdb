@@ -9,10 +9,14 @@ import tseslint from 'typescript-eslint';
 const WEB_SRC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'apps/web/src');
 
 /**
- * apps/web 分层闸门（规则见 apps/web/CLAUDE.md「依赖方向」）：
- * features 之间互不引用；components 不得反向依赖 features，唯一特许 SiteSearchBox → features/search。
+ * apps/web 分层闸门（层级序见 apps/web/CLAUDE.md「依赖方向」）：
+ * app → features/<domain> → components → lib 只能向下依赖；features 之间互不引用；
+ * 唯一特许 components/SiteSearchBox → features/search。
  * 相对导入的 source 串看不出目标层，所以按解析后的真实路径判定，而不是 no-restricted-imports 的通配。
  */
+const WEB_LAYERS = ['app', 'features', 'components', 'lib'];
+const SEARCH_BOX_PATH = path.join('components', 'SiteSearchBox.tsx');
+
 const wowdbWebLayerBoundaries = {
   meta: {
     type: 'problem',
@@ -20,8 +24,8 @@ const wowdbWebLayerBoundaries = {
     messages: {
       crossFeature:
         'features/{{from}} 禁止导入 features/{{to}}：跨域复用必须下沉到 components/ 或 lib/。',
-      componentsToFeatures:
-        'components/ 禁止反向依赖 features/{{to}}：唯一特许是 SiteSearchBox → features/search。',
+      upward:
+        'apps/web 只能向下依赖（app → features → components → lib）：{{from}}/ 禁止导入 {{to}}。',
     },
   },
   create(context) {
@@ -34,10 +38,16 @@ const wowdbWebLayerBoundaries = {
         context.report({ node, messageId: 'crossFeature', data: { from: from[1], to: to[1] } });
       }
       const isSearchBoxExemption =
-        path.basename(context.filename) === 'SiteSearchBox.tsx' && to[1] === 'search';
-      if (from[0] === 'components' && to[0] === 'features' && !isSearchBoxExemption) {
-        context.report({ node, messageId: 'componentsToFeatures', data: { to: to[1] } });
-      }
+        from.join(path.sep) === SEARCH_BOX_PATH && to[0] === 'features' && to[1] === 'search';
+      const rankFrom = WEB_LAYERS.indexOf(from[0]);
+      const rankTo = WEB_LAYERS.indexOf(to[0]);
+      // rank -1 = src 根（main.tsx 组装根）或 web/src 之外，不受层级序约束
+      if (isSearchBoxExemption || rankFrom < 0 || rankTo < 0 || rankTo >= rankFrom) return;
+      context.report({
+        node,
+        messageId: 'upward',
+        data: { from: from[0], to: to[0] === 'features' ? `features/${to[1]}` : to[0] },
+      });
     };
     return {
       ImportDeclaration: (node) => check(node, node.source.value),
@@ -181,7 +191,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/web/src/features/**/*.{ts,tsx}', 'apps/web/src/components/**/*.{ts,tsx}'],
+    files: ['apps/web/src/**/*.{ts,tsx}'],
     plugins: {
       'wowdb-web': { rules: { 'layer-boundaries': wowdbWebLayerBoundaries } },
     },
