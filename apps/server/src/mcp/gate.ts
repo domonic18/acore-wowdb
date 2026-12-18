@@ -2,15 +2,16 @@ import type { Request, Response } from 'express';
 
 import { AppError } from '../errors/app-error.js';
 import { createIpRateLimiter } from '../middleware/rate-limit.js';
+import { extractBearerToken } from '../services/crypto-helpers.js';
 import { consumeTokenQuota } from '../services/mcp-quota.service.js';
 import { authenticateMcpToken, type McpTokenAuthContext } from '../services/mcp-token.service.js';
 import { peekSystemConfig } from '../services/system-config.service.js';
 import type { AnyMcpToolDefinition } from './context.js';
+import { formatZodIssues } from './error.js';
 import { MCP_TOOL_BY_NAME } from './tools.js';
 
 // 快照由先于 MCP 路由挂载的 trafficTracker 每请求预热；未预热时 peek 回落环境变量
 const mcpIpLimiter = createIpRateLimiter({ domain: 'mcp', rpm: () => peekSystemConfig().mcpIpRpm });
-const BEARER_RE = /^Bearer\s+(\S+)$/i;
 const CLIENT_IP_MAX = 45;
 
 export interface McpCallContext {
@@ -31,13 +32,6 @@ export function resolveClientIp(req: Request): string {
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function formatIssues(issues: readonly { path: readonly PropertyKey[]; message: string }[]) {
-  return issues.map((issue) => ({
-    path: issue.path.map(String).join('.'),
-    message: issue.message,
-  }));
 }
 
 function parseJsonRpcBody(req: Request): Record<string, unknown> {
@@ -81,8 +75,9 @@ async function runIpRateLimit(req: Request, res: Response): Promise<void> {
 
 async function authenticateRequest(req: Request): Promise<McpTokenAuthContext> {
   const header = req.headers.authorization;
-  const match = typeof header === 'string' ? BEARER_RE.exec(header.trim()) : null;
-  const plaintext = match?.[1];
+  const plaintext = extractBearerToken(typeof header === 'string' ? header.trim() : undefined, {
+    caseInsensitive: true,
+  });
   const token = plaintext ? await authenticateMcpToken(plaintext) : null;
   if (!token) {
     throw AppError.unauthorized('令牌无效。');
@@ -120,7 +115,7 @@ function validateToolCall(
   if (!parsed.success) {
     throw AppError.invalidParams(
       `工具参数不合法：${definition.name}`,
-      formatIssues(parsed.error.issues),
+      formatZodIssues(parsed.error.issues),
     );
   }
   if (

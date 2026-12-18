@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 
 import type { JsonValue } from '@acore-wowdb/db';
 import {
@@ -17,15 +17,12 @@ import { redisKey } from '../db/redis-key.js';
 import { AppError } from '../errors/app-error.js';
 import { logger } from '../middleware/logger.js';
 import * as tokenRepo from '../repositories/mcp-token.repo.js';
+import { sha256Hex, sha256HexMatches } from './crypto-helpers.js';
 
 export interface GeneratedTokenSecret {
   readonly plaintext: string;
   readonly hash: string;
   readonly prefix: string;
-}
-
-export function sha256Hex(input: string): string {
-  return createHash('sha256').update(input, 'utf8').digest('hex');
 }
 
 /** 前缀 acwdb_mcp_ + 24 字节 base64url（32 字符）；掩码展示串只露首尾各 4 位 */
@@ -163,11 +160,7 @@ export async function authenticateMcpToken(plaintext: string): Promise<McpTokenA
   const row = await tokenRepo.findMcpTokenByHash(hash);
   if (!row) return null;
 
-  const expected = Buffer.from(row.tokenHash, 'hex');
-  const actual = Buffer.from(hash, 'hex');
-  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
-    return null;
-  }
+  if (!sha256HexMatches(row.tokenHash, hash)) return null;
   if (row.status !== 'active') return null;
   if (row.expiresAt !== null && row.expiresAt.getTime() <= Date.now()) return null;
 

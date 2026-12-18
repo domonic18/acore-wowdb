@@ -95,3 +95,18 @@ export class AppError extends Error {
     return new AppError('SERVICE_UNAVAILABLE', 503, message);
   }
 }
+
+/**
+ * body-parser 原始错误 → AppError（REST errorHandler 与 MCP normalizeError 共用，状态码 / 文案只在此处定义）；
+ * 非解析器错误返回 null，交由各出口自行兜底。
+ */
+export function bodyParserErrorToAppError(error: unknown): AppError | null {
+  if (typeof error !== 'object' || error === null) return null;
+  const type = (error as { type?: unknown }).type;
+  if (type === 'entity.too.large') return AppError.payloadTooLarge();
+  if (type === 'entity.parse.failed') return AppError.invalidJson();
+  if (type === 'charset.unsupported' || type === 'encoding.unsupported') {
+    return AppError.badRequest('不支持的请求编码');
+  }
+  return null;
+}

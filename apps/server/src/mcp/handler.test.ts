@@ -242,6 +242,17 @@ describe('POST /api/mcp 五重安全闸门与错误信封', () => {
     expect(consumeTokenQuota).not.toHaveBeenCalled();
   });
 
+  it('当 Authorization 的 Bearer scheme 为小写时应照常鉴权', async () => {
+    const res = await request(app)
+      .post('/api/mcp')
+      .set('Content-Type', 'application/json')
+      .set('Accept', DEFAULT_ACCEPT)
+      .set('Authorization', `bearer ${VALID_TOKEN}`)
+      .send(JSON.stringify(initializeBody(1)));
+    expect(res.status).toBe(200);
+    expect(res.body.result.serverInfo).toMatchObject({ name: 'acore-wowdb' });
+  });
+
   it('当 read_public 令牌调用 tools/list 时应隐藏 read_full 工具', async () => {
     const res = await post({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { token: VALID_TOKEN });
     expect(res.status).toBe(200);

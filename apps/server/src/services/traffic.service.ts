@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
 
 import {
   ENTITY_LIST_SEGMENTS,
@@ -20,6 +20,7 @@ import { getReadyRedis } from '../db/redis.js';
 import { redisKey } from '../db/redis-key.js';
 import { AppError } from '../errors/app-error.js';
 import { logger } from '../middleware/logger.js';
+import { extractBearerToken, sha256Hex, sha256HexMatches } from './crypto-helpers.js';
 import { getSystemConfig } from './system-config.service.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -177,17 +178,15 @@ export async function recordTraffic(sample: TrafficSample): Promise<void> {
 
 export type TrafficExportAuth = 'disabled' | 'unauthorized' | 'ok';
 
-/** Bearer 恒定时间比对：求 SHA-256 后与库中哈希 timingSafeEqual；配置哈希为空 = 功能关闭 */
+/** Bearer 恒定时间比对：求 SHA-256 后与库中哈希比对；配置哈希为空 = 功能关闭 */
 export async function authorizeTrafficExport(
   authorization: string | undefined,
 ): Promise<TrafficExportAuth> {
   const { trafficExportTokenHash } = await getSystemConfig();
   if (trafficExportTokenHash === '') return 'disabled';
-  const presented = /^Bearer\s+(\S+)$/.exec(authorization ?? '')?.[1];
+  const presented = extractBearerToken(authorization, { caseInsensitive: false });
   if (presented === undefined) return 'unauthorized';
-  const expected = Buffer.from(trafficExportTokenHash, 'hex');
-  const actual = createHash('sha256').update(presented).digest();
-  return timingSafeEqual(expected, actual) ? 'ok' : 'unauthorized';
+  return sha256HexMatches(trafficExportTokenHash, sha256Hex(presented)) ? 'ok' : 'unauthorized';
 }
 
 export function parseIsoUtc(value: string): Date | null {

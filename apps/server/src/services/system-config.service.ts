@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 
 import { POSITIVE_ID_PATTERN } from '@acore-wowdb/shared';
 
@@ -7,6 +7,7 @@ import { AppError } from '../errors/app-error.js';
 import { logger } from '../middleware/logger.js';
 import * as systemConfigRepo from '../repositories/system-config.repo.js';
 import type { SystemConfigRow } from '../repositories/system-config.repo.js';
+import { sha256Hex } from './crypto-helpers.js';
 
 /** 可入库的运行期配置项（DB 优先，未录入的行回落环境变量 / 默认值） */
 export const SYSTEM_CONFIG_KEYS = [
@@ -38,10 +39,6 @@ export interface SystemConfig {
   /** SHA-256 十六进制；空串 = 服务流量导出功能关闭 */
   readonly trafficExportTokenHash: string;
   readonly trafficTrackEnabled: boolean;
-}
-
-export function hashTrafficExportToken(plaintext: string): string {
-  return createHash('sha256').update(plaintext).digest('hex');
 }
 
 function parseOrigins(raw: string): string[] {
@@ -125,7 +122,7 @@ function envFallback(): SystemConfig {
     corsAllowedOrigins: parseOrigins(env.CORS_ALLOWED_ORIGINS),
     mcpIpRpm: env.MCP_IP_RPM,
     mcpAuditTimeoutMs: env.MCP_AUDIT_TIMEOUT_MS,
-    trafficExportTokenHash: token === '' ? '' : hashTrafficExportToken(token),
+    trafficExportTokenHash: token === '' ? '' : sha256Hex(token),
     trafficTrackEnabled: env.TRAFFIC_TRACK_ENABLED,
   };
 }
@@ -331,7 +328,7 @@ export async function setTrafficExportToken(
   if (token.length < TRAFFIC_EXPORT_TOKEN_MIN_LENGTH) {
     throw AppError.badRequest(`流量导出令牌至少 ${TRAFFIC_EXPORT_TOKEN_MIN_LENGTH} 个字符`);
   }
-  const hash = hashTrafficExportToken(token);
+  const hash = sha256Hex(token);
   const row = await systemConfigRepo.upsertSystemConfigRow({
     key: 'traffic_export_token_hash',
     value: hash,

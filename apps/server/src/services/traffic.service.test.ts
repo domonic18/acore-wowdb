@@ -251,6 +251,7 @@ describe('authorizeTrafficExport', () => {
   it.each([
     ['缺失', undefined],
     ['非 Bearer', 'Basic abc'],
+    ['小写 bearer scheme', 'bearer test-traffic-token'],
     ['错误令牌', 'Bearer wrong-token'],
     ['空令牌', 'Bearer '],
     ['令牌含空格', 'Bearer test traffic token'],

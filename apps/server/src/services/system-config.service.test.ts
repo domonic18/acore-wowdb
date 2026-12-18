@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '../config/env.js';
 import * as systemConfigRepo from '../repositories/system-config.repo.js';
 import type { SystemConfigRow } from '../repositories/system-config.repo.js';
+import { sha256Hex } from './crypto-helpers.js';
 import {
   SYSTEM_CONFIG_KEYS,
   buildSystemConfig,
   generateTrafficExportToken,
   getSystemConfig,
-  hashTrafficExportToken,
   listSystemConfigEntries,
   peekSystemConfig,
   resetSystemConfigCache,
@@ -91,7 +91,7 @@ describe('buildSystemConfig', () => {
     expect(config.corsAllowedOrigins).toEqual(['http://localhost:5173']);
     expect(config.mcpIpRpm).toBe(77);
     expect(config.mcpAuditTimeoutMs).toBe(500);
-    expect(config.trafficExportTokenHash).toBe(hashTrafficExportToken('test-traffic-token'));
+    expect(config.trafficExportTokenHash).toBe(sha256Hex('test-traffic-token'));
     expect(config.trafficTrackEnabled).toBe(true);
   });
 
@@ -206,12 +206,12 @@ describe('setTrafficExportToken', () => {
   it('当明文长度足够时应只写入 SHA-256 哈希', async () => {
     const plaintext = 'a'.repeat(32);
     upsertRow.mockResolvedValue(
-      row('traffic_export_token_hash', hashTrafficExportToken(plaintext), { isSecret: true }),
+      row('traffic_export_token_hash', sha256Hex(plaintext), { isSecret: true }),
     );
     const update = await setTrafficExportToken(`  ${plaintext}  `, 'alice');
     expect(upsertRow).toHaveBeenCalledWith({
       key: 'traffic_export_token_hash',
-      value: hashTrafficExportToken(plaintext),
+      value: sha256Hex(plaintext),
       isSecret: true,
       updatedBy: 'alice',
     });

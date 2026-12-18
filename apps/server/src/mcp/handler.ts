@@ -9,20 +9,14 @@ import { AppError } from '../errors/app-error.js';
 import { logger } from '../middleware/logger.js';
 import { summarizeArgs, writeMcpAudit } from '../services/mcp-audit.service.js';
 import type { AnyMcpToolDefinition, McpToolContext } from './context.js';
+import { formatZodIssues } from './error.js';
 import { runMcpGates, type McpGateResult } from './gate.js';
 import { MCP_TOOL_DEFINITIONS } from './tools.js';
-
-function formatIssues(issues: readonly { path: readonly PropertyKey[]; message: string }[]) {
-  return issues.map((issue) => ({
-    path: issue.path.map(String).join('.'),
-    message: issue.message,
-  }));
-}
 
 function normalizeToolError(error: unknown): AppError {
   if (error instanceof AppError) return error;
   if (error instanceof ZodError) {
-    return AppError.invalidParams('工具参数不合法', formatIssues(error.issues));
+    return AppError.invalidParams('工具参数不合法', formatZodIssues(error.issues));
   }
   logger.error({ err: error }, 'MCP 工具执行失败');
   return new AppError('INTERNAL', 500, '服务内部错误');

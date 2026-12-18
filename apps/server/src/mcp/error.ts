@@ -1,6 +1,6 @@
 import type { Response } from 'express';
 
-import { AppError, JSON_RPC_ERROR_CODES } from '../errors/app-error.js';
+import { AppError, JSON_RPC_ERROR_CODES, bodyParserErrorToAppError } from '../errors/app-error.js';
 import { logger } from '../middleware/logger.js';
 
 export type JsonRpcId = string | number | null;
@@ -26,16 +26,20 @@ export function extractJsonRpcId(body: unknown): JsonRpcId {
   return null;
 }
 
+/** Zod issues → `data.issues[]` 的稳定形态（path 以点号连接），闸门预校验与工具执行两处共用 */
+export function formatZodIssues(
+  issues: readonly { path: readonly PropertyKey[]; message: string }[],
+) {
+  return issues.map((issue) => ({
+    path: issue.path.map(String).join('.'),
+    message: issue.message,
+  }));
+}
+
 function normalizeError(error: unknown): AppError {
   if (error instanceof AppError) return error;
-  if (error !== null && typeof error === 'object') {
-    const record = error as Record<string, unknown>;
-    if (record.type === 'entity.too.large') return AppError.payloadTooLarge();
-    if (record.type === 'entity.parse.failed') return AppError.invalidJson();
-    if (record.type === 'charset.unsupported' || record.type === 'encoding.unsupported') {
-      return AppError.badRequest('不支持的请求编码');
-    }
-  }
+  const parserError = bodyParserErrorToAppError(error);
+  if (parserError) return parserError;
   logger.error({ err: error }, 'MCP 请求处理失败');
   return new AppError('INTERNAL', 500, '服务内部错误');
 }

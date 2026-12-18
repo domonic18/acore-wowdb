@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { summarizeArgs } from './mcp-audit.service.js';
 import { beijingDayWindow } from './mcp-quota.service.js';
-import { generateTokenSecret, sha256Hex } from './mcp-token.service.js';
+import { sha256Hex } from './crypto-helpers.js';
+import { generateTokenSecret } from './mcp-token.service.js';
 
 describe('generateTokenSecret', () => {
   it('当生成令牌时应符合 acwdb_mcp_ 前缀 + 32 位 base64url 格式且哈希为 64 位十六进制', () => {
