@@ -1,7 +1,9 @@
 import type { Logger } from 'pino';
-import { z } from 'zod';
 
+import { IMMUTABLE_CACHE_CONTROL } from './constants.js';
 import type { Uploader } from './cos-uploader.js';
+import { createManifestCodec, planUploadItems, type UploadManifest } from './manifest.js';
+import { runIncrementalUpload, uploadSummary } from './upload-runner.js';
 
 /**
  * 3D 模型资产管线：派生库 wowdb_models 收集 M2 / SKIN / BLP 键 → MPQ 读原始字节 → COS。
@@ -10,30 +12,14 @@ import type { Uploader } from './cos-uploader.js';
  */
 
 export const MODEL_CONTENT_TYPE = 'application/octet-stream';
-export const MODEL_CACHE_CONTROL = 'public, max-age=31536000, immutable';
-const MANIFEST_CONTENT_TYPE = 'application/json; charset=utf-8';
-const MANIFEST_CACHE_CONTROL = 'no-cache';
-
-export const MODELS_MANIFEST_VERSION = 1;
 
 const DEFAULT_CONCURRENCY = 8;
 /** 每完成 N 个对象写回一次 manifest：进程被杀最多重传 N 个 */
 const DEFAULT_FLUSH_EVERY = 500;
-const FAILED_SAMPLE_LIMIT = 10;
 
-const modelsManifestSchema = z.object({
-  version: z.literal(MODELS_MANIFEST_VERSION),
-  updatedAt: z.string().min(1),
-  models: z.array(z.string()),
-  missing: z.array(z.string()),
-});
+export type ModelsManifest = UploadManifest<'models'>;
 
-export interface ModelsManifest {
-  readonly version: typeof MODELS_MANIFEST_VERSION;
-  readonly updatedAt: string;
-  readonly models: readonly string[];
-  readonly missing: readonly string[];
-}
+const modelsCodec = createManifestCodec('models', 'models-manifest.json');
 
 export interface ModelCatalogSourceRow {
   readonly m2Key: string;
@@ -47,26 +33,11 @@ export interface ModelObjectSource {
 }
 
 export function emptyModelsManifest(): ModelsManifest {
-  return {
-    version: MODELS_MANIFEST_VERSION,
-    updatedAt: new Date(0).toISOString(),
-    models: [],
-    missing: [],
-  };
+  return modelsCodec.empty();
 }
 
 export function parseModelsManifest(raw: string): ModelsManifest {
-  let json: unknown;
-  try {
-    json = JSON.parse(raw);
-  } catch {
-    throw new Error('models-manifest.json 不是合法 JSON');
-  }
-  const parsed = modelsManifestSchema.safeParse(json);
-  if (!parsed.success) {
-    throw new Error(`models-manifest.json 格式不符：${z.prettifyError(parsed.error)}`);
-  }
-  return parsed.data;
+  return modelsCodec.parse(raw);
 }
 
 export function applyModelResults(
@@ -74,16 +45,11 @@ export function applyModelResults(
   results: { readonly uploaded: readonly string[]; readonly missing: readonly string[] },
   updatedAt: string,
 ): ModelsManifest {
-  return {
-    version: MODELS_MANIFEST_VERSION,
-    updatedAt,
-    models: [...new Set([...manifest.models, ...results.uploaded])].sort(),
-    missing: [...new Set([...manifest.missing, ...results.missing])].sort(),
-  };
+  return modelsCodec.apply(manifest, results, updatedAt);
 }
 
 export function serializeModelsManifest(manifest: ModelsManifest): string {
-  return JSON.stringify(manifest);
+  return modelsCodec.serialize(manifest);
 }
 
 export function modelObjectKey(prefix: string, key: string): string {
@@ -116,9 +82,7 @@ export function planModelsUpload(
   manifest: ModelsManifest,
   options: PlanModelsOptions,
 ): string[] {
-  const done = new Set([...manifest.models, ...manifest.missing]);
-  const plan = options.force ? [...catalog] : catalog.filter((key) => !done.has(key));
-  return options.limit === undefined ? plan : plan.slice(0, options.limit);
+  return planUploadItems(catalog, (key) => [key], modelsCodec.done(manifest), options);
 }
 
 export interface RunModelsUploadOptions {
@@ -151,120 +115,42 @@ export interface ModelsUploadSummary {
   readonly durationMs: number;
 }
 
-async function mapWithConcurrency<T>(
-  items: readonly T[],
-  concurrency: number,
-  worker: (item: T) => Promise<void>,
-): Promise<void> {
-  let next = 0;
-  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (next < items.length) {
-      // next < length 已保证下标存在
-      const item = items[next]!;
-      next += 1;
-      await worker(item);
-    }
-  });
-  await Promise.all(runners);
-}
-
 export async function runModelsUpload(
   options: RunModelsUploadOptions,
 ): Promise<ModelsUploadSummary> {
-  const startedAt = Date.now();
-  const concurrency = options.concurrency ?? DEFAULT_CONCURRENCY;
-  const force = options.force ?? false;
-  const flushEvery = options.manifestFlushEvery ?? DEFAULT_FLUSH_EVERY;
-  const manifestKey = modelsManifestObjectKey(options.keyPrefix);
-  const { catalog, source, uploader, log } = options;
-
-  let manifest: ModelsManifest = emptyModelsManifest();
-  if (!force) {
-    const raw = await uploader.get(manifestKey);
-    if (raw) manifest = parseModelsManifest(raw.toString('utf8'));
-  }
-
-  const plan = planModelsUpload(catalog, manifest, { force, limit: options.limit });
-  const skipped = catalog.length - planModelsUpload(catalog, manifest, { force }).length;
-  log.info(
-    { listed: catalog.length, planned: plan.length, skipped, force, concurrency },
-    '模型上传计划已生成',
-  );
-
-  const pendingUploaded: string[] = [];
-  const pendingMissing: string[] = [];
-  const failed: string[] = [];
-  let bytes = 0;
-  let uploadedTotal = 0;
-  let missingTotal = 0;
-  let dirty = 0;
-  let flushChain: Promise<void> = Promise.resolve();
-
-  // manifest 写入串行化，避免并发 worker 同时写同一对象
-  const flush = async (): Promise<void> => {
-    if (pendingUploaded.length === 0 && pendingMissing.length === 0) return;
-    manifest = applyModelResults(
-      manifest,
-      { uploaded: pendingUploaded, missing: pendingMissing },
-      new Date().toISOString(),
-    );
-    pendingUploaded.length = 0;
-    pendingMissing.length = 0;
-    dirty = 0;
-    await uploader.put(manifestKey, Buffer.from(serializeModelsManifest(manifest)), {
-      contentType: MANIFEST_CONTENT_TYPE,
-      cacheControl: MANIFEST_CACHE_CONTROL,
-    });
-    log.info(
-      { uploaded: uploadedTotal, missing: missingTotal, failed: failed.length, total: plan.length },
-      '模型上传进度（manifest 已写回）',
-    );
-  };
-  const flushInBackground = (): Promise<void> => {
-    flushChain = flushChain.then(flush, flush);
-    return flushChain;
-  };
-
-  await mapWithConcurrency(plan, concurrency, async (key) => {
-    try {
+  const { catalog, source, uploader, log, keyPrefix } = options;
+  const outcome = await runIncrementalUpload({
+    uploader,
+    codec: modelsCodec,
+    manifestKey: modelsManifestObjectKey(keyPrefix),
+    items: catalog,
+    keysOf: (key) => [key],
+    concurrency: options.concurrency ?? DEFAULT_CONCURRENCY,
+    flushEvery: options.manifestFlushEvery ?? DEFAULT_FLUSH_EVERY,
+    force: options.force ?? false,
+    limit: options.limit,
+    log,
+    messages: {
+      plan: '模型上传计划已生成',
+      progress: '模型上传进度（manifest 已写回）',
+      flushWarn: 'models-manifest 中途写回失败，稍后重试',
+      fail: '模型文件上传失败',
+    },
+    failLabel: (key) => key,
+    failFields: (key) => ({ key }),
+    process: async (key, report) => {
       const data = await source.readFile(key);
       if (!data) {
-        pendingMissing.push(key);
-        missingTotal += 1;
-      } else {
-        await uploader.put(modelObjectKey(options.keyPrefix, key), data, {
-          contentType: MODEL_CONTENT_TYPE,
-          cacheControl: MODEL_CACHE_CONTROL,
-        });
-        pendingUploaded.push(key);
-        uploadedTotal += 1;
-        bytes += data.length;
+        report.missingKey(key);
+        return 'missing';
       }
-    } catch (err) {
-      failed.push(key);
-      log.warn({ err, key }, '模型文件上传失败');
-    }
-    dirty += 1;
-    if (dirty >= flushEvery) {
-      // 中途写回失败不中断：成功项会在下一次 / 收尾写回时一并持久化
-      await flushInBackground().catch((err: unknown) => {
-        log.warn({ err }, 'models-manifest 中途写回失败，稍后重试');
+      await uploader.put(modelObjectKey(keyPrefix, key), data, {
+        contentType: MODEL_CONTENT_TYPE,
+        cacheControl: IMMUTABLE_CACHE_CONTROL,
       });
-    }
+      report.uploadedKey(key, data.length);
+      return 'uploaded';
+    },
   });
-
-  // 收尾写回必须成功，否则下一轮会从头重传已成功的对象
-  await flush();
-
-  return {
-    listed: catalog.length,
-    planned: plan.length,
-    uploaded: uploadedTotal,
-    skipped,
-    missing: missingTotal,
-    failed: failed.length,
-    failedSamples: failed.slice(0, FAILED_SAMPLE_LIMIT),
-    bytes,
-    durationMs: Date.now() - startedAt,
-  };
+  return uploadSummary(outcome);
 }

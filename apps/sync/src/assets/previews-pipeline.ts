@@ -1,7 +1,8 @@
 import type { Logger } from 'pino';
-import { z } from 'zod';
 
 import type { Uploader } from './cos-uploader.js';
+import { createManifestCodec, planUploadItems, type UploadManifest } from './manifest.js';
+import { runIncrementalUpload, uploadSummary } from './upload-runner.js';
 
 /**
  * 生态预览图资产管线：派生库 wowdb_previews 的 (image_key, source_path, media_type) →
@@ -11,29 +12,14 @@ import type { Uploader } from './cos-uploader.js';
  */
 
 export const PREVIEW_CACHE_CONTROL = 'public, max-age=86400';
-const MANIFEST_CONTENT_TYPE = 'application/json; charset=utf-8';
-const MANIFEST_CACHE_CONTROL = 'no-cache';
-
-export const PREVIEWS_MANIFEST_VERSION = 1;
 
 const DEFAULT_CONCURRENCY = 8;
 /** 每完成 N 个对象写回一次 manifest：进程被杀最多重传 N 个 */
 const DEFAULT_FLUSH_EVERY = 500;
-const FAILED_SAMPLE_LIMIT = 10;
 
-const previewsManifestSchema = z.object({
-  version: z.literal(PREVIEWS_MANIFEST_VERSION),
-  updatedAt: z.string().min(1),
-  previews: z.array(z.string()),
-  missing: z.array(z.string()),
-});
+export type PreviewsManifest = UploadManifest<'previews'>;
 
-export interface PreviewsManifest {
-  readonly version: typeof PREVIEWS_MANIFEST_VERSION;
-  readonly updatedAt: string;
-  readonly previews: readonly string[];
-  readonly missing: readonly string[];
-}
+const previewsCodec = createManifestCodec('previews', 'previews-manifest.json');
 
 export interface PreviewCatalogSourceRow {
   readonly imageKey: string;
@@ -55,26 +41,11 @@ export interface PreviewImageFetcher {
 }
 
 export function emptyPreviewsManifest(): PreviewsManifest {
-  return {
-    version: PREVIEWS_MANIFEST_VERSION,
-    updatedAt: new Date(0).toISOString(),
-    previews: [],
-    missing: [],
-  };
+  return previewsCodec.empty();
 }
 
 export function parsePreviewsManifest(raw: string): PreviewsManifest {
-  let json: unknown;
-  try {
-    json = JSON.parse(raw);
-  } catch {
-    throw new Error('previews-manifest.json 不是合法 JSON');
-  }
-  const parsed = previewsManifestSchema.safeParse(json);
-  if (!parsed.success) {
-    throw new Error(`previews-manifest.json 格式不符：${z.prettifyError(parsed.error)}`);
-  }
-  return parsed.data;
+  return previewsCodec.parse(raw);
 }
 
 export function applyPreviewResults(
@@ -82,16 +53,11 @@ export function applyPreviewResults(
   results: { readonly uploaded: readonly string[]; readonly missing: readonly string[] },
   updatedAt: string,
 ): PreviewsManifest {
-  return {
-    version: PREVIEWS_MANIFEST_VERSION,
-    updatedAt,
-    previews: [...new Set([...manifest.previews, ...results.uploaded])].sort(),
-    missing: [...new Set([...manifest.missing, ...results.missing])].sort(),
-  };
+  return previewsCodec.apply(manifest, results, updatedAt);
 }
 
 export function serializePreviewsManifest(manifest: PreviewsManifest): string {
-  return JSON.stringify(manifest);
+  return previewsCodec.serialize(manifest);
 }
 
 export function previewObjectKey(prefix: string, key: string): string {
@@ -129,9 +95,7 @@ export function planPreviewsUpload(
   manifest: PreviewsManifest,
   options: PlanPreviewsOptions,
 ): PreviewCatalogEntry[] {
-  const done = new Set([...manifest.previews, ...manifest.missing]);
-  const plan = options.force ? [...catalog] : catalog.filter((entry) => !done.has(entry.key));
-  return options.limit === undefined ? plan : plan.slice(0, options.limit);
+  return planUploadItems(catalog, (entry) => [entry.key], previewsCodec.done(manifest), options);
 }
 
 export interface RunPreviewsUploadOptions {
@@ -164,120 +128,42 @@ export interface PreviewsUploadSummary {
   readonly durationMs: number;
 }
 
-async function mapWithConcurrency<T>(
-  items: readonly T[],
-  concurrency: number,
-  worker: (item: T) => Promise<void>,
-): Promise<void> {
-  let next = 0;
-  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (next < items.length) {
-      // next < length 已保证下标存在
-      const item = items[next]!;
-      next += 1;
-      await worker(item);
-    }
-  });
-  await Promise.all(runners);
-}
-
 export async function runPreviewsUpload(
   options: RunPreviewsUploadOptions,
 ): Promise<PreviewsUploadSummary> {
-  const startedAt = Date.now();
-  const concurrency = options.concurrency ?? DEFAULT_CONCURRENCY;
-  const force = options.force ?? false;
-  const flushEvery = options.manifestFlushEvery ?? DEFAULT_FLUSH_EVERY;
-  const manifestKey = previewsManifestObjectKey(options.keyPrefix);
-  const { catalog, source, uploader, log } = options;
-
-  let manifest: PreviewsManifest = emptyPreviewsManifest();
-  if (!force) {
-    const raw = await uploader.get(manifestKey);
-    if (raw) manifest = parsePreviewsManifest(raw.toString('utf8'));
-  }
-
-  const plan = planPreviewsUpload(catalog, manifest, { force, limit: options.limit });
-  const skipped = catalog.length - planPreviewsUpload(catalog, manifest, { force }).length;
-  log.info(
-    { listed: catalog.length, planned: plan.length, skipped, force, concurrency },
-    '预览图上传计划已生成',
-  );
-
-  const pendingUploaded: string[] = [];
-  const pendingMissing: string[] = [];
-  const failed: string[] = [];
-  let bytes = 0;
-  let uploadedTotal = 0;
-  let missingTotal = 0;
-  let dirty = 0;
-  let flushChain: Promise<void> = Promise.resolve();
-
-  // manifest 写入串行化，避免并发 worker 同时写同一对象
-  const flush = async (): Promise<void> => {
-    if (pendingUploaded.length === 0 && pendingMissing.length === 0) return;
-    manifest = applyPreviewResults(
-      manifest,
-      { uploaded: pendingUploaded, missing: pendingMissing },
-      new Date().toISOString(),
-    );
-    pendingUploaded.length = 0;
-    pendingMissing.length = 0;
-    dirty = 0;
-    await uploader.put(manifestKey, Buffer.from(serializePreviewsManifest(manifest)), {
-      contentType: MANIFEST_CONTENT_TYPE,
-      cacheControl: MANIFEST_CACHE_CONTROL,
-    });
-    log.info(
-      { uploaded: uploadedTotal, missing: missingTotal, failed: failed.length, total: plan.length },
-      '预览图上传进度（manifest 已写回）',
-    );
-  };
-  const flushInBackground = (): Promise<void> => {
-    flushChain = flushChain.then(flush, flush);
-    return flushChain;
-  };
-
-  await mapWithConcurrency(plan, concurrency, async (entry) => {
-    try {
+  const { catalog, source, uploader, log, keyPrefix } = options;
+  const outcome = await runIncrementalUpload({
+    uploader,
+    codec: previewsCodec,
+    manifestKey: previewsManifestObjectKey(keyPrefix),
+    items: catalog,
+    keysOf: (entry) => [entry.key],
+    concurrency: options.concurrency ?? DEFAULT_CONCURRENCY,
+    flushEvery: options.manifestFlushEvery ?? DEFAULT_FLUSH_EVERY,
+    force: options.force ?? false,
+    limit: options.limit,
+    log,
+    messages: {
+      plan: '预览图上传计划已生成',
+      progress: '预览图上传进度（manifest 已写回）',
+      flushWarn: 'previews-manifest 中途写回失败，稍后重试',
+      fail: '预览图上传失败',
+    },
+    failLabel: (entry) => entry.key,
+    failFields: (entry) => ({ key: entry.key }),
+    process: async (entry, report) => {
       const data = await source.fetchImage(entry.sourcePath);
       if (data === 'missing') {
-        pendingMissing.push(entry.key);
-        missingTotal += 1;
-      } else {
-        await uploader.put(previewObjectKey(options.keyPrefix, entry.key), data, {
-          contentType: entry.mediaType,
-          cacheControl: PREVIEW_CACHE_CONTROL,
-        });
-        pendingUploaded.push(entry.key);
-        uploadedTotal += 1;
-        bytes += data.length;
+        report.missingKey(entry.key);
+        return 'missing';
       }
-    } catch (err) {
-      failed.push(entry.key);
-      log.warn({ err, key: entry.key }, '预览图上传失败');
-    }
-    dirty += 1;
-    if (dirty >= flushEvery) {
-      // 中途写回失败不中断：成功项会在下一次 / 收尾写回时一并持久化
-      await flushInBackground().catch((err: unknown) => {
-        log.warn({ err }, 'previews-manifest 中途写回失败，稍后重试');
+      await uploader.put(previewObjectKey(keyPrefix, entry.key), data, {
+        contentType: entry.mediaType,
+        cacheControl: PREVIEW_CACHE_CONTROL,
       });
-    }
+      report.uploadedKey(entry.key, data.length);
+      return 'uploaded';
+    },
   });
-
-  // 收尾写回必须成功，否则下一轮会从头重传已成功的对象
-  await flush();
-
-  return {
-    listed: catalog.length,
-    planned: plan.length,
-    uploaded: uploadedTotal,
-    skipped,
-    missing: missingTotal,
-    failed: failed.length,
-    failedSamples: failed.slice(0, FAILED_SAMPLE_LIMIT),
-    bytes,
-    durationMs: Date.now() - startedAt,
-  };
+  return uploadSummary(outcome);
 }

@@ -315,6 +315,37 @@ describe('runAssetsUpload', () => {
     expect(final.icons).toHaveLength(count);
   });
 
+  it('当中途写回 manifest 失败时应保留脏标记并在收尾写回重试持久化', async () => {
+    let manifestAttempts = 0;
+    const puts: PutRecord[] = [];
+    const store: Record<string, Buffer> = {};
+    const uploader: Uploader = {
+      async put(key, body, metadata) {
+        if (key === 'wowdb/assets-manifest.json') {
+          manifestAttempts += 1;
+          if (manifestAttempts === 1) throw new Error('manifest 503');
+        }
+        store[key] = body;
+        puts.push({ key, body, metadata });
+      },
+      async get(key) {
+        return store[key] ?? null;
+      },
+    };
+
+    const summary = await run({
+      uploader,
+      source: fakeSource({ a: webp(1) }),
+      concurrency: 1,
+      manifestFlushEvery: 1,
+    });
+
+    expect(summary).toMatchObject({ uploaded: 1, failed: 0 });
+    expect(manifestAttempts).toBe(2);
+    const manifestPut = puts.find((put) => put.key === 'wowdb/assets-manifest.json');
+    expect(parseManifest(manifestPut!.body.toString('utf8')).icons).toEqual(['a']);
+  });
+
   it('当 manifest 为损坏 JSON 时应抛错而不盲目重传', async () => {
     const existing = { [`${PREFIX}/assets-manifest.json`]: Buffer.from('{') };
     const { uploader, puts } = fakeUploader(existing);

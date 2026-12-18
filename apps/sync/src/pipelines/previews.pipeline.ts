@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Logger } from 'pino';
 
+import { mapWithConcurrency } from '../assets/concurrency.js';
 import type { PreviewSource } from '../assets/preview-source.js';
 import { extractLiveEntityIds } from '../extractors/live.extractor.js';
 import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
@@ -64,22 +65,10 @@ async function fetchImagesForResources(
   source: PreviewSource,
   resources: readonly PreviewResource[],
 ): Promise<PreviewResourceImages[]> {
-  const out: PreviewResourceImages[] = new Array<PreviewResourceImages>(resources.length);
-  let next = 0;
-  const workers = Array.from(
-    { length: Math.min(IMAGE_LIST_CONCURRENCY, resources.length) },
-    async () => {
-      while (next < resources.length) {
-        const index = next;
-        next += 1;
-        const resource = resources[index]!;
-        const images = await source.listImages(resource.kind, resource.id);
-        out[index] = { ...resource, images };
-      }
-    },
-  );
-  await Promise.all(workers);
-  return out;
+  return mapWithConcurrency(resources, IMAGE_LIST_CONCURRENCY, async (resource) => {
+    const images = await source.listImages(resource.kind, resource.id);
+    return { ...resource, images };
+  });
 }
 
 function previewFingerprint(resources: readonly PreviewResourceImages[]): string {

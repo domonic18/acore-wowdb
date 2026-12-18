@@ -1,5 +1,6 @@
 import type { Logger } from 'pino';
 
+import { mapWithConcurrency } from '../assets/concurrency.js';
 import { openMpqModelSource, type ModelFileSource } from '../assets/models-mpq.js';
 import {
   buildModelRecords,
@@ -61,20 +62,17 @@ async function readM2TextureDefs(
   source: ModelFileSource,
   modelKeys: readonly string[],
 ): Promise<Map<string, readonly M2TextureDef[]>> {
-  const defs = new Map<string, readonly M2TextureDef[]>();
   const unique = [...new Set(modelKeys)].sort();
-  let next = 0;
-  const workers = Array.from({ length: Math.min(M2_READ_CONCURRENCY, unique.length) }, async () => {
-    while (next < unique.length) {
-      const key = unique[next]!;
-      next += 1;
-      const data = await source.readFile(`${key}.m2`);
-      if (!data) continue;
-      const parsed = parseM2TextureDefs(data);
-      if (parsed) defs.set(key, parsed);
-    }
+  const results = await mapWithConcurrency(unique, M2_READ_CONCURRENCY, async (key) => {
+    const data = await source.readFile(`${key}.m2`);
+    if (!data) return null;
+    const parsed = parseM2TextureDefs(data);
+    return parsed ? ([key, parsed] as const) : null;
   });
-  await Promise.all(workers);
+  const defs = new Map<string, readonly M2TextureDef[]>();
+  for (const result of results) {
+    if (result) defs.set(result[0], result[1]);
+  }
   return defs;
 }
 
