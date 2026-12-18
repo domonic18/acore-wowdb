@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { SYNC_TARGET_ENVS, resolveSyncTargetEnv, siteMetaSchema } from './site.js';
+import {
+  SYNC_TARGET_ENVS,
+  SITE_STAT_SOURCES,
+  resolveSyncTargetEnv,
+  siteMetaSchema,
+  siteStatsSchema,
+  syncRunStatsSchema,
+} from './site.js';
 
 const ALL_NULL_STATS = {
   items: null,
@@ -151,5 +158,54 @@ describe('resolveSyncTargetEnv', () => {
     ['当 APP_ENV 为 production 时应为 production', 'production', 'production'],
   ])('%s', (_name, appEnv, expected) => {
     expect(resolveSyncTargetEnv(appEnv)).toBe(expected);
+  });
+});
+
+describe('syncRunStatsSchema', () => {
+  it('当 stats_json 含已知分区键与管道内部指标时应校验通过且原样透传未知键', () => {
+    const input = {
+      items: 46321,
+      creatures: 30171,
+      item_sets: 475,
+      skill_lines: 150,
+      limited: false,
+      warnings: ['道具名称缺失率偏低'],
+      redisPublished: true,
+      spawns: 150768,
+      skipped: { unreadableModels: 2 },
+      name_rate: 0.999,
+    };
+    expect(syncRunStatsSchema.parse(input)).toEqual(input);
+  });
+
+  it('当失败行只有 error 与 limited 时应校验通过', () => {
+    expect(syncRunStatsSchema.parse({ error: '守卫失败', limited: true })).toEqual({
+      error: '守卫失败',
+      limited: true,
+    });
+  });
+
+  it.each([
+    ['分区计数为负数', { items: -1 }],
+    ['分区计数非整数', { creatures: 1.5 }],
+    ['分区计数为字符串', { skill_lines: '150' }],
+    ['分区计数为 null', { item_sets: null }],
+    ['limited 非布尔', { limited: 'yes' }],
+    ['warnings 非字符串数组', { warnings: [1] }],
+    ['error 非字符串', { error: 42 }],
+    ['redisPublished 非布尔', { redisPublished: 1 }],
+  ])('当 stats_json 的 %s 时应校验失败', (_case, input) => {
+    expect(() => syncRunStatsSchema.parse(input)).toThrow();
+  });
+});
+
+describe('SITE_STAT_SOURCES', () => {
+  it('应覆盖 siteStatsSchema 的全部字段且 jsonKey 都在 syncRunStatsSchema 中登记', () => {
+    expect(SITE_STAT_SOURCES.map(([siteKey]) => siteKey).sort()).toEqual(
+      Object.keys(siteStatsSchema.shape).sort(),
+    );
+    for (const [, jsonKey] of SITE_STAT_SOURCES) {
+      expect(Object.keys(syncRunStatsSchema.shape)).toContain(jsonKey);
+    }
   });
 });

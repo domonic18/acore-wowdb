@@ -1,6 +1,8 @@
 import {
   resolveSyncTargetEnv,
   siteMetaSchema,
+  SITE_STAT_SOURCES,
+  syncRunStatsSchema,
   type SiteMeta,
   type SiteStats,
 } from '@acore-wowdb/shared';
@@ -21,11 +23,6 @@ export interface SiteData {
 const SITE_DATA_CACHE_SEGMENT = 'site:meta';
 const SITE_DATA_TTL_SEC = 600;
 
-function pickCount(stats: Record<string, unknown>, key: string): number | null {
-  const value = stats[key];
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
-}
-
 /**
  * stats_json 没有实体维度：各管道各写一行（items 行含 items，npcs 行含 creatures，zones / objects / quests 行含同名键，
  * spells 行含 spells / mounts，dict 行含 item_sets / achievements / factions / skill_lines / events / titles / currencies），
@@ -34,20 +31,7 @@ function pickCount(stats: Record<string, unknown>, key: string): number | null {
 export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null {
   let dataUpdatedAt: string | null = null;
   let dataVersion = '';
-  let items: number | null = null;
-  let npcs: number | null = null;
-  let zones: number | null = null;
-  let objects: number | null = null;
-  let quests: number | null = null;
-  let spells: number | null = null;
-  let mounts: number | null = null;
-  let itemSets: number | null = null;
-  let achievements: number | null = null;
-  let factions: number | null = null;
-  let skills: number | null = null;
-  let events: number | null = null;
-  let titles: number | null = null;
-  let currencies: number | null = null;
+  const counts = new Map<keyof SiteStats, number>();
 
   for (const row of rows) {
     if (row.stats.limited === true) continue;
@@ -55,79 +39,31 @@ export function mergeSiteData(rows: readonly SiteSyncRunRow[]): SiteData | null 
       dataUpdatedAt = row.finishedAt.toISOString();
       dataVersion = row.syncVersion;
     }
-    if (items === null) items = pickCount(row.stats, 'items');
-    if (npcs === null) npcs = pickCount(row.stats, 'creatures');
-    if (zones === null) zones = pickCount(row.stats, 'zones');
-    if (objects === null) objects = pickCount(row.stats, 'objects');
-    if (quests === null) quests = pickCount(row.stats, 'quests');
-    if (spells === null) spells = pickCount(row.stats, 'spells');
-    if (mounts === null) mounts = pickCount(row.stats, 'mounts');
-    if (itemSets === null) itemSets = pickCount(row.stats, 'item_sets');
-    if (achievements === null) achievements = pickCount(row.stats, 'achievements');
-    if (factions === null) factions = pickCount(row.stats, 'factions');
-    if (skills === null) skills = pickCount(row.stats, 'skill_lines');
-    if (events === null) events = pickCount(row.stats, 'events');
-    if (titles === null) titles = pickCount(row.stats, 'titles');
-    if (currencies === null) currencies = pickCount(row.stats, 'currencies');
-    if (
-      items !== null &&
-      npcs !== null &&
-      zones !== null &&
-      objects !== null &&
-      quests !== null &&
-      spells !== null &&
-      mounts !== null &&
-      itemSets !== null &&
-      achievements !== null &&
-      factions !== null &&
-      skills !== null &&
-      events !== null &&
-      titles !== null &&
-      currencies !== null
-    ) {
-      break;
+    // 读后按跨进程契约校验：整行非法时按空行处理（该行计数全 null，不报错）
+    const parsed = syncRunStatsSchema.safeParse(row.stats);
+    if (parsed.success) {
+      for (const [siteKey, jsonKey] of SITE_STAT_SOURCES) {
+        if (counts.has(siteKey)) continue;
+        const value = parsed.data[jsonKey];
+        if (value !== undefined) counts.set(siteKey, value);
+      }
     }
+    if (counts.size === SITE_STAT_SOURCES.length) break;
   }
 
   if (dataUpdatedAt === null) return null;
   return {
     dataUpdatedAt,
     dataVersion,
-    stats: {
-      items,
-      npcs,
-      zones,
-      objects,
-      quests,
-      spells,
-      mounts,
-      itemSets,
-      achievements,
-      factions,
-      skills,
-      events,
-      titles,
-      currencies,
-    },
+    stats: Object.fromEntries(
+      SITE_STAT_SOURCES.map(([siteKey]) => [siteKey, counts.get(siteKey) ?? null]),
+    ) as SiteStats,
   };
 }
 
-const EMPTY_STATS: SiteStats = {
-  items: null,
-  npcs: null,
-  zones: null,
-  objects: null,
-  quests: null,
-  spells: null,
-  mounts: null,
-  itemSets: null,
-  achievements: null,
-  factions: null,
-  skills: null,
-  events: null,
-  titles: null,
-  currencies: null,
-};
+const EMPTY_STATS = Object.fromEntries(
+  SITE_STAT_SOURCES.map(([siteKey]) => [siteKey, null]),
+) as SiteStats;
 
 /** 与同步器共用 shared 的推导口径：development 归入 staging（target_env ENUM 无 development） */
 function resolveTargetEnv(): SyncTargetEnv {

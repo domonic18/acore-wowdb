@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+import { syncRunStatsSchema } from '@acore-wowdb/shared';
+
 import type { WowDbClient } from './target-db.js';
 
 export type SyncRunStatus = 'running' | 'succeeded' | 'failed';
@@ -57,6 +59,8 @@ export async function finishSyncRun(
   runId: number,
   input: FinishSyncRunInput,
 ): Promise<void> {
+  // 写前校验 stats_json 跨进程契约：已知键类型漂移（如 items 写成字符串）在落库前直接报错
+  if (input.statsJson !== null) syncRunStatsSchema.parse(input.statsJson);
   await db.execute(
     `UPDATE wowdb_sys_sync_runs
         SET status = $1, stats_json = $2, duration_ms = $3, finished_at = now()

@@ -144,6 +144,27 @@ describe('runEntitySync', () => {
     });
   });
 
+  it('当 write 产出的 stats_json 违反跨进程契约时应拒绝写入成功行并标记 failed', async () => {
+    const { db, calls } = makeStub();
+    await expect(
+      runEntitySync(
+        baseSpec(db, {
+          write: async () => ({
+            gate: { expectedItems: null, expectedCreatures: null },
+            stats: { items: 'many' },
+          }),
+        }),
+      ),
+    ).rejects.toThrow();
+
+    const updates = calls.filter((call) => call.sql.includes('UPDATE wowdb_sys_sync_runs'));
+    expect(updates.some((call) => call.params[0] === 'succeeded')).toBe(false);
+    expect(updates.at(-1)?.params[0]).toBe('failed');
+    expect(updates.at(-1)?.params[1]).toMatchObject({
+      error: expect.stringContaining('items'),
+    });
+  });
+
   it('当 write 抛错时应删除影子表并标记 failed 后重抛', async () => {
     const { db, calls } = makeStub();
     const boom = new Error('构建失败');
