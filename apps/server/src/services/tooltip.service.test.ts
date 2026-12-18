@@ -510,6 +510,7 @@ describe('parseTooltipBatchKeys', () => {
     ['实体类型不支持', 'mount:123'],
     ['ID 为 0', 'item:0'],
     ['ID 为负数', 'item:-5'],
+    ['ID 超出安全整数范围', 'item:99999999999999999999'],
     [
       '超过单批 50 个上限',
       Array.from({ length: TOOLTIP_BATCH_MAX_KEYS + 1 }, (_, i) => `item:${i + 1}`).join(','),
