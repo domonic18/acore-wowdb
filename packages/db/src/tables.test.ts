@@ -21,17 +21,22 @@ function readDdl(): { file: string; sql: string }[] {
     .map((file) => ({ file, sql: readFileSync(join(migrationsDir, file), 'utf8') }));
 }
 
+/** 去掉 `--` 注释行，供残留扫描与语句计数（头注释里会提到 MySQL 术语） */
+function stripComments(sql: string): string {
+  return sql.replace(/^--.*$/gm, '');
+}
+
 function ddlTableNames(): string[] {
   return readDdl().flatMap(({ sql }) =>
-    [...sql.matchAll(/^CREATE TABLE (\w+)/gm)].map((m) => m[1]!),
+    [...stripComments(sql).matchAll(/^CREATE TABLE IF NOT EXISTS (\w+)/gm)].map((m) => m[1]!),
   );
 }
 
 describe('权威表清单', () => {
-  it('业务表 39 张、系统控制表 3 张，合计 42 张', () => {
-    expect(CONTENT_TABLES).toHaveLength(39);
+  it('业务表 35 张、系统控制表 3 张，合计 38 张', () => {
+    expect(CONTENT_TABLES).toHaveLength(35);
     expect(SYS_TABLES).toHaveLength(3);
-    expect(ALL_TABLES).toHaveLength(42);
+    expect(ALL_TABLES).toHaveLength(38);
   });
 
   it('两张清单互不重叠且无重复表名', () => {
@@ -69,9 +74,9 @@ describe('权威表清单', () => {
 describe('DDL 与表清单一致性', () => {
   const ddlNames = ddlTableNames();
 
-  it('DDL 恰好声明 42 张表，无重复', () => {
-    expect(ddlNames).toHaveLength(42);
-    expect(new Set(ddlNames).size).toBe(42);
+  it('DDL 恰好声明 38 张表，无重复', () => {
+    expect(ddlNames).toHaveLength(38);
+    expect(new Set(ddlNames).size).toBe(38);
   });
 
   it('DDL 表名与清单完全一致（漏表 / 多表都算失败）', () => {
@@ -81,28 +86,64 @@ describe('DDL 与表清单一致性', () => {
   it('内容表与控制表分别落在各自的迁移文件中', () => {
     const content = readDdl().find(({ file }) => file.startsWith('001'))!;
     const sys = readDdl().find(({ file }) => file.startsWith('002'))!;
-    expect(content.sql).toContain('CREATE TABLE wowdb_items');
-    expect(content.sql).not.toContain('CREATE TABLE wowdb_sys_');
-    expect(sys.sql).toContain('CREATE TABLE wowdb_sys_sync_runs');
-    expect(sys.sql).not.toMatch(/CREATE TABLE wowdb_(?!sys_)/);
+    expect(content.sql).toContain('CREATE TABLE IF NOT EXISTS wowdb_items');
+    expect(content.sql).not.toContain('CREATE TABLE IF NOT EXISTS wowdb_sys_');
+    expect(sys.sql).toContain('CREATE TABLE IF NOT EXISTS wowdb_sys_sync_runs');
+    expect(sys.sql).not.toMatch(/CREATE TABLE IF NOT EXISTS wowdb_(?!sys_)/);
   });
 
-  it('每张表都显式声明 InnoDB + utf8mb4，避免落到服务器默认引擎', () => {
+  it('每张表都显式声明 PRIMARY KEY（声明的表才参与影子表 LIKE INCLUDING ALL 复制）', () => {
     for (const { file, sql } of readDdl()) {
-      const tailCount = (
-        sql.match(/ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;/g) ?? []
-      ).length;
-      const tableCount = (sql.match(/^CREATE TABLE /gm) ?? []).length;
-      expect(tailCount, file).toBe(tableCount);
+      const body = stripComments(sql);
+      const tableCount = (body.match(/^CREATE TABLE IF NOT EXISTS /gm) ?? []).length;
+      const pkCount = (body.match(/^\s+PRIMARY KEY \(/gm) ?? []).length;
+      expect(pkCount, file).toBe(tableCount);
     }
   });
 
-  it('索引命名遵循 uk_ / idx_ / ft_ 前缀', () => {
+  it('纯 PostgreSQL 方言：无 MySQL 引擎 / 字符集 / 类型残留', () => {
+    const mysqlResidue =
+      /ENGINE=|utf8mb[34]|UNSIGNED|ENUM\(|AUTO_INCREMENT|TINYINT|DATETIME|CURRENT_TIMESTAMP|COLLATE=|\n\s+(UNIQUE )?KEY |FULLTEXT|MATCH \(|ROW_FORMAT/i;
     for (const { file, sql } of readDdl()) {
-      for (const match of sql.matchAll(/^\s+(UNIQUE KEY|FULLTEXT KEY|KEY) (\w+)/gm)) {
-        const [, kind, name] = match;
-        const expected = kind === 'UNIQUE KEY' ? 'uk_' : kind === 'FULLTEXT KEY' ? 'ft_' : 'idx_';
-        expect(name!.startsWith(expected), `${file}: ${name}`).toBe(true);
+      expect(stripComments(sql), file).not.toMatch(mysqlResidue);
+    }
+  });
+
+  it('枚举列一律 text + 命名 CHECK（ck_<表名去 wowdb_ 前缀>_<列>），无匿名 CHECK', () => {
+    for (const { file, sql } of readDdl()) {
+      const body = stripComments(sql);
+      const tables = [...body.matchAll(/^CREATE TABLE IF NOT EXISTS (\w+)/gm)].map((m) =>
+        m[1]!.replace(/^wowdb_(sys_)?/, ''),
+      );
+      const checks = [...body.matchAll(/\bCHECK \(/g)];
+      const named = [...body.matchAll(/\bCONSTRAINT (ck_\w+) CHECK \(/g)];
+      expect(named, file).toHaveLength(checks.length);
+      for (const [, name] of named) {
+        const owner = tables.find((table) => name!.startsWith(`ck_${table}_`));
+        expect(owner, `${file}: ${name}`).toBeDefined();
+      }
+    }
+  });
+
+  it('索引命名遵循 uk_ / idx_ / ft_ 前缀，ft_ 必须是 pg_bigm GIN，索引名全库唯一', () => {
+    const seen = new Set<string>();
+    for (const { file, sql } of readDdl()) {
+      const body = stripComments(sql);
+      for (const match of body.matchAll(/^CREATE (UNIQUE )?INDEX IF NOT EXISTS (\w+)/gm)) {
+        const [, unique, name] = match;
+        const label = `${file}: ${name}`;
+        if (unique) {
+          expect(name!.startsWith('uk_'), label).toBe(true);
+        } else if (name!.startsWith('ft_')) {
+          const stmt = body.slice(match.index, body.indexOf(';', match.index));
+          expect(stmt, label).toContain('USING gin');
+          expect(stmt, label).toContain('gin_bigm_ops');
+        } else {
+          expect(name!.startsWith('idx_'), label).toBe(true);
+        }
+        // PG 的索引名属于 schema 而非表，重名会在建表 / 切表时直接报错
+        expect(seen.has(name!), label).toBe(false);
+        seen.add(name!);
       }
     }
   });

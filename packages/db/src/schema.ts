@@ -1,22 +1,23 @@
 import type { Generated } from 'kysely';
 
 /**
- * 派生库 41 张表的 Kysely 强类型定义（38 张 wowdb_* 业务表 + 3 张 wowdb_sys_* 控制表）。
+ * 派生库 38 张表的 Kysely 强类型定义（35 张 wowdb_* 业务表 + 3 张 wowdb_sys_* 控制表，PostgreSQL 16）。
  * 与 migrations/*.sql 一一对应；字段命名严格 snake_case，主键统一 id（天然法术标识用 spell_id）。
  *
- * 类型映射约定（连接池须开启 `decimalNumbers: true`）：
- *   DECIMAL / FLOAT → number；JSON → JsonValue；DATETIME(3) → Date；TINYINT(1) → number；
- *   AUTO_INCREMENT → Generated<number>；可空列显式 `| null`。
+ * 类型映射约定（连接池须对 int8 / numeric 注册 pg.types.setTypeParser 转为 number）：
+ *   bigint / integer / smallint / numeric / real → number；jsonb → JsonValue；timestamptz(3) → Date；
+ *   MySQL 时代的 TINYINT(1) 标志列 → boolean（PG 原生布尔）；identity 自增列 → Generated<number>；
+ *   枚举列在 PG 侧为 text + 命名 CHECK，TS 侧为字符串字面量联合类型；可空列显式 `| null`。
  */
 
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
-/** JSON 列（可为 NULL） */
+/** jsonb 列（可为 NULL） */
 type Json = JsonValue | null;
 
 // ============================================================
-// A. 核心实体宽表（14）
+// A. 核心实体宽表（15）
 // ============================================================
 
 export interface ItemsTable {
@@ -77,7 +78,7 @@ export interface CreaturesTable {
   zone_id: number | null;
   base_creature_id: number | null;
   difficulty_ids_json: Json;
-  is_boss: number;
+  is_boss: boolean;
   cu_flags: number;
   detail_json: Json;
 }
@@ -93,8 +94,8 @@ export interface QuestsTable {
   quest_type: number;
   side: number;
   quest_flags: number;
-  is_daily: number;
-  is_repeatable: number;
+  is_daily: boolean;
+  is_repeatable: boolean;
   exclusive_group: number;
   reward_xp: number;
   reward_money: number;
@@ -122,7 +123,7 @@ export interface SpellsTable {
   cooldown_ms: number;
   duration_ms: number;
   range_max: number | null;
-  is_mount: number;
+  is_mount: boolean;
   cu_flags: number;
   detail_json: Json;
 }
@@ -188,7 +189,7 @@ export interface ZonesTable {
   floor_count: number;
   expansion: number;
   /** 运营方未开放（disables 表 MAP 行 / mod-keep-out 封禁）：列表标注，详情横幅 */
-  disabled: number;
+  disabled: boolean;
   detail_json: Json;
 }
 
@@ -366,7 +367,7 @@ export interface LootIndexTable {
   max_count: number;
   loot_mode: number;
   difficulty_tag: string;
-  is_quest_required: number;
+  is_quest_required: boolean;
   reference_chain: string | null;
   condition_desc: string | null;
 }
@@ -508,45 +509,7 @@ export interface SpellRelationsTable {
 }
 
 // ============================================================
-// D. 声音与音效表（4）
-// ============================================================
-
-export interface SoundsTable {
-  id: number;
-  sound_type: number;
-  name: string;
-  directory_base: string;
-  volume: number;
-  flags: number;
-  min_distance: number;
-  distance_cutoff: number;
-  files_json: Json;
-}
-
-export interface CreatureSoundsTable {
-  id: Generated<number>;
-  creature_id: number;
-  sound_id: number;
-  activity: string;
-  source: string;
-}
-
-export interface SpellSoundsTable {
-  id: Generated<number>;
-  spell_id: number;
-  sound_id: number;
-  activity: string;
-}
-
-export interface ItemSoundsTable {
-  id: Generated<number>;
-  item_id: number;
-  sound_id: number;
-  activity: string;
-}
-
-// ============================================================
-// E. 3D 模型表（1）
+// D. 3D 模型表（1）
 // ============================================================
 
 export interface ModelsTable {
@@ -559,7 +522,7 @@ export interface ModelsTable {
 }
 
 // ============================================================
-// F. 生态预览图表（1）
+// E. 生态预览图表（1）
 // ============================================================
 
 export interface PreviewsTable {
@@ -576,7 +539,7 @@ export interface PreviewsTable {
 }
 
 // ============================================================
-// G. 全站统一检索表（1）
+// F. 全站统一检索表（1）
 // ============================================================
 
 export interface SearchIndexTable {
@@ -608,7 +571,7 @@ export interface SearchIndexTable {
 }
 
 // ============================================================
-// G. 系统控制表（3，不参与原子切表）
+// G. 系统控制表（3，不参与事务化切表）
 // ============================================================
 
 export interface SysSyncRunsTable {
@@ -645,7 +608,7 @@ export interface SysMcpAuditTable {
   token_name: string;
   tool_name: string;
   args_summary: string;
-  is_ok: number;
+  is_ok: boolean;
   error_code: string | null;
   result_count: number | null;
   duration_ms: number;
@@ -686,10 +649,6 @@ export interface Database {
   wowdb_recipes: RecipesTable;
   wowdb_recipe_reagents: RecipeReagentsTable;
   wowdb_spell_relations: SpellRelationsTable;
-  wowdb_sounds: SoundsTable;
-  wowdb_creature_sounds: CreatureSoundsTable;
-  wowdb_spell_sounds: SpellSoundsTable;
-  wowdb_item_sounds: ItemSoundsTable;
   wowdb_models: ModelsTable;
   wowdb_previews: PreviewsTable;
   wowdb_search_index: SearchIndexTable;

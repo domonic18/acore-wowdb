@@ -1,7 +1,7 @@
 import type { Database } from './schema.js';
 
 /**
- * 参与原子 RENAME TABLE 切换的 39 张业务表（权威清单）。
+ * 参与影子表事务化原子切换的 35 张业务表（权威清单）。
  * 同步器建影子表、切换与质量守卫都必须以本清单为准，杜绝漏表或误覆盖控制表。
  */
 export const CONTENT_TABLES = [
@@ -40,16 +40,11 @@ export const CONTENT_TABLES = [
   'wowdb_recipes',
   'wowdb_recipe_reagents',
   'wowdb_spell_relations',
-  // D. 声音与音效表（4）
-  'wowdb_sounds',
-  'wowdb_creature_sounds',
-  'wowdb_spell_sounds',
-  'wowdb_item_sounds',
-  // E. 3D 模型表（1）
+  // D. 3D 模型表（1）
   'wowdb_models',
-  // F. 生态预览图表（1）
+  // E. 生态预览图表（1）
   'wowdb_previews',
-  // G. 全站统一检索表（1）
+  // F. 全站统一检索表（1）
   'wowdb_search_index',
 ] as const satisfies readonly (keyof Database)[];
 
@@ -74,7 +69,7 @@ export function isSysTable(name: string): name is SysTable {
   return (SYS_TABLES as readonly string[]).includes(name);
 }
 
-/** 影子表名：同步器先写 `__next` 再单语句原子 RENAME 切换 */
+/** 影子表名：同步器先写 `__next` 再在单事务内 RENAME 换入并 DROP 旧表 */
 export function shadowTableName(table: ContentTable): string {
   return `${table}__next`;
 }
