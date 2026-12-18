@@ -21,23 +21,33 @@ import type {
 } from '@acore-wowdb/shared';
 
 import { AppError } from '../errors/app-error.js';
-import * as dictRepo from '../repositories/dict.repo.js';
+import * as achievementRepo from '../repositories/achievement.repo.js';
 import type {
   AchievementCategoryRow,
   AchievementDetailParts,
-  FactionDetailRow,
-} from '../repositories/dict.repo.js';
+} from '../repositories/achievement.repo.js';
+import * as currencyRepo from '../repositories/currency.repo.js';
+import * as eventRepo from '../repositories/event.repo.js';
+import * as factionRepo from '../repositories/faction.repo.js';
+import type { FactionDetailRow } from '../repositories/faction.repo.js';
+import * as itemSetRepo from '../repositories/item-set.repo.js';
+import * as skillRepo from '../repositories/skill.repo.js';
+import * as titleRepo from '../repositories/title.repo.js';
 import { getOrSetCached } from './cache.service.js';
 import { getItemDetail } from './item.service.js';
 
+// ------------------------------------------------------------
+// 套装
+// ------------------------------------------------------------
+
 export async function listItemSets(query: ItemSetListQuery) {
-  return dictRepo.listItemSets(query);
+  return itemSetRepo.listItemSets(query);
 }
 
 export async function getItemSetDetail(id: number): Promise<ItemSetDetail> {
   const detail = await getOrSetCached(`item-set:${id}`, async () => {
-    const row = await dictRepo.findItemSetById(id);
-    return row ? dictRepo.toItemSetDetail(row) : null;
+    const row = await itemSetRepo.findItemSetById(id);
+    return row ? itemSetRepo.toItemSetDetail(row) : null;
   });
   if (!detail) {
     throw AppError.notFound(`套装 ${id} 不存在`);
@@ -50,9 +60,9 @@ export async function getItemSetForItem(itemId: number): Promise<ItemSetForItem>
   const item = await getItemDetail(itemId);
   const itemSet = await getOrSetCached(`item:${itemId}:item-set`, async () => {
     const ownRow =
-      (item.itemSetId ?? 0) > 0 ? await dictRepo.findItemSetById(item.itemSetId ?? 0) : null;
-    const row = ownRow ?? (await dictRepo.findItemSetContainingItem(itemId));
-    return row ? dictRepo.toItemSetDetail(row) : null;
+      (item.itemSetId ?? 0) > 0 ? await itemSetRepo.findItemSetById(item.itemSetId ?? 0) : null;
+    const row = ownRow ?? (await itemSetRepo.findItemSetContainingItem(itemId));
+    return row ? itemSetRepo.toItemSetDetail(row) : null;
   });
   return { itemSet: itemSet ?? null };
 }
@@ -64,21 +74,21 @@ export async function getItemSetForItem(itemId: number): Promise<ItemSetForItem>
 export async function listAchievements(
   query: AchievementListQuery,
 ): Promise<PaginatedResult<AchievementSummary>> {
-  return dictRepo.listAchievements(query);
+  return achievementRepo.listAchievements(query);
 }
 
 export function assembleAchievementDetail(parts: AchievementDetailParts): AchievementDetail {
   return {
-    ...dictRepo.toAchievementSummary(parts.row),
+    ...achievementRepo.toAchievementSummary(parts.row),
     prevAchievement: parts.prev,
     criteria: [...parts.criteria],
-    detail: dictRepo.parseAchievementDetailJson(parts.row),
+    detail: achievementRepo.parseAchievementDetailJson(parts.row),
   };
 }
 
 export async function getAchievementDetail(id: number): Promise<AchievementDetail> {
   const detail = await getOrSetCached(`achievement:${id}`, async () => {
-    const parts = await dictRepo.findAchievementDetailParts(id);
+    const parts = await achievementRepo.findAchievementDetailParts(id);
     return parts ? assembleAchievementDetail(parts) : null;
   });
   if (!detail) {
@@ -113,8 +123,8 @@ export function buildAchievementCategories(
 export async function getAchievementCategories(): Promise<AchievementCategory[]> {
   const categories = await getOrSetCached('achievement-categories', async () => {
     const [rows, counts] = await Promise.all([
-      dictRepo.findAchievementCategories(),
-      dictRepo.countVisibleAchievementsByCategory(),
+      achievementRepo.findAchievementCategories(),
+      achievementRepo.countVisibleAchievementsByCategory(),
     ]);
     return buildAchievementCategories(rows, counts);
   });
@@ -126,20 +136,20 @@ export async function getAchievementCategories(): Promise<AchievementCategory[]>
 // ------------------------------------------------------------
 
 export async function listFactions(query: FactionListQuery) {
-  return dictRepo.listFactions(query);
+  return factionRepo.listFactions(query);
 }
 
 export function assembleFactionDetail(row: FactionDetailRow): FactionDetail {
   return {
-    ...dictRepo.toFactionSummary(row),
+    ...factionRepo.toFactionSummary(row),
     descriptionZh: row.description_zh,
-    detail: dictRepo.parseFactionDetailJson(row),
+    detail: factionRepo.parseFactionDetailJson(row),
   };
 }
 
 export async function getFactionDetail(id: number): Promise<FactionDetail> {
   const detail = await getOrSetCached(`faction:${id}`, async () => {
-    const row = await dictRepo.findFactionDetailRow(id);
+    const row = await factionRepo.findFactionDetailRow(id);
     return row ? assembleFactionDetail(row) : null;
   });
   if (!detail) {
@@ -153,18 +163,18 @@ export async function getFactionDetail(id: number): Promise<FactionDetail> {
 // ------------------------------------------------------------
 
 export async function listSkills(query: SkillListQuery) {
-  return dictRepo.listSkills(query);
+  return skillRepo.listSkills(query);
 }
 
 export async function getSkillCategories(): Promise<CategoryCount[]> {
-  const categories = await getOrSetCached('skill-categories', dictRepo.findSkillCategories);
+  const categories = await getOrSetCached('skill-categories', skillRepo.findSkillCategories);
   return categories ?? [];
 }
 
 export async function getSkillDetail(id: number): Promise<SkillDetail> {
   const detail = await getOrSetCached(`skill:${id}`, async () => {
-    const row = await dictRepo.findSkillLineById(id);
-    return row ? dictRepo.toSkillDetail(row) : null;
+    const row = await skillRepo.findSkillLineById(id);
+    return row ? skillRepo.toSkillDetail(row) : null;
   });
   if (!detail) {
     throw AppError.notFound(`专业 ${id} 不存在`);
@@ -177,13 +187,13 @@ export async function getSkillDetail(id: number): Promise<SkillDetail> {
 // ------------------------------------------------------------
 
 export async function listEvents(query: EventListQuery) {
-  return dictRepo.listEvents(query);
+  return eventRepo.listEvents(query);
 }
 
 export async function getEventDetail(id: number): Promise<EventDetail> {
   const detail = await getOrSetCached(`event:${id}`, async () => {
-    const row = await dictRepo.findEventById(id);
-    return row ? dictRepo.toEventSummary(row) : null;
+    const row = await eventRepo.findEventById(id);
+    return row ? eventRepo.toEventSummary(row) : null;
   });
   if (!detail) {
     throw AppError.notFound(`事件 ${id} 不存在`);
@@ -196,13 +206,13 @@ export async function getEventDetail(id: number): Promise<EventDetail> {
 // ------------------------------------------------------------
 
 export async function listTitles(query: TitleListQuery) {
-  return dictRepo.listTitles(query);
+  return titleRepo.listTitles(query);
 }
 
 export async function getTitleDetail(id: number): Promise<TitleDetail> {
   const detail = await getOrSetCached(`title:${id}`, async () => {
-    const row = await dictRepo.findTitleById(id);
-    return row ? dictRepo.toTitleDetail(row) : null;
+    const row = await titleRepo.findTitleById(id);
+    return row ? titleRepo.toTitleDetail(row) : null;
   });
   if (!detail) {
     throw AppError.notFound(`头衔 ${id} 不存在`);
@@ -215,18 +225,21 @@ export async function getTitleDetail(id: number): Promise<TitleDetail> {
 // ------------------------------------------------------------
 
 export async function listCurrencies(query: CurrencyListQuery) {
-  return dictRepo.listCurrencies(query);
+  return currencyRepo.listCurrencies(query);
 }
 
 export async function getCurrencyCategories(): Promise<CategoryCount[]> {
-  const categories = await getOrSetCached('currency-categories', dictRepo.findCurrencyCategories);
+  const categories = await getOrSetCached(
+    'currency-categories',
+    currencyRepo.findCurrencyCategories,
+  );
   return categories ?? [];
 }
 
 export async function getCurrencyDetail(id: number): Promise<CurrencyDetail> {
   const detail = await getOrSetCached(`currency:${id}`, async () => {
-    const row = await dictRepo.findCurrencyById(id);
-    return row ? dictRepo.toCurrencySummary(row) : null;
+    const row = await currencyRepo.findCurrencyById(id);
+    return row ? currencyRepo.toCurrencySummary(row) : null;
   });
   if (!detail) {
     throw AppError.notFound(`货币 ${id} 不存在`);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AchievementCategoryRow } from '../repositories/dict.repo.js';
+import type { AchievementCategoryRow } from '../repositories/achievement.repo.js';
 import { buildAchievementCategories } from './dict.service.js';
 
 function category(id: number, parentId: number | null, uiOrder = 0): AchievementCategoryRow {

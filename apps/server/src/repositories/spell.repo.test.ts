@@ -1,13 +1,15 @@
 import type { SpellsTable } from '@acore-wowdb/db';
+import { CU_FLAGS, spellDetailSchema, type SpellNpcRef, type SpellRef } from '@acore-wowdb/shared';
 import type { Selectable } from 'kysely';
 import { describe, expect, it } from 'vitest';
 
 import { parsePositiveIdList } from './sql-helpers.js';
 import {
+  assembleSpellDetail,
   parseSpellDetail,
-  toMountSummary,
   toSpellRef,
   toSpellSummary,
+  type SpellItemRefBase,
   type SpellRefRow,
 } from './spell.repo.js';
 
@@ -52,6 +54,77 @@ function makeRefRow(overrides: Partial<SpellRefRow> = {}): SpellRefRow {
     ...overrides,
   };
 }
+
+function makeSpellRef(id: number, overrides: Partial<SpellRef> = {}): SpellRef {
+  return {
+    id,
+    nameZh: `法术 ${id}`,
+    nameEn: `Spell ${id}`,
+    rankZh: '',
+    icon: `icon_${id}`,
+    categoryType: 0,
+    schoolMask: 16,
+    spellLevel: 10,
+    ...overrides,
+  };
+}
+
+function makeItemRef(id: number, quality = 2): SpellItemRefBase {
+  return {
+    id,
+    nameZh: `物品 ${id}`,
+    nameEn: `Item ${id}`,
+    icon: `icon_${id}`,
+    quality,
+  };
+}
+
+function makeNpcRef(id: number): SpellNpcRef {
+  return {
+    id,
+    nameZh: `NPC ${id}`,
+    nameEn: `NPC ${id}`,
+    subNameZh: '',
+    minLevel: 10,
+    maxLevel: 10,
+    rankType: 0,
+  };
+}
+
+const DETAIL_WITH_EFFECT = {
+  powerType: 0,
+  powerCost: 30,
+  range: { minHostile: 0, maxHostile: 30, maxFriend: 30, flags: 0, nameZh: '中距离' },
+  effects: [
+    {
+      index: 1,
+      effect: 2,
+      aura: 0,
+      mechanic: 0,
+      min: 100,
+      max: 120,
+      baseMin: 100,
+      baseMax: 120,
+      perLevel: 0,
+      ticks: 0,
+      radiusYards: 0,
+      auraPeriodMs: 0,
+      amplitude: 0,
+      chainTargets: 0,
+      itemId: 0,
+      creatureId: 500,
+      miscValue: 500,
+      miscValueB: 0,
+      triggerSpellId: 123,
+      pointsPerCombo: 0,
+      bonusCoefficient: 0,
+    },
+  ],
+  reagents: [
+    { itemId: 900, count: 1 },
+    { itemId: 901, count: 2 },
+  ],
+};
 
 describe('parsePositiveIdList', () => {
   it.each([
@@ -168,75 +241,81 @@ describe('parseSpellDetail', () => {
   });
 });
 
-describe('toMountSummary', () => {
-  const baseMountRow = {
-    spell_id: 33388,
-    name_zh: '棕色驭风者',
-    name_en: 'Brown Wind Rider',
-    icon: 'ability_mount_ridinghorse',
-    mount_type: 'flying' as const,
-    source_mask: 0,
-    speed_ground: 0,
-    speed_flying: 280,
-    cu_flags: 0,
-    item_id: 14242,
-    item_name_zh: '棕色驭风者缰绳',
-    item_name_en: 'Brown Wind Rider Reins',
-    item_quality: 4,
-    item_race_mask: 0,
-    creature_id: 1234,
-    creature_name_zh: '棕色驭风者',
-  };
-
-  it('当缰绳物品种族掩码为 0 时应按双方皆可展示并映射物品与生物字段', () => {
-    expect(toMountSummary(baseMountRow)).toEqual({
-      spellId: 33388,
-      nameZh: '棕色驭风者',
-      nameEn: 'Brown Wind Rider',
-      icon: 'ability_mount_ridinghorse',
-      mountType: 'flying',
-      speedGround: 0,
-      speedFlying: 280,
-      sourceMask: 0,
-      side: 'both',
-      itemId: 14242,
-      itemNameZh: '棕色驭风者缰绳',
-      itemNameEn: 'Brown Wind Rider Reins',
-      itemQuality: 4,
-      creatureId: 1234,
-      creatureNameZh: '棕色驭风者',
-      cuFlags: 0,
-    });
-  });
-
-  it.each([
-    { raceMask: 1, side: 'alliance' },
-    { raceMask: 2, side: 'horde' },
-    { raceMask: 3, side: 'both' },
-  ] as const)('当缰绳物品种族掩码为 $raceMask 时应映射 side=$side', ({ raceMask, side }) => {
-    expect(toMountSummary({ ...baseMountRow, item_race_mask: raceMask }).side).toBe(side);
-  });
-
-  it('当坐骑无缰绳物品时应把 side 回落为 both 且物品字段取默认值', () => {
-    expect(
-      toMountSummary({
-        ...baseMountRow,
-        item_id: null,
-        item_name_zh: null,
-        item_name_en: null,
-        item_quality: null,
-        item_race_mask: null,
-        creature_id: null,
-        creature_name_zh: null,
+describe('assembleSpellDetail', () => {
+  it('当效果引用物品 / 生物 / 触发法术且材料引用物品时应联表补齐并在缺失时回落 null 与空名', () => {
+    const parts = {
+      row: makeSpellRow({
+        detail_json: {
+          ...DETAIL_WITH_EFFECT,
+          effects: [
+            { ...DETAIL_WITH_EFFECT.effects[0], itemId: 800 },
+            { ...DETAIL_WITH_EFFECT.effects[0], itemId: 0, creatureId: 0, triggerSpellId: 0 },
+          ],
+        },
       }),
-    ).toMatchObject({
-      side: 'both',
-      itemId: null,
-      itemNameZh: '',
-      itemNameEn: '',
-      itemQuality: -1,
-      creatureId: null,
-      creatureNameZh: '',
+      trainingCost: 100,
+      itemRefs: new Map([
+        [800, makeItemRef(800, 4)],
+        [900, makeItemRef(900, 1)],
+      ]),
+      npcRefs: new Map([[500, makeNpcRef(500)]]),
+      spellRefs: new Map([[123, makeSpellRef(123)]]),
+    };
+
+    const detail = assembleSpellDetail(parts);
+    expect(() => spellDetailSchema.parse(detail)).not.toThrow();
+
+    expect(detail).toMatchObject({
+      id: 116,
+      nameZh: '寒冰箭',
+      trainingCost: 100,
+      descriptionRawZh: '造成 $s1 点冰霜伤害。',
+      descriptionParsedZh: '造成 20 点冰霜伤害。',
+      auraParsedZh: '',
+    });
+    expect(detail.effects[0]).toMatchObject({
+      item: { id: 800, nameZh: '物品 800', quality: 4 },
+      creature: { id: 500, nameZh: 'NPC 500', nameEn: 'NPC 500' },
+      triggerSpell: { id: 123, nameZh: '法术 123' },
+    });
+    expect(detail.effects[1]).toMatchObject({ item: null, creature: null, triggerSpell: null });
+    expect(detail.reagents).toEqual([
+      {
+        itemId: 900,
+        count: 1,
+        nameZh: '物品 900',
+        nameEn: 'Item 900',
+        icon: 'icon_900',
+        quality: 1,
+      },
+      { itemId: 901, count: 2, nameZh: '', nameEn: '', icon: '', quality: -1 },
+    ]);
+  });
+
+  it('当法术无描述且非训练师时可训练费用为 null 且文本回落空串', () => {
+    const parts = {
+      row: makeSpellRow({
+        description_raw_zh: null,
+        description_parsed_zh: null,
+        aura_parsed_zh: null,
+        cu_flags: CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
+      }),
+      trainingCost: null,
+      itemRefs: new Map(),
+      npcRefs: new Map(),
+      spellRefs: new Map(),
+    };
+
+    const detail = assembleSpellDetail(parts);
+    expect(() => spellDetailSchema.parse(detail)).not.toThrow();
+    expect(detail).toMatchObject({
+      trainingCost: null,
+      descriptionRawZh: '',
+      descriptionParsedZh: '',
+      auraParsedZh: '',
+      cuFlags: CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
+      effects: [],
+      reagents: [],
     });
   });
 });

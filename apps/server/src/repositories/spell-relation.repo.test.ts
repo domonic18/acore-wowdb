@@ -1,64 +1,23 @@
-import type { SpellsTable } from '@acore-wowdb/db';
 import {
-  CU_FLAGS,
-  itemRecipesSchema,
   itemSpellsSchema,
   npcTrainsSchema,
-  spellDetailSchema,
   spellRelatedSchema,
-  type RecipeReagent,
   type SpellNpcRef,
   type SpellRef,
 } from '@acore-wowdb/shared';
-import type { Selectable } from 'kysely';
 import { describe, expect, it } from 'vitest';
 
-import type {
-  ItemSpellRelationRow,
-  NpcTrainRow,
-  RecipeRow,
-  SpellDetailParts,
-  SpellItemRefBase,
-  SpellRelatedParts,
-  SpellRefRow,
-  SpellTalentInfo,
-  SpellTrainerRow,
-} from '../repositories/spell.repo.js';
+import type { SpellItemRefBase, SpellRefRow } from './spell.repo.js';
 import {
-  assembleItemRecipes,
   assembleItemSpells,
   assembleNpcTrains,
-  assembleSpellDetail,
   assembleSpellRelated,
-} from './spell.service.js';
-
-function makeSpellRow(overrides: Partial<Selectable<SpellsTable>> = {}): Selectable<SpellsTable> {
-  return {
-    id: 116,
-    name_zh: '寒冰箭',
-    name_en: 'Frostbolt',
-    rank_zh: '等级 1',
-    description_raw_zh: '造成 $s1 点冰霜伤害。',
-    description_parsed_zh: '造成 100 点冰霜伤害。',
-    aura_parsed_zh: '',
-    icon: 'spell_frost_frostbolt02',
-    category_type: 1,
-    school_mask: 16,
-    mechanic: 0,
-    dispel_type: 0,
-    spell_level: 4,
-    class_mask: 128,
-    skill_line_id: 3,
-    cast_time_ms: 1500,
-    cooldown_ms: 0,
-    duration_ms: 0,
-    range_max: 30,
-    is_mount: false,
-    cu_flags: 0,
-    detail_json: {},
-    ...overrides,
-  };
-}
+  type ItemSpellRelationRow,
+  type NpcTrainRow,
+  type SpellRelatedParts,
+  type SpellTalentInfo,
+  type SpellTrainerRow,
+} from './spell-relation.repo.js';
 
 function makeSpellRef(id: number, overrides: Partial<SpellRef> = {}): SpellRef {
   return {
@@ -95,120 +54,6 @@ function makeNpcRef(id: number): SpellNpcRef {
     rankType: 0,
   };
 }
-
-const DETAIL_WITH_EFFECT = {
-  powerType: 0,
-  powerCost: 30,
-  range: { minHostile: 0, maxHostile: 30, maxFriend: 30, flags: 0, nameZh: '中距离' },
-  effects: [
-    {
-      index: 1,
-      effect: 2,
-      aura: 0,
-      mechanic: 0,
-      min: 100,
-      max: 120,
-      baseMin: 100,
-      baseMax: 120,
-      perLevel: 0,
-      ticks: 0,
-      radiusYards: 0,
-      auraPeriodMs: 0,
-      amplitude: 0,
-      chainTargets: 0,
-      itemId: 0,
-      creatureId: 500,
-      miscValue: 500,
-      miscValueB: 0,
-      triggerSpellId: 123,
-      pointsPerCombo: 0,
-      bonusCoefficient: 0,
-    },
-  ],
-  reagents: [
-    { itemId: 900, count: 1 },
-    { itemId: 901, count: 2 },
-  ],
-};
-
-describe('assembleSpellDetail', () => {
-  it('当效果引用物品 / 生物 / 触发法术且材料引用物品时应联表补齐并在缺失时回落 null 与空名', () => {
-    const parts: SpellDetailParts = {
-      row: makeSpellRow({
-        detail_json: {
-          ...DETAIL_WITH_EFFECT,
-          effects: [
-            { ...DETAIL_WITH_EFFECT.effects[0], itemId: 800 },
-            { ...DETAIL_WITH_EFFECT.effects[0], itemId: 0, creatureId: 0, triggerSpellId: 0 },
-          ],
-        },
-      }),
-      trainingCost: 100,
-      itemRefs: new Map([
-        [800, makeItemRef(800, 4)],
-        [900, makeItemRef(900, 1)],
-      ]),
-      npcRefs: new Map([[500, makeNpcRef(500)]]),
-      spellRefs: new Map([[123, makeSpellRef(123)]]),
-    };
-
-    const detail = assembleSpellDetail(parts);
-    expect(() => spellDetailSchema.parse(detail)).not.toThrow();
-
-    expect(detail).toMatchObject({
-      id: 116,
-      nameZh: '寒冰箭',
-      trainingCost: 100,
-      descriptionRawZh: '造成 $s1 点冰霜伤害。',
-      descriptionParsedZh: '造成 100 点冰霜伤害。',
-      auraParsedZh: '',
-    });
-    expect(detail.effects[0]).toMatchObject({
-      item: { id: 800, nameZh: '物品 800', quality: 4 },
-      creature: { id: 500, nameZh: 'NPC 500', nameEn: 'NPC 500' },
-      triggerSpell: { id: 123, nameZh: '法术 123' },
-    });
-    expect(detail.effects[1]).toMatchObject({ item: null, creature: null, triggerSpell: null });
-    expect(detail.reagents).toEqual([
-      {
-        itemId: 900,
-        count: 1,
-        nameZh: '物品 900',
-        nameEn: 'Item 900',
-        icon: 'icon_900',
-        quality: 1,
-      },
-      { itemId: 901, count: 2, nameZh: '', nameEn: '', icon: '', quality: -1 },
-    ]);
-  });
-
-  it('当法术无描述且非训练师时可训练费用为 null 且文本回落空串', () => {
-    const parts: SpellDetailParts = {
-      row: makeSpellRow({
-        description_raw_zh: null,
-        description_parsed_zh: null,
-        aura_parsed_zh: null,
-        cu_flags: CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
-      }),
-      trainingCost: null,
-      itemRefs: new Map(),
-      npcRefs: new Map(),
-      spellRefs: new Map(),
-    };
-
-    const detail = assembleSpellDetail(parts);
-    expect(() => spellDetailSchema.parse(detail)).not.toThrow();
-    expect(detail).toMatchObject({
-      trainingCost: null,
-      descriptionRawZh: '',
-      descriptionParsedZh: '',
-      auraParsedZh: '',
-      cuFlags: CU_FLAGS.EXCLUDE_FOR_LISTVIEW,
-      effects: [],
-      reagents: [],
-    });
-  });
-});
 
 function makeRelatedParts(overrides: Partial<SpellRelatedParts> = {}): SpellRelatedParts {
   const itemRefs = new Map<number, SpellItemRefBase>([
@@ -413,87 +258,6 @@ describe('assembleNpcTrains', () => {
       greetingZh: '',
       spells: [],
     });
-  });
-});
-
-function makeRecipeRow(overrides: Partial<RecipeRow> = {}): RecipeRow {
-  return {
-    id: 2366,
-    name_zh: '熔炼青铜',
-    name_en: 'Smelt Bronze',
-    rank_zh: '',
-    icon: '',
-    category_type: 3,
-    school_mask: 1,
-    spell_level: 5,
-    skill_line_id: 186,
-    skill_line_name_zh: '炼金术',
-    skill_line_name_en: null,
-    product_item_id: 2841,
-    product_count: 2,
-    req_skill_value: 1,
-    orange_level: 1,
-    yellow_level: 25,
-    green_level: 45,
-    gray_level: 65,
-    ...overrides,
-  };
-}
-
-describe('assembleItemRecipes', () => {
-  it('当物品可被制作且作为材料时应分别输出带材料与不带材料的配方引用', () => {
-    const reagents: RecipeReagent[] = [
-      {
-        itemId: 2840,
-        nameZh: '铜锭',
-        nameEn: 'Copper Bar',
-        icon: 'inv_ingot_02',
-        quality: 1,
-        count: 1,
-      },
-      {
-        itemId: 3576,
-        nameZh: '劣质石头',
-        nameEn: 'Rough Stone',
-        icon: 'inv_stone_01',
-        quality: 0,
-        count: 2,
-      },
-    ];
-    const result = assembleItemRecipes(
-      [makeRecipeRow()],
-      [makeRecipeRow({ id: 2658, skill_line_name_zh: null })],
-      new Map([[2366, reagents]]),
-    );
-    expect(() => itemRecipesSchema.parse(result)).not.toThrow();
-
-    expect(result.craftedBy).toHaveLength(1);
-    expect(result.craftedBy[0]).toMatchObject({
-      id: 2366,
-      nameZh: '熔炼青铜',
-      skillLineId: 186,
-      skillLineNameZh: '炼金术',
-      skillLineNameEn: '',
-      reqSkillValue: 1,
-      productItemId: 2841,
-      productCount: 2,
-      orangeLevel: 1,
-      yellowLevel: 25,
-      greenLevel: 45,
-      grayLevel: 65,
-    });
-    expect(result.craftedBy[0]?.reagents).toEqual(reagents);
-    expect(result.reagentFor).toHaveLength(1);
-    expect(result.reagentFor[0]).toMatchObject({
-      id: 2658,
-      skillLineNameZh: '',
-      productItemId: 2841,
-    });
-    expect('reagents' in (result.reagentFor[0] ?? {})).toBe(false);
-  });
-
-  it('当无配方时应返回空列表', () => {
-    expect(assembleItemRecipes([], [], new Map())).toEqual({ craftedBy: [], reagentFor: [] });
   });
 });
 
