@@ -33,10 +33,13 @@ import {
 } from './game.js';
 
 describe('实体类型与路由段', () => {
-  it('当遍历实体类型时每个都应有非空路由段且互不重复', () => {
+  it('当遍历实体类型时每个都应有非空路由段', () => {
     const segments = ENTITY_TYPES.map((type) => ENTITY_PATH_SEGMENTS[type]);
     expect(segments.every((segment) => segment.length > 0)).toBe(true);
-    expect(new Set(segments).size).toBe(ENTITY_TYPES.length);
+  });
+
+  it('当查询坐骑路由段时应与法术段一致（坐骑详情由法术页承载）', () => {
+    expect(ENTITY_PATH_SEGMENTS.mount).toBe(ENTITY_PATH_SEGMENTS.spell);
   });
 });
 

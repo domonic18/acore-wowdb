@@ -72,7 +72,10 @@ export const ENTITY_TYPES = [
 ] as const;
 export type EntityType = (typeof ENTITY_TYPES)[number];
 
-/** 实体类型 → 站内语义路由段（/item/49623） */
+/**
+ * 实体类型 → 站内语义路由段（/item/49623）。
+ * 坐骑没有独立详情页：坐骑以召唤法术承载，检索行的 entity_id 即坐骑法术 ID，故 mount 复用 spell 段
+ */
 export const ENTITY_PATH_SEGMENTS = {
   item: 'item',
   npc: 'npc',
@@ -83,7 +86,7 @@ export const ENTITY_PATH_SEGMENTS = {
   zone: 'zone',
   faction: 'faction',
   item_set: 'item-set',
-  mount: 'mount',
+  mount: 'spell',
   title: 'title',
   currency: 'currency',
   event: 'event',
