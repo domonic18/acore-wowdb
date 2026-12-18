@@ -56,6 +56,14 @@ export function formatDuration(ms: number, locale: Locale): string {
   return parts.join(locale === 'zh-CN' ? '' : ' ');
 }
 
+/** 等级区间展示（单级只显示数字；maxLevel ≤ 0 是「无等级上限」占位，显示「—」） */
+export function formatLevelRange(minLevel: number, maxLevel: number): string {
+  if (maxLevel <= 0) {
+    return '—';
+  }
+  return minLevel === maxLevel ? String(maxLevel) : `${minLevel} - ${maxLevel}`;
+}
+
 /** 百分比展示（掉率等），默认保留两位小数并去除多余尾零 */
 export function formatPercent(value: number, digits = 2): string {
   if (!Number.isFinite(value)) {

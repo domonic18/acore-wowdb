@@ -27,6 +27,7 @@ export * from './contracts/zone.js';
 export * from './utils/creature.js';
 export * from './utils/format.js';
 export * from './utils/item.js';
+export * from './utils/locale.js';
 export * from './utils/player.js';
 export * from './utils/quest-text.js';
 export * from './utils/spell.js';

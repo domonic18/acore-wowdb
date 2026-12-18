@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatDuration, formatMoney, formatPercent } from './format.js';
+import { formatDuration, formatLevelRange, formatMoney, formatPercent } from './format.js';
 
 describe('formatMoney', () => {
   it.each([
@@ -51,6 +51,18 @@ describe('formatDuration', () => {
     [-1, ''],
   ])('当语言为英文且毫秒为 %s 时应返回「%s」', (input, expected) => {
     expect(formatDuration(input, 'en-US')).toBe(expected);
+  });
+});
+
+describe('formatLevelRange', () => {
+  it.each([
+    [1, 10, '1 - 10'],
+    [10, 10, '10'],
+    [0, 0, '—'],
+    [80, 0, '—'],
+    [80, -1, '—'],
+  ])('当等级为 %s ~ %s 时应返回「%s」', (minLevel, maxLevel, expected) => {
+    expect(formatLevelRange(minLevel, maxLevel)).toBe(expected);
   });
 });
 
