@@ -1,4 +1,5 @@
 import { parsePgUrl, type PgConnectionString } from '@acore-wowdb/db';
+import { redisKeyPrefixForTarget } from '@acore-wowdb/shared';
 import { z } from 'zod';
 
 /**
@@ -27,7 +28,7 @@ const envSchema = z.object({
   }),
 
   REDIS_URL: z.string().url(),
-  REDIS_KEY_PREFIX: z.string().min(1).default('wowdb:dev:'),
+  REDIS_KEY_PREFIX: z.string().min(1).default(redisKeyPrefixForTarget('dev')),
 
   // 以下 6 项运行时配置以 wowdb_sys_config 表为准（`make config` 写入，≤30s 热生效），env 仅作回落 / 默认值
   PUBLIC_BASE_URL: z.string().url().optional(),

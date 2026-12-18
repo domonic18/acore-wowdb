@@ -1,6 +1,5 @@
+import { VERSION_KEY_SUFFIX } from '@acore-wowdb/shared';
 import { Redis } from 'ioredis';
-
-export const VERSION_KEY_SUFFIX = 'version';
 
 /**
  * 刷新缓存版本键：服务端进程内每 5 秒读取一次并拼进缓存 key，版本一变全量自然失效。

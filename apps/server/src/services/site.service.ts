@@ -1,4 +1,9 @@
-import { siteMetaSchema, type SiteMeta, type SiteStats } from '@acore-wowdb/shared';
+import {
+  resolveSyncTargetEnv,
+  siteMetaSchema,
+  type SiteMeta,
+  type SiteStats,
+} from '@acore-wowdb/shared';
 
 import { env } from '../config/env.js';
 import { AppError } from '../errors/app-error.js';
@@ -124,9 +129,9 @@ const EMPTY_STATS: SiteStats = {
   currencies: null,
 };
 
-/** 与同步器 resolveTargetEnv 同口径：development 归入 staging（target_env ENUM 无 development） */
+/** 与同步器共用 shared 的推导口径：development 归入 staging（target_env ENUM 无 development） */
 function resolveTargetEnv(): SyncTargetEnv {
-  return env.APP_ENV === 'production' ? 'production' : 'staging';
+  return resolveSyncTargetEnv(env.APP_ENV);
 }
 
 async function loadSiteData(): Promise<SiteData | null> {

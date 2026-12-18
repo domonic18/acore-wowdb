@@ -1,5 +1,5 @@
 import { Redis } from 'ioredis';
-import { modelTexturesSchema } from '@acore-wowdb/shared';
+import { modelTexturesSchema, VERSION_KEY_SUFFIX } from '@acore-wowdb/shared';
 import { z } from 'zod';
 
 import { runAssetsUpload } from './assets/assets-pipeline.js';
@@ -32,7 +32,6 @@ import { createWorldDb } from './extractors/world-db.js';
 import type { TargetEnv } from './loaders/sync-runs.js';
 import { parseTarget, resolveRedisKeyPrefix, resolveTargetEnv } from './loaders/target.js';
 import { createWowDb, type WowDbClient } from './loaders/target-db.js';
-import { VERSION_KEY_SUFFIX } from './loaders/version-key.js';
 import { logger } from './logger.js';
 import { runDictSync } from './pipelines/dict.pipeline.js';
 import { runItemsSync, runMigrate } from './pipelines/items.pipeline.js';

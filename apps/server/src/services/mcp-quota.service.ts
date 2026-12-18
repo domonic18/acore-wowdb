@@ -1,5 +1,5 @@
-import { env } from '../config/env.js';
 import { getReadyRedis } from '../db/redis.js';
+import { redisKey } from '../db/redis-key.js';
 import { AppError } from '../errors/app-error.js';
 import { logger } from '../middleware/logger.js';
 
@@ -37,9 +37,8 @@ export async function consumeTokenQuota(input: ConsumeTokenQuotaInput): Promise<
   const nowMs = input.nowMs ?? Date.now();
   const { dateKey, secondsToMidnight } = beijingDayWindow(nowMs);
   const secondBucket = Math.floor(nowMs / 1000);
-  const prefix = env.REDIS_KEY_PREFIX;
-  const qpsKey = `${prefix}mcp:qps:${input.tokenId}:${secondBucket}`;
-  const dayKey = `${prefix}mcp:day:${input.tokenId}:${dateKey}`;
+  const qpsKey = redisKey(`mcp:qps:${input.tokenId}:${secondBucket}`);
+  const dayKey = redisKey(`mcp:day:${input.tokenId}:${dateKey}`);
 
   let qpsCount: number;
   let dayCount: number;

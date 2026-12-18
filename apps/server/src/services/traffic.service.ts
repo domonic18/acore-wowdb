@@ -1,6 +1,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 import {
+  ENTITY_LIST_SEGMENTS,
+  ENTITY_PATH_SEGMENTS,
+  ENTITY_TYPES,
   TRAFFIC_EXPORT_MAX_SPAN_MS,
   TRAFFIC_KINDS,
   TRAFFIC_ROUTE_WILDCARD,
@@ -13,8 +16,8 @@ import {
 } from '@acore-wowdb/shared';
 import type { Redis } from 'ioredis';
 
-import { env } from '../config/env.js';
 import { getReadyRedis } from '../db/redis.js';
+import { redisKey } from '../db/redis-key.js';
 import { AppError } from '../errors/app-error.js';
 import { logger } from '../middleware/logger.js';
 import { getSystemConfig } from './system-config.service.js';
@@ -23,39 +26,19 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const RETENTION_SEC = (35 * DAY_MS) / 1000;
 
-/** 已知站点页面路由域；未知路径归 other，避免任意 URL 撑爆小时桶的 field 基数 */
+/** 不属于实体列表 / 详情页的已知站点页面首段（首页 / 装备对比 / 搜索 / 后台） */
+const NON_ENTITY_PAGE_ROUTES = ['home', 'compare', 'search', 'admin'] as const;
+
+/**
+ * 已知站点页面路由域 = 非实体页 + 全部实体的列表段与详情段（与 App.tsx 路由同源，坐骑详情复用 spell 段自动去重）；
+ * 未知路径归 other，避免任意 URL 撑爆小时桶的 field 基数
+ */
 const PAGE_ROUTES: ReadonlySet<string> = new Set([
-  'home',
-  'items',
-  'item',
-  'compare',
-  'item-sets',
-  'item-set',
-  'npcs',
-  'npc',
-  'zones',
-  'zone',
-  'objects',
-  'object',
-  'quests',
-  'quest',
-  'spells',
-  'spell',
-  'mounts',
-  'skills',
-  'skill',
-  'factions',
-  'faction',
-  'achievements',
-  'achievement',
-  'events',
-  'event',
-  'titles',
-  'title',
-  'currencies',
-  'currency',
-  'search',
-  'admin',
+  ...NON_ENTITY_PAGE_ROUTES,
+  ...ENTITY_TYPES.flatMap((entityType) => [
+    ENTITY_LIST_SEGMENTS[entityType],
+    ENTITY_PATH_SEGMENTS[entityType],
+  ]),
 ]);
 
 /** 常见爬虫 / 机器客户端 UA 片段；空 UA 一律按爬虫计 */
@@ -156,11 +139,11 @@ function hourField(sample: TrafficSample): string {
 }
 
 function hourRedisKey(hourKey: string): string {
-  return `${env.REDIS_KEY_PREFIX}traffic:h:${hourKey}`;
+  return redisKey(`traffic:h:${hourKey}`);
 }
 
 function uvRedisKey(dayKey: string, kind: string, bot: boolean): string {
-  return `${env.REDIS_KEY_PREFIX}traffic:uv:${dayKey}:${kind}:${bot ? 1 : 0}`;
+  return redisKey(`traffic:uv:${dayKey}:${kind}:${bot ? 1 : 0}`);
 }
 
 let lastFailureLogAt = 0;

@@ -1,6 +1,7 @@
 export * from './blp.js';
 export * from './constants/game.js';
 export * from './constants/locale.js';
+export * from './constants/redis.js';
 export * from './constants/spell.js';
 export * from './contracts/achievement.js';
 export * from './contracts/common.js';

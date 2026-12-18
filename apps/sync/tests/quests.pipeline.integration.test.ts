@@ -1,6 +1,6 @@
 import { Redis } from 'ioredis';
 import pino from 'pino';
-import { CU_FLAGS, QUEST_EXCLUDE_FLAGS } from '@acore-wowdb/shared';
+import { CU_FLAGS, QUEST_EXCLUDE_FLAGS, VERSION_KEY_SUFFIX } from '@acore-wowdb/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ALL_TABLES } from '@acore-wowdb/db';
@@ -10,7 +10,6 @@ import { InMemoryDbcSource } from '../src/extractors/dbc/dbc-source.js';
 import { createWorldDb, type WorldDbClient } from '../src/extractors/world-db.js';
 import { migrateWowDb } from '../src/loaders/migrate.js';
 import { createWowDb, type WowDbClient } from '../src/loaders/target-db.js';
-import { VERSION_KEY_SUFFIX } from '../src/loaders/version-key.js';
 import { runQuestsSync } from '../src/pipelines/quests.pipeline.js';
 import { encodeWdbc } from './helpers/wdbc-builder.js';
 import {

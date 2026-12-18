@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 
-import { env } from '../config/env.js';
 import { getReadyRedis } from '../db/redis.js';
+import { redisKey } from '../db/redis-key.js';
 import { AppError } from '../errors/app-error.js';
 import { logger } from './logger.js';
 
@@ -19,7 +19,7 @@ const WINDOW_MS = WINDOW_SEC * 1000;
  * 超限抛 429 RATE_LIMITED 并附 retryAfterSec；错误响应形态由各路由错误出口决定。
  */
 export function createIpRateLimiter(options: IpRateLimitOptions) {
-  const keyPrefix = `${env.REDIS_KEY_PREFIX}rl:${options.domain}:`;
+  const keyPrefix = redisKey(`rl:${options.domain}:`);
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
     const now = Date.now();

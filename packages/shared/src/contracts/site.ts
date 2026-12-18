@@ -34,3 +34,12 @@ export const siteMetaSchema = z.object({
   stats: siteStatsSchema,
 });
 export type SiteMeta = z.infer<typeof siteMetaSchema>;
+
+/** 同步目标环境：与 wowdb_sys_sync_runs.target_env 的 ENUM 取值一致（只有 staging / production，无 development） */
+export const SYNC_TARGET_ENVS = ['staging', 'production'] as const;
+export type SyncTargetEnv = (typeof SYNC_TARGET_ENVS)[number];
+
+/** APP_ENV → 同步目标环境：本地 development 归入 staging；sync 的 --target 缺省值与 server 站点元信息查询共用同一口径 */
+export function resolveSyncTargetEnv(appEnv: string): SyncTargetEnv {
+  return appEnv === 'production' ? 'production' : 'staging';
+}

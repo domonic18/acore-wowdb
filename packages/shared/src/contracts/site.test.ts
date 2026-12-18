@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { siteMetaSchema } from './site.js';
+import { SYNC_TARGET_ENVS, resolveSyncTargetEnv, siteMetaSchema } from './site.js';
 
 const ALL_NULL_STATS = {
   items: null,
@@ -137,5 +137,19 @@ describe('siteMetaSchema', () => {
     ],
   ])('当 %s 时应校验失败', (_case, input) => {
     expect(() => siteMetaSchema.parse(input)).toThrow();
+  });
+});
+
+describe('resolveSyncTargetEnv', () => {
+  it('当环境取值应只包含 staging 与 production', () => {
+    expect(SYNC_TARGET_ENVS).toEqual(['staging', 'production']);
+  });
+
+  it.each([
+    ['当 APP_ENV 为 development 时应归入 staging', 'development', 'staging'],
+    ['当 APP_ENV 为 staging 时应为 staging', 'staging', 'staging'],
+    ['当 APP_ENV 为 production 时应为 production', 'production', 'production'],
+  ])('%s', (_name, appEnv, expected) => {
+    expect(resolveSyncTargetEnv(appEnv)).toBe(expected);
   });
 });

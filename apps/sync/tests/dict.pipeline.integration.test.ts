@@ -9,7 +9,7 @@ import { FileDbcSource } from '../src/extractors/dbc/dbc-source.js';
 import { createWorldDb, type WorldDbClient } from '../src/extractors/world-db.js';
 import { migrateWowDb } from '../src/loaders/migrate.js';
 import { createWowDb, type WowDbClient } from '../src/loaders/target-db.js';
-import { VERSION_KEY_SUFFIX } from '../src/loaders/version-key.js';
+import { VERSION_KEY_SUFFIX } from '@acore-wowdb/shared';
 import { runDictSync } from '../src/pipelines/dict.pipeline.js';
 
 const silentLogger = pino({ level: 'silent' });

@@ -10,7 +10,7 @@ import { extractZoneCreatureLevels } from '../src/extractors/zone.extractor.js';
 import { createWorldDb, type WorldDbClient } from '../src/extractors/world-db.js';
 import { migrateWowDb } from '../src/loaders/migrate.js';
 import { createWowDb, type WowDbClient } from '../src/loaders/target-db.js';
-import { VERSION_KEY_SUFFIX } from '../src/loaders/version-key.js';
+import { VERSION_KEY_SUFFIX } from '@acore-wowdb/shared';
 import { computeZoneLevelRanges } from '../src/parsers/zone-levels.js';
 import { runObjectsSync } from '../src/pipelines/objects.pipeline.js';
 import { runVendorsSync } from '../src/pipelines/vendors.pipeline.js';

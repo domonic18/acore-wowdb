@@ -12,8 +12,8 @@ import {
 } from '@acore-wowdb/shared';
 import { z } from 'zod';
 
-import { env } from '../config/env.js';
 import { getReadyRedis } from '../db/redis.js';
+import { redisKey } from '../db/redis-key.js';
 import { AppError } from '../errors/app-error.js';
 import { logger } from '../middleware/logger.js';
 import * as tokenRepo from '../repositories/mcp-token.repo.js';
@@ -141,13 +141,7 @@ export interface McpTokenAuthContext {
 async function touchLastUsed(tokenId: number): Promise<void> {
   try {
     const redis = await getReadyRedis();
-    const setResult = await redis.set(
-      `${env.REDIS_KEY_PREFIX}mcp:touched:${tokenId}`,
-      '1',
-      'EX',
-      300,
-      'NX',
-    );
+    const setResult = await redis.set(redisKey(`mcp:touched:${tokenId}`), '1', 'EX', 300, 'NX');
     if (setResult !== 'OK') return;
   } catch (error) {
     logger.warn({ err: error, tokenId }, 'MCP last_used_at 节流 Redis 不可用，直接回写数据库');
