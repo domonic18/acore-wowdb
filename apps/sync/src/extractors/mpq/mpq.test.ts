@@ -8,7 +8,7 @@ import {
   buildMpq,
   type MpqFixtureFile,
   type MpqFixtureOptions,
-} from '../../tests/helpers/mpq-builder.js';
+} from '../../../tests/helpers/mpq-builder.js';
 import { hashString, MpqArchive } from './mpq.js';
 
 const tempDirs: string[] = [];

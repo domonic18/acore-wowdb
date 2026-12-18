@@ -3,8 +3,7 @@ import { decodeBlp } from '@acore-wowdb/shared';
 
 import type { OpenedDbc } from '../extractors/dbc/dbc-source.js';
 import { WORLD_MAP_AREA_FIELDS } from '../extractors/dbc/layouts.js';
-import { listMpqArchives } from './mpq-archives.js';
-import { MpqArchive } from './mpq.js';
+import { openMpqSource } from '../extractors/mpq/mpq-source.js';
 
 /**
  * 世界地图贴图规划：WorldMapArea.dbc 的 AreaName 归一化后对应 MPQ 的
@@ -198,46 +197,24 @@ export interface MapTextureFileSource {
 }
 
 export async function openMpqMapSource(mpqDir: string): Promise<MapTextureFileSource> {
-  const paths = await listMpqArchives(mpqDir);
-  if (paths.length === 0) throw new Error(`MPQ 目录中没有可用的归档：${mpqDir}`);
-  const archives: MpqArchive[] = [];
-  try {
-    for (const path of paths) archives.push(await MpqArchive.open(path));
-  } catch (error) {
-    await Promise.all(archives.map((archive) => archive.close().catch(() => undefined)));
-    throw error;
-  }
-  // last-wins：后加载的归档优先
-  const ordered = [...archives].reverse();
+  const source = await openMpqSource(mpqDir);
   const fileSets = new Map<string, Set<string>>();
-  for (const archive of ordered) {
-    const listfile = await archive.readFile('(listfile)');
-    if (!listfile) continue;
-    for (const line of listfile.toString('latin1').split(/\r?\n/)) {
-      const entry = parseWorldMapFileEntry(line);
-      if (!entry) continue;
-      let set = fileSets.get(entry.dir);
-      if (!set) {
-        set = new Set();
-        fileSets.set(entry.dir, set);
-      }
-      set.add(entry.fileName);
+  await source.forEachListfileLine((line) => {
+    const entry = parseWorldMapFileEntry(line);
+    if (!entry) return;
+    let set = fileSets.get(entry.dir);
+    if (!set) {
+      set = new Set();
+      fileSets.set(entry.dir, set);
     }
-  }
+    set.add(entry.fileName);
+  });
   const worldMapFiles = new Map<string, string[]>();
   for (const [dir, set] of fileSets) worldMapFiles.set(dir, [...set].sort());
   return {
     worldMapFiles,
-    async readFile(key: string) {
-      for (const archive of ordered) {
-        const data = await archive.readFile(key);
-        if (data) return data;
-      }
-      return null;
-    },
-    async close() {
-      await Promise.all(archives.map((archive) => archive.close().catch(() => undefined)));
-    },
+    readFile: (key) => source.readFile(key),
+    close: () => source.close(),
   };
 }
 

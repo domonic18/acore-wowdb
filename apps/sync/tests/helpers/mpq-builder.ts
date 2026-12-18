@@ -1,6 +1,6 @@
 import { deflateSync } from 'node:zlib';
 
-import { encryptWords, hashString } from '../../src/assets/mpq.js';
+import { encryptWords, hashString } from '../../src/extractors/mpq/mpq.js';
 
 /**
  * 单测用最小 MPQ 归档编码器：合成合法哈希表 / 块表（标准加密）与多种文件编码，

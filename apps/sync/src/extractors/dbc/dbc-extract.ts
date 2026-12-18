@@ -1,8 +1,7 @@
 import { access, mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { listMpqArchives } from '../../assets/mpq-archives.js';
-import { MpqArchive } from '../../assets/mpq.js';
+import { openMpqSource } from '../mpq/mpq-source.js';
 import { DBC_LAYOUTS, type DbcLayout } from './layouts.js';
 
 export type DbcExtractStatus = 'extracted' | 'skipped' | 'missing' | 'unsupported';
@@ -66,29 +65,14 @@ async function exists(path: string): Promise<boolean> {
 export async function extractDbcFromClient(options: DbcExtractOptions): Promise<DbcExtractResult> {
   const layouts = options.layouts ?? DBC_LAYOUTS;
   const log = options.log ?? (() => undefined);
-  const paths = await listMpqArchives(options.mpqDir);
-  if (paths.length === 0) throw new Error(`MPQ 目录中没有可用的归档：${options.mpqDir}`);
-  const archives: MpqArchive[] = [];
-  try {
-    for (const path of paths) archives.push(await MpqArchive.open(path));
-  } catch (error) {
-    await Promise.all(archives.map((archive) => archive.close().catch(() => undefined)));
-    throw error;
-  }
+  const source = await openMpqSource(options.mpqDir);
 
   try {
-    const ordered = [...archives].reverse();
     const listed = new Set<string>();
-    let listfileAvailable = false;
-    for (const archive of ordered) {
-      const listfile = await archive.readFile('(listfile)');
-      if (!listfile) continue;
-      listfileAvailable = true;
-      for (const line of listfile.toString('latin1').split(/\r?\n/)) {
-        const key = normalizeListfileLine(line);
-        if (key.startsWith(LISTFILE_PREFIX)) listed.add(key);
-      }
-    }
+    const listfileAvailable = await source.forEachListfileLine((line) => {
+      const key = normalizeListfileLine(line);
+      if (key.startsWith(LISTFILE_PREFIX)) listed.add(key);
+    });
 
     await mkdir(options.outDir, { recursive: true });
     const entries: DbcExtractEntry[] = [];
@@ -99,11 +83,7 @@ export async function extractDbcFromClient(options: DbcExtractOptions): Promise<
         entries.push({ name: layout.name, status: 'skipped', detail: '输出文件已存在' });
         continue;
       }
-      let data: Buffer | null = null;
-      for (const archive of ordered) {
-        data = await archive.readFile(clientKey(layout));
-        if (data) break;
-      }
+      const data = await source.readFile(clientKey(layout));
       if (!data) {
         if (listed.has(`${LISTFILE_PREFIX}${layout.name}.dbc`.toLowerCase())) {
           log(`[dbc-extract] 不支持 ${layout.name}（归档中有此文件但读不出：加密 / 不支持的压缩）`);
@@ -129,7 +109,7 @@ export async function extractDbcFromClient(options: DbcExtractOptions): Promise<
       entries.filter((entry) => entry.status === status).length;
     return {
       outDir: options.outDir,
-      archives: paths,
+      archives: source.archives,
       listfileAvailable,
       entries,
       extracted: count('extracted'),
@@ -138,6 +118,6 @@ export async function extractDbcFromClient(options: DbcExtractOptions): Promise<
       unsupported: count('unsupported'),
     };
   } finally {
-    await Promise.all(archives.map((archive) => archive.close().catch(() => undefined)));
+    await source.close();
   }
 }
