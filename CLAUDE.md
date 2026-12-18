@@ -6,7 +6,7 @@
 
 ## 1. 项目定位
 
-面向站点门户及本服生态的 **AzerothCore 3.3.5a（WLK 80 级）游戏数据库查询系统**（对标 `db.nfuwow.com/80/`）：以本服运行中 worldserver 的 `acore_world`（标准表）+ 245 个 `.dbc` 为唯一数据源，提供
+面向站点门户及本服生态的 **AzerothCore 3.3.5a（WLK 80 级）游戏数据库查询系统**（对标 `db.nfuwow.com/80/`）：以本服运行中 worldserver 的 `acore_world`（标准表）+ 3.3.5a 客户端 `.dbc`（同步器实际读取 47 个，注册表 `DBC_LAYOUTS`）为唯一数据源，提供
 
 1. 深色魔兽主题的 Web 资料库（`apps/web` + `apps/server`）；
 2. 对外 Wowhead 风格悬浮 Tooltip SDK（`apps/embed` → `/embed/power.js`）；
@@ -25,13 +25,13 @@
 | `apps/server` | `@acore-wowdb/server` | Express 5 六层架构：REST / Tooltip / MCP / 静态托管 / 令牌 CLI | [apps/server/CLAUDE.md](apps/server/CLAUDE.md) |
 | `apps/web` | `@acore-wowdb/web` | 主站 SPA（React 19 + Vite 6 + Tailwind v4，Feature-First） | [apps/web/CLAUDE.md](apps/web/CLAUDE.md) |
 | `apps/embed` | `@acore-wowdb/embed` | 零运行时依赖 Tooltip SDK → `dist/power.js`（≤15KB gzip） | [apps/embed/CLAUDE.md](apps/embed/CLAUDE.md) |
-| `apps/sync` | `@acore-wowdb/sync` | 离线 ETL 同步器 `wowdb-sync`（五段式管道 + 原子切表；独立资产管线 `assets upload` 图标 → COS、`assets maps upload` MPQ 世界地图贴图 4×3 拼图 + ffmpeg → PNG → COS、`assets models upload` MPQ 3D 模型 M2 / SKIN / BLP → COS、`assets previews upload` acore-resouces 生态预览图 → COS） | [apps/sync/CLAUDE.md](apps/sync/CLAUDE.md) |
+| `apps/sync` | `@acore-wowdb/sync` | 离线 ETL 同步器 `wowdb-sync`（五段式管道 + 原子切表；零数据库的 `dbc list / check / extract` 本地 DBC 工具；独立资产管线，落盘出口按 `ASSETS_SINK` 二选一（COS / 本地目录）：`assets upload` 图标（源按 `ICON_SOURCE` 二选一：acore-resouces HTTP / MPQ 归档 BLP → sharp → WebP）、`assets maps upload` MPQ 世界地图贴图 4×3 拼图 + ffmpeg → PNG、`assets models upload` MPQ 3D 模型 M2 / SKIN / BLP、`assets previews upload` acore-resouces 生态预览图） | [apps/sync/CLAUDE.md](apps/sync/CLAUDE.md) |
 | `packages/shared` | `@acore-wowdb/shared` | 零框架契约层（zod 契约 + 3.3.5a 常量 + 纯工具） | [packages/shared/CLAUDE.md](packages/shared/CLAUDE.md) |
 | `packages/db` | `@acore-wowdb/db` | 39 张表 PostgreSQL DDL + Kysely 强类型 + 权威表清单 + 连接串解析 `parsePgUrl` | [packages/db/CLAUDE.md](packages/db/CLAUDE.md) |
 | `e2e` | `@acore-wowdb/e2e` | 顶层 Playwright 端到端测试 | —（规则同 `docs/arch/04`） |
-| `docker/` | — | `Dockerfile`（SCF 单镜像）+ `postgres/`（派生库镜像：PG 16 + pg_bigm + 三库初始化）+ 生产/开发 compose | `docs/arch/05` |
-| `scripts/` | — | `deploy/`（SCF 更新镜像）、`backup/`（pg_dump 逻辑备份） | `docs/arch/05` |
-| `workspace/` | — | 宿主机持久化（bind mount，7 子目录各带 `.gitkeep`） | `docs/arch/05` |
+| `docker/` | — | `Dockerfile`（SCF 单镜像）+ `postgres/`（派生库镜像：PG 16 + pg_bigm + 三库初始化）+ `world-mysql/`（可选的本地 `acore_world` 源库 init：MySQL 8.0 + 只读账号，compose profile `world-mysql`）+ 生产/开发 compose | `docs/arch/05` |
+| `scripts/` | — | `deploy/`（SCF 更新镜像）、`backup/`（pg_dump 逻辑备份）、`dev/`（`world-import.sh` 向本地源库导入 AzerothCore SQL） | `docs/arch/05` |
+| `workspace/` | — | 宿主机持久化（bind mount，9 子目录各带 `.gitkeep`：postgres / redis / dbc / mpq / cache / backups / logs / world-mysql / assets） | `docs/arch/05` |
 
 **新增或重命名一级代码目录时，必须在同一提交内同步**：本表、`docs/arch/00` 目录树、`pnpm-workspace.yaml`。
 
@@ -48,7 +48,9 @@ make check             # 类型检查 + Lint/格式 + 单元测试（提交前�
 make test-integration  # 真实测试库（acore_wowdb_test）+ Redis 集成测试
 make build             # 全仓构建（含 power.js 体积门禁）
 make migrate           # 应用 packages/db/migrations/*.sql（幂等）
-make sync              # 本地同步器（默认 verify；支持 ARGS="full --entities items"）
+make sync              # 本地同步器（默认 verify；支持 ARGS="full --entities items" 与零数据库的 ARGS="dbc list|check|extract"）
+make world-up          # 启动可选的本地 acore_world 源库（MySQL 8.0；make dev-up 不带）
+make world-import      # 向本地源库导入 AzerothCore SQL（ARGS="/path/to/azerothcore/data/sql"）
 make config            # 运行期系统配置 CLI（wowdb_sys_config：list / set / unset / set-traffic-token）
 make backup            # PostgreSQL 逻辑备份 + 14 天清理
 ```
