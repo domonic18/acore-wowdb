@@ -4,27 +4,21 @@ import {
   eventListQuerySchema,
   factionListQuerySchema,
   itemSetListQuerySchema,
+  positiveIdParamSchema,
   skillListQuerySchema,
   titleListQuerySchema,
 } from '@acore-wowdb/shared';
 import { Router, type IRouter } from 'express';
-import { z } from 'zod';
 
 import * as dictService from '../services/dict.service.js';
 
-const positiveIdSchema = (label: string) =>
-  z
-    .string()
-    .regex(/^[1-9]\d*$/, `${label} ID 必须为正整数`)
-    .transform(Number);
-
-const itemSetIdSchema = positiveIdSchema('套装');
-const achievementIdSchema = positiveIdSchema('成就');
-const factionIdSchema = positiveIdSchema('阵营');
-const skillIdSchema = positiveIdSchema('专业');
-const eventIdSchema = positiveIdSchema('事件');
-const titleIdSchema = positiveIdSchema('头衔');
-const currencyIdSchema = positiveIdSchema('货币');
+const itemSetIdSchema = positiveIdParamSchema('套装');
+const achievementIdSchema = positiveIdParamSchema('成就');
+const factionIdSchema = positiveIdParamSchema('阵营');
+const skillIdSchema = positiveIdParamSchema('专业');
+const eventIdSchema = positiveIdParamSchema('事件');
+const titleIdSchema = positiveIdParamSchema('头衔');
+const currencyIdSchema = positiveIdParamSchema('货币');
 
 export const dictRouter: IRouter = Router();
 

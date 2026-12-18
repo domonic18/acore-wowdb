@@ -6,7 +6,9 @@ import {
   entityDetailPath,
   entityDetailSegment,
   entityListPath,
+  PAGINATION,
   paginationQuerySchema,
+  positiveIdParamSchema,
 } from './common.js';
 
 describe('paginationQuerySchema', () => {
@@ -28,6 +30,32 @@ describe('paginationQuerySchema', () => {
   ])('当 %s 时应校验失败', (_case, query) => {
     expect(() => paginationQuerySchema.parse(query)).toThrow();
   });
+
+  it('当未传分页参数时应套用 PAGINATION 常量默认值', () => {
+    expect(PAGINATION).toEqual({ defaultPageSize: 20, maxPageSize: 50 });
+    expect(paginationQuerySchema.parse({})).toEqual({
+      page: 1,
+      pageSize: PAGINATION.defaultPageSize,
+    });
+    expect(() => paginationQuerySchema.parse({ pageSize: PAGINATION.maxPageSize + 1 })).toThrow();
+  });
+});
+
+describe('positiveIdParamSchema', () => {
+  it.each([['1'], ['49623'], ['999999']])('当传入合法 ID %s 时应转为数值', (raw) => {
+    expect(positiveIdParamSchema('物品').parse(raw)).toBe(Number(raw));
+  });
+
+  it.each([['0'], ['01'], ['-1'], ['1.5'], ['abc'], [''], ['1e3'], [' 1 ']])(
+    '当传入非法 ID %j 时应拒绝并带 label 文案',
+    (raw) => {
+      const result = positiveIdParamSchema('物品').safeParse(raw);
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues[0]?.message).toBe('物品 ID 必须为正整数');
+      }
+    },
+  );
 });
 
 describe('buildEntityUrl', () => {

@@ -1,4 +1,8 @@
-import { tooltipEntityTypeSchema } from '@acore-wowdb/shared';
+import {
+  POSITIVE_ID_PATTERN,
+  positiveIdParamSchema,
+  tooltipEntityTypeSchema,
+} from '@acore-wowdb/shared';
 import cors from 'cors';
 import { Router, type IRouter } from 'express';
 import { z } from 'zod';
@@ -9,21 +13,14 @@ import {
   type TooltipDynamicParams,
 } from '../services/tooltip.service.js';
 
-const positiveIdSchema = z
-  .string()
-  .regex(/^[1-9]\d*$/, '实体 ID 必须为正整数')
-  .transform(Number);
+const entityIdSchema = positiveIdParamSchema('实体');
 
 const batchQuerySchema = z.object({
   keys: z.string().trim().min(1, 'keys 不能为空'),
 });
 
 const dynamicQuerySchema = z.object({
-  ench: z
-    .string()
-    .regex(/^[1-9]\d*$/, 'ench 必须为正整数')
-    .transform(Number)
-    .optional(),
+  ench: z.string().regex(POSITIVE_ID_PATTERN, 'ench 必须为正整数').transform(Number).optional(),
   gems: z
     .string()
     .regex(/^\d+(?::\d+){0,2}$/, 'gems 格式应为冒号分隔的最多 3 个数字')
@@ -56,7 +53,7 @@ tooltipRouter.get('/tooltip/batch', async (req, res) => {
 
 tooltipRouter.get('/tooltip/:type/:id', async (req, res) => {
   const entityType = tooltipEntityTypeSchema.parse(req.params.type);
-  const id = positiveIdSchema.parse(req.params.id);
+  const id = entityIdSchema.parse(req.params.id);
   const query = dynamicQuerySchema.parse(req.query);
   const params: TooltipDynamicParams = {
     ...(query.ench !== undefined ? { ench: query.ench } : {}),

@@ -3,6 +3,7 @@ import {
   ITEM_SORT_VALUES,
   MCP_LIMITS,
   MOUNT_SORT_VALUES,
+  PAGINATION,
   mcpLootDifficultySchema,
   mcpLootTypeSchema,
   mcpMountSourceTypeSchema,
@@ -16,7 +17,7 @@ import { AppError } from '../errors/app-error.js';
 
 const positiveInt = z.number().int().positive();
 const pageField = z.number().int().min(1).optional();
-const pageSizeField = z.number().int().min(1).max(50).optional();
+const pageSizeField = z.number().int().min(1).max(PAGINATION.maxPageSize).optional();
 
 export const searchDatabaseInputSchema = z.object({
   q: z.string().trim().min(1).max(100),

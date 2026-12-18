@@ -1,4 +1,9 @@
-import { entityDetailSegment, entityListPath, type EntityType } from '@acore-wowdb/shared';
+import {
+  POSITIVE_ID_PATTERN,
+  entityDetailSegment,
+  entityListPath,
+  type EntityType,
+} from '@acore-wowdb/shared';
 import { Router, type IRouter } from 'express';
 
 /**
@@ -46,7 +51,6 @@ const LIST_PARAMS: Readonly<Record<string, EntityType>> = {
 /** 唯一接受分类过滤的列表参数：`?items=2` → `/items?class=2`，其余列表参数的值一律忽略 */
 const LIST_CLASS_FILTER_PARAM = 'items';
 
-const POSITIVE_ID_RE = /^[1-9]\d*$/;
 /** 物品大类 0–16（与 shared ITEM_CLASS_NAMES_ZH 对齐），超出即视为无效 */
 const ITEM_CLASS_RE = /^(0|[1-9]|1[0-6])$/;
 /** 重定向时透传给 SPA 的参数（iframe 嵌入协议与语言切换） */
@@ -74,7 +78,7 @@ compatRouter.get('/', (req, res, next) => {
 
   for (const [param, entityType] of Object.entries(ENTITY_PARAMS)) {
     const raw = singleString(query[param]);
-    if (raw !== null && POSITIVE_ID_RE.test(raw)) {
+    if (raw !== null && POSITIVE_ID_PATTERN.test(raw)) {
       target = `${entityDetailSegment(entityType)}/${raw}`;
       break;
     }

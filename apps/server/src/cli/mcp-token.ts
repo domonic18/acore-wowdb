@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url';
 
 import {
+  POSITIVE_ID_PATTERN,
   mcpScopeSchema,
   mcpToolNameSchema,
   type McpScope,
@@ -86,7 +87,7 @@ export function parseArgv(argv: readonly string[]): ParsedArgv {
 
 function parsePositiveInt(raw: string | undefined, label: string): number | undefined {
   if (raw === undefined) return undefined;
-  if (!/^[1-9]\d*$/.test(raw)) {
+  if (!POSITIVE_ID_PATTERN.test(raw)) {
     throw AppError.badRequest(`${label} 必须为正整数`);
   }
   return Number(raw);

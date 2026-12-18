@@ -9,10 +9,28 @@ import {
 
 export const entityTypeSchema = z.enum(ENTITY_TYPES);
 
+/** 分页统一常量（默认 20 条 / 硬上限 50 条，防止 LLM/爬虫拉爆响应体） */
+export const PAGINATION = {
+  defaultPageSize: 20,
+  maxPageSize: 50,
+} as const;
+
+/** 路径 / 查询参数里的正整数 ID（无前导 0、不含符号），路由与服务端校验共用同一份正则 */
+export const POSITIVE_ID_PATTERN = /^[1-9]\d*$/;
+
+/** 详情路由 :id 入参 → 正整数；label 用于拼校验失败文案「<label> ID 必须为正整数」 */
+export const positiveIdParamSchema = (label: string) =>
+  z.string().regex(POSITIVE_ID_PATTERN, `${label} ID 必须为正整数`).transform(Number);
+
 /** 列表类接口统一分页入参（pageSize 硬上限 50，防止 LLM/爬虫拉爆响应体） */
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(50).default(20),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(PAGINATION.maxPageSize)
+    .default(PAGINATION.defaultPageSize),
 });
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
 

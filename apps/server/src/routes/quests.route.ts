@@ -1,13 +1,9 @@
-import { questListQuerySchema } from '@acore-wowdb/shared';
+import { positiveIdParamSchema, questListQuerySchema } from '@acore-wowdb/shared';
 import { Router, type IRouter } from 'express';
-import { z } from 'zod';
 
 import * as questService from '../services/quest.service.js';
 
-const positiveIdSchema = z
-  .string()
-  .regex(/^[1-9]\d*$/, '任务 ID 必须为正整数')
-  .transform(Number);
+const questIdSchema = positiveIdParamSchema('任务');
 
 export const questsRouter: IRouter = Router();
 
@@ -22,6 +18,6 @@ questsRouter.get('/quests/categories', async (_req, res) => {
 });
 
 questsRouter.get('/quests/:id', async (req, res) => {
-  const id = positiveIdSchema.parse(req.params.id);
+  const id = questIdSchema.parse(req.params.id);
   res.json(await questService.getQuestDetail(id));
 });

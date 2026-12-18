@@ -1,13 +1,9 @@
-import { spellListQuerySchema } from '@acore-wowdb/shared';
+import { positiveIdParamSchema, spellListQuerySchema } from '@acore-wowdb/shared';
 import { Router, type IRouter } from 'express';
-import { z } from 'zod';
 
 import * as spellService from '../services/spell.service.js';
 
-const positiveIdSchema = z
-  .string()
-  .regex(/^[1-9]\d*$/, '法术 ID 必须为正整数')
-  .transform(Number);
+const spellIdSchema = positiveIdParamSchema('法术');
 
 export const spellsRouter: IRouter = Router();
 
@@ -17,11 +13,11 @@ spellsRouter.get('/spells', async (req, res) => {
 });
 
 spellsRouter.get('/spells/:id', async (req, res) => {
-  const id = positiveIdSchema.parse(req.params.id);
+  const id = spellIdSchema.parse(req.params.id);
   res.json(await spellService.getSpellDetail(id));
 });
 
 spellsRouter.get('/spells/:id/related', async (req, res) => {
-  const id = positiveIdSchema.parse(req.params.id);
+  const id = spellIdSchema.parse(req.params.id);
   res.json(await spellService.getSpellRelated(id));
 });

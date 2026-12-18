@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
+import { POSITIVE_ID_PATTERN } from '@acore-wowdb/shared';
+
 import { env } from '../config/env.js';
 import { AppError } from '../errors/app-error.js';
 import { logger } from '../middleware/logger.js';
@@ -27,7 +29,6 @@ const SNAPSHOT_TTL_MS = 30_000;
 const FAILURE_LOG_INTERVAL_MS = 60_000;
 const MAX_LIMIT = 100_000;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
-const POSITIVE_INT_RE = /^[1-9]\d*$/;
 
 export interface SystemConfig {
   readonly publicBaseUrl: string;
@@ -83,7 +84,7 @@ function validateOrigins(raw: string): string {
 
 function validatePositiveInt(raw: string): string {
   const trimmed = raw.trim();
-  if (!POSITIVE_INT_RE.test(trimmed) || Number(trimmed) > MAX_LIMIT) {
+  if (!POSITIVE_ID_PATTERN.test(trimmed) || Number(trimmed) > MAX_LIMIT) {
     throw AppError.badRequest(`须为 1–${MAX_LIMIT} 的正整数`);
   }
   return trimmed;

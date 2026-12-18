@@ -1,6 +1,7 @@
 import {
   CREATURE_RANK_COLORS,
   DAMAGE_TYPE_NAMES_ZH,
+  POSITIVE_ID_PATTERN,
   QUEST_SIDE_NAMES_ZH,
   QUEST_SPECIAL_FLAGS,
   REACTION_NAMES_ZH,
@@ -612,7 +613,7 @@ export async function getTooltip(
   return payload;
 }
 
-const KEY_PATTERN = /^([a-z]+):([1-9]\d*)$/;
+const KEY_PATTERN = /^([a-z]+):(.+)$/;
 
 export function parseTooltipBatchKeys(rawKeys: string): ParsedTooltipKey[] {
   const parts = rawKeys
@@ -631,7 +632,7 @@ export function parseTooltipBatchKeys(rawKeys: string): ParsedTooltipKey[] {
   const parsed: ParsedTooltipKey[] = [];
   for (const part of parts) {
     const match = KEY_PATTERN.exec(part);
-    if (!match) {
+    if (!match || !POSITIVE_ID_PATTERN.test(match[2] ?? '')) {
       throw AppError.badRequest(`非法 Tooltip key：${part}`);
     }
     const entityTypeResult = tooltipEntityTypeSchema.safeParse(match[1]);
