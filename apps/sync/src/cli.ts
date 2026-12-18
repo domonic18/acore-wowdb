@@ -26,7 +26,7 @@ import { SPELL_LAYOUT, WORLD_MAP_AREA_LAYOUT } from './extractors/dbc/layouts.js
 import { createWorldDb } from './extractors/world-db.js';
 import type { TargetEnv } from './loaders/sync-runs.js';
 import { parseTarget, resolveRedisKeyPrefix, resolveTargetEnv } from './loaders/target.js';
-import { createWowDb } from './loaders/target-db.js';
+import { createWowDb, type WowDbClient } from './loaders/target-db.js';
 import { VERSION_KEY_SUFFIX } from './loaders/version-key.js';
 import { logger } from './logger.js';
 import { runDictSync } from './pipelines/dict.pipeline.js';
@@ -73,7 +73,7 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 --target 显式给出时，Redis 版本键前缀固定为 wowdb:<target>:（与该环境服务端 REDIS_KEY_PREFIX 对齐）；
 省略时 target 由 APP_ENV 推导、前缀取 REDIS_KEY_PREFIX（本地开发默认 wowdb:dev:）。
 
-环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_MYSQL_* / REDIS_URL / DBC_DIR；
+环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_PG_* / REDIS_URL / DBC_DIR；
 assets upload 另需 COS_* 与 ACORE_RES_*，进度记在 COS 的 <COS_PREFIX>/assets-manifest.json；
 assets maps upload 另需 COS_* / MPQ_DIR / DBC_DIR / FFMPEG_PATH，进度记在 COS 的 <COS_PREFIX>/maps-manifest.json；
 assets models upload 另需 COS_* / MPQ_DIR，进度记在 COS 的 <COS_PREFIX>/models-manifest.json；
@@ -160,11 +160,11 @@ function parseTargetOnly(args: readonly string[]): TargetEnv | undefined {
 }
 
 const wowDbConfig = {
-  host: env.WOWDB_MYSQL_HOST,
-  port: env.WOWDB_MYSQL_PORT,
-  user: env.WOWDB_MYSQL_USER,
-  password: env.WOWDB_MYSQL_PASSWORD,
-  database: env.WOWDB_MYSQL_DATABASE,
+  host: env.WOWDB_PG_HOST,
+  port: env.WOWDB_PG_PORT,
+  user: env.WOWDB_PG_USER,
+  password: env.WOWDB_PG_PASSWORD,
+  database: env.WOWDB_PG_DATABASE,
 };
 
 const worldDbConfig = {
@@ -184,6 +184,18 @@ async function cmdMigrate(): Promise<void> {
   }
 }
 
+/** 空库冷启动判定：物体 / 商人 / 任务 / 法术 / 字典 / 模型 / 预览都读线上物品集，而 items 排在它们之后 */
+async function isItemsTableEmpty(wowDb: WowDbClient): Promise<boolean> {
+  try {
+    const rows = await wowDb.query<{ id: number }>('SELECT id FROM wowdb_items LIMIT 1');
+    return rows.length === 0;
+  } catch (error) {
+    // 未 migrate 时表不存在（42P01），交给后续影子表阶段给出 migrate 提示
+    if ((error as { code?: string }).code === '42P01') return false;
+    throw error;
+  }
+}
+
 async function cmdFull(args: readonly string[]): Promise<void> {
   const options = parseOptions(args);
   const targetEnv = resolveTargetEnv(options.target, env.APP_ENV);
@@ -197,6 +209,14 @@ async function cmdFull(args: readonly string[]): Promise<void> {
     const syncOptions = { ...baseOptions, limit: options.limit };
     // 限量冒烟时物品 / 生物只是子集，商人货架天然只剩少数行，守卫不能按源库全量比对
     const vendorOptions = { ...baseOptions, limited: options.limit !== undefined };
+    if (
+      options.limit === undefined &&
+      options.entities.includes('items') &&
+      (await isItemsTableEmpty(wowDb))
+    ) {
+      logger.warn('线上物品表为空（空库冷启动）：先单独同步一轮物品作种子，再按请求顺序执行');
+      await runItemsSync(worldDb, wowDb, dbcSource, syncOptions, logger);
+    }
     for (const entity of options.entities) {
       let result: SyncResult;
       switch (entity) {
@@ -586,14 +606,21 @@ async function cmdVerify(args: readonly string[]): Promise<void> {
       detail: run ? `${run.sync_version} @ ${run.finished_at.toISOString()}` : '无记录',
     });
 
-    const residual = await wowDb.query<{ table_name: string }>(
-      `SELECT TABLE_NAME AS table_name FROM information_schema.TABLES
-        WHERE TABLE_SCHEMA = DATABASE() AND (TABLE_NAME LIKE '%\\_\\_next' OR TABLE_NAME LIKE '%\\_\\_old')`,
+    // 切表事务会把 LIKE 复制出的 __next 默认索引名 / identity 序列名改回原名，这里确认没漏
+    const residual = await wowDb.query<{ name: string }>(
+      `SELECT tablename AS name FROM pg_tables
+         WHERE schemaname = current_schema() AND tablename ~ '__(next|old)$'
+       UNION ALL
+       SELECT indexname AS name FROM pg_indexes
+         WHERE schemaname = current_schema() AND indexname ~ '__next'
+       UNION ALL
+       SELECT sequencename AS name FROM pg_sequences
+         WHERE schemaname = current_schema() AND sequencename ~ '__next'`,
     );
     checks.push({
-      name: '无残留影子表',
+      name: '无残留影子表 / 索引 / 序列',
       ok: residual.length === 0,
-      detail: residual.length === 0 ? '无' : residual.map((row) => row.table_name).join(', '),
+      detail: residual.length === 0 ? '无' : residual.map((row) => row.name).join(', '),
     });
 
     const [counts] = await wowDb.query<{

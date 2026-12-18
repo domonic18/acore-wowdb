@@ -117,7 +117,7 @@ export async function runZonesSync(
     const levelRows = await extractZoneCreatureLevels(wowDb);
     const levelRanges = computeZoneLevelRanges(levelRows);
     const { records, searchIndex } = buildZoneRecords(extraction.tables, levelRanges, disables);
-    const disabledZones = records.filter((record) => record.disabled !== 0).length;
+    const disabledZones = records.filter((record) => record.disabled).length;
     log.info(
       {
         zones: records.length,

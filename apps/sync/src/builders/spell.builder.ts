@@ -383,7 +383,7 @@ export function buildSpellRecords(
       cooldown_ms: cooldownMs,
       duration_ms: durationMs,
       range_max: !rangeHidden && rangeRow && rangeRow.max1 > 0 ? rangeRow.max1 : null,
-      is_mount: isMount ? 1 : 0,
+      is_mount: isMount,
       cu_flags: cuFlags,
       detail_json: detail,
     });

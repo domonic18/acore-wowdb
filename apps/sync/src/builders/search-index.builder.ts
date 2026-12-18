@@ -50,7 +50,7 @@ export function computeNpcPopularity(creature: CreatureRecord, hasSpawn: boolean
   if ((creature.cu_flags & CU_FLAGS.EXCLUDE_FOR_LISTVIEW) !== 0) {
     return 0;
   }
-  return creature.max_level + (creature.is_boss === 1 ? 500 : 0) + (hasSpawn ? 100 : 0);
+  return creature.max_level + (creature.is_boss ? 500 : 0) + (hasSpawn ? 100 : 0);
 }
 
 export function buildNpcSearchIndexRecords(

@@ -1,7 +1,7 @@
 import type { CarryOverCounts, CarryOverTableName } from './carry-over.js';
 import { CARRY_OVER_TABLES } from './carry-over.js';
 import { shadowName } from './scope.js';
-import type { WowDbClient } from './target-db.js';
+import { quoteIdent, type WowDbClient } from './target-db.js';
 
 export interface QualityGateInput {
   readonly tables: readonly string[];
@@ -67,7 +67,7 @@ export async function runQualityGate(
 
   const includes = (table: string): boolean => input.tables.includes(table);
   /** 本轮重建的表取影子表，否则引用线上表（校验跨管道外键） */
-  const ref = (table: string): string => (includes(table) ? shadowName(table) : `\`${table}\``);
+  const ref = (table: string): string => quoteIdent(includes(table) ? shadowName(table) : table);
   const count = async (sql: string): Promise<number> => {
     const rows = await db.query<CountRow>(sql);
     return Number(rows[0]?.cnt ?? 0);
@@ -89,7 +89,7 @@ export async function runQualityGate(
     dependentOnLive = false,
   ): Promise<number> => {
     const shadow = shadowName(table);
-    const rows = await count(`SELECT COUNT(*) AS cnt FROM \`${shadow}\``);
+    const rows = await count(`SELECT COUNT(*) AS cnt FROM "${shadow}"`);
     const metricKey = table.replace('wowdb_', '');
     metrics[metricKey] = rows;
     if (rows === 0) {
@@ -101,7 +101,7 @@ export async function runQualityGate(
       errors.push(`${label}行数 ${rows} 低于源库 ${expected} 的 98%`);
     }
     const nameRate = await rate(
-      `SELECT COUNT(*) AS cnt, SUM(${nameColumn} <> '') AS hits FROM \`${shadow}\``,
+      `SELECT COUNT(*) AS cnt, COUNT(*) FILTER (WHERE ${nameColumn} <> '') AS hits FROM "${shadow}"`,
     );
     metrics[`${metricKey}_${nameColumn}_rate`] = Number(nameRate.toFixed(6));
     if (nameRate < MIN_NAME_ZH_RATE) {
@@ -110,7 +110,7 @@ export async function runQualityGate(
       );
     }
     const duplicateIds = await count(
-      `SELECT COUNT(*) AS cnt FROM (SELECT id FROM \`${shadow}\` GROUP BY id HAVING COUNT(*) > 1) d`,
+      `SELECT COUNT(*) AS cnt FROM (SELECT id FROM "${shadow}" GROUP BY id HAVING COUNT(*) > 1) d`,
     );
     metrics[`${metricKey}_duplicate_ids`] = duplicateIds;
     if (duplicateIds > 0) errors.push(`${table} 主键重复 ${duplicateIds} 个`);
@@ -137,19 +137,19 @@ export async function runQualityGate(
     }[],
   ): Promise<number> => {
     const shadow = shadowName(table);
-    const rows = await count(`SELECT COUNT(*) AS cnt FROM \`${shadow}\``);
+    const rows = await count(`SELECT COUNT(*) AS cnt FROM "${shadow}"`);
     const metricKey = table.replace('wowdb_', '');
     metrics[metricKey] = rows;
     requireNonEmpty(table, rows);
     const group = keyColumns.join(', ');
     const dupKeys = await count(
-      `SELECT COUNT(*) AS cnt FROM (SELECT ${group} FROM \`${shadow}\` GROUP BY ${group} HAVING COUNT(*) > 1) d`,
+      `SELECT COUNT(*) AS cnt FROM (SELECT ${group} FROM "${shadow}" GROUP BY ${group} HAVING COUNT(*) > 1) d`,
     );
     metrics[`${metricKey}_duplicate_keys`] = dupKeys;
     if (dupKeys > 0) errors.push(`${table} 唯一键冲突 ${dupKeys} 组`);
     for (const fk of foreignKeys) {
       const orphans = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${shadow}\` t
+        `SELECT COUNT(*) AS cnt FROM "${shadow}" t
            LEFT JOIN ${ref(fk.target)} e ON e.${fk.targetColumn} = t.${fk.column}
          WHERE t.${fk.column} IS NOT NULL AND e.${fk.targetColumn} IS NULL`,
       );
@@ -167,7 +167,7 @@ export async function runQualityGate(
     const items = shadowName('wowdb_items');
 
     const iconRate = await rate(
-      `SELECT COUNT(*) AS cnt, SUM(icon <> '') AS hits FROM \`${items}\``,
+      `SELECT COUNT(*) AS cnt, COUNT(*) FILTER (WHERE icon <> '') AS hits FROM "${items}"`,
     );
     metrics.icon_rate = Number(iconRate.toFixed(6));
     if (iconRate < 0.5) {
@@ -182,7 +182,7 @@ export async function runQualityGate(
 
     // 本服 PortraitTextureName / 家族 IconFile 合计仅覆盖约 5% 的模板，属数据事实而非同步缺陷
     const iconRate = await rate(
-      `SELECT COUNT(*) AS cnt, SUM(icon <> '') AS hits FROM \`${creatures}\``,
+      `SELECT COUNT(*) AS cnt, COUNT(*) FILTER (WHERE icon <> '') AS hits FROM "${creatures}"`,
     );
     metrics.creature_icon_rate = Number(iconRate.toFixed(6));
     if (iconRate < 0.5) {
@@ -211,15 +211,15 @@ export async function runQualityGate(
 
   if (includes('wowdb_quest_relations')) {
     const questRelations = shadowName('wowdb_quest_relations');
-    metrics.quest_relations = await count(`SELECT COUNT(*) AS cnt FROM \`${questRelations}\``);
+    metrics.quest_relations = await count(`SELECT COUNT(*) AS cnt FROM "${questRelations}"`);
     if (metrics.quest_relations === 0) errors.push('wowdb_quest_relations 影子表为空');
     const dupKeys = await count(
-      `SELECT COUNT(*) AS cnt FROM (SELECT quest_id, relation_type, ref_id FROM \`${questRelations}\`
+      `SELECT COUNT(*) AS cnt FROM (SELECT quest_id, relation_type, ref_id FROM "${questRelations}"
          GROUP BY quest_id, relation_type, ref_id HAVING COUNT(*) > 1) d`,
     );
     if (dupKeys > 0) errors.push(`wowdb_quest_relations 唯一键冲突 ${dupKeys} 组`);
     const questOrphans = await count(
-      `SELECT COUNT(*) AS cnt FROM \`${questRelations}\` r LEFT JOIN ${ref('wowdb_quests')} q ON q.id = r.quest_id
+      `SELECT COUNT(*) AS cnt FROM "${questRelations}" r LEFT JOIN ${ref('wowdb_quests')} q ON q.id = r.quest_id
          WHERE q.id IS NULL`,
     );
     if (questOrphans > 0) {
@@ -242,7 +242,7 @@ export async function runQualityGate(
     ];
     for (const [types, targetTable, label] of refTargets) {
       const orphans = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${questRelations}\` r LEFT JOIN ${ref(targetTable)} t ON t.id = r.ref_id
+        `SELECT COUNT(*) AS cnt FROM "${questRelations}" r LEFT JOIN ${ref(targetTable)} t ON t.id = r.ref_id
            WHERE r.relation_type IN (${types}) AND t.id IS NULL`,
       );
       metrics[`quest_relation_orphans_${label}`] = orphans;
@@ -257,7 +257,7 @@ export async function runQualityGate(
     spellCount = await checkEntityTable('wowdb_spells', '法术', input.expectedSpells ?? null);
     const spells = shadowName('wowdb_spells');
     const iconRate = await rate(
-      `SELECT COUNT(*) AS cnt, SUM(icon <> '') AS hits FROM \`${spells}\``,
+      `SELECT COUNT(*) AS cnt, COUNT(*) FILTER (WHERE icon <> '') AS hits FROM "${spells}"`,
     );
     metrics.spell_icon_rate = Number(iconRate.toFixed(6));
     if (iconRate < 0.5) {
@@ -419,7 +419,7 @@ export async function runQualityGate(
     );
     const currencies = shadowName('wowdb_currencies');
     const itemOrphans = await count(
-      `SELECT COUNT(*) AS cnt FROM \`${currencies}\` c LEFT JOIN ${ref('wowdb_items')} i ON i.id = c.item_id
+      `SELECT COUNT(*) AS cnt FROM "${currencies}" c LEFT JOIN ${ref('wowdb_items')} i ON i.id = c.item_id
          WHERE i.id IS NULL`,
     );
     metrics.currency_orphans_item = itemOrphans;
@@ -447,7 +447,7 @@ export async function runQualityGate(
     ];
     for (const [entityKind, targetTable, label] of previewTargets) {
       const orphans = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${previews}\` p LEFT JOIN ${ref(targetTable)} e ON e.id = p.entity_id
+        `SELECT COUNT(*) AS cnt FROM "${previews}" p LEFT JOIN ${ref(targetTable)} e ON e.id = p.entity_id
            WHERE p.entity_kind = '${entityKind}' AND e.id IS NULL`,
       );
       metrics[`preview_orphans_${label}`] = orphans;
@@ -461,16 +461,16 @@ export async function runQualityGate(
 
   if (includes('wowdb_spell_relations')) {
     const spellRelations = shadowName('wowdb_spell_relations');
-    const relationCount = await count(`SELECT COUNT(*) AS cnt FROM \`${spellRelations}\``);
+    const relationCount = await count(`SELECT COUNT(*) AS cnt FROM "${spellRelations}"`);
     metrics.spell_relations = relationCount;
     requireNonEmpty('wowdb_spell_relations', relationCount);
     const dupKeys = await count(
-      `SELECT COUNT(*) AS cnt FROM (SELECT spell_id, relation_type, ref_id FROM \`${spellRelations}\`
+      `SELECT COUNT(*) AS cnt FROM (SELECT spell_id, relation_type, ref_id FROM "${spellRelations}"
          GROUP BY spell_id, relation_type, ref_id HAVING COUNT(*) > 1) d`,
     );
     if (dupKeys > 0) errors.push(`wowdb_spell_relations 唯一键冲突 ${dupKeys} 组`);
     const spellOrphans = await count(
-      `SELECT COUNT(*) AS cnt FROM \`${spellRelations}\` r LEFT JOIN ${ref('wowdb_spells')} s ON s.id = r.spell_id
+      `SELECT COUNT(*) AS cnt FROM "${spellRelations}" r LEFT JOIN ${ref('wowdb_spells')} s ON s.id = r.spell_id
          WHERE s.id IS NULL`,
     );
     if (spellOrphans > 0) {
@@ -486,7 +486,7 @@ export async function runQualityGate(
     ];
     for (const [types, targetTable, targetColumn, label] of refTargets) {
       const orphans = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${spellRelations}\` r LEFT JOIN ${ref(targetTable)} t ON t.${targetColumn} = r.ref_id
+        `SELECT COUNT(*) AS cnt FROM "${spellRelations}" r LEFT JOIN ${ref(targetTable)} t ON t.${targetColumn} = r.ref_id
            WHERE r.relation_type IN (${types}) AND t.${targetColumn} IS NULL`,
       );
       metrics[`spell_relation_orphans_${label}`] = orphans;
@@ -498,7 +498,7 @@ export async function runQualityGate(
 
   if (includes('wowdb_spawns')) {
     const spawns = shadowName('wowdb_spawns');
-    const spawnCount = await count(`SELECT COUNT(*) AS cnt FROM \`${spawns}\``);
+    const spawnCount = await count(`SELECT COUNT(*) AS cnt FROM "${spawns}"`);
     metrics.spawns = spawnCount;
     if (spawnCount === 0) {
       errors.push('wowdb_spawns 影子表为空');
@@ -509,7 +509,7 @@ export async function runQualityGate(
       ['gameobject', 'wowdb_objects'],
     ] as const) {
       const orphans = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${spawns}\` s LEFT JOIN ${ref(entityTable)} e ON e.id = s.entity_id
+        `SELECT COUNT(*) AS cnt FROM "${spawns}" s LEFT JOIN ${ref(entityTable)} e ON e.id = s.entity_id
            WHERE s.entity_type = '${entityType}' AND e.id IS NULL`,
       );
       metrics[`spawn_orphans_${entityType}`] = orphans;
@@ -521,7 +521,7 @@ export async function runQualityGate(
     }
 
     const dupKeys = await count(
-      `SELECT COUNT(*) AS cnt FROM (SELECT entity_type, entity_id, guid FROM \`${spawns}\`
+      `SELECT COUNT(*) AS cnt FROM (SELECT entity_type, entity_id, guid FROM "${spawns}"
          GROUP BY entity_type, entity_id, guid HAVING COUNT(*) > 1) d`,
     );
     metrics.spawn_duplicate_keys = dupKeys;
@@ -533,13 +533,13 @@ export async function runQualityGate(
   if (includes('wowdb_loot_index')) {
     const loot = shadowName('wowdb_loot_index');
     const items = ref('wowdb_items');
-    metrics.loot_index = await count(`SELECT COUNT(*) AS cnt FROM \`${loot}\``);
+    metrics.loot_index = await count(`SELECT COUNT(*) AS cnt FROM "${loot}"`);
     const badChance = await count(
-      `SELECT COUNT(*) AS cnt FROM \`${loot}\` WHERE drop_chance < 0 OR drop_chance > 100`,
+      `SELECT COUNT(*) AS cnt FROM "${loot}" WHERE drop_chance < 0 OR drop_chance > 100`,
     );
     if (badChance > 0) errors.push(`wowdb_loot_index 有 ${badChance} 行 drop_chance 越界`);
     const orphans = await count(
-      `SELECT COUNT(*) AS cnt FROM \`${loot}\` l LEFT JOIN ${items} i ON i.id = l.item_id WHERE i.id IS NULL`,
+      `SELECT COUNT(*) AS cnt FROM "${loot}" l LEFT JOIN ${items} i ON i.id = l.item_id WHERE i.id IS NULL`,
     );
     if (orphans > 0) errors.push(`wowdb_loot_index 有 ${orphans} 行 item_id 未命中 wowdb_items`);
   }
@@ -547,28 +547,28 @@ export async function runQualityGate(
   if (includes('wowdb_item_sources')) {
     const sources = shadowName('wowdb_item_sources');
     const items = ref('wowdb_items');
-    metrics.item_sources = await count(`SELECT COUNT(*) AS cnt FROM \`${sources}\``);
+    metrics.item_sources = await count(`SELECT COUNT(*) AS cnt FROM "${sources}"`);
     const badChance = await count(
-      `SELECT COUNT(*) AS cnt FROM \`${sources}\` WHERE drop_chance < 0 OR drop_chance > 100`,
+      `SELECT COUNT(*) AS cnt FROM "${sources}" WHERE drop_chance < 0 OR drop_chance > 100`,
     );
     if (badChance > 0) errors.push(`wowdb_item_sources 有 ${badChance} 行 drop_chance 越界`);
     const orphans = await count(
-      `SELECT COUNT(*) AS cnt FROM \`${sources}\` s LEFT JOIN ${items} i ON i.id = s.item_id WHERE i.id IS NULL`,
+      `SELECT COUNT(*) AS cnt FROM "${sources}" s LEFT JOIN ${items} i ON i.id = s.item_id WHERE i.id IS NULL`,
     );
     if (orphans > 0) errors.push(`wowdb_item_sources 有 ${orphans} 行 item_id 未命中 wowdb_items`);
     const dupKeys = await count(
       `SELECT COUNT(*) AS cnt FROM (SELECT item_id, source_type, ref_type, ref_id, difficulty_tag
-         FROM \`${sources}\` GROUP BY item_id, source_type, ref_type, ref_id, difficulty_tag HAVING COUNT(*) > 1) d`,
+         FROM "${sources}" GROUP BY item_id, source_type, ref_type, ref_id, difficulty_tag HAVING COUNT(*) > 1) d`,
     );
     if (dupKeys > 0) errors.push(`wowdb_item_sources 唯一键冲突 ${dupKeys} 组`);
     metrics.items_with_source = await count(
-      `SELECT COUNT(DISTINCT item_id) AS cnt FROM \`${sources}\``,
+      `SELECT COUNT(DISTINCT item_id) AS cnt FROM "${sources}"`,
     );
   }
 
   if (includes('wowdb_vendors')) {
     const vendors = shadowName('wowdb_vendors');
-    metrics.vendors = await count(`SELECT COUNT(*) AS cnt FROM \`${vendors}\``);
+    metrics.vendors = await count(`SELECT COUNT(*) AS cnt FROM "${vendors}"`);
     if (metrics.vendors === 0) errors.push('wowdb_vendors 影子表为空');
     // 源表少量行引用负数 / 不存在的物品会被过滤，98% 下限容忍这部分
     const expectedVendors = input.expectedVendors ?? null;
@@ -576,20 +576,20 @@ export async function runQualityGate(
       errors.push(`商人货架行数 ${metrics.vendors} 低于源库 ${expectedVendors} 的 98%`);
     }
     const creatureOrphans = await count(
-      `SELECT COUNT(*) AS cnt FROM \`${vendors}\` v LEFT JOIN ${ref('wowdb_creatures')} c ON c.id = v.creature_id
+      `SELECT COUNT(*) AS cnt FROM "${vendors}" v LEFT JOIN ${ref('wowdb_creatures')} c ON c.id = v.creature_id
          WHERE c.id IS NULL`,
     );
     if (creatureOrphans > 0) {
       errors.push(`wowdb_vendors 有 ${creatureOrphans} 行 creature_id 未命中 wowdb_creatures`);
     }
     const itemOrphans = await count(
-      `SELECT COUNT(*) AS cnt FROM \`${vendors}\` v LEFT JOIN ${ref('wowdb_items')} i ON i.id = v.item_id
+      `SELECT COUNT(*) AS cnt FROM "${vendors}" v LEFT JOIN ${ref('wowdb_items')} i ON i.id = v.item_id
          WHERE i.id IS NULL`,
     );
     if (itemOrphans > 0)
       errors.push(`wowdb_vendors 有 ${itemOrphans} 行 item_id 未命中 wowdb_items`);
     const dupKeys = await count(
-      `SELECT COUNT(*) AS cnt FROM (SELECT creature_id, item_id, extended_cost_id FROM \`${vendors}\`
+      `SELECT COUNT(*) AS cnt FROM (SELECT creature_id, item_id, extended_cost_id FROM "${vendors}"
          GROUP BY creature_id, item_id, extended_cost_id HAVING COUNT(*) > 1) d`,
     );
     if (dupKeys > 0) errors.push(`wowdb_vendors 唯一键冲突 ${dupKeys} 组`);
@@ -597,11 +597,11 @@ export async function runQualityGate(
 
   if (includes('wowdb_item_extended_costs')) {
     const costs = shadowName('wowdb_item_extended_costs');
-    metrics.item_extended_costs = await count(`SELECT COUNT(*) AS cnt FROM \`${costs}\``);
+    metrics.item_extended_costs = await count(`SELECT COUNT(*) AS cnt FROM "${costs}"`);
     if (includes('wowdb_vendors')) {
       const vendors = shadowName('wowdb_vendors');
       const orphans = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${vendors}\` v LEFT JOIN \`${costs}\` x ON x.id = v.extended_cost_id
+        `SELECT COUNT(*) AS cnt FROM "${vendors}" v LEFT JOIN "${costs}" x ON x.id = v.extended_cost_id
            WHERE v.extended_cost_id <> 0 AND x.id IS NULL`,
       );
       if (orphans > 0) {
@@ -631,7 +631,7 @@ export async function runQualityGate(
       if (!includes(entityTable)) continue;
       const entity = shadowName(entityTable);
       const searchRows = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${search}\` WHERE entity_type = '${entityType}'`,
+        `SELECT COUNT(*) AS cnt FROM "${search}" WHERE entity_type = '${entityType}'`,
       );
       metrics[`search_index_${entityType}s`] = searchRows;
       if (searchRows !== entityCount) {
@@ -640,12 +640,12 @@ export async function runQualityGate(
         );
       }
       const missingIndex = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${entity}\` e LEFT JOIN \`${search}\` s
+        `SELECT COUNT(*) AS cnt FROM "${entity}" e LEFT JOIN "${search}" s
            ON s.entity_type = '${entityType}' AND s.entity_id = e.id WHERE s.entity_id IS NULL`,
       );
       if (missingIndex > 0) errors.push(`有 ${missingIndex} 个 ${entityType} 缺少 search_index 行`);
       const orphanIndex = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${search}\` s LEFT JOIN \`${entity}\` e ON e.id = s.entity_id
+        `SELECT COUNT(*) AS cnt FROM "${search}" s LEFT JOIN "${entity}" e ON e.id = s.entity_id
            WHERE s.entity_type = '${entityType}' AND e.id IS NULL`,
       );
       if (orphanIndex > 0) errors.push(`search_index 有 ${orphanIndex} 行 ${entityType} 悬空`);
@@ -654,16 +654,16 @@ export async function runQualityGate(
     // 区域行：全部 AreaTable 行（含子区域）都进检索表，仅校验数量与悬空
     if (includes('wowdb_zones')) {
       const zones = shadowName('wowdb_zones');
-      const zoneCount = await count(`SELECT COUNT(*) AS cnt FROM \`${zones}\``);
+      const zoneCount = await count(`SELECT COUNT(*) AS cnt FROM "${zones}"`);
       const searchZones = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${search}\` WHERE entity_type = 'zone'`,
+        `SELECT COUNT(*) AS cnt FROM "${search}" WHERE entity_type = 'zone'`,
       );
       metrics.search_index_zones = searchZones;
       if (searchZones !== zoneCount) {
         errors.push(`search_index zone 行数 ${searchZones} 与 wowdb_zones ${zoneCount} 不一致`);
       }
       const orphanIndex = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${search}\` s LEFT JOIN \`${zones}\` z ON z.id = s.entity_id
+        `SELECT COUNT(*) AS cnt FROM "${search}" s LEFT JOIN "${zones}" z ON z.id = s.entity_id
            WHERE s.entity_type = 'zone' AND z.id IS NULL`,
       );
       if (orphanIndex > 0) errors.push(`search_index 有 ${orphanIndex} 行 zone 悬空`);
@@ -673,19 +673,19 @@ export async function runQualityGate(
     if (includes('wowdb_mounts')) {
       const mounts = shadowName('wowdb_mounts');
       const searchMounts = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${search}\` WHERE entity_type = 'mount'`,
+        `SELECT COUNT(*) AS cnt FROM "${search}" WHERE entity_type = 'mount'`,
       );
       metrics.search_index_mounts = searchMounts;
       if (searchMounts !== mountCount) {
         errors.push(`search_index mount 行数 ${searchMounts} 与 wowdb_mounts ${mountCount} 不一致`);
       }
       const missingIndex = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${mounts}\` m LEFT JOIN \`${search}\` s
+        `SELECT COUNT(*) AS cnt FROM "${mounts}" m LEFT JOIN "${search}" s
            ON s.entity_type = 'mount' AND s.entity_id = m.spell_id WHERE s.entity_id IS NULL`,
       );
       if (missingIndex > 0) errors.push(`有 ${missingIndex} 个坐骑缺少 search_index 行`);
       const orphanIndex = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${search}\` s LEFT JOIN \`${mounts}\` m ON m.spell_id = s.entity_id
+        `SELECT COUNT(*) AS cnt FROM "${search}" s LEFT JOIN "${mounts}" m ON m.spell_id = s.entity_id
            WHERE s.entity_type = 'mount' AND m.spell_id IS NULL`,
       );
       if (orphanIndex > 0) errors.push(`search_index 有 ${orphanIndex} 行 mount 悬空`);
@@ -693,10 +693,10 @@ export async function runQualityGate(
 
     // 专业检索行由字典管道按线上 wowdb_skill_lines 逐行生成（本轮重建专业表时不核对，行由下一轮字典管道刷新）
     if (includes('wowdb_item_sets') && !includes('wowdb_skill_lines')) {
-      const skillLines = '`wowdb_skill_lines`';
+      const skillLines = quoteIdent('wowdb_skill_lines');
       const skillLineCount = await count(`SELECT COUNT(*) AS cnt FROM ${skillLines}`);
       const searchSkills = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${search}\` WHERE entity_type = 'skill'`,
+        `SELECT COUNT(*) AS cnt FROM "${search}" WHERE entity_type = 'skill'`,
       );
       metrics.search_index_skills = searchSkills;
       if (searchSkills !== skillLineCount) {
@@ -705,12 +705,12 @@ export async function runQualityGate(
         );
       }
       const missingIndex = await count(
-        `SELECT COUNT(*) AS cnt FROM ${skillLines} e LEFT JOIN \`${search}\` s
+        `SELECT COUNT(*) AS cnt FROM ${skillLines} e LEFT JOIN "${search}" s
            ON s.entity_type = 'skill' AND s.entity_id = e.id WHERE s.entity_id IS NULL`,
       );
       if (missingIndex > 0) errors.push(`有 ${missingIndex} 个专业缺少 search_index 行`);
       const orphanIndex = await count(
-        `SELECT COUNT(*) AS cnt FROM \`${search}\` s LEFT JOIN ${skillLines} e ON e.id = s.entity_id
+        `SELECT COUNT(*) AS cnt FROM "${search}" s LEFT JOIN ${skillLines} e ON e.id = s.entity_id
            WHERE s.entity_type = 'skill' AND e.id IS NULL`,
       );
       if (orphanIndex > 0) errors.push(`search_index 有 ${orphanIndex} 行 skill 悬空`);
@@ -724,7 +724,7 @@ export async function runQualityGate(
       const ownerColumns = CARRY_OVER_TABLES[table as CarryOverTableName].ownerColumns;
       const groupColumns = ownerColumns.join(', ');
       const shadowRows = await db.query<CountRow>(
-        `SELECT ${groupColumns}, COUNT(*) AS cnt FROM \`${shadowName(table)}\` GROUP BY ${groupColumns}`,
+        `SELECT ${groupColumns}, COUNT(*) AS cnt FROM ${quoteIdent(shadowName(table))} GROUP BY ${groupColumns}`,
       );
       const shadowCounts = new Map(
         shadowRows.map((row) => [

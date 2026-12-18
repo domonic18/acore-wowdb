@@ -16,7 +16,7 @@ const silentLogger = pino({ level: 'silent' });
 /** 按 Spell ID 升序取前 N 条：低 ID 覆盖职业法术与坐骑（458 棕色马驹），配方 / 雕文 / 天赋可能为空（守卫在抽样模式下降级为告警） */
 const SPELL_LIMIT = 5000;
 
-/** mysql2 对 JSON 列按连接配置可能返回已解析对象或字符串，统一成对象再断言 */
+/** pg 对 jsonb 列返回已解析对象；兼容字符串形式统一成对象再断言 */
 function asJson(value: unknown): unknown {
   return typeof value === 'string' ? JSON.parse(value) : value;
 }
@@ -37,9 +37,9 @@ describe('spells 管道真实库集成测试', () => {
   let redis: Redis | undefined;
 
   beforeAll(async () => {
-    if (!env.WOWDB_MYSQL_DATABASE.endsWith('_test')) {
+    if (!env.WOWDB_PG_DATABASE.endsWith('_test')) {
       throw new Error(
-        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_MYSQL_DATABASE=${env.WOWDB_MYSQL_DATABASE}`,
+        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_PG_DATABASE=${env.WOWDB_PG_DATABASE}`,
       );
     }
     worldDb = createWorldDb({
@@ -50,11 +50,11 @@ describe('spells 管道真实库集成测试', () => {
       database: env.ACORE_WORLD_MYSQL_DATABASE,
     });
     wowDb = createWowDb({
-      host: env.WOWDB_MYSQL_HOST,
-      port: env.WOWDB_MYSQL_PORT,
-      user: env.WOWDB_MYSQL_USER,
-      password: env.WOWDB_MYSQL_PASSWORD,
-      database: env.WOWDB_MYSQL_DATABASE,
+      host: env.WOWDB_PG_HOST,
+      port: env.WOWDB_PG_PORT,
+      user: env.WOWDB_PG_USER,
+      password: env.WOWDB_PG_PASSWORD,
+      database: env.WOWDB_PG_DATABASE,
     });
     if (env.REDIS_URL) {
       redis = new Redis(env.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 2 });
@@ -190,15 +190,21 @@ describe('spells 管道真实库集成测试', () => {
 
     // ── 同步记录与残留影子表 ──
     const [run] = await wowDb.query<{ status: string; dbc_fingerprint: string }>(
-      'SELECT status, dbc_fingerprint FROM wowdb_sys_sync_runs WHERE id = ?',
+      'SELECT status, dbc_fingerprint FROM wowdb_sys_sync_runs WHERE id = $1',
       [spells.runId],
     );
     expect(run?.status).toBe('succeeded');
     expect(run?.dbc_fingerprint).toMatch(/^SP:[0-9a-f]{16},misc:[0-9a-f]{24}$/);
 
-    const residual = await wowDb.query<{ table_name: string }>(
-      `SELECT TABLE_NAME AS table_name FROM information_schema.TABLES
-        WHERE TABLE_SCHEMA = DATABASE() AND (TABLE_NAME LIKE '%\\_\\_next' OR TABLE_NAME LIKE '%\\_\\_old')`,
+    const residual = await wowDb.query<{ name: string }>(
+      `SELECT tablename AS name FROM pg_tables
+         WHERE schemaname = current_schema() AND tablename ~ '__(next|old)$'
+       UNION ALL
+       SELECT indexname AS name FROM pg_indexes
+         WHERE schemaname = current_schema() AND indexname ~ '__(next|old)$'
+       UNION ALL
+       SELECT sequencename AS name FROM pg_sequences
+         WHERE schemaname = current_schema() AND sequencename ~ '__(next|old)$'`,
     );
     expect(residual).toHaveLength(0);
   }, 300_000);

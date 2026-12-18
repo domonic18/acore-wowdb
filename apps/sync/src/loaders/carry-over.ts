@@ -1,5 +1,5 @@
 import { shadowName } from './scope.js';
-import type { WowDbClient } from './target-db.js';
+import { quoteIdent, type WowDbClient } from './target-db.js';
 
 /**
  * 多管道共享表及其「归属列」：整表重建时必须把非本管道归属的行从线上表原样带入影子表，
@@ -123,6 +123,7 @@ export async function readCarryOver(
     const rebuilt = owners[table];
     if (!rebuilt) continue;
     const spec = CARRY_OVER_TABLES[table];
+    const params: string[] = [];
     const predicates = rebuilt
       .map((values) => {
         if (values.length !== spec.ownerColumns.length) {
@@ -130,12 +131,16 @@ export async function readCarryOver(
             `${table} 归属列 ${spec.ownerColumns.join(',')} 与 ${values.join(':')} 数量不匹配`,
           );
         }
-        return `(${spec.ownerColumns.map((column) => `${column} = ?`).join(' AND ')})`;
+        const conditions = spec.ownerColumns.map((column, i) => {
+          params.push(values[i]!);
+          return `${column} = $${params.length}`;
+        });
+        return `(${conditions.join(' AND ')})`;
       })
       .join(' OR ');
     const rows = await db.query<CarryOverRow>(
-      `SELECT ${spec.columns.join(', ')} FROM \`${table}\` WHERE NOT (${predicates})`,
-      rebuilt.flat(),
+      `SELECT ${spec.columns.join(', ')} FROM ${quoteIdent(table)} WHERE NOT (${predicates})`,
+      params,
     );
     bundle[table] = { rows, countsByOwner: countByOwner(rows, spec.ownerColumns) };
   }

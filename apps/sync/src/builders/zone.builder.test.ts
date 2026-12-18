@@ -152,7 +152,7 @@ describe('buildZoneRecords', () => {
       floorBounds: [],
       disabled: null,
     });
-    expect(records.every((zone) => zone.disabled === 0)).toBe(true);
+    expect(records.every((zone) => zone.disabled === false)).toBe(true);
   });
 
   it('当子区域有刷新点时应沿父链汇总等级区间并取并集', () => {
@@ -265,12 +265,12 @@ describe('buildZoneRecords · 运营禁用', () => {
     };
     const { records, searchIndex } = buildZoneRecords(makeTables(), new Map(), disables);
     const naxx = records.find((zone) => zone.id === 3456);
-    expect(naxx?.disabled).toBe(1);
+    expect(naxx?.disabled).toBe(true);
     expect(naxx?.detail_json).toMatchObject({
       disabled: { sources: ['disables'], modes: [1, 2], comment: 'Naxxramas' },
     });
     expect(searchIndex.find((row) => row.entity_id === 3456)?.cu_flags).toBe(0);
-    expect(records.find((zone) => zone.id === 12)).toMatchObject({ disabled: 0 });
+    expect(records.find((zone) => zone.id === 12)).toMatchObject({ disabled: false });
   });
 
   it('当封禁模块两列都命中时应合并来源与去重备注，任一列为 NULL 的行不计', () => {
@@ -298,6 +298,6 @@ describe('buildZoneRecords · 运营禁用', () => {
     expect(byId.get(12)?.detail_json).toMatchObject({
       disabled: { sources: ['keepout'], modes: [], comment: '艾尔文封禁' },
     });
-    expect(byId.get(429)?.disabled).toBe(0);
+    expect(byId.get(429)?.disabled).toBe(false);
   });
 });

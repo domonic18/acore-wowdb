@@ -119,18 +119,27 @@ export class QualityGateError extends Error {
   }
 }
 
-/** 限量冒烟时只保留本次构建物品的 carry-over 行，守卫的物品外键比对才能成立 */
+/**
+ * 只保留本轮物品的 carry-over 行：限量冒烟下物品表只有子集；全量下源库删物品后，物体 / 商人 / 任务 / 法术
+ * 管道上一轮按旧物品集写入的行会悬空，而归属管道在读到新物品集前不会重建它们，不剔除守卫永远无法通过
+ */
 function limitCarryOverToItems(
   bundle: CarryOverBundle,
-  validItemIds: ReadonlySet<number> | null,
-): CarryOverBundle {
-  if (!validItemIds) return bundle;
-  const keep = (row: Readonly<Record<string, unknown>>): boolean =>
-    validItemIds.has(Number(row.item_id));
+  validItemIds: ReadonlySet<number>,
+): { bundle: CarryOverBundle; dropped: number } {
+  let dropped = 0;
+  const keep = (row: Readonly<Record<string, unknown>>): boolean => {
+    const kept = validItemIds.has(Number(row.item_id));
+    if (!kept) dropped++;
+    return kept;
+  };
   return {
-    ...bundle,
-    wowdb_item_sources: filterCarryOver('wowdb_item_sources', bundle.wowdb_item_sources, keep),
-    wowdb_loot_index: filterCarryOver('wowdb_loot_index', bundle.wowdb_loot_index, keep),
+    bundle: {
+      ...bundle,
+      wowdb_item_sources: filterCarryOver('wowdb_item_sources', bundle.wowdb_item_sources, keep),
+      wowdb_loot_index: filterCarryOver('wowdb_loot_index', bundle.wowdb_loot_index, keep),
+    },
+    dropped,
   };
 }
 
@@ -193,10 +202,16 @@ export async function runItemsSync(
     const sources = buildCreatureItemSources(loot, validItemIds);
     const disenchant = buildDisenchantLoot(loot, validItemIds);
     // 共享表整表重建：商人 / 容器 / 钓鱼 / 采集等其余来源的行从线上表原样带入
-    const carryOver = limitCarryOverToItems(
+    const { bundle: carryOver, dropped: danglingCarryOver } = limitCarryOverToItems(
       await readCarryOver(wowDb, ITEM_CARRY_OVER_OWNERS),
-      limited ? validItemIds : null,
+      validItemIds,
     );
+    if (danglingCarryOver > 0) {
+      log.warn(
+        { dropped: danglingCarryOver },
+        '共享表 carry-over 行引用了本轮不存在的物品，已剔除；归属管道下轮重建后对齐',
+      );
+    }
     // source_mask 按位叠加：同一材料既可能掉落也可能由分解获得；其余来源取自 carry-over 行
     const sourceMaskByItemId = new Map(sources.sourceMaskByItemId);
     for (const [itemId, mask] of disenchant.sourceMaskByItemId) {
@@ -310,6 +325,7 @@ export async function runMigrate(wowDb: WowDbClient, log: Logger): Promise<void>
       applied: result.appliedStatements,
       skippedExisting: result.skippedExisting,
       tables: result.tableCount,
+      runtimeGrants: result.runtimeGrants,
     },
     '迁移完成',
   );

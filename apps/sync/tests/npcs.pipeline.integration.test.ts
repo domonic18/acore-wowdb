@@ -44,9 +44,9 @@ describe('npcs.pipeline 真实库集成测试', () => {
   let redis: Redis | undefined;
 
   beforeAll(async () => {
-    if (!env.WOWDB_MYSQL_DATABASE.endsWith('_test')) {
+    if (!env.WOWDB_PG_DATABASE.endsWith('_test')) {
       throw new Error(
-        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_MYSQL_DATABASE=${env.WOWDB_MYSQL_DATABASE}`,
+        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_PG_DATABASE=${env.WOWDB_PG_DATABASE}`,
       );
     }
     worldDb = createWorldDb({
@@ -57,11 +57,11 @@ describe('npcs.pipeline 真实库集成测试', () => {
       database: env.ACORE_WORLD_MYSQL_DATABASE,
     });
     wowDb = createWowDb({
-      host: env.WOWDB_MYSQL_HOST,
-      port: env.WOWDB_MYSQL_PORT,
-      user: env.WOWDB_MYSQL_USER,
-      password: env.WOWDB_MYSQL_PASSWORD,
-      database: env.WOWDB_MYSQL_DATABASE,
+      host: env.WOWDB_PG_HOST,
+      port: env.WOWDB_PG_PORT,
+      user: env.WOWDB_PG_USER,
+      password: env.WOWDB_PG_PASSWORD,
+      database: env.WOWDB_PG_DATABASE,
     });
     if (env.REDIS_URL) {
       redis = new Redis(env.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 2 });
@@ -240,8 +240,8 @@ describe('npcs.pipeline 真实库集成测试', () => {
 
     const [named] = await wowDb.query<{ type_n: number; family_n: number; family_icon_n: number }>(
       `SELECT
-         (SELECT COUNT(*) FROM wowdb_creatures WHERE JSON_UNQUOTE(JSON_EXTRACT(detail_json, '$.typeNameZh')) = '测试类型') AS type_n,
-         (SELECT COUNT(*) FROM wowdb_creatures WHERE JSON_UNQUOTE(JSON_EXTRACT(detail_json, '$.familyNameZh')) = '测试家族') AS family_n,
+         (SELECT COUNT(*) FROM wowdb_creatures WHERE detail_json->>'typeNameZh' = '测试类型') AS type_n,
+         (SELECT COUNT(*) FROM wowdb_creatures WHERE detail_json->>'familyNameZh' = '测试家族') AS family_n,
          (SELECT COUNT(*) FROM wowdb_creatures WHERE icon = 'test_icon') AS family_icon_n`,
     );
     expect(Number(named?.type_n)).toBeGreaterThan(0);
@@ -253,9 +253,9 @@ describe('npcs.pipeline 真实库集成测试', () => {
       `SELECT
          (SELECT COUNT(*) FROM wowdb_creatures WHERE side = 2) AS side_n,
          (SELECT COUNT(*) FROM wowdb_creatures
-           WHERE JSON_UNQUOTE(JSON_EXTRACT(detail_json, '$.reaction.alliance')) = 'hostile') AS hostile_n,
+           WHERE detail_json->'reaction'->>'alliance' = 'hostile') AS hostile_n,
          (SELECT COUNT(*) FROM wowdb_creatures
-           WHERE JSON_UNQUOTE(JSON_EXTRACT(detail_json, '$.factionNameZh')) = '测试阵营') AS name_n`,
+           WHERE detail_json->>'factionNameZh' = '测试阵营') AS name_n`,
     );
     expect(Number(factioned?.side_n)).toBe(hordeSideCount);
     expect(Number(factioned?.hostile_n)).toBe(hordeSideCount);
@@ -281,7 +281,7 @@ describe('npcs.pipeline 真实库集成测试', () => {
     expect(Number(projected?.creature_zone)).toBeGreaterThan(0);
 
     const [runRow] = await wowDb.query<{ status: string; sync_version: string }>(
-      'SELECT status, sync_version FROM wowdb_sys_sync_runs WHERE id = ?',
+      'SELECT status, sync_version FROM wowdb_sys_sync_runs WHERE id = $1',
       [first.runId],
     );
     expect(runRow).toEqual({ status: 'succeeded', sync_version: first.syncVersion });
@@ -291,9 +291,15 @@ describe('npcs.pipeline 真实库集成测试', () => {
       expect(published).toBe(first.syncVersion);
     }
 
-    const residual = await wowDb.query<{ table_name: string }>(
-      `SELECT TABLE_NAME AS table_name FROM information_schema.TABLES
-        WHERE TABLE_SCHEMA = DATABASE() AND (TABLE_NAME LIKE '%\\_\\_next' OR TABLE_NAME LIKE '%\\_\\_old')`,
+    const residual = await wowDb.query<{ name: string }>(
+      `SELECT tablename AS name FROM pg_tables
+         WHERE schemaname = current_schema() AND tablename ~ '__(next|old)$'
+       UNION ALL
+       SELECT indexname AS name FROM pg_indexes
+         WHERE schemaname = current_schema() AND indexname ~ '__(next|old)$'
+       UNION ALL
+       SELECT sequencename AS name FROM pg_sequences
+         WHERE schemaname = current_schema() AND sequencename ~ '__(next|old)$'`,
     );
     expect(residual).toHaveLength(0);
 

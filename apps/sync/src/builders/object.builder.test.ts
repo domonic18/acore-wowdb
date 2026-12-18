@@ -263,7 +263,7 @@ describe('buildObjectItemSources', () => {
       drop_chance: 100,
       min_count: 1,
       max_count: 1,
-      is_quest_required: 0,
+      is_quest_required: false,
       reference_chain: null,
     });
     expect(lootIndexRows.some((row) => row.item_id === 9999)).toBe(false);

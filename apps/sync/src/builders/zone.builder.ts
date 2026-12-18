@@ -144,7 +144,7 @@ export function buildZoneRecords(
       max_level: range?.maxLevel ?? 0,
       floor_count: tables.floorCountByMap.get(area.mapId) ?? 1,
       expansion: map?.expansion ?? 0,
-      disabled: disabled ? 1 : 0,
+      disabled: disabled !== null,
       detail_json: zoneDetailJsonSchema.parse({
         areaBit: area.areaBit,
         explorationLevel: area.explorationLevel,

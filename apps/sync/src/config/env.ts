@@ -15,12 +15,12 @@ const envSchema = z.object({
   ACORE_WORLD_MYSQL_PASSWORD: z.string().default(''),
   ACORE_WORLD_MYSQL_DATABASE: z.string().min(1),
 
-  // 目标库：派生库 acore_wowdb（39 张业务表原子切换 + 3 张控制表）
-  WOWDB_MYSQL_HOST: z.string().min(1),
-  WOWDB_MYSQL_PORT: z.coerce.number().int().min(1).max(65535).default(3306),
-  WOWDB_MYSQL_USER: z.string().min(1),
-  WOWDB_MYSQL_PASSWORD: z.string().default(''),
-  WOWDB_MYSQL_DATABASE: z.string().min(1),
+  // 目标库：派生库 acore_wowdb（PostgreSQL 16，35 张业务表事务化切表 + 3 张控制表）
+  WOWDB_PG_HOST: z.string().min(1),
+  WOWDB_PG_PORT: z.coerce.number().int().min(1).max(65535).default(5432),
+  WOWDB_PG_USER: z.string().min(1),
+  WOWDB_PG_PASSWORD: z.string().default(''),
+  WOWDB_PG_DATABASE: z.string().min(1),
 
   REDIS_URL: z.string().url().optional(),
   REDIS_KEY_PREFIX: z.string().min(1).default('wowdb:dev:'),

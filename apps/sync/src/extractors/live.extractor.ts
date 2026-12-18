@@ -1,8 +1,7 @@
 import type { DungeonFloorBounds, WorldMapBounds } from '@acore-wowdb/shared';
 import { zoneDetailJsonSchema } from '@acore-wowdb/shared';
-import type { RowDataPacket } from 'mysql2/promise';
 
-import type { WowDbClient } from '../loaders/target-db.js';
+import { quoteIdent, type WowDbClient } from '../loaders/target-db.js';
 
 /**
  * 线上派生库的实体引用：物体 / 商人管道不重建物品与生物，但守卫要求 loot_index / item_sources /
@@ -39,7 +38,7 @@ export interface LiveCreatureRef {
   readonly maxLevel: number;
 }
 
-interface LiveItemRow extends RowDataPacket {
+interface LiveItemRow {
   id: number;
   name_zh: string;
   name_en: string;
@@ -47,7 +46,7 @@ interface LiveItemRow extends RowDataPacket {
   source_mask: number;
 }
 
-interface LiveZoneRow extends RowDataPacket {
+interface LiveZoneRow {
   id: number;
   name_zh: string;
   name_en: string;
@@ -56,11 +55,11 @@ interface LiveZoneRow extends RowDataPacket {
   detail_json: unknown;
 }
 
-interface LiveIdRow extends RowDataPacket {
+interface LiveIdRow {
   id: number;
 }
 
-interface LiveCreatureRow extends RowDataPacket {
+interface LiveCreatureRow {
   id: number;
   name_zh: string;
   name_en: string;
@@ -123,11 +122,11 @@ export async function extractLiveEntityIds(
   wowDb: WowDbClient,
   table: 'wowdb_items' | 'wowdb_creatures' | 'wowdb_objects' | 'wowdb_spells',
 ): Promise<ReadonlySet<number>> {
-  const rows = await wowDb.query<LiveIdRow>(`SELECT id FROM \`${table}\``);
+  const rows = await wowDb.query<LiveIdRow>(`SELECT id FROM ${quoteIdent(table)}`);
   return new Set(rows.map((row) => Number(row.id)));
 }
 
-interface LiveDisplayIdRow extends RowDataPacket {
+interface LiveDisplayIdRow {
   display_id: number;
 }
 
@@ -186,7 +185,7 @@ export interface LiveItemDetail {
   readonly descriptionZh: string | null;
 }
 
-interface LiveItemDetailRow extends RowDataPacket {
+interface LiveItemDetailRow {
   id: number;
   name_zh: string;
   name_en: string;
@@ -208,7 +207,7 @@ export interface LiveSpellRef {
   readonly descriptionZh: string | null;
 }
 
-interface LiveSpellRow extends RowDataPacket {
+interface LiveSpellRow {
   id: number;
   name_zh: string;
   name_en: string;
@@ -225,7 +224,7 @@ export interface LiveSkillLineRef {
   readonly icon: string;
 }
 
-interface LiveSkillLineRow extends RowDataPacket {
+interface LiveSkillLineRow {
   id: number;
   category_id: number | null;
   category_name_zh: string;
@@ -247,7 +246,7 @@ async function queryByIds<T extends { id: number }>(
   for (let offset = 0; offset < unique.length; offset += ID_CHUNK_SIZE) {
     const chunk = unique.slice(offset, offset + ID_CHUNK_SIZE);
     const part = await wowDb.query<T>(
-      `${selectSql} WHERE id IN (${chunk.map(() => '?').join(',')})`,
+      `${selectSql} WHERE id IN (${chunk.map((_, i) => `$${i + 1}`).join(',')})`,
       chunk,
     );
     rows.push(...part);

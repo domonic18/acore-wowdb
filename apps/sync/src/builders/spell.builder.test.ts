@@ -351,7 +351,7 @@ describe('buildSpellRecords · 分类与可见性', () => {
     const result = build();
     const record = recordOf(result, 458);
     expect(record.category_type).toBe(8);
-    expect(record.is_mount).toBe(1);
+    expect(record.is_mount).toBe(true);
     expect(record.cu_flags).toBe(0);
     expect(result.mounts).toContainEqual({
       spell_id: 458,

@@ -30,7 +30,7 @@ function makeDb(live: Readonly<Record<string, readonly CarryOverRow[]>>): {
   const db = {
     query: async <T extends object>(sql: string, params: readonly unknown[] = []) => {
       calls.push({ sql, params });
-      const table = /FROM `(wowdb_\w+)`/.exec(sql)?.[1] ?? '';
+      const table = /FROM "(wowdb_\w+)"/.exec(sql)?.[1] ?? '';
       const rows = (live[table] ?? []).filter((row) => !params.includes(Object.values(row)[0]));
       return rows as T[];
     },
@@ -65,21 +65,21 @@ describe('readCarryOver', () => {
     expect(result.countsByOwner.has('npc')).toBe(false);
     expect(bundle.wowdb_spawns).toBeUndefined();
     expect(calls[0]?.params).toEqual(['npc']);
-    expect(calls[0]?.sql).toContain('FROM `wowdb_search_index` WHERE NOT ((entity_type = ?))');
+    expect(calls[0]?.sql).toContain('FROM "wowdb_search_index" WHERE NOT ((entity_type = $1))');
   });
 
   it('当同一表有多个重建归属时应以 OR 组合排除条件', async () => {
     const { db, calls } = makeDb({ wowdb_loot_index: [] });
     await readCarryOver(db, { wowdb_loot_index: [['creature'], ['disenchant']] });
     expect(calls[0]?.params).toEqual(['creature', 'disenchant']);
-    expect(calls[0]?.sql).toContain('NOT ((loot_type = ?) OR (loot_type = ?))');
+    expect(calls[0]?.sql).toContain('NOT ((loot_type = $1) OR (loot_type = $2))');
   });
 
   it('当归属为两列时应按 (source_type AND ref_type) 排除', async () => {
     const { db, calls } = makeDb({ wowdb_item_sources: [] });
     await readCarryOver(db, { wowdb_item_sources: [['drop', 'creature']] });
     expect(calls[0]?.params).toEqual(['drop', 'creature']);
-    expect(calls[0]?.sql).toContain('NOT ((source_type = ? AND ref_type = ?))');
+    expect(calls[0]?.sql).toContain('NOT ((source_type = $1 AND ref_type = $2))');
     expect(calls[0]?.sql).toContain('extra_json');
   });
 

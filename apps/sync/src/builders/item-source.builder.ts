@@ -82,7 +82,7 @@ export function buildDisenchantLoot(
         max_count: row.maxCount,
         loot_mode: row.lootMode,
         difficulty_tag: row.difficultyTag,
-        is_quest_required: row.isQuestRequired ? 1 : 0,
+        is_quest_required: row.isQuestRequired,
         reference_chain: row.referenceChain,
         condition_desc: null,
       });
@@ -117,7 +117,7 @@ function appendCreatureRows(
       max_count: row.maxCount,
       loot_mode: row.lootMode,
       difficulty_tag: row.difficultyTag,
-      is_quest_required: row.isQuestRequired ? 1 : 0,
+      is_quest_required: row.isQuestRequired,
       reference_chain: row.referenceChain,
       condition_desc: null,
     });

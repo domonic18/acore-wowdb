@@ -143,7 +143,7 @@ export function buildCreatureRecord(
     zone_id: ctx.zoneIdByEntityId.get(row.entry) ?? null,
     base_creature_id: ctx.baseCreatureIdByEntry.get(row.entry) ?? null,
     difficulty_ids_json: difficultyIds,
-    is_boss: isBoss ? 1 : 0,
+    is_boss: isBoss,
     cu_flags: visibility.cuFlags,
     detail_json: detailJson,
   };

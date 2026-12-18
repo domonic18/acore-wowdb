@@ -168,10 +168,10 @@ describe('buildCreatureRecord', () => {
   });
 
   it.each([
-    ['rank 为 3（世界首领）', { rank: 3 }, 1],
-    ['type_flags 命中 BOSS_MOB', { type_flags: 0x4 }, 1],
-    ['rank 与 type_flags 均为普通', { rank: 1, type_flags: 0x8 }, 0],
-  ])('当 %s 时 is_boss 应为 %i', (_case, overrides, expected) => {
+    ['rank 为 3（世界首领）', { rank: 3 }, true],
+    ['type_flags 命中 BOSS_MOB', { type_flags: 0x4 }, true],
+    ['rank 与 type_flags 均为普通', { rank: 1, type_flags: 0x8 }, false],
+  ])('当 %s 时 is_boss 应为 %s', (_case, overrides, expected) => {
     expect(buildCreatureRecord(makeRow(overrides), makeContext()).is_boss).toBe(expected);
   });
 

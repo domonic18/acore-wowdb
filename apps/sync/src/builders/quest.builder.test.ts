@@ -243,8 +243,8 @@ describe('buildQuestRecords · 宽表字段', () => {
       quest_type: 83,
       side: 1,
       quest_flags: 8,
-      is_daily: 0,
-      is_repeatable: 0,
+      is_daily: false,
+      is_repeatable: false,
       exclusive_group: 0,
       reward_xp: 9550,
       reward_money: 17400,
@@ -332,7 +332,7 @@ describe('buildQuestRecords · 宽表字段', () => {
       }),
       makeContext(),
     );
-    expect(result.records[0]).toMatchObject({ is_daily: 1, is_repeatable: 1 });
+    expect(result.records[0]).toMatchObject({ is_daily: true, is_repeatable: true });
   });
 
   it('当为 TRACKING / UNAVAILABLE 或 MinLevel 超过 80 时应带排除标记且不进来源', () => {

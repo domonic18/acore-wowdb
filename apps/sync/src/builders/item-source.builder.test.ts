@@ -157,7 +157,7 @@ describe('buildDisenchantLoot', () => {
       max_count: 3,
       loot_mode: 1,
       difficulty_tag: '',
-      is_quest_required: 0,
+      is_quest_required: false,
       reference_chain: null,
       condition_desc: null,
     });

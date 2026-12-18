@@ -34,7 +34,7 @@ const QUEST_REF_TYPES = new Set([
   'reward_next_quest',
 ]);
 
-/** mysql2 对 JSON 列按连接配置可能返回已解析对象或字符串，统一成对象再断言 */
+/** pg 对 jsonb 列返回已解析对象；兼容字符串形式统一成对象再断言 */
 function asJson(value: unknown): unknown {
   return typeof value === 'string' ? JSON.parse(value) : value;
 }
@@ -113,9 +113,9 @@ describe('quests 管道真实库集成测试', () => {
   let redis: Redis | undefined;
 
   beforeAll(async () => {
-    if (!env.WOWDB_MYSQL_DATABASE.endsWith('_test')) {
+    if (!env.WOWDB_PG_DATABASE.endsWith('_test')) {
       throw new Error(
-        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_MYSQL_DATABASE=${env.WOWDB_MYSQL_DATABASE}`,
+        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_PG_DATABASE=${env.WOWDB_PG_DATABASE}`,
       );
     }
     worldDb = createWorldDb({
@@ -126,11 +126,11 @@ describe('quests 管道真实库集成测试', () => {
       database: env.ACORE_WORLD_MYSQL_DATABASE,
     });
     wowDb = createWowDb({
-      host: env.WOWDB_MYSQL_HOST,
-      port: env.WOWDB_MYSQL_PORT,
-      user: env.WOWDB_MYSQL_USER,
-      password: env.WOWDB_MYSQL_PASSWORD,
-      database: env.WOWDB_MYSQL_DATABASE,
+      host: env.WOWDB_PG_HOST,
+      port: env.WOWDB_PG_PORT,
+      user: env.WOWDB_PG_USER,
+      password: env.WOWDB_PG_PASSWORD,
+      database: env.WOWDB_PG_DATABASE,
     });
     if (env.REDIS_URL) {
       redis = new Redis(env.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 2 });
@@ -452,7 +452,7 @@ describe('quests 管道真实库集成测试', () => {
       side: number;
       reward_xp: number;
       reward_money: number;
-      is_repeatable: number;
+      is_repeatable: boolean;
       detail_json: unknown;
     }>('SELECT * FROM wowdb_quests WHERE id = 7');
     expect(quest7).toMatchObject({
@@ -465,7 +465,7 @@ describe('quests 管道真实库集成测试', () => {
       side: 1,
       reward_xp: 170,
       reward_money: 25,
-      is_repeatable: 0,
+      is_repeatable: false,
     });
     const detail7 = asJson(quest7?.detail_json) as {
       text: { zh: Record<string, string> };
@@ -512,11 +512,11 @@ describe('quests 管道真实库集成测试', () => {
 
     // ── 焦点任务：2 沙普塔隆的爪子（互斥组 -2、前置 6383 / 后续 247、声望第 5 档 250）；16 为可重复任务 ──
     const [quest2] = await wowDb.query<{
-      is_repeatable: number;
+      is_repeatable: boolean;
       exclusive_group: number;
       detail_json: unknown;
     }>('SELECT is_repeatable, exclusive_group, detail_json FROM wowdb_quests WHERE id = 2');
-    expect(quest2).toMatchObject({ is_repeatable: 0, exclusive_group: -2 });
+    expect(quest2).toMatchObject({ is_repeatable: false, exclusive_group: -2 });
     expect(actualRelations).toContain('2:prev_quest:6383');
     expect(actualRelations).toContain('2:next_quest:247');
     expect(
@@ -526,7 +526,7 @@ describe('quests 管道真实库集成测试', () => {
     const [quest16] = await wowDb.query<{ is_repeatable: number }>(
       'SELECT is_repeatable FROM wowdb_quests WHERE id = 16',
     );
-    expect(Number(quest16?.is_repeatable)).toBe(1);
+    expect(quest16?.is_repeatable).toBe(true);
 
     // 15 调查回音山：前置 7 / RewardNextQuest 21 / 目标 257 / 接交均为 197（实体关系仅在 NPC 已在线上时成立）
     for (const [key, live] of [
@@ -609,7 +609,7 @@ describe('quests 管道真实库集成测试', () => {
         drop_chance: number | null;
         extra_json: unknown;
       }>(
-        'SELECT source_type, ref_type, zone_id, drop_chance, extra_json FROM wowdb_item_sources WHERE item_id = ? AND ref_id = ?',
+        'SELECT source_type, ref_type, zone_id, drop_chance, extra_json FROM wowdb_item_sources WHERE item_id = $1 AND ref_id = $2',
         [itemId, questId],
       );
       const [questRow] = await wowDb.query<{
@@ -617,7 +617,7 @@ describe('quests 管道真实库集成测试', () => {
         title_en: string;
         quest_level: number;
         zone_id: number | null;
-      }>('SELECT title_zh, title_en, quest_level, zone_id FROM wowdb_quests WHERE id = ?', [
+      }>('SELECT title_zh, title_en, quest_level, zone_id FROM wowdb_quests WHERE id = $1', [
         questId,
       ]);
       expect(sourceRow).toMatchObject({
@@ -635,7 +635,7 @@ describe('quests 管道真实库集成测试', () => {
 
     // 同步记录与残留影子表
     const [run] = await wowDb.query<{ status: string; dbc_fingerprint: string }>(
-      'SELECT status, dbc_fingerprint FROM wowdb_sys_sync_runs WHERE id = ?',
+      'SELECT status, dbc_fingerprint FROM wowdb_sys_sync_runs WHERE id = $1',
       [quests.runId],
     );
     expect(run?.status).toBe('succeeded');
@@ -643,9 +643,15 @@ describe('quests 管道真实库集成测试', () => {
       /^QX:[0-9a-f]{8},QF:[0-9a-f]{8},QS:[0-9a-f]{8},QI:[0-9a-f]{8},FC:[0-9a-f]{8}$/,
     );
 
-    const residual = await wowDb.query<{ table_name: string }>(
-      `SELECT TABLE_NAME AS table_name FROM information_schema.TABLES
-        WHERE TABLE_SCHEMA = DATABASE() AND (TABLE_NAME LIKE '%\\_\\_next' OR TABLE_NAME LIKE '%\\_\\_old')`,
+    const residual = await wowDb.query<{ name: string }>(
+      `SELECT tablename AS name FROM pg_tables
+         WHERE schemaname = current_schema() AND tablename ~ '__(next|old)$'
+       UNION ALL
+       SELECT indexname AS name FROM pg_indexes
+         WHERE schemaname = current_schema() AND indexname ~ '__(next|old)$'
+       UNION ALL
+       SELECT sequencename AS name FROM pg_sequences
+         WHERE schemaname = current_schema() AND sequencename ~ '__(next|old)$'`,
     );
     expect(residual).toHaveLength(0);
   });

@@ -1,4 +1,3 @@
-import type { RowDataPacket } from 'mysql2/promise';
 import { CU_FLAGS } from '@acore-wowdb/shared';
 
 import type { ZoneCreatureLevelRow } from '../parsers/zone-levels.js';
@@ -254,7 +253,7 @@ export async function extractZoneProjector(dbcSource: DbcSource): Promise<ZonePr
   return createZoneProjector(tables.projection);
 }
 
-interface ZoneCreatureLevelDbRow extends RowDataPacket {
+interface ZoneCreatureLevelDbRow {
   zone_id: number;
   min_level: number;
   max_level: number;
@@ -275,7 +274,7 @@ export async function extractZoneCreatureLevels(
      FROM wowdb_spawns s
      JOIN wowdb_creatures c ON c.id = s.entity_id AND s.entity_type = 'creature'
      WHERE s.zone_id IS NOT NULL AND c.min_level > 0 AND c.npc_flags = 0
-       AND (c.cu_flags & ?) = 0 AND c.creature_type NOT IN (0, 8, 10, 11, 12, 13)
+       AND (c.cu_flags & $1) = 0 AND c.creature_type NOT IN (0, 8, 10, 11, 12, 13)
      GROUP BY s.zone_id, c.id, c.min_level, c.max_level`,
     [CU_FLAGS.EXCLUDE_FOR_LISTVIEW],
   );

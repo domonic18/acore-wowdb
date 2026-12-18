@@ -14,6 +14,7 @@ catalog:
   '@types/cors': ^2.8.19
   '@types/express': ^5.0.6
   '@types/node': ^22.20.8
+  '@types/pg': ^8.23.1
   '@types/react': ^19.3.3
   '@types/react-dom': ^19.3.0
   '@types/supertest': ^7.2.1
@@ -29,6 +30,7 @@ catalog:
   kysely: ^0.29.9
   lucide-react: ^1.91.0
   mysql2: ^3.26.6
+  pg: ^8.23.1
   pino: ^10.4.0
   pino-http: ^11.0.0
   react: ^19.3.1

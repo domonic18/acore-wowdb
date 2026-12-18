@@ -102,7 +102,7 @@ function makeCreature(overrides: Partial<CreatureRecord> = {}): CreatureRecord {
     zone_id: 4812,
     base_creature_id: null,
     difficulty_ids_json: [],
-    is_boss: 1,
+    is_boss: true,
     cu_flags: 0,
     detail_json: null,
     ...overrides,
@@ -137,7 +137,7 @@ describe('buildNpcSearchIndexRecords', () => {
       makeCreature({ cu_flags: CU_FLAGS.EXCLUDE_FOR_LISTVIEW }),
       true,
     );
-    const normal = computeNpcPopularity(makeCreature({ is_boss: 0 }), true);
+    const normal = computeNpcPopularity(makeCreature({ is_boss: false }), true);
     expect(hidden).toBe(0);
     expect(normal).toBe(180);
   });

@@ -30,7 +30,7 @@ import {
 const silentLogger = pino({ level: 'silent' });
 const OBJECT_LIMIT = 3000;
 
-/** mysql2 对 JSON 列按连接配置可能返回已解析对象或字符串，统一成对象再断言 */
+/** pg 对 jsonb 列返回已解析对象；兼容字符串形式统一成对象再断言 */
 function asJson(value: unknown): unknown {
   return typeof value === 'string' ? JSON.parse(value) : value;
 }
@@ -120,9 +120,9 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
   let redis: Redis | undefined;
 
   beforeAll(async () => {
-    if (!env.WOWDB_MYSQL_DATABASE.endsWith('_test')) {
+    if (!env.WOWDB_PG_DATABASE.endsWith('_test')) {
       throw new Error(
-        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_MYSQL_DATABASE=${env.WOWDB_MYSQL_DATABASE}`,
+        `安全守卫拦截：集成测试仅允许操作 *_test 库，当前 WOWDB_PG_DATABASE=${env.WOWDB_PG_DATABASE}`,
       );
     }
     worldDb = createWorldDb({
@@ -133,11 +133,11 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
       database: env.ACORE_WORLD_MYSQL_DATABASE,
     });
     wowDb = createWowDb({
-      host: env.WOWDB_MYSQL_HOST,
-      port: env.WOWDB_MYSQL_PORT,
-      user: env.WOWDB_MYSQL_USER,
-      password: env.WOWDB_MYSQL_PASSWORD,
-      database: env.WOWDB_MYSQL_DATABASE,
+      host: env.WOWDB_PG_HOST,
+      port: env.WOWDB_PG_PORT,
+      user: env.WOWDB_PG_USER,
+      password: env.WOWDB_PG_PASSWORD,
+      database: env.WOWDB_PG_DATABASE,
     });
     if (env.REDIS_URL) {
       redis = new Redis(env.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 2 });
@@ -193,7 +193,7 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
       max_level: number;
       floor_count: number;
       expansion: number;
-      disabled: number;
+      disabled: boolean;
       detail_json: unknown;
     }>('SELECT * FROM wowdb_zones ORDER BY id ASC');
     expect(zoneRows.map((row) => Number(row.id))).toEqual([12, 14, 429, 3456, 4395]);
@@ -216,8 +216,8 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
       hasMapTexture: true,
       disabled: null,
     });
-    // 运营禁用按源库 disables(sourceType 2) 与封禁模块判定：室外夹具区域不在禁用地图上，disabled 为 0 而不是缺列
-    expect(Number(elwynn?.disabled)).toBe(0);
+    // 运营禁用按源库 disables(sourceType 2) 与封禁模块判定：室外夹具区域不在禁用地图上，disabled 为 false 而不是缺列
+    expect(elwynn?.disabled).toBe(false);
     const disabledMapRows = await worldDb.query<{ entry: number; flags: number; comment: string }>(
       'SELECT entry, flags, comment FROM disables WHERE sourceType = 2 AND entry IN (0, 1, 533, 571)',
     );
@@ -234,7 +234,7 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
           Number(row.zoneID) === Number(zone.id),
       );
     for (const row of zoneRows) {
-      expect(Number(row.disabled)).toBe(isZoneDisabled(row) ? 1 : 0);
+      expect(row.disabled).toBe(isZoneDisabled(row));
       expect((asJson(row.detail_json) as { disabled?: unknown }).disabled !== null).toBe(
         isZoneDisabled(row),
       );
@@ -479,7 +479,7 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
 
     // 三条管道各写一行 succeeded 同步记录，且无残留影子表
     const runs = await wowDb.query<{ status: string; dbc_fingerprint: string }>(
-      'SELECT status, dbc_fingerprint FROM wowdb_sys_sync_runs WHERE id IN (?, ?, ?) ORDER BY id ASC',
+      'SELECT status, dbc_fingerprint FROM wowdb_sys_sync_runs WHERE id IN ($1, $2, $3) ORDER BY id ASC',
       [zones.runId, objects.runId, vendors.runId],
     );
     expect(runs.map((row) => row.status)).toEqual(['succeeded', 'succeeded', 'succeeded']);
@@ -489,9 +489,15 @@ describe('zones / objects / vendors 管道真实库集成测试', () => {
     expect(runs[1]?.dbc_fingerprint).toMatch(/^LK:[0-9a-f]{10},LT:[0-9a-f]{10}$/);
     expect(runs[2]?.dbc_fingerprint).toMatch(/^IEC:[0-9a-f]{10}$/);
 
-    const residual = await wowDb.query<{ table_name: string }>(
-      `SELECT TABLE_NAME AS table_name FROM information_schema.TABLES
-        WHERE TABLE_SCHEMA = DATABASE() AND (TABLE_NAME LIKE '%\\_\\_next' OR TABLE_NAME LIKE '%\\_\\_old')`,
+    const residual = await wowDb.query<{ name: string }>(
+      `SELECT tablename AS name FROM pg_tables
+         WHERE schemaname = current_schema() AND tablename ~ '__(next|old)$'
+       UNION ALL
+       SELECT indexname AS name FROM pg_indexes
+         WHERE schemaname = current_schema() AND indexname ~ '__(next|old)$'
+       UNION ALL
+       SELECT sequencename AS name FROM pg_sequences
+         WHERE schemaname = current_schema() AND sequencename ~ '__(next|old)$'`,
     );
     expect(residual).toHaveLength(0);
   });
