@@ -1,7 +1,11 @@
 SHELL := /bin/bash
 PROJECT := acore-wowdb
-COMPOSE_DEV := docker compose -f docker/docker-compose.dev.yml -p $(PROJECT) --env-file .env
-COMPOSE_PROD := docker compose -f docker/docker-compose.yml -p $(PROJECT) --env-file .env
+# 应用版本唯一真相源：根 VERSION（CI 镜像标签与构建参数同源）；导出给 recipe 子进程，compose / Vite / server 的版本自动一致
+APP_VERSION := $(strip $(shell cat VERSION))
+export APP_VERSION
+export VITE_APP_VERSION := $(APP_VERSION)
+COMPOSE_DEV := bash scripts/compose.sh dev
+COMPOSE_PROD := bash scripts/compose.sh prod
 
 .PHONY: help install dev dev-up dev-down world-up world-down world-import build check test coverage test-integration test-e2e up down logs migrate sync backup mcp-token config
 
@@ -28,24 +32,24 @@ world-import: ## 向本地 acore_world 源库导入 SQL（例：make world-impor
 	bash scripts/dev/world-import.sh $(ARGS)
 
 dev: dev-up ## 启动本地依赖栈并并行热重载 web + server
-	pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build
+	pnpm run build:libs
 	pnpm --parallel --filter @acore-wowdb/web --filter @acore-wowdb/server dev
 
 build: ## 全仓构建（含 apps/embed power.js 产出）
 	pnpm -r build
 
 check: ## 唯一质量闸门：类型检查 + Lint/格式 + 单元测试
-	pnpm typecheck && pnpm lint && pnpm test
+	pnpm check
 
 test: ## 运行全仓单元测试
 	pnpm test
 
 coverage: ## 运行全仓单元测试并强制各包覆盖率门槛（Vitest v8，门槛见各包 vitest.config.ts）
-	pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build
+	pnpm run build:libs
 	pnpm -r --if-present test:coverage
 
-test-integration: ## 运行集成测试（真实测试库 <库名>_test + Redis；连接串取自 .env 的 WOWDB_PG_URL，由各包 vitest.integration.config.ts 把库名重定向到 <基名>_test）
-	pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build
+test-integration: ## 运行集成测试（真实测试库 <库名>_test + Redis + 本地 MySQL 源库；连接串取自 .env 的 WOWDB_PG_URL，由各包 vitest.integration.config.ts 把库名重定向到 <基名>_test）
+	pnpm run build:libs
 	cd apps/sync && REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
 	cd apps/server && REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts
 

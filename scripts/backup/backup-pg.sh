@@ -51,7 +51,7 @@ if command -v pg_dump >/dev/null 2>&1; then
 else
   echo "[backup] 宿主机未安装 pg_dump，改经 compose 容器导出 ${PGDATABASE} → ${FINAL_FILE}"
   # -T 关闭伪终端，保证二进制流原样落盘
-  docker compose -f docker/docker-compose.dev.yml -p acore-wowdb --env-file .env \
+  bash scripts/compose.sh dev \
     exec -T postgres pg_dump \
     --username="$PGUSER" \
     --format=custom \

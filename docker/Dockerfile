@@ -12,11 +12,10 @@ WORKDIR /app
 RUN corepack enable
 
 ARG VITE_ASSET_BASE_URL=
-ARG VITE_APP_VERSION=dev
-ARG BUILD_SHA=unknown
-ARG BUILD_TIME=unknown
+ARG APP_VERSION=dev
 ENV VITE_ASSET_BASE_URL=${VITE_ASSET_BASE_URL}
-ENV VITE_APP_VERSION=${VITE_APP_VERSION}
+# 前端构建期版本与运行期 APP_VERSION 同源（Vite 只暴露 VITE_* 前缀），避免页面脚注与 /healthz 版本漂移
+ENV VITE_APP_VERSION=${APP_VERSION}
 
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
 COPY packages/shared/package.json packages/shared/package.json
@@ -40,9 +39,8 @@ RUN pnpm --filter @acore-wowdb/shared \
     --filter @acore-wowdb/server \
     -r build
 
-# 镜像内门禁：对外 power.js gzip 体积必须 ≤ 15KB
-RUN gzip -c apps/embed/dist/power.js | wc -c | \
-    awk '{ if ($1 > 15360) { printf "power.js gzip 体积超限: %d bytes (> 15360)\n", $1; exit 1 } else { printf "power.js gzip = %d bytes\n", $1 } }'
+# 镜像内门禁：对外 power.js gzip 体积必须 ≤ 15KB（上限常量与构建脚本 / 单测共用 apps/embed/scripts/limits.mjs）
+RUN node apps/embed/scripts/check-size.mjs
 
 # 导出最小生产依赖树（server + 其 workspace 依赖 shared/db 的编译产物）
 RUN pnpm --filter @acore-wowdb/server deploy --prod /prod/server
@@ -55,8 +53,8 @@ WORKDIR /app
 
 ARG BUILD_SHA=unknown
 ARG BUILD_TIME=unknown
-ARG APP_VERSION=0.1.0
-# 服务端 CSP 的 img-src 在运行时读 VITE_ASSET_BASE_URL（apps/server/src/app.ts），SCF 控制台环境变量不覆写，故随镜像带入
+ARG APP_VERSION=dev
+# 服务端 CSP 的 img-src 在运行时读 VITE_ASSET_BASE_URL（apps/server/src/config/env.ts 解析、app.ts 使用），SCF 控制台环境变量不覆写，故随镜像带入
 ARG VITE_ASSET_BASE_URL=
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \

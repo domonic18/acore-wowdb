@@ -24,7 +24,6 @@ env:
   # 强制 GitHub Actions 使用 Node.js 24 runtime，消除 Node 20 action 弃用警告
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
   NODE_VERSION: '22.22'
-  PNPM_VERSION: '9.15.9'
   REGISTRY: ccr.ccs.tencentyun.com
   NAMESPACE: ${{ secrets.TCR_NAMESPACE }}
   IMAGE_NAME: acore-wowdb
@@ -48,9 +47,8 @@ jobs:
         uses: actions/checkout@v4.2.2
 
       - name: Setup pnpm / 安装 pnpm
+        # version 缺省时 action 从根 package.json 的 packageManager 读取（pnpm 版本唯一真相源）
         uses: pnpm/action-setup@v4.1.0
-        with:
-          version: ${{ env.PNPM_VERSION }}
 
       - name: Setup Node.js / 安装 Node.js
         uses: actions/setup-node@v4.3.0
@@ -136,7 +134,6 @@ jobs:
           tags: ${{ steps.vars.outputs.image_tag }}
           build-args: |
             VITE_ASSET_BASE_URL=${{ env.VITE_ASSET_BASE_URL }}
-            VITE_APP_VERSION=${{ steps.vars.outputs.app_version }}
             APP_VERSION=${{ steps.vars.outputs.app_version }}
             BUILD_SHA=${{ steps.vars.outputs.sha_short }}
             BUILD_TIME=${{ steps.vars.outputs.build_time }}

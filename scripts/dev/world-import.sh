@@ -26,7 +26,7 @@ if [ -f .env ]; then
 fi
 
 readonly WORLD_DB="${ACORE_WORLD_MYSQL_DATABASE:-acore_world}"
-readonly COMPOSE=(docker compose -f docker/docker-compose.dev.yml -p acore-wowdb --env-file .env --profile world-mysql)
+readonly COMPOSE=(bash scripts/compose.sh dev --profile world-mysql)
 
 FILES=()
 

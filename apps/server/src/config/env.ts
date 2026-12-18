@@ -45,7 +45,7 @@ const envSchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
 
-  APP_VERSION: z.string().min(1).default('0.1.0'),
+  APP_VERSION: z.string().min(1).default('dev'),
   BUILD_SHA: z.string().min(1).default('dev'),
   BUILD_TIME: z.string().default(''),
 });

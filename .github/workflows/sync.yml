@@ -33,7 +33,6 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
-  PNPM_VERSION: '9.15.9'
 
 jobs:
   sync:
@@ -54,8 +53,9 @@ jobs:
           set -euo pipefail
           node -v
           pnpm -v
-          if [ "$(pnpm -v)" != "$PNPM_VERSION" ]; then
-            echo "::error::pnpm 版本应为 $PNPM_VERSION，实际 $(pnpm -v)"
+          EXPECTED_PNPM="$(node --input-type=module -e "import { readFileSync } from 'node:fs'; console.log(JSON.parse(readFileSync('package.json', 'utf8')).packageManager.replace(/^pnpm@/, ''))")"
+          if [ "$(pnpm -v)" != "$EXPECTED_PNPM" ]; then
+            echo "::error::pnpm 版本应为 $EXPECTED_PNPM（根 package.json packageManager），实际 $(pnpm -v)"
             exit 1
           fi
 
@@ -64,7 +64,7 @@ jobs:
 
       # 同步器经 tsx 直跑源码，@acore-wowdb/shared 与 @acore-wowdb/db 需先产出 dist/
       - name: Build workspace packages / 构建共享包
-        run: pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build
+        run: pnpm run build:libs
 
       # 干净 checkout 没有 .env，同步器的 env fail-fast 只能靠这里注入；
       # DBC_DIR / MPQ_DIR 是 runner 本机路径，由 self-hosted runner 服务环境变量提供（不进仓库与 GitHub variables）；

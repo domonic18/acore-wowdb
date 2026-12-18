@@ -7,7 +7,9 @@ import { createRenderer } from './renderer.js';
 import { deriveBaseUrl, markLink, observeMutations, scanLinks } from './scanner.js';
 import type { EmbedOptions, LinkRef } from './types.js';
 
-const VERSION = '0.1.0';
+declare const __EMBED_VERSION__: string;
+
+const VERSION = __EMBED_VERSION__;
 const HOVER_DELAY_MS = 120;
 
 declare global {

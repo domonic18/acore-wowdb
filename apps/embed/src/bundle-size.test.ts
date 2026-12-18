@@ -4,8 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
+import { GZIP_LIMIT } from '../scripts/limits.mjs';
+
 const bundlePath = fileURLToPath(new URL('../dist/power.js', import.meta.url));
-const GZIP_LIMIT = 15360;
 
 describe('power.js 产物体积与安全特征', () => {
   const source = readFileSync(bundlePath);
