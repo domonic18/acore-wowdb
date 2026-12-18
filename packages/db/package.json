@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "派生库 Schema 单一真相源：35 张表 DDL、Kysely 强类型定义与权威表清单",
+  "description": "派生库 Schema 单一真相源：39 张表（35 业务 + 4 控制）DDL、Kysely 强类型定义与权威表清单",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -20,13 +20,15 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "kysely": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

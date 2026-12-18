@@ -9,5 +9,19 @@ export default defineConfig({
     include: ['tests/**/*.test.tsx', 'src/**/*.test.ts'],
     exclude: ['**/*.integration.test.ts', '**/*.integration.test.tsx'],
     setupFiles: ['tests/setup.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}'],
+      reporter: ['text-summary'],
+      // 门槛取当前实测覆盖率的整数下界（只升不降）
+      thresholds: {
+        lines: 86,
+        statements: 86,
+        branches: 82,
+        functions: 82,
+        'src/features/**': { lines: 94, statements: 94, branches: 79, functions: 78 },
+      },
+    },
   },
 });

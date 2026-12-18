@@ -26,5 +26,27 @@ export default defineConfig({
       BUILD_SHA: 'test',
       BUILD_TIME: '1970-01-01T00:00:00Z',
     },
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.test.ts'],
+      reporter: ['text-summary'],
+      // 门槛取当前实测覆盖率的整数下界（只升不降）；repositories / mcp 深路径主要由真库集成测试覆盖，单测门槛只防回退
+      thresholds: {
+        lines: 42,
+        statements: 42,
+        branches: 84,
+        functions: 40,
+        'src/mcp/**': { lines: 39, statements: 39, branches: 80, functions: 39 },
+        'src/services/**': { lines: 62, statements: 62, branches: 88, functions: 48 },
+        'src/services/tooltip.service.ts': {
+          lines: 80,
+          statements: 80,
+          branches: 83,
+          functions: 66,
+        },
+        'src/repositories/**': { lines: 16, statements: 16, branches: 90, functions: 16 },
+      },
+    },
   },
 });

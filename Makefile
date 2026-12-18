@@ -3,7 +3,7 @@ PROJECT := acore-wowdb
 COMPOSE_DEV := docker compose -f docker/docker-compose.dev.yml -p $(PROJECT) --env-file .env
 COMPOSE_PROD := docker compose -f docker/docker-compose.yml -p $(PROJECT) --env-file .env
 
-.PHONY: help install dev dev-up dev-down world-up world-down world-import build check test test-integration test-e2e up down logs migrate sync backup mcp-token config
+.PHONY: help install dev dev-up dev-down world-up world-down world-import build check test coverage test-integration test-e2e up down logs migrate sync backup mcp-token config
 
 help: ## 显示可用命令
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -39,6 +39,10 @@ check: ## 唯一质量闸门：类型检查 + Lint/格式 + 单元测试
 
 test: ## 运行全仓单元测试
 	pnpm test
+
+coverage: ## 运行全仓单元测试并强制各包覆盖率门槛（Vitest v8，门槛见各包 vitest.config.ts）
+	pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build
+	pnpm -r --if-present test:coverage
 
 test-integration: ## 运行集成测试（真实测试库 <库名>_test + Redis；连接串取自 .env 的 WOWDB_PG_URL，由各包 vitest.integration.config.ts 把库名重定向到 <基名>_test）
 	pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build
