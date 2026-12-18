@@ -8,16 +8,16 @@
 
 - **全量游戏资料库（深色魔兽主题）**：物品、套装、NPC、任务（含 DAG 任务链）、法术（含公式解析）、物体、成就、区域与副本（含多难度）、阵营、专业配方、坐骑与小宠物、头衔 / 货币 / 节日；数据可见性与实用度排序对标 `db.nfuwow.com/80/`
 - **对外悬浮 Tooltip（对标 Wowhead Hover Tips）**：独立零依赖脚本 `/embed/power.js`（≤ 15KB gzipped + Shadow DOM 样式隔离），任何外部网站及同生态站点一行脚本接入，悬停本服物品 / 法术 / 任务 / 成就链接即显纯游戏原版黑框卡片，支持 `data-wowdb`（`ench` / `gems` / `pcs`）与可 CDN 缓存的 `GET /api/v1/tooltip/batch` 批量链接增强
-- **交互工具与生态集成**：全站中英文实时搜索、刷新点交互地图、80 级天赋模拟器、`?embed=1` iframe 无缝嵌入与高度上报协议、服务端 AoWoW 兼容 URL 重定向
+- **交互工具与生态集成**：全站中英文实时搜索、刷新点交互地图、`?embed=1` iframe 无缝嵌入与高度上报协议、服务端 AoWoW 兼容 URL 重定向
 - **鉴权 MCP 服务**：单端点 `POST /api/mcp` 无状态 Streamable HTTP，多令牌静态 Bearer 鉴权（全 CLI 管理，无 Web 后台）+ 五重安全闸门 + 围绕装备 / 任务 / 坐骑强化的 **18 个只读白名单工具** + 同步审计
 
 ## 技术栈
 
-- **工程组织**：`pnpm workspaces` 六包 Monorepo（`apps/{web,embed,server,sync}` + `packages/{shared,db}`），仓库根 `Makefile` 为唯一命令入口；Node.js ≥ 22.14（< 23）+ pnpm 9.15.x（`packageManager` 钉版）
-- **前端与 Tooltip SDK**：`apps/web`（React 19 + TypeScript 5.9 + Vite 6 + React Router 7 + Tailwind CSS v4 + shadcn/ui + TanStack Query v5 / Table v8）；`apps/embed`（独立零依赖 IIFE → `/embed/power.js` ≤ 15KB gzipped）
+- **工程组织**：`pnpm workspaces` 七包 Monorepo（`apps/{web,embed,server,sync}` + `packages/{shared,db}` + `e2e`），仓库根 `Makefile` 为唯一命令入口；Node.js ≥ 22.14（< 23）+ pnpm 9.15.x（`packageManager` 钉版）
+- **前端与 Tooltip SDK**：`apps/web`（React 19 + TypeScript 5.9 + Vite 6 + React Router 7 + Tailwind CSS v4 + TanStack Query v5）；`apps/embed`（独立零依赖 IIFE → `/embed/power.js` ≤ 15KB gzipped）
 - **后端**：`apps/server`（Node.js 22 LTS + Express 5 + TypeScript 5.9 + Kysely + pg + ioredis + Zod + `@modelcontextprotocol/sdk`）
 - **数据层与同步**：`packages/db` 管理 39 张表统一 Schema（35 张 `wowdb_*` 业务表 + 4 张 `wowdb_sys_*` 控制表，PostgreSQL 16；全文索引按目标库可用扩展三档自适应：pg_bigm 中文 2-gram → pg_trgm → 无索引）；离线同步器 `apps/sync` 只读融合 `acore_world` + `.dbc` 并走影子表 + 单事务切表
-- **部署**：多阶段 `docker/Dockerfile`（`node:22.14-alpine`，端口 `9000`，`/healthz` 探针）产出单镜像（静态 SPA + API + Tooltip + MCP），可运行在任意容器 / 函数镜像平台；仓库内 `.github/workflows/` 的构建、部署与数据同步流水线是运营者参考实现
+- **部署**：多阶段 `docker/Dockerfile`（`node:22.22-alpine`，端口 `9000`，`/healthz` 探针）产出单镜像（静态 SPA + API + Tooltip + MCP），可运行在任意容器 / 函数镜像平台；仓库内 `.github/workflows/` 的构建、部署与数据同步流水线是运营者参考实现
 
 ## 快速开始
 
@@ -126,13 +126,14 @@ make sync ARGS="verify"
 | `make help` | 列出全部命令 |
 | `make dev` / `make dev-up` / `make dev-down` | 依赖栈 + 热重载开发 / 仅起依赖栈 / 停依赖栈 |
 | `make check` | 唯一质量闸门：类型检查 + Lint/格式 + 单元测试 |
+| `make coverage` | 运行全仓单元测试并强制各包覆盖率门槛（Vitest v8，门槛见各包 `vitest.config.ts`） |
 | `make build` | 全仓构建（含 `power.js` 体积门禁） |
 | `make migrate` | 应用派生库表结构（幂等，需 `.env` 的 `WOWDB_PG_URL`；全文索引按可用扩展三档自适应） |
 | `make sync ARGS="..."` | 本地运行同步器（默认 `verify`；`dbc list/check/extract` 零数据库零网络） |
 | `make world-up` / `make world-down` | 启动 / 停止可选的本地 `acore_world` 源库（MySQL 8.0，数据保留） |
 | `make world-import ARGS="<path>"` | 向本地源库导入 AzerothCore SQL |
 | `make test-integration` | 集成测试（真实 `<库名>_test` + Redis + 源库） |
-| `make test-e2e` | Playwright E2E（需先 `make up` 并导出 `E2E_BASE_URL`） |
+| `make test-e2e` | Playwright E2E（规划中：当前仅保留 healthz 冒烟脚手架，未挂 CI） |
 | `make up` / `make down` / `make logs` | 全栈容器模拟栈（app + postgres + redis） |
 | `make backup` | PostgreSQL 逻辑备份（`pg_dump -Fc`，保留 14 天） |
 | `make mcp-token ARGS="..."` | MCP 令牌生命周期 CLI |

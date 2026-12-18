@@ -47,3 +47,7 @@ workspace/world-mysql/*
 !workspace/assets/
 workspace/assets/*
 !workspace/assets/.gitkeep
+
+# 内部文档与 cc-connect 会话目录：含生产 IP / 网段 / 桶名与机器人配置，永不入库（本仓库公开）
+docs/
+.cc-connect/
