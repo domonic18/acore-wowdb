@@ -1,6 +1,11 @@
 import { z } from 'zod';
 
-import { ENTITY_PATH_SEGMENTS, ENTITY_TYPES, type EntityType } from '../constants/game.js';
+import {
+  ENTITY_LIST_SEGMENTS,
+  ENTITY_PATH_SEGMENTS,
+  ENTITY_TYPES,
+  type EntityType,
+} from '../constants/game.js';
 
 export const entityTypeSchema = z.enum(ENTITY_TYPES);
 
@@ -74,6 +79,11 @@ export function entityDetailSegment(entityType: EntityType): string {
 /** 站内详情页路径（/item/49623）：web 链接、兼容重定向、MCP / Tooltip 的 URL 都只从这里拼 */
 export function entityDetailPath(entityType: EntityType, id: number): string {
   return `${entityDetailSegment(entityType)}/${id}`;
+}
+
+/** 站内列表页路径（/items）：兼容重定向与流量归类从这里取段 */
+export function entityListPath(entityType: EntityType): string {
+  return `/${ENTITY_LIST_SEGMENTS[entityType]}`;
 }
 
 /** 生成站内详情页绝对 URL */

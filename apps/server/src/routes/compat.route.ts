@@ -1,11 +1,11 @@
-import { entityDetailSegment, type EntityType } from '@acore-wowdb/shared';
+import { entityDetailSegment, entityListPath, type EntityType } from '@acore-wowdb/shared';
 import { Router, type IRouter } from 'express';
 
 /**
  * AoWoW 兼容链接：`/?item=49623`、`/?npc=2784`、`/?search=…`、`/?items=2` 等（acore-ranking 等兄弟站点
  * 与外部攻略仍在使用）→ 服务端 301/302 到语义化路径。只处理 GET/HEAD 的根路径；
  * 参数非法（非正整数、重复参数）时放行到 SPA 首页，不做猜测性跳转。
- * 新实体上线时在 ENTITY_PARAMS / LIST_ROUTES 逐条追加（已覆盖全部 13 种实体类型；坐骑没有 AoWoW 参数）。
+ * 新实体上线时在 ENTITY_PARAMS / LIST_PARAMS 逐条追加（已覆盖全部 13 种实体类型；坐骑没有 AoWoW 参数）。
  */
 export const compatRouter: IRouter = Router();
 
@@ -26,21 +26,25 @@ const ENTITY_PARAMS: Readonly<Record<string, EntityType>> = {
   currency: 'currency',
 };
 
-const LIST_ROUTES: Readonly<Record<string, { to: string; classFilter: boolean }>> = {
-  items: { to: '/items', classFilter: true },
-  npcs: { to: '/npcs', classFilter: false },
-  objects: { to: '/objects', classFilter: false },
-  zones: { to: '/zones', classFilter: false },
-  quests: { to: '/quests', classFilter: false },
-  spells: { to: '/spells', classFilter: false },
-  itemsets: { to: '/item-sets', classFilter: false },
-  achievements: { to: '/achievements', classFilter: false },
-  factions: { to: '/factions', classFilter: false },
-  skills: { to: '/skills', classFilter: false },
-  events: { to: '/events', classFilter: false },
-  titles: { to: '/titles', classFilter: false },
-  currencies: { to: '/currencies', classFilter: false },
+/** AoWoW 列表参数名 → 实体类型；目标路径由 shared 的 ENTITY_LIST_SEGMENTS 生成，这里不再各写一份路由段 */
+const LIST_PARAMS: Readonly<Record<string, EntityType>> = {
+  items: 'item',
+  npcs: 'npc',
+  objects: 'object',
+  zones: 'zone',
+  quests: 'quest',
+  spells: 'spell',
+  itemsets: 'item_set',
+  achievements: 'achievement',
+  factions: 'faction',
+  skills: 'skill',
+  events: 'event',
+  titles: 'title',
+  currencies: 'currency',
 };
+
+/** 唯一接受分类过滤的列表参数：`?items=2` → `/items?class=2`，其余列表参数的值一律忽略 */
+const LIST_CLASS_FILTER_PARAM = 'items';
 
 const POSITIVE_ID_RE = /^[1-9]\d*$/;
 /** 物品大类 0–16（与 shared ITEM_CLASS_NAMES_ZH 对齐），超出即视为无效 */
@@ -77,14 +81,14 @@ compatRouter.get('/', (req, res, next) => {
   }
 
   if (target === null) {
-    for (const [param, rule] of Object.entries(LIST_ROUTES)) {
+    for (const [param, entityType] of Object.entries(LIST_PARAMS)) {
       if (!(param in query)) continue;
       const raw = singleString(query[param]);
-      if (rule.classFilter && raw !== null && ITEM_CLASS_RE.test(raw)) {
-        target = `${rule.to}?class=${raw}`;
-      } else {
-        target = rule.to;
-      }
+      const classFilter =
+        param === LIST_CLASS_FILTER_PARAM && raw !== null && ITEM_CLASS_RE.test(raw);
+      target = classFilter
+        ? `${entityListPath(entityType)}?class=${raw}`
+        : entityListPath(entityType);
       break;
     }
   }

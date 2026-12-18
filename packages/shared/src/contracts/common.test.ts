@@ -5,6 +5,7 @@ import {
   buildEntityUrl,
   entityDetailPath,
   entityDetailSegment,
+  entityListPath,
   paginationQuerySchema,
 } from './common.js';
 
@@ -54,5 +55,18 @@ describe('entityDetailPath', () => {
 
   it('当实体类型为套装时应使用连字符路由段', () => {
     expect(entityDetailPath('item_set', 81)).toBe('/item-set/81');
+  });
+});
+
+describe('entityListPath', () => {
+  it('当遍历实体类型时应生成「/列表段」且互不重复', () => {
+    const paths = ENTITY_TYPES.map((entityType) => entityListPath(entityType));
+    for (const path of paths) expect(path).toMatch(/^\/[a-z-]+$/);
+    expect(new Set(paths).size).toBe(ENTITY_TYPES.length);
+  });
+
+  it('当实体类型为坐骑时应指向独立的坐骑列表页', () => {
+    expect(entityListPath('mount')).toBe('/mounts');
+    expect(entityListPath('item_set')).toBe('/item-sets');
   });
 });

@@ -8,6 +8,7 @@ import {
   CREATURE_RANK_NAMES_ZH,
   DAMAGE_TYPE_NAMES_EN,
   DAMAGE_TYPE_NAMES_ZH,
+  ENTITY_LIST_SEGMENTS,
   ENTITY_PATH_SEGMENTS,
   ENTITY_TYPES,
   INVENTORY_TYPE_NAMES_EN,
@@ -40,6 +41,18 @@ describe('实体类型与路由段', () => {
 
   it('当查询坐骑路由段时应与法术段一致（坐骑详情由法术页承载）', () => {
     expect(ENTITY_PATH_SEGMENTS.mount).toBe(ENTITY_PATH_SEGMENTS.spell);
+  });
+
+  // 兼容重定向按列表参数名映射、流量归类按首段归类：列表段一旦撞名就会把一类页面记到另一类
+  it('当遍历实体类型时列表页路由段应非空且互不重复', () => {
+    const segments = ENTITY_TYPES.map((type) => ENTITY_LIST_SEGMENTS[type]);
+    expect(segments.every((segment) => segment.length > 0)).toBe(true);
+    expect(new Set(segments).size).toBe(ENTITY_TYPES.length);
+  });
+
+  it('当查询坐骑列表页路由段时应独立于法术列表（坐骑只有列表页）', () => {
+    expect(ENTITY_LIST_SEGMENTS.mount).toBe('mounts');
+    expect(ENTITY_LIST_SEGMENTS.spell).toBe('spells');
   });
 });
 

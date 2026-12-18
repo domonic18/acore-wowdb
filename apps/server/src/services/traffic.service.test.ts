@@ -1,3 +1,4 @@
+import { ENTITY_LIST_SEGMENTS, ENTITY_PATH_SEGMENTS, ENTITY_TYPES } from '@acore-wowdb/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { env } from '../config/env.js';
@@ -134,6 +135,24 @@ describe('classifyRequest', () => {
     ['/Nonsense-Path', { kind: 'other', route: '*' }],
   ])('当路径为 %s 时应归类为 %j', (path, expected) => {
     expect(classifyRequest(path)).toEqual(expected);
+  });
+
+  // 页面归类集合由 shared 的路由段派生：每种实体的列表页与详情页都必须归 page，否则统计口径与真实路由漂移
+  it.each(
+    ENTITY_TYPES.flatMap(
+      (entityType) =>
+        [
+          [entityType, 'list'],
+          [entityType, 'detail'],
+        ] as const,
+    ),
+  )('当访问 %s 的 %s 页时应归类为 page/<路由段>', (entityType, page) => {
+    const segment =
+      page === 'list' ? ENTITY_LIST_SEGMENTS[entityType] : ENTITY_PATH_SEGMENTS[entityType];
+    expect(classifyRequest(`/${segment}${page === 'detail' ? '/25' : ''}`)).toEqual({
+      kind: 'page',
+      route: segment,
+    });
   });
 });
 

@@ -94,6 +94,27 @@ export const ENTITY_PATH_SEGMENTS = {
 } as const satisfies Record<EntityType, string>;
 
 /**
+ * 实体类型 → 列表页路由段（/items）。
+ * 坐骑只有列表页（详情复用 spell 段），其余 13 类与详情段成对；AoWoW 兼容重定向、流量归类与 web 路由契约测试都从这里取段
+ */
+export const ENTITY_LIST_SEGMENTS = {
+  item: 'items',
+  npc: 'npcs',
+  quest: 'quests',
+  spell: 'spells',
+  object: 'objects',
+  achievement: 'achievements',
+  zone: 'zones',
+  faction: 'factions',
+  item_set: 'item-sets',
+  mount: 'mounts',
+  title: 'titles',
+  currency: 'currencies',
+  event: 'events',
+  skill: 'skills',
+} as const satisfies Record<EntityType, string>;
+
+/**
  * 套装分类（wowdb_item_sets.set_type），由同步器按优先级推导：
  * 专业（RequiredSkill>0）→ PvP（名称含角斗士 / 军衔）→ 节日 → 团队套装（≥5 件且最高装等 ≥ 76，T2 起）
  * → 副本套装（≥3 件）→ 其他。
