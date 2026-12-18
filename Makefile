@@ -3,7 +3,7 @@ PROJECT := acore-wowdb
 COMPOSE_DEV := docker compose -f docker/docker-compose.dev.yml -p $(PROJECT) --env-file .env
 COMPOSE_PROD := docker compose -f docker/docker-compose.yml -p $(PROJECT) --env-file .env
 
-.PHONY: help install dev dev-up dev-down build check test test-integration test-e2e up down logs migrate sync backup mcp-token config
+.PHONY: help install dev dev-up dev-down world-up world-down world-import build check test test-integration test-e2e up down logs migrate sync backup mcp-token config
 
 help: ## 显示可用命令
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -15,8 +15,17 @@ install: ## 安装全部 workspace 依赖（锁定 lockfile）
 dev-up: ## 启动本地 PostgreSQL 16（含 pg_bigm）+ Redis 7 开发依赖栈（首次启动自动初始化三库与角色）
 	$(COMPOSE_DEV) up -d
 
-dev-down: ## 停止本地开发依赖栈
-	$(COMPOSE_DEV) down
+dev-down: ## 停止本地开发依赖栈（连带停止可选的 world-mysql 源库容器，数据保留）
+	$(COMPOSE_DEV) --profile world-mysql down
+
+world-up: ## 启动可选的本地 acore_world 源库（MySQL 8.0；make dev-up 不带此服务；首次启动自动初始化数据目录与只读账号）
+	$(COMPOSE_DEV) --profile world-mysql up -d world-mysql
+
+world-down: ## 停止并移除本地 acore_world 源库容器（数据保留在 workspace/world-mysql/data，彻底重置需删除该目录）
+	$(COMPOSE_DEV) --profile world-mysql rm -sf world-mysql
+
+world-import: ## 向本地 acore_world 源库导入 SQL（例：make world-import ARGS="/path/to/azerothcore/data/sql"；支持仓库根 / data/sql / 含 *.sql 的目录 / 单文件）
+	bash scripts/dev/world-import.sh $(ARGS)
 
 dev: dev-up ## 启动本地依赖栈并并行热重载 web + server
 	pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build

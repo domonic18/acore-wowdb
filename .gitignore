@@ -41,3 +41,6 @@ workspace/backups/*
 !workspace/logs/
 workspace/logs/*
 !workspace/logs/.gitkeep
+!workspace/world-mysql/
+workspace/world-mysql/*
+!workspace/world-mysql/.gitkeep
