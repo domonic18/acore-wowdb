@@ -9,6 +9,7 @@ import { SkeletonDetail } from '../../../components/ui/Skeleton';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { ApiError } from '../../../lib/api';
 import { type MessageKey, useEntityName, useLocale } from '../../../lib/i18n';
+import { GOLD_HEX } from '../../../lib/quality';
 
 import {
   Dash,
@@ -58,7 +59,7 @@ export function DictDetailFrame({
         breadcrumbs={[{ label: listLabel, to: listTo }, { label: `#${id}` }]}
         icon={
           icon !== '' ? (
-            <ItemIcon icon={icon} name={name.primary} color="#ffd100" size="lg" />
+            <ItemIcon icon={icon} name={name.primary} color={GOLD_HEX} size="lg" />
           ) : undefined
         }
         title={name.primary}

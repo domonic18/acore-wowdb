@@ -5,6 +5,7 @@ import { ItemIcon } from '../../../components/ItemIcon';
 import { SiteLogo } from '../../../components/SiteLogo';
 import { SiteSearchBox } from '../../../components/SiteSearchBox';
 import { pickText, useLocale, type MessageKey } from '../../../lib/i18n';
+import { GOLD_HEX } from '../../../lib/quality';
 import {
   POPULAR_SEARCHES,
   SITE_NAME_EN,
@@ -15,9 +16,6 @@ import {
 } from '../../../lib/site';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { useSiteMeta } from '../../../lib/site-meta';
-
-/** 分区卡图标边框统一用站点强调色，与卡片悬停描边一致 */
-const SECTION_ICON_COLOR = '#ffd100';
 
 const STAT_ITEMS: readonly {
   readonly key: 'items' | 'npcs' | 'spells' | 'quests' | 'zones';
@@ -78,7 +76,7 @@ function SectionCard({
         className="group cursor-not-allowed rounded-panel border border-edge/60 bg-panel/50 p-4 opacity-60"
       >
         <div className="flex items-start gap-3">
-          <ItemIcon icon={section.icon} name={label} color={SECTION_ICON_COLOR} decorative />
+          <ItemIcon icon={section.icon} name={label} color={GOLD_HEX} decorative />
           {body}
         </div>
       </div>
@@ -91,7 +89,7 @@ function SectionCard({
       className="group rounded-panel border border-edge bg-panel p-4 shadow-panel transition-all duration-200 hover:-translate-y-0.5 hover:border-gold/60 hover:bg-panel-raised hover:shadow-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
     >
       <div className="flex items-start gap-3">
-        <ItemIcon icon={section.icon} name={label} color={SECTION_ICON_COLOR} decorative />
+        <ItemIcon icon={section.icon} name={label} color={GOLD_HEX} decorative />
         {body}
       </div>
     </Link>

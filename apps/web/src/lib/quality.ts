@@ -5,6 +5,9 @@ import {
   SPELL_SCHOOL_FLAGS,
 } from '@acore-wowdb/shared';
 
+/** 与 app/theme.css 的 --color-gold 同值（也是客户端默认黄色名 |cffffd100）：style 内联无法用 Tailwind 类时的单一出口 */
+export const GOLD_HEX = '#ffd100';
+
 export function qualityColor(quality: number): string {
   return QUALITY_COLORS[quality as ItemQuality] ?? '#ffffff';
 }
@@ -26,5 +29,5 @@ const SCHOOL_COLORS = [
 
 export function schoolColor(schoolMask: number): string {
   const idx = SPELL_SCHOOL_FLAGS.findIndex((flag) => (schoolMask & flag) !== 0);
-  return (idx >= 0 ? SCHOOL_COLORS[idx] : undefined) ?? '#ffd100';
+  return (idx >= 0 ? SCHOOL_COLORS[idx] : undefined) ?? GOLD_HEX;
 }

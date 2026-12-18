@@ -2,6 +2,7 @@ import { entityDetailPath, type EntityType } from '@acore-wowdb/shared';
 import { Link } from 'react-router';
 
 import { useEntityName } from '../lib/i18n';
+import { GOLD_HEX } from '../lib/quality';
 import { ItemIcon } from './ItemIcon';
 
 /** 字典实体类型（没有独立详情组件的七类），没有游戏内浮窗，只做站内跳转；详情路径由 shared 的 entityDetailPath 统一生成 */
@@ -51,7 +52,7 @@ export function DictLink({
       className={`inline-flex items-center gap-2 text-gold hover:underline ${className}`}
     >
       {showIcon && icon !== '' && (
-        <ItemIcon icon={icon} name={name.primary} color="#ffd100" size="sm" />
+        <ItemIcon icon={icon} name={name.primary} color={GOLD_HEX} size="sm" />
       )}
       <span>{name.primary}</span>
       {name.secondary !== '' && <span className="text-xs text-ink-muted">{name.secondary}</span>}
