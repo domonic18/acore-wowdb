@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -23,6 +25,7 @@ import {
   CURRENCY_CATEGORY_LAYOUT,
   CURRENCY_TYPES_FIELDS,
   CURRENCY_TYPES_LAYOUT,
+  DBC_LAYOUTS,
   DUNGEON_MAP_FIELDS,
   DUNGEON_MAP_LAYOUT,
   FACTION_FIELDS,
@@ -958,5 +961,24 @@ describe('物品 DBC 布局', () => {
     expect(getFieldIndex(ITEM_SUBCLASS_LAYOUT, 'DisplayName_lang_mask')).toBe(26);
     expect(getFieldIndex(ITEM_SUBCLASS_LAYOUT, 'VerboseName_lang_1')).toBe(27);
     expect(getFieldIndex(ITEM_SUBCLASS_LAYOUT, 'VerboseName_lang_mask')).toBe(43);
+  });
+});
+
+describe('DBC_LAYOUTS 注册表', () => {
+  it('当扫描源文件的全部 *_LAYOUT 导出时应逐个登记且布局名唯一', () => {
+    const source = readFileSync(fileURLToPath(new URL('./layouts.ts', import.meta.url)), 'utf8');
+    const exported = [...source.matchAll(/^export const ([A-Z0-9_]+_LAYOUT): DbcLayout = \{/gm)];
+    expect(exported.length).toBeGreaterThan(0);
+    expect(exported.map((match) => match[1])).toHaveLength(DBC_LAYOUTS.length);
+    const names = DBC_LAYOUTS.map((layout) => layout.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const layout of DBC_LAYOUTS) {
+      expect(layout.recordSize).toBe(layout.fieldCount * 4);
+      expect(layout.fields).toHaveLength(layout.fieldCount);
+    }
+  });
+
+  it('当登记布局时声明版本应固定为 3.3.5.12340', () => {
+    for (const layout of DBC_LAYOUTS) expect(layout.build).toBe('3.3.5.12340');
   });
 });

@@ -20,9 +20,11 @@ import {
   runPreviewsUpload,
   type PreviewCatalogSourceRow,
 } from './assets/previews-pipeline.js';
-import { env, pgConn } from './config/env.js';
+import { env, pgConn, resolveDataDir } from './config/env.js';
+import { checkDbcDir, summarizeDbcCheck } from './extractors/dbc/dbc-check.js';
+import { extractDbcFromClient, type DbcExtractStatus } from './extractors/dbc/dbc-extract.js';
 import { FileDbcSource } from './extractors/dbc/dbc-source.js';
-import { SPELL_LAYOUT, WORLD_MAP_AREA_LAYOUT } from './extractors/dbc/layouts.js';
+import { DBC_LAYOUTS, SPELL_LAYOUT, WORLD_MAP_AREA_LAYOUT } from './extractors/dbc/layouts.js';
 import { createWorldDb } from './extractors/world-db.js';
 import type { TargetEnv } from './loaders/sync-runs.js';
 import { parseTarget, resolveRedisKeyPrefix, resolveTargetEnv } from './loaders/target.js';
@@ -52,6 +54,10 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
   wowdb-sync full [--entities items,npcs,zones,objects,vendors,quests,spells,dict,models,previews] [--limit N] [--target staging|production]
                                                        全量同步：影子表 → 质量守卫 → 原子切表 → 刷新版本
   wowdb-sync verify [--target staging|production]      只读校验派生库 / sync_runs / Redis 版本一致性
+  wowdb-sync dbc list                                   列出同步器实际读取的 ${DBC_LAYOUTS.length} 个 DBC 布局（name / fieldCount / recordSize）与当前 DBC_DIR（零数据库 / 零网络）
+  wowdb-sync dbc check [--dir <path>]                   逐布局校验目录内 <name>.dbc 存在且与 3.3.5.12340 布局一致；默认 DBC_DIR，有问题退出码 1
+  wowdb-sync dbc extract [--client <mpqDir>] [--out <dir>] [--overwrite]
+                                                       从 3.3.5a 客户端 Data 目录的 MPQ 归档提取 ${DBC_LAYOUTS.length} 个 DBC（后加载归档优先）到目录，默认 MPQ_DIR → DBC_DIR；已存在跳过，--overwrite 重写
   wowdb-sync assets upload [--concurrency 8] [--limit N] [--force]
                                                        把 acore-resouces 图标库上传到 COS（按 manifest 增量，--force 全量重传）
   wowdb-sync assets maps upload [--concurrency 8] [--limit N] [--force]
@@ -583,6 +589,125 @@ interface VerifyCheck {
   detail: string;
 }
 
+/** `dbc` 子命令的参数：`--overwrite` 开关 + 若干取值参数（`--dir` / `--client` / `--out`） */
+function parseDbcOptions(
+  args: readonly string[],
+  valueFlags: readonly string[],
+): { readonly values: Record<string, string>; readonly overwrite: boolean } {
+  const values: Record<string, string> = {};
+  let overwrite = false;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    const value = args[i + 1];
+    if (arg === '--overwrite') {
+      overwrite = true;
+    } else if (arg !== undefined && valueFlags.includes(arg)) {
+      if (!value || value.startsWith('--')) throw new Error(`${arg} 缺少取值`);
+      values[arg.slice(2)] = value;
+      i++;
+    } else {
+      throw new Error(`未知参数：${arg}`);
+    }
+  }
+  return { values, overwrite };
+}
+
+const DBC_STATUS_SYMBOL: Readonly<
+  Record<DbcExtractStatus | 'ok' | 'invalid' | 'mismatch', string>
+> = {
+  ok: '✔',
+  extracted: '✔',
+  skipped: '→',
+  missing: '✘',
+  invalid: '✘',
+  mismatch: '✘',
+  unsupported: '✘',
+};
+
+/** `dbc list / check / extract`：零数据库、零网络，只读 DBC_DIR / MPQ_DIR（可被参数覆盖） */
+async function cmdDbc(args: readonly string[]): Promise<void> {
+  const sub = args[0];
+  if (sub === 'list') {
+    parseDbcOptions(args.slice(1), []);
+    console.log(
+      `DBC_DIR=${env.DBC_DIR}（客户端 3.3.5.12340，locstring 按本服展开版逐 locale 字段声明）\n`,
+    );
+    console.log(`${'name'.padEnd(30)}${'fieldCount'.padStart(10)}${'recordSize'.padStart(12)}`);
+    for (const layout of DBC_LAYOUTS) {
+      console.log(
+        `${layout.name.padEnd(30)}${String(layout.fieldCount).padStart(10)}${String(layout.recordSize).padStart(12)}`,
+      );
+    }
+    return;
+  }
+  if (sub === 'check') {
+    const { values } = parseDbcOptions(args.slice(1), ['--dir']);
+    const dir = resolveDataDir(values.dir ?? env.DBC_DIR);
+    const reports = await checkDbcDir(dir);
+    for (const report of reports) {
+      const detail =
+        report.status === 'ok'
+          ? `records=${report.recordCount} fp=${report.fingerprint}`
+          : report.detail;
+      console.log(
+        `${DBC_STATUS_SYMBOL[report.status]} ${report.name.padEnd(28)}${report.status.padEnd(12)}${detail}`,
+      );
+    }
+    const summary = summarizeDbcCheck(dir, reports);
+    console.log(
+      JSON.stringify(
+        { ok: summary.passed === summary.total, command: 'dbc check', ...summary },
+        null,
+        2,
+      ),
+    );
+    if (summary.passed !== summary.total) process.exitCode = 1;
+    return;
+  }
+  if (sub === 'extract') {
+    const { values, overwrite } = parseDbcOptions(args.slice(1), ['--client', '--out']);
+    const mpqDir = resolveDataDir(values.client ?? env.MPQ_DIR);
+    const outDir = resolveDataDir(values.out ?? env.DBC_DIR);
+    const result = await extractDbcFromClient({
+      mpqDir,
+      outDir,
+      overwrite,
+      log: (message) => logger.info(message),
+    });
+    for (const entry of result.entries) {
+      console.log(
+        `${DBC_STATUS_SYMBOL[entry.status]} ${entry.name.padEnd(28)}${entry.status.padEnd(12)}${entry.detail}`,
+      );
+    }
+    console.log(
+      JSON.stringify(
+        {
+          ok: result.missing + result.unsupported === 0,
+          command: 'dbc extract',
+          mpqDir,
+          outDir,
+          archives: result.archives.length,
+          listfileAvailable: result.listfileAvailable,
+          extracted: result.extracted,
+          skipped: result.skipped,
+          missing: result.missing,
+          unsupported: result.unsupported,
+        },
+        null,
+        2,
+      ),
+    );
+    if (!result.listfileAvailable) {
+      logger.warn(
+        '所有归档的 (listfile) 都不可读，读不出的文件一律按 missing 计，无法区分加密 / 压缩不支持',
+      );
+    }
+    if (result.missing + result.unsupported > 0) process.exitCode = 1;
+    return;
+  }
+  throw new Error(`dbc 只支持 list / check / extract 子命令（收到：${args.join(' ') || '空'}）`);
+}
+
 async function cmdVerify(args: readonly string[]): Promise<void> {
   const target = parseTargetOnly(args);
   const redisKeyPrefix = resolveRedisKeyPrefix(target, env.REDIS_KEY_PREFIX);
@@ -971,6 +1096,9 @@ async function main(): Promise<void> {
       break;
     case 'verify':
       await cmdVerify(args);
+      break;
+    case 'dbc':
+      await cmdDbc(args);
       break;
     case 'assets':
       await cmdAssets(args);
