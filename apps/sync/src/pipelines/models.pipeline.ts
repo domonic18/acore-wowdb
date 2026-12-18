@@ -12,21 +12,11 @@ import {
 import type { DbcSource } from '../extractors/dbc/dbc-source.js';
 import { extractLiveDisplayIds } from '../extractors/live.extractor.js';
 import { extractModelDbcTables } from '../extractors/model.extractor.js';
-import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
-import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
+import { runEntitySync, type EntitySyncResult } from '../loaders/run-entity-sync.js';
 import { MODEL_CARRY_OVER_OWNERS, MODEL_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
-import { dropShadowTables, recreateShadowTables } from '../loaders/shadow-tables.js';
-import {
-  buildSyncVersion,
-  finishSyncRun,
-  insertSyncRun,
-  type TargetEnv,
-} from '../loaders/sync-runs.js';
-import { switchShadowTables } from '../loaders/switch.js';
+import { buildSyncVersion, insertSyncRun, type TargetEnv } from '../loaders/sync-runs.js';
 import type { WowDbClient } from '../loaders/target-db.js';
-import { publishSyncVersion } from '../loaders/version-key.js';
 import { buildItemModelIndex, parseM2TextureDefs, type M2TextureDef } from '../parsers/model.js';
-import { QualityGateError } from './items.pipeline.js';
 
 const MODEL_COLUMNS = [
   'kind',
@@ -48,14 +38,7 @@ export interface ModelsSyncOptions {
   readonly limit?: number;
 }
 
-export interface ModelsSyncResult {
-  readonly runId: number;
-  readonly syncVersion: string;
-  readonly gate: QualityGateResult;
-  readonly durationMs: number;
-  readonly redisPublished: boolean;
-  readonly stats: Readonly<Record<string, unknown>>;
-}
+export type ModelsSyncResult = EntitySyncResult;
 
 /** 并发读取候选 M2 并解析贴图表；读取失败 / 解析失败的模型不进表（由 builder 计入 unreadableModels） */
 async function readM2TextureDefs(
@@ -129,85 +112,54 @@ export async function runModelsSync(
       dbcFingerprint: dbc.dbcFingerprint,
     });
 
-    try {
-      const textureDefs = await readM2TextureDefs(
-        modelSource,
-        candidates.map((candidate) => candidate.modelKey),
-      );
-      const built = buildModelRecords(candidates, {
-        tables: dbc.tables,
-        fileKeys,
-        textureDefs,
-      });
-      const skipped: ModelBuildSkipped = {
-        ...collected.skipped,
-        unreadableModels: built.unreadableModels,
-      };
-      log.info(
-        {
-          models: built.models.length,
+    return await runEntitySync({
+      wowDb,
+      log,
+      scopeTables: MODEL_SCOPE_TABLES,
+      owners: MODEL_CARRY_OVER_OWNERS,
+      syncVersion,
+      runId,
+      startedAt,
+      redisUrl: options.redisUrl,
+      redisKeyPrefix: options.redisKeyPrefix,
+      successMessage: '模型同步成功',
+      failedExtra: { limited },
+      write: async () => {
+        const textureDefs = await readM2TextureDefs(
+          modelSource,
+          candidates.map((candidate) => candidate.modelKey),
+        );
+        const built = buildModelRecords(candidates, {
+          tables: dbc.tables,
+          fileKeys,
+          textureDefs,
+        });
+        const skipped: ModelBuildSkipped = {
+          ...collected.skipped,
           unreadableModels: built.unreadableModels,
-          skipped,
-        },
-        '模型构建完成',
-      );
+        };
+        log.info(
+          {
+            models: built.models.length,
+            unreadableModels: built.unreadableModels,
+            skipped,
+          },
+          '模型构建完成',
+        );
 
-      const carryOver = await readCarryOver(wowDb, MODEL_CARRY_OVER_OWNERS);
+        const inserted = await wowDb.insertMany(
+          shadowName('wowdb_models'),
+          MODEL_COLUMNS,
+          built.models,
+        );
 
-      await recreateShadowTables(wowDb, MODEL_SCOPE_TABLES);
-      const inserted = await wowDb.insertMany(
-        shadowName('wowdb_models'),
-        MODEL_COLUMNS,
-        built.models,
-      );
-      await insertCarryOver(wowDb, carryOver);
-      log.info({ models: inserted }, '影子表写入完成');
-
-      const gate = await runQualityGate(wowDb, {
-        expectedItems: null,
-        expectedCreatures: null,
-        limited,
-        tables: MODEL_SCOPE_TABLES,
-        carryOverCounts: carryOverCounts(carryOver),
-      });
-      for (const warning of gate.warnings) log.warn(warning);
-      if (!gate.passed) throw new QualityGateError(gate.errors);
-
-      await switchShadowTables(wowDb, MODEL_SCOPE_TABLES);
-      log.info({ tables: MODEL_SCOPE_TABLES }, '原子切表完成');
-
-      const redisPublished = await publishSyncVersion(
-        options.redisUrl,
-        options.redisKeyPrefix,
-        syncVersion,
-      );
-
-      const durationMs = Date.now() - startedAt;
-      const stats = {
-        ...gate.metrics,
-        skipped,
-        warnings: gate.warnings,
-        redisPublished,
-        limited,
-      };
-      await finishSyncRun(wowDb, runId, { status: 'succeeded', statsJson: stats, durationMs });
-      log.info({ syncVersion, runId, durationMs, redisPublished }, '模型同步成功');
-
-      return { runId, syncVersion, gate, durationMs, redisPublished, stats };
-    } catch (error) {
-      await dropShadowTables(wowDb, MODEL_SCOPE_TABLES).catch((cleanupError: unknown) => {
-        log.error({ err: cleanupError }, '清理影子表失败');
-      });
-      const durationMs = Date.now() - startedAt;
-      await finishSyncRun(wowDb, runId, {
-        status: 'failed',
-        statsJson: { error: error instanceof Error ? error.message : String(error), limited },
-        durationMs,
-      }).catch((updateError: unknown) => {
-        log.error({ err: updateError }, '更新 sync_run 状态失败');
-      });
-      throw error;
-    }
+        return {
+          gate: { expectedItems: null, expectedCreatures: null, limited },
+          stats: { skipped, limited },
+          writeLog: { models: inserted },
+        };
+      },
+    });
   } finally {
     await modelSource.close();
   }

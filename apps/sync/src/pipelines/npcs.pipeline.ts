@@ -9,21 +9,11 @@ import { extractCreatures } from '../extractors/creature.extractor.js';
 import { extractSpawns } from '../extractors/spawn.extractor.js';
 import type { WorldDbClient } from '../extractors/world-db.js';
 import { extractZoneProjector } from '../extractors/zone.extractor.js';
-import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
-import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
 import { SEARCH_INDEX_COLUMNS, SPAWN_COLUMNS } from '../loaders/columns.js';
+import { runEntitySync, type EntitySyncResult } from '../loaders/run-entity-sync.js';
 import { NPC_CARRY_OVER_OWNERS, NPC_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
-import { dropShadowTables, recreateShadowTables } from '../loaders/shadow-tables.js';
-import {
-  buildSyncVersion,
-  finishSyncRun,
-  insertSyncRun,
-  type TargetEnv,
-} from '../loaders/sync-runs.js';
-import { switchShadowTables } from '../loaders/switch.js';
+import { buildSyncVersion, insertSyncRun, type TargetEnv } from '../loaders/sync-runs.js';
 import type { WowDbClient } from '../loaders/target-db.js';
-import { publishSyncVersion } from '../loaders/version-key.js';
-import { QualityGateError } from './items.pipeline.js';
 
 const CREATURE_COLUMNS: readonly (keyof CreaturesTable)[] = [
   'id',
@@ -57,14 +47,7 @@ export interface NpcsSyncOptions {
   readonly redisKeyPrefix: string;
 }
 
-export interface NpcsSyncResult {
-  readonly runId: number;
-  readonly syncVersion: string;
-  readonly gate: QualityGateResult;
-  readonly durationMs: number;
-  readonly redisPublished: boolean;
-  readonly stats: Readonly<Record<string, unknown>>;
-}
+export type NpcsSyncResult = EntitySyncResult;
 
 /**
  * NPC 实体端到端同步：抽取 → 构建 → 影子表写入 → 质量守卫 → 原子切表 → 记录 sync_run → 刷新 Redis 版本。
@@ -100,115 +83,83 @@ export async function runNpcsSync(
     dbcFingerprint: extraction.dbcFingerprint,
   });
 
-  try {
-    const maxFetchedId =
-      extraction.creatures.length > 0
-        ? (extraction.creatures[extraction.creatures.length - 1]?.entry ?? 0)
-        : 0;
-    const spawnExtraction = await extractSpawns(worldDb, {
-      maxCreatureId: limited ? maxFetchedId : undefined,
-    });
+  const maxFetchedId =
+    extraction.creatures.length > 0
+      ? (extraction.creatures[extraction.creatures.length - 1]?.entry ?? 0)
+      : 0;
 
-    const projector = await extractZoneProjector(dbcSource);
-    const validCreatureIds = new Set(extraction.creatures.map((row) => row.entry));
-    const spawns = buildSpawnRecords(spawnExtraction.rows, validCreatureIds, {
-      entityType: 'creature',
-      projector,
-    });
-    const creatures = buildCreatureRecords(extraction.creatures, {
-      locales: extraction.locales,
-      displayIdByCreatureId: extraction.displayIdByCreatureId,
-      dbc: extraction.dbc,
-      zoneIdByEntityId: spawns.zoneIdByEntityId,
-      baseCreatureIdByEntry: buildBaseCreatureIdMap(extraction.creatures),
-      entityIdsWithSpawn: spawns.entityIdsWithSpawn,
-    });
-    const searchIndex = buildNpcSearchIndexRecords(creatures, spawns.entityIdsWithSpawn);
-    log.info(
-      {
-        spawnRows: spawnExtraction.rows.length,
-        spawns: spawns.records.length,
-        searchIndex: searchIndex.length,
-      },
-      'NPC 构建完成',
-    );
+  return runEntitySync({
+    wowDb,
+    log,
+    scopeTables: NPC_SCOPE_TABLES,
+    owners: NPC_CARRY_OVER_OWNERS,
+    syncVersion,
+    runId,
+    startedAt,
+    redisUrl: options.redisUrl,
+    redisKeyPrefix: options.redisKeyPrefix,
+    successMessage: 'NPC 同步成功',
+    failedExtra: { limited },
+    write: async () => {
+      const spawnExtraction = await extractSpawns(worldDb, {
+        maxCreatureId: limited ? maxFetchedId : undefined,
+      });
 
-    // 共享表整表重建：物品等其余 entity_type 的检索行与 gameobject 刷新点必须 carry-over
-    const carryOver = await readCarryOver(wowDb, NPC_CARRY_OVER_OWNERS);
+      const projector = await extractZoneProjector(dbcSource);
+      const validCreatureIds = new Set(extraction.creatures.map((row) => row.entry));
+      const spawns = buildSpawnRecords(spawnExtraction.rows, validCreatureIds, {
+        entityType: 'creature',
+        projector,
+      });
+      const creatures = buildCreatureRecords(extraction.creatures, {
+        locales: extraction.locales,
+        displayIdByCreatureId: extraction.displayIdByCreatureId,
+        dbc: extraction.dbc,
+        zoneIdByEntityId: spawns.zoneIdByEntityId,
+        baseCreatureIdByEntry: buildBaseCreatureIdMap(extraction.creatures),
+        entityIdsWithSpawn: spawns.entityIdsWithSpawn,
+      });
+      const searchIndex = buildNpcSearchIndexRecords(creatures, spawns.entityIdsWithSpawn);
+      log.info(
+        {
+          spawnRows: spawnExtraction.rows.length,
+          spawns: spawns.records.length,
+          searchIndex: searchIndex.length,
+        },
+        'NPC 构建完成',
+      );
 
-    await recreateShadowTables(wowDb, NPC_SCOPE_TABLES);
-    const insertedCreatures = await wowDb.insertMany(
-      shadowName('wowdb_creatures'),
-      CREATURE_COLUMNS,
-      creatures,
-    );
-    const insertedSpawns = await wowDb.insertMany(
-      shadowName('wowdb_spawns'),
-      SPAWN_COLUMNS,
-      spawns.records,
-    );
-    const insertedSearch = await wowDb.insertMany(
-      shadowName('wowdb_search_index'),
-      SEARCH_INDEX_COLUMNS,
-      searchIndex,
-    );
-    await insertCarryOver(wowDb, carryOver);
-    const carryOverRows = Object.values(carryOver).reduce(
-      (sum, result) => sum + result.rows.length,
-      0,
-    );
-    log.info(
-      {
-        creatures: insertedCreatures,
-        spawns: insertedSpawns,
-        searchIndex: insertedSearch,
-        carryOver: carryOverRows,
-      },
-      '影子表写入完成',
-    );
+      const insertedCreatures = await wowDb.insertMany(
+        shadowName('wowdb_creatures'),
+        CREATURE_COLUMNS,
+        creatures,
+      );
+      const insertedSpawns = await wowDb.insertMany(
+        shadowName('wowdb_spawns'),
+        SPAWN_COLUMNS,
+        spawns.records,
+      );
+      const insertedSearch = await wowDb.insertMany(
+        shadowName('wowdb_search_index'),
+        SEARCH_INDEX_COLUMNS,
+        searchIndex,
+      );
 
-    const gate = await runQualityGate(wowDb, {
-      expectedItems: null,
-      expectedCreatures: limited ? null : extraction.totalSourceCount,
-      tables: NPC_SCOPE_TABLES,
-      carryOverCounts: carryOverCounts(carryOver),
-    });
-    for (const warning of gate.warnings) log.warn(warning);
-    if (!gate.passed) throw new QualityGateError(gate.errors);
-
-    await switchShadowTables(wowDb, NPC_SCOPE_TABLES);
-    log.info({ tables: NPC_SCOPE_TABLES }, '原子切表完成');
-
-    const redisPublished = await publishSyncVersion(
-      options.redisUrl,
-      options.redisKeyPrefix,
-      syncVersion,
-    );
-
-    const durationMs = Date.now() - startedAt;
-    const stats = {
-      ...gate.metrics,
-      limited,
-      sourceSpawns: spawnExtraction.totalSourceCount,
-      warnings: gate.warnings,
-      redisPublished,
-    };
-    await finishSyncRun(wowDb, runId, { status: 'succeeded', statsJson: stats, durationMs });
-    log.info({ syncVersion, runId, durationMs, redisPublished }, 'NPC 同步成功');
-
-    return { runId, syncVersion, gate, durationMs, redisPublished, stats };
-  } catch (error) {
-    await dropShadowTables(wowDb, NPC_SCOPE_TABLES).catch((cleanupError: unknown) => {
-      log.error({ err: cleanupError }, '清理影子表失败');
-    });
-    const durationMs = Date.now() - startedAt;
-    await finishSyncRun(wowDb, runId, {
-      status: 'failed',
-      statsJson: { error: error instanceof Error ? error.message : String(error), limited },
-      durationMs,
-    }).catch((updateError: unknown) => {
-      log.error({ err: updateError }, '更新 sync_run 状态失败');
-    });
-    throw error;
-  }
+      return {
+        gate: {
+          expectedItems: null,
+          expectedCreatures: limited ? null : extraction.totalSourceCount,
+        },
+        stats: {
+          limited,
+          sourceSpawns: spawnExtraction.totalSourceCount,
+        },
+        writeLog: {
+          creatures: insertedCreatures,
+          spawns: insertedSpawns,
+          searchIndex: insertedSearch,
+        },
+      };
+    },
+  });
 }

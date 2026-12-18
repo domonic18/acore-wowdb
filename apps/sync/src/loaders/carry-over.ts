@@ -172,6 +172,15 @@ export async function insertCarryOver(db: WowDbClient, bundle: CarryOverBundle):
   }
 }
 
+/** 各共享表 carry-over 行数合计（「影子表写入完成」日志口径） */
+export function totalCarryOverRows(bundle: CarryOverBundle): number {
+  let total = 0;
+  for (const table of Object.keys(CARRY_OVER_TABLES) as CarryOverTableName[]) {
+    total += bundle[table]?.rows.length ?? 0;
+  }
+  return total;
+}
+
 /** 抽取守卫所需的「表 → 归属 → 行数」映射；无 carry-over 的表不出现在结果中 */
 export function carryOverCounts(bundle: CarryOverBundle): CarryOverCounts {
   const counts = new Map<CarryOverTableName, ReadonlyMap<string, number>>();

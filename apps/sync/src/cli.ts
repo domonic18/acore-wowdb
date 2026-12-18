@@ -34,7 +34,8 @@ import { parseTarget, resolveRedisKeyPrefix, resolveTargetEnv } from './loaders/
 import { createWowDb, type WowDbClient } from './loaders/target-db.js';
 import { logger } from './logger.js';
 import { runDictSync } from './pipelines/dict.pipeline.js';
-import { runItemsSync, runMigrate } from './pipelines/items.pipeline.js';
+import { runItemsSync } from './pipelines/items.pipeline.js';
+import { runMigrate } from './pipelines/migrate.js';
 import { runModelsSync } from './pipelines/models.pipeline.js';
 import { runNpcsSync } from './pipelines/npcs.pipeline.js';
 import { runObjectsSync } from './pipelines/objects.pipeline.js';

@@ -49,6 +49,13 @@ export interface QualityGateResult {
   readonly metrics: Readonly<Record<string, number>>;
 }
 
+export class QualityGateError extends Error {
+  override readonly name = 'QualityGateError';
+  constructor(readonly issues: readonly string[]) {
+    super(`质量守卫未通过：\n- ${issues.join('\n- ')}`);
+  }
+}
+
 interface CountRow extends Record<string, unknown> {
   cnt: number;
   hits?: number;

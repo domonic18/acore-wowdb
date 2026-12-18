@@ -4,19 +4,10 @@ import type { Logger } from 'pino';
 import { mapWithConcurrency } from '../assets/concurrency.js';
 import type { PreviewSource } from '../assets/preview-source.js';
 import { extractLiveEntityIds } from '../extractors/live.extractor.js';
-import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
-import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
+import { runEntitySync, type EntitySyncResult } from '../loaders/run-entity-sync.js';
 import { PREVIEW_CARRY_OVER_OWNERS, PREVIEW_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
-import { dropShadowTables, recreateShadowTables } from '../loaders/shadow-tables.js';
-import {
-  buildSyncVersion,
-  finishSyncRun,
-  insertSyncRun,
-  type TargetEnv,
-} from '../loaders/sync-runs.js';
-import { switchShadowTables } from '../loaders/switch.js';
+import { buildSyncVersion, insertSyncRun, type TargetEnv } from '../loaders/sync-runs.js';
 import type { WowDbClient } from '../loaders/target-db.js';
-import { publishSyncVersion } from '../loaders/version-key.js';
 import {
   buildPreviewRecords,
   resolvePreviewTargets,
@@ -25,7 +16,6 @@ import {
   type PreviewResource,
   type PreviewResourceImages,
 } from '../parsers/preview.js';
-import { QualityGateError } from './items.pipeline.js';
 
 const PREVIEW_COLUMNS = [
   'entity_kind',
@@ -51,14 +41,7 @@ export interface PreviewsSyncOptions {
   readonly limit?: number;
 }
 
-export interface PreviewsSyncResult {
-  readonly runId: number;
-  readonly syncVersion: string;
-  readonly gate: QualityGateResult;
-  readonly durationMs: number;
-  readonly redisPublished: boolean;
-  readonly stats: Readonly<Record<string, unknown>>;
-}
+export type PreviewsSyncResult = EntitySyncResult;
 
 /** 并发拉取每个资源的 image_files（assets 接口）；任何失败直接抛出由管道记 failed */
 async function fetchImagesForResources(
@@ -136,70 +119,38 @@ export async function runPreviewsSync(
     dbcFingerprint,
   });
 
-  try {
-    const built = buildPreviewRecords(resourcesWithImages, live);
-    const skipped = {
-      unmappedResources: mounts.length + pets.length + npcs.length - mapped.length,
-      unsupportedImages: built.stats.unsupportedImages,
-      duplicateImages: built.stats.duplicateImages,
-    };
-    log.info({ records: built.records.length, stats: built.stats }, '预览图构建完成');
+  return runEntitySync({
+    wowDb,
+    log,
+    scopeTables: PREVIEW_SCOPE_TABLES,
+    owners: PREVIEW_CARRY_OVER_OWNERS,
+    syncVersion,
+    runId,
+    startedAt,
+    redisUrl: options.redisUrl,
+    redisKeyPrefix: options.redisKeyPrefix,
+    successMessage: '预览图同步成功',
+    failedExtra: { limited },
+    write: async () => {
+      const built = buildPreviewRecords(resourcesWithImages, live);
+      const skipped = {
+        unmappedResources: mounts.length + pets.length + npcs.length - mapped.length,
+        unsupportedImages: built.stats.unsupportedImages,
+        duplicateImages: built.stats.duplicateImages,
+      };
+      log.info({ records: built.records.length, stats: built.stats }, '预览图构建完成');
 
-    const carryOver = await readCarryOver(wowDb, PREVIEW_CARRY_OVER_OWNERS);
+      const inserted = await wowDb.insertMany(
+        shadowName('wowdb_previews'),
+        PREVIEW_COLUMNS,
+        built.records,
+      );
 
-    await recreateShadowTables(wowDb, PREVIEW_SCOPE_TABLES);
-    const inserted = await wowDb.insertMany(
-      shadowName('wowdb_previews'),
-      PREVIEW_COLUMNS,
-      built.records,
-    );
-    await insertCarryOver(wowDb, carryOver);
-    log.info({ previews: inserted }, '影子表写入完成');
-
-    const gate = await runQualityGate(wowDb, {
-      expectedItems: null,
-      expectedCreatures: null,
-      limited,
-      tables: PREVIEW_SCOPE_TABLES,
-      carryOverCounts: carryOverCounts(carryOver),
-    });
-    for (const warning of gate.warnings) log.warn(warning);
-    if (!gate.passed) throw new QualityGateError(gate.errors);
-
-    await switchShadowTables(wowDb, PREVIEW_SCOPE_TABLES);
-    log.info({ tables: PREVIEW_SCOPE_TABLES }, '原子切表完成');
-
-    const redisPublished = await publishSyncVersion(
-      options.redisUrl,
-      options.redisKeyPrefix,
-      syncVersion,
-    );
-
-    const durationMs = Date.now() - startedAt;
-    const stats = {
-      ...gate.metrics,
-      build: built.stats,
-      skipped,
-      warnings: gate.warnings,
-      redisPublished,
-      limited,
-    };
-    await finishSyncRun(wowDb, runId, { status: 'succeeded', statsJson: stats, durationMs });
-    log.info({ syncVersion, runId, durationMs, redisPublished }, '预览图同步成功');
-
-    return { runId, syncVersion, gate, durationMs, redisPublished, stats };
-  } catch (error) {
-    await dropShadowTables(wowDb, PREVIEW_SCOPE_TABLES).catch((cleanupError: unknown) => {
-      log.error({ err: cleanupError }, '清理影子表失败');
-    });
-    const durationMs = Date.now() - startedAt;
-    await finishSyncRun(wowDb, runId, {
-      status: 'failed',
-      statsJson: { error: error instanceof Error ? error.message : String(error), limited },
-      durationMs,
-    }).catch((updateError: unknown) => {
-      log.error({ err: updateError }, '更新 sync_run 状态失败');
-    });
-    throw error;
-  }
+      return {
+        gate: { expectedItems: null, expectedCreatures: null, limited },
+        stats: { build: built.stats, skipped, limited },
+        writeLog: { previews: inserted },
+      };
+    },
+  });
 }

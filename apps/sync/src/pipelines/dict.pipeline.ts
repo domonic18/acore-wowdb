@@ -23,21 +23,11 @@ import {
   extractLiveSpellRefs,
 } from '../extractors/live.extractor.js';
 import type { WorldDbClient } from '../extractors/world-db.js';
-import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
 import { SEARCH_INDEX_COLUMNS } from '../loaders/columns.js';
-import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
+import { runEntitySync, type EntitySyncResult } from '../loaders/run-entity-sync.js';
 import { DICT_CARRY_OVER_OWNERS, DICT_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
-import { dropShadowTables, recreateShadowTables } from '../loaders/shadow-tables.js';
-import {
-  buildSyncVersion,
-  finishSyncRun,
-  insertSyncRun,
-  type TargetEnv,
-} from '../loaders/sync-runs.js';
-import { switchShadowTables } from '../loaders/switch.js';
+import { buildSyncVersion, insertSyncRun, type TargetEnv } from '../loaders/sync-runs.js';
 import type { WowDbClient } from '../loaders/target-db.js';
-import { publishSyncVersion } from '../loaders/version-key.js';
-import { QualityGateError } from './items.pipeline.js';
 
 const ITEM_SET_COLUMNS: readonly (keyof ItemSetsTable)[] = [
   'id',
@@ -137,14 +127,7 @@ export interface DictSyncOptions {
   readonly limit?: number;
 }
 
-export interface DictSyncResult {
-  readonly runId: number;
-  readonly syncVersion: string;
-  readonly gate: QualityGateResult;
-  readonly durationMs: number;
-  readonly redisPublished: boolean;
-  readonly stats: Readonly<Record<string, unknown>>;
-}
+export type DictSyncResult = EntitySyncResult;
 
 function byId<T extends { readonly id: number }>(rows: readonly T[]): T[] {
   return [...rows].sort((a, b) => a.id - b.id);
@@ -220,169 +203,136 @@ export async function runDictSync(
     dbcFingerprint: extraction.dbcFingerprint,
   });
 
-  try {
-    const itemIds = new Set<number>();
-    const spellIds = new Set<number>();
-    for (const row of extraction.tables.itemSets) {
-      for (const itemId of row.itemIds) itemIds.add(itemId);
-      for (const bonus of row.bonuses) spellIds.add(bonus.spellId);
-    }
-    for (const row of extraction.tables.currencyTypes) itemIds.add(row.itemId);
+  return runEntitySync({
+    wowDb,
+    log,
+    scopeTables: DICT_SCOPE_TABLES,
+    owners: DICT_CARRY_OVER_OWNERS,
+    syncVersion,
+    runId,
+    startedAt,
+    redisUrl: options.redisUrl,
+    redisKeyPrefix: options.redisKeyPrefix,
+    successMessage: '字典同步成功',
+    failedExtra: { limited },
+    write: async () => {
+      const itemIds = new Set<number>();
+      const spellIds = new Set<number>();
+      for (const row of extraction.tables.itemSets) {
+        for (const itemId of row.itemIds) itemIds.add(itemId);
+        for (const bonus of row.bonuses) spellIds.add(bonus.spellId);
+      }
+      for (const row of extraction.tables.currencyTypes) itemIds.add(row.itemId);
 
-    const [liveItems, liveSpells, liveSkillLines] = await Promise.all([
-      extractLiveItemDetails(wowDb, itemIds),
-      extractLiveSpellRefs(wowDb, spellIds),
-      extractLiveSkillLines(wowDb),
-    ]);
-    const built = buildDictRecords(extraction.tables, limitedEvents, {
-      liveItems,
-      liveSpells,
-      liveSkillLines,
-    });
-    log.info(
-      {
-        itemSets: built.itemSets.length,
-        achievements: built.achievements.length,
-        achievementCategories: built.achievementCategories.length,
-        achievementCriteria: built.achievementCriteria.length,
-        factions: built.factions.length,
-        titles: built.titles.length,
-        currencies: built.currencies.length,
-        events: built.events.length,
-        searchIndex: built.searchIndex.length,
-        skipped: built.skipped,
-      },
-      '字典构建完成',
-    );
+      const [liveItems, liveSpells, liveSkillLines] = await Promise.all([
+        extractLiveItemDetails(wowDb, itemIds),
+        extractLiveSpellRefs(wowDb, spellIds),
+        extractLiveSkillLines(wowDb),
+      ]);
+      const built = buildDictRecords(extraction.tables, limitedEvents, {
+        liveItems,
+        liveSpells,
+        liveSkillLines,
+      });
+      log.info(
+        {
+          itemSets: built.itemSets.length,
+          achievements: built.achievements.length,
+          achievementCategories: built.achievementCategories.length,
+          achievementCriteria: built.achievementCriteria.length,
+          factions: built.factions.length,
+          titles: built.titles.length,
+          currencies: built.currencies.length,
+          events: built.events.length,
+          searchIndex: built.searchIndex.length,
+          skipped: built.skipped,
+        },
+        '字典构建完成',
+      );
 
-    // 共享检索表整表重建：其余 entity_type 的行必须 carry-over
-    const carryOver = await readCarryOver(wowDb, DICT_CARRY_OVER_OWNERS);
+      const insertedItemSets = await wowDb.insertMany(
+        shadowName('wowdb_item_sets'),
+        ITEM_SET_COLUMNS,
+        built.itemSets,
+      );
+      const insertedAchievements = await wowDb.insertMany(
+        shadowName('wowdb_achievements'),
+        ACHIEVEMENT_COLUMNS,
+        built.achievements,
+      );
+      const insertedCategories = await wowDb.insertMany(
+        shadowName('wowdb_achievement_categories'),
+        ACHIEVEMENT_CATEGORY_COLUMNS,
+        built.achievementCategories,
+      );
+      const insertedCriteria = await wowDb.insertMany(
+        shadowName('wowdb_achievement_criteria'),
+        ACHIEVEMENT_CRITERIA_COLUMNS,
+        built.achievementCriteria,
+      );
+      const insertedFactions = await wowDb.insertMany(
+        shadowName('wowdb_factions'),
+        FACTION_COLUMNS,
+        built.factions,
+      );
+      const insertedTitles = await wowDb.insertMany(
+        shadowName('wowdb_titles'),
+        TITLE_COLUMNS,
+        built.titles,
+      );
+      const insertedCurrencies = await wowDb.insertMany(
+        shadowName('wowdb_currencies'),
+        CURRENCY_COLUMNS,
+        built.currencies,
+      );
+      const insertedEvents = await wowDb.insertMany(
+        shadowName('wowdb_events'),
+        EVENT_COLUMNS,
+        built.events,
+      );
+      const insertedSearch = await wowDb.insertMany(
+        shadowName('wowdb_search_index'),
+        SEARCH_INDEX_COLUMNS,
+        built.searchIndex,
+      );
 
-    await recreateShadowTables(wowDb, DICT_SCOPE_TABLES);
-    const insertedItemSets = await wowDb.insertMany(
-      shadowName('wowdb_item_sets'),
-      ITEM_SET_COLUMNS,
-      built.itemSets,
-    );
-    const insertedAchievements = await wowDb.insertMany(
-      shadowName('wowdb_achievements'),
-      ACHIEVEMENT_COLUMNS,
-      built.achievements,
-    );
-    const insertedCategories = await wowDb.insertMany(
-      shadowName('wowdb_achievement_categories'),
-      ACHIEVEMENT_CATEGORY_COLUMNS,
-      built.achievementCategories,
-    );
-    const insertedCriteria = await wowDb.insertMany(
-      shadowName('wowdb_achievement_criteria'),
-      ACHIEVEMENT_CRITERIA_COLUMNS,
-      built.achievementCriteria,
-    );
-    const insertedFactions = await wowDb.insertMany(
-      shadowName('wowdb_factions'),
-      FACTION_COLUMNS,
-      built.factions,
-    );
-    const insertedTitles = await wowDb.insertMany(
-      shadowName('wowdb_titles'),
-      TITLE_COLUMNS,
-      built.titles,
-    );
-    const insertedCurrencies = await wowDb.insertMany(
-      shadowName('wowdb_currencies'),
-      CURRENCY_COLUMNS,
-      built.currencies,
-    );
-    const insertedEvents = await wowDb.insertMany(
-      shadowName('wowdb_events'),
-      EVENT_COLUMNS,
-      built.events,
-    );
-    const insertedSearch = await wowDb.insertMany(
-      shadowName('wowdb_search_index'),
-      SEARCH_INDEX_COLUMNS,
-      built.searchIndex,
-    );
-    await insertCarryOver(wowDb, carryOver);
-    const carryOverRows = Object.values(carryOver).reduce(
-      (sum, result) => sum + result.rows.length,
-      0,
-    );
-    log.info(
-      {
-        itemSets: insertedItemSets,
-        achievements: insertedAchievements,
-        achievementCategories: insertedCategories,
-        achievementCriteria: insertedCriteria,
-        factions: insertedFactions,
-        titles: insertedTitles,
-        currencies: insertedCurrencies,
-        events: insertedEvents,
-        searchIndex: insertedSearch,
-        carryOver: carryOverRows,
-      },
-      '影子表写入完成',
-    );
-
-    const gate = await runQualityGate(wowDb, {
-      expectedItems: null,
-      expectedCreatures: null,
-      limited,
-      tables: DICT_SCOPE_TABLES,
-      carryOverCounts: carryOverCounts(carryOver),
-      // 空套装 / 部件全缺套装 / 货币物品不在线上是预期跳过，基数按跳过数扣减后再比 98%
-      expectedItemSets: limited
-        ? null
-        : extraction.sourceCounts.itemSets -
-          built.skipped.emptyItemSets -
-          built.skipped.missingItemSets,
-      expectedAchievements: limited ? null : extraction.sourceCounts.achievements,
-      expectedFactions: limited ? null : extraction.sourceCounts.factions,
-      expectedTitles: limited ? null : extraction.sourceCounts.titles,
-      expectedCurrencies: limited
-        ? null
-        : extraction.sourceCounts.currencies - built.skipped.missingCurrencyItems,
-      expectedEvents: limited ? null : extraction.sourceCounts.events,
-    });
-    for (const warning of gate.warnings) log.warn(warning);
-    if (!gate.passed) throw new QualityGateError(gate.errors);
-
-    await switchShadowTables(wowDb, DICT_SCOPE_TABLES);
-    log.info({ tables: DICT_SCOPE_TABLES }, '原子切表完成');
-
-    const redisPublished = await publishSyncVersion(
-      options.redisUrl,
-      options.redisKeyPrefix,
-      syncVersion,
-    );
-
-    const durationMs = Date.now() - startedAt;
-    const stats = {
-      ...gate.metrics,
-      // 专业表由法术管道拥有、字典管道只写检索行；站点元信息的 skills 计数需要该键
-      skill_lines: liveSkillLines.length,
-      skipped: built.skipped,
-      warnings: gate.warnings,
-      redisPublished,
-      limited,
-    };
-    await finishSyncRun(wowDb, runId, { status: 'succeeded', statsJson: stats, durationMs });
-    log.info({ syncVersion, runId, durationMs, redisPublished }, '字典同步成功');
-
-    return { runId, syncVersion, gate, durationMs, redisPublished, stats };
-  } catch (error) {
-    await dropShadowTables(wowDb, DICT_SCOPE_TABLES).catch((cleanupError: unknown) => {
-      log.error({ err: cleanupError }, '清理影子表失败');
-    });
-    const durationMs = Date.now() - startedAt;
-    await finishSyncRun(wowDb, runId, {
-      status: 'failed',
-      statsJson: { error: error instanceof Error ? error.message : String(error), limited },
-      durationMs,
-    }).catch((updateError: unknown) => {
-      log.error({ err: updateError }, '更新 sync_run 状态失败');
-    });
-    throw error;
-  }
+      return {
+        gate: {
+          expectedItems: null,
+          expectedCreatures: null,
+          limited,
+          // 空套装 / 部件全缺套装 / 货币物品不在线上是预期跳过，基数按跳过数扣减后再比 98%
+          expectedItemSets: limited
+            ? null
+            : extraction.sourceCounts.itemSets -
+              built.skipped.emptyItemSets -
+              built.skipped.missingItemSets,
+          expectedAchievements: limited ? null : extraction.sourceCounts.achievements,
+          expectedFactions: limited ? null : extraction.sourceCounts.factions,
+          expectedTitles: limited ? null : extraction.sourceCounts.titles,
+          expectedCurrencies: limited
+            ? null
+            : extraction.sourceCounts.currencies - built.skipped.missingCurrencyItems,
+          expectedEvents: limited ? null : extraction.sourceCounts.events,
+        },
+        stats: {
+          // 专业表由法术管道拥有、字典管道只写检索行；站点元信息的 skills 计数需要该键
+          skill_lines: liveSkillLines.length,
+          skipped: built.skipped,
+          limited,
+        },
+        writeLog: {
+          itemSets: insertedItemSets,
+          achievements: insertedAchievements,
+          achievementCategories: insertedCategories,
+          achievementCriteria: insertedCriteria,
+          factions: insertedFactions,
+          titles: insertedTitles,
+          currencies: insertedCurrencies,
+          events: insertedEvents,
+          searchIndex: insertedSearch,
+        },
+      };
+    },
+  });
 }

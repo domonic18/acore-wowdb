@@ -21,21 +21,11 @@ import {
   type SpellExtractionResult,
 } from '../extractors/spell.extractor.js';
 import type { WorldDbClient } from '../extractors/world-db.js';
-import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
 import { ITEM_SOURCE_COLUMNS, SEARCH_INDEX_COLUMNS } from '../loaders/columns.js';
-import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
+import { runEntitySync, type EntitySyncResult } from '../loaders/run-entity-sync.js';
 import { SPELL_CARRY_OVER_OWNERS, SPELL_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
-import { dropShadowTables, recreateShadowTables } from '../loaders/shadow-tables.js';
-import {
-  buildSyncVersion,
-  finishSyncRun,
-  insertSyncRun,
-  type TargetEnv,
-} from '../loaders/sync-runs.js';
-import { switchShadowTables } from '../loaders/switch.js';
+import { buildSyncVersion, insertSyncRun, type TargetEnv } from '../loaders/sync-runs.js';
 import type { WowDbClient } from '../loaders/target-db.js';
-import { publishSyncVersion } from '../loaders/version-key.js';
-import { QualityGateError } from './items.pipeline.js';
 
 const SPELL_COLUMNS: readonly (keyof SpellsTable)[] = [
   'id',
@@ -166,14 +156,7 @@ export interface SpellsSyncOptions {
   readonly limit?: number;
 }
 
-export interface SpellsSyncResult {
-  readonly runId: number;
-  readonly syncVersion: string;
-  readonly gate: QualityGateResult;
-  readonly durationMs: number;
-  readonly redisPublished: boolean;
-  readonly stats: Readonly<Record<string, unknown>>;
-}
+export type SpellsSyncResult = EntitySyncResult;
 
 /**
  * 法术域端到端同步：15 个 DBC + 源库训练师 / 生物施法 / 物品法术槽 → 线上物品与生物集合过滤 → 构建 →
@@ -234,158 +217,122 @@ export async function runSpellsSync(
     dbcFingerprint: extraction.dbcFingerprint,
   });
 
-  try {
-    const [liveItems, liveCreatureIds] = await Promise.all([
-      extractLiveItems(wowDb),
-      extractLiveEntityIds(wowDb, 'wowdb_creatures'),
-    ]);
-    const built = buildSpellRecords(extraction, world, { liveItems, liveCreatureIds });
-    log.info(
-      {
-        spells: built.records.length,
-        mounts: built.mounts.length,
-        trainers: built.trainers.length,
-        recipes: built.recipes.length,
-        glyphs: built.glyphs.length,
-        relations: built.relations.length,
-        itemSources: built.itemSourceRows.length,
-        skipped: built.skipped,
-      },
-      '法术构建完成',
-    );
+  return runEntitySync({
+    wowDb,
+    log,
+    scopeTables: SPELL_SCOPE_TABLES,
+    owners: SPELL_CARRY_OVER_OWNERS,
+    syncVersion,
+    runId,
+    startedAt,
+    redisUrl: options.redisUrl,
+    redisKeyPrefix: options.redisKeyPrefix,
+    successMessage: '法术同步成功',
+    failedExtra: { limited },
+    write: async () => {
+      const [liveItems, liveCreatureIds] = await Promise.all([
+        extractLiveItems(wowDb),
+        extractLiveEntityIds(wowDb, 'wowdb_creatures'),
+      ]);
+      const built = buildSpellRecords(extraction, world, { liveItems, liveCreatureIds });
+      log.info(
+        {
+          spells: built.records.length,
+          mounts: built.mounts.length,
+          trainers: built.trainers.length,
+          recipes: built.recipes.length,
+          glyphs: built.glyphs.length,
+          relations: built.relations.length,
+          itemSources: built.itemSourceRows.length,
+          skipped: built.skipped,
+        },
+        '法术构建完成',
+      );
 
-    // 共享检索 / 来源表整表重建：其余 entity_type 与来源归属的行必须 carry-over
-    const carryOver = await readCarryOver(wowDb, SPELL_CARRY_OVER_OWNERS);
+      const insertedSpells = await wowDb.insertMany(
+        shadowName('wowdb_spells'),
+        SPELL_COLUMNS,
+        built.records,
+      );
+      const insertedMounts = await wowDb.insertMany(
+        shadowName('wowdb_mounts'),
+        MOUNT_COLUMNS,
+        built.mounts,
+      );
+      const insertedTrainers = await wowDb.insertMany(
+        shadowName('wowdb_trainers'),
+        TRAINER_COLUMNS,
+        built.trainers,
+      );
+      const insertedRecipes = await wowDb.insertMany(
+        shadowName('wowdb_recipes'),
+        RECIPE_COLUMNS,
+        built.recipes,
+      );
+      const insertedReagents = await wowDb.insertMany(
+        shadowName('wowdb_recipe_reagents'),
+        RECIPE_REAGENT_COLUMNS,
+        built.recipeReagents,
+      );
+      const insertedGlyphs = await wowDb.insertMany(
+        shadowName('wowdb_glyphs'),
+        GLYPH_COLUMNS,
+        built.glyphs,
+      );
+      const insertedSkillLines = await wowDb.insertMany(
+        shadowName('wowdb_skill_lines'),
+        SKILL_LINE_COLUMNS,
+        built.skillLines,
+      );
+      const insertedTalents = await wowDb.insertMany(
+        shadowName('wowdb_talents'),
+        TALENT_COLUMNS,
+        built.talents,
+      );
+      const insertedTalentTabs = await wowDb.insertMany(
+        shadowName('wowdb_talent_tabs'),
+        TALENT_TAB_COLUMNS,
+        built.talentTabs,
+      );
+      const insertedRelations = await wowDb.insertMany(
+        shadowName('wowdb_spell_relations'),
+        SPELL_RELATION_COLUMNS,
+        built.relations,
+      );
+      const insertedSources = await wowDb.insertMany(
+        shadowName('wowdb_item_sources'),
+        ITEM_SOURCE_COLUMNS,
+        built.itemSourceRows,
+      );
+      const insertedSearch = await wowDb.insertMany(
+        shadowName('wowdb_search_index'),
+        SEARCH_INDEX_COLUMNS,
+        built.searchIndex,
+      );
 
-    await recreateShadowTables(wowDb, SPELL_SCOPE_TABLES);
-    const insertedSpells = await wowDb.insertMany(
-      shadowName('wowdb_spells'),
-      SPELL_COLUMNS,
-      built.records,
-    );
-    const insertedMounts = await wowDb.insertMany(
-      shadowName('wowdb_mounts'),
-      MOUNT_COLUMNS,
-      built.mounts,
-    );
-    const insertedTrainers = await wowDb.insertMany(
-      shadowName('wowdb_trainers'),
-      TRAINER_COLUMNS,
-      built.trainers,
-    );
-    const insertedRecipes = await wowDb.insertMany(
-      shadowName('wowdb_recipes'),
-      RECIPE_COLUMNS,
-      built.recipes,
-    );
-    const insertedReagents = await wowDb.insertMany(
-      shadowName('wowdb_recipe_reagents'),
-      RECIPE_REAGENT_COLUMNS,
-      built.recipeReagents,
-    );
-    const insertedGlyphs = await wowDb.insertMany(
-      shadowName('wowdb_glyphs'),
-      GLYPH_COLUMNS,
-      built.glyphs,
-    );
-    const insertedSkillLines = await wowDb.insertMany(
-      shadowName('wowdb_skill_lines'),
-      SKILL_LINE_COLUMNS,
-      built.skillLines,
-    );
-    const insertedTalents = await wowDb.insertMany(
-      shadowName('wowdb_talents'),
-      TALENT_COLUMNS,
-      built.talents,
-    );
-    const insertedTalentTabs = await wowDb.insertMany(
-      shadowName('wowdb_talent_tabs'),
-      TALENT_TAB_COLUMNS,
-      built.talentTabs,
-    );
-    const insertedRelations = await wowDb.insertMany(
-      shadowName('wowdb_spell_relations'),
-      SPELL_RELATION_COLUMNS,
-      built.relations,
-    );
-    const insertedSources = await wowDb.insertMany(
-      shadowName('wowdb_item_sources'),
-      ITEM_SOURCE_COLUMNS,
-      built.itemSourceRows,
-    );
-    const insertedSearch = await wowDb.insertMany(
-      shadowName('wowdb_search_index'),
-      SEARCH_INDEX_COLUMNS,
-      built.searchIndex,
-    );
-    await insertCarryOver(wowDb, carryOver);
-    const carryOverRows = Object.values(carryOver).reduce(
-      (sum, result) => sum + result.rows.length,
-      0,
-    );
-    log.info(
-      {
-        spells: insertedSpells,
-        mounts: insertedMounts,
-        trainers: insertedTrainers,
-        recipes: insertedRecipes,
-        recipeReagents: insertedReagents,
-        glyphs: insertedGlyphs,
-        skillLines: insertedSkillLines,
-        talents: insertedTalents,
-        talentTabs: insertedTalentTabs,
-        relations: insertedRelations,
-        itemSources: insertedSources,
-        searchIndex: insertedSearch,
-        carryOver: carryOverRows,
-      },
-      '影子表写入完成',
-    );
-
-    const gate = await runQualityGate(wowDb, {
-      expectedItems: null,
-      expectedCreatures: null,
-      expectedSpells: limited ? null : extraction.totalSourceCount,
-      limited,
-      tables: SPELL_SCOPE_TABLES,
-      carryOverCounts: carryOverCounts(carryOver),
-    });
-    for (const warning of gate.warnings) log.warn(warning);
-    if (!gate.passed) throw new QualityGateError(gate.errors);
-
-    await switchShadowTables(wowDb, SPELL_SCOPE_TABLES);
-    log.info({ tables: SPELL_SCOPE_TABLES }, '原子切表完成');
-
-    const redisPublished = await publishSyncVersion(
-      options.redisUrl,
-      options.redisKeyPrefix,
-      syncVersion,
-    );
-
-    const durationMs = Date.now() - startedAt;
-    const stats = {
-      ...gate.metrics,
-      skipped: built.skipped,
-      warnings: gate.warnings,
-      redisPublished,
-      limited,
-    };
-    await finishSyncRun(wowDb, runId, { status: 'succeeded', statsJson: stats, durationMs });
-    log.info({ syncVersion, runId, durationMs, redisPublished }, '法术同步成功');
-
-    return { runId, syncVersion, gate, durationMs, redisPublished, stats };
-  } catch (error) {
-    await dropShadowTables(wowDb, SPELL_SCOPE_TABLES).catch((cleanupError: unknown) => {
-      log.error({ err: cleanupError }, '清理影子表失败');
-    });
-    const durationMs = Date.now() - startedAt;
-    await finishSyncRun(wowDb, runId, {
-      status: 'failed',
-      statsJson: { error: error instanceof Error ? error.message : String(error), limited },
-      durationMs,
-    }).catch((updateError: unknown) => {
-      log.error({ err: updateError }, '更新 sync_run 状态失败');
-    });
-    throw error;
-  }
+      return {
+        gate: {
+          expectedItems: null,
+          expectedCreatures: null,
+          expectedSpells: limited ? null : extraction.totalSourceCount,
+          limited,
+        },
+        stats: { skipped: built.skipped, limited },
+        writeLog: {
+          spells: insertedSpells,
+          mounts: insertedMounts,
+          trainers: insertedTrainers,
+          recipes: insertedRecipes,
+          recipeReagents: insertedReagents,
+          glyphs: insertedGlyphs,
+          skillLines: insertedSkillLines,
+          talents: insertedTalents,
+          talentTabs: insertedTalentTabs,
+          relations: insertedRelations,
+          itemSources: insertedSources,
+          searchIndex: insertedSearch,
+        },
+      };
+    },
+  });
 }

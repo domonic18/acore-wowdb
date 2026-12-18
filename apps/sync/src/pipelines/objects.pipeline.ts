@@ -10,26 +10,16 @@ import { extractObjectLocks, extractObjectTemplates } from '../extractors/object
 import { extractObjectSpawns } from '../extractors/spawn.extractor.js';
 import type { WorldDbClient } from '../extractors/world-db.js';
 import { extractZoneProjector } from '../extractors/zone.extractor.js';
-import { carryOverCounts, insertCarryOver, readCarryOver } from '../loaders/carry-over.js';
 import {
   ITEM_SOURCE_COLUMNS,
   LOOT_INDEX_COLUMNS,
   SEARCH_INDEX_COLUMNS,
   SPAWN_COLUMNS,
 } from '../loaders/columns.js';
-import { runQualityGate, type QualityGateResult } from '../loaders/quality-gate.js';
+import { runEntitySync, type EntitySyncResult } from '../loaders/run-entity-sync.js';
 import { OBJECT_CARRY_OVER_OWNERS, OBJECT_SCOPE_TABLES, shadowName } from '../loaders/scope.js';
-import { dropShadowTables, recreateShadowTables } from '../loaders/shadow-tables.js';
-import {
-  buildSyncVersion,
-  finishSyncRun,
-  insertSyncRun,
-  type TargetEnv,
-} from '../loaders/sync-runs.js';
-import { switchShadowTables } from '../loaders/switch.js';
+import { buildSyncVersion, insertSyncRun, type TargetEnv } from '../loaders/sync-runs.js';
 import type { WowDbClient } from '../loaders/target-db.js';
-import { publishSyncVersion } from '../loaders/version-key.js';
-import { QualityGateError } from './items.pipeline.js';
 
 const OBJECT_COLUMNS: readonly (keyof ObjectsTable)[] = [
   'id',
@@ -52,14 +42,7 @@ export interface ObjectsSyncOptions {
   readonly redisKeyPrefix: string;
 }
 
-export interface ObjectsSyncResult {
-  readonly runId: number;
-  readonly syncVersion: string;
-  readonly gate: QualityGateResult;
-  readonly durationMs: number;
-  readonly redisPublished: boolean;
-  readonly stats: Readonly<Record<string, unknown>>;
-}
+export type ObjectsSyncResult = EntitySyncResult;
 
 /**
  * 物体实体端到端同步：抽取 → 投影刷新点 → 展开箱子 / 容器 / 钓鱼掉落 → 影子表写入 → 质量守卫 → 原子切表。
@@ -98,137 +81,105 @@ export async function runObjectsSync(
     dbcFingerprint: locks.dbcFingerprint,
   });
 
-  try {
-    const maxFetchedId =
-      extraction.templates.length > 0
-        ? (extraction.templates[extraction.templates.length - 1]?.entry ?? 0)
-        : 0;
-    const [spawnExtraction, projector, objectLoot, liveItems, liveZones] = await Promise.all([
-      extractObjectSpawns(worldDb, limited ? { maxObjectId: maxFetchedId } : {}),
-      extractZoneProjector(dbcSource),
-      extractObjectLoot(worldDb),
-      extractLiveItems(wowDb),
-      extractLiveZones(wowDb),
-    ]);
+  const maxFetchedId =
+    extraction.templates.length > 0
+      ? (extraction.templates[extraction.templates.length - 1]?.entry ?? 0)
+      : 0;
 
-    const validObjectIds = new Set(extraction.templates.map((row) => row.entry));
-    const spawns = buildSpawnRecords(spawnExtraction.rows, validObjectIds, {
-      entityType: 'gameobject',
-      projector,
-    });
-    const { records, searchIndex, sourceTypeByEntry } = buildObjectRecords(extraction.templates, {
-      locales: extraction.locales,
-      locks: locks.locks,
-      lockTypeNameZh: locks.lockTypeNameZh,
-      zoneIdByEntityId: spawns.zoneIdByEntityId,
-      entityIdsWithSpawn: spawns.entityIdsWithSpawn,
-    });
-    const sources = buildObjectItemSources(records, sourceTypeByEntry, {
-      loot: objectLoot,
-      liveItems,
-      liveZones,
-    });
-    log.info(
-      {
-        spawnRows: spawnExtraction.rows.length,
-        spawns: spawns.records.length,
-        objects: records.length,
-        searchIndex: searchIndex.length,
-        lootIndex: sources.lootIndexRows.length,
-        itemSources: sources.itemSourceRows.length,
-      },
-      '物体构建完成',
-    );
+  return runEntitySync({
+    wowDb,
+    log,
+    scopeTables: OBJECT_SCOPE_TABLES,
+    owners: OBJECT_CARRY_OVER_OWNERS,
+    syncVersion,
+    runId,
+    startedAt,
+    redisUrl: options.redisUrl,
+    redisKeyPrefix: options.redisKeyPrefix,
+    successMessage: '物体同步成功',
+    failedExtra: { limited },
+    write: async () => {
+      const [spawnExtraction, projector, objectLoot, liveItems, liveZones] = await Promise.all([
+        extractObjectSpawns(worldDb, limited ? { maxObjectId: maxFetchedId } : {}),
+        extractZoneProjector(dbcSource),
+        extractObjectLoot(worldDb),
+        extractLiveItems(wowDb),
+        extractLiveZones(wowDb),
+      ]);
 
-    // 共享表整表重建：NPC 刷新点 / 物品与 NPC 检索行 / 生物掉落等其余归属必须 carry-over
-    const carryOver = await readCarryOver(wowDb, OBJECT_CARRY_OVER_OWNERS);
+      const validObjectIds = new Set(extraction.templates.map((row) => row.entry));
+      const spawns = buildSpawnRecords(spawnExtraction.rows, validObjectIds, {
+        entityType: 'gameobject',
+        projector,
+      });
+      const { records, searchIndex, sourceTypeByEntry } = buildObjectRecords(extraction.templates, {
+        locales: extraction.locales,
+        locks: locks.locks,
+        lockTypeNameZh: locks.lockTypeNameZh,
+        zoneIdByEntityId: spawns.zoneIdByEntityId,
+        entityIdsWithSpawn: spawns.entityIdsWithSpawn,
+      });
+      const sources = buildObjectItemSources(records, sourceTypeByEntry, {
+        loot: objectLoot,
+        liveItems,
+        liveZones,
+      });
+      log.info(
+        {
+          spawnRows: spawnExtraction.rows.length,
+          spawns: spawns.records.length,
+          objects: records.length,
+          searchIndex: searchIndex.length,
+          lootIndex: sources.lootIndexRows.length,
+          itemSources: sources.itemSourceRows.length,
+        },
+        '物体构建完成',
+      );
 
-    await recreateShadowTables(wowDb, OBJECT_SCOPE_TABLES);
-    const insertedObjects = await wowDb.insertMany(
-      shadowName('wowdb_objects'),
-      OBJECT_COLUMNS,
-      records,
-    );
-    const insertedSpawns = await wowDb.insertMany(
-      shadowName('wowdb_spawns'),
-      SPAWN_COLUMNS,
-      spawns.records,
-    );
-    const insertedLoot = await wowDb.insertMany(
-      shadowName('wowdb_loot_index'),
-      LOOT_INDEX_COLUMNS,
-      sources.lootIndexRows,
-    );
-    const insertedSources = await wowDb.insertMany(
-      shadowName('wowdb_item_sources'),
-      ITEM_SOURCE_COLUMNS,
-      sources.itemSourceRows,
-    );
-    const insertedSearch = await wowDb.insertMany(
-      shadowName('wowdb_search_index'),
-      SEARCH_INDEX_COLUMNS,
-      searchIndex,
-    );
-    await insertCarryOver(wowDb, carryOver);
-    const carryOverRows = Object.values(carryOver).reduce(
-      (sum, result) => sum + result.rows.length,
-      0,
-    );
-    log.info(
-      {
-        objects: insertedObjects,
-        spawns: insertedSpawns,
-        lootIndex: insertedLoot,
-        itemSources: insertedSources,
-        searchIndex: insertedSearch,
-        carryOver: carryOverRows,
-      },
-      '影子表写入完成',
-    );
+      const insertedObjects = await wowDb.insertMany(
+        shadowName('wowdb_objects'),
+        OBJECT_COLUMNS,
+        records,
+      );
+      const insertedSpawns = await wowDb.insertMany(
+        shadowName('wowdb_spawns'),
+        SPAWN_COLUMNS,
+        spawns.records,
+      );
+      const insertedLoot = await wowDb.insertMany(
+        shadowName('wowdb_loot_index'),
+        LOOT_INDEX_COLUMNS,
+        sources.lootIndexRows,
+      );
+      const insertedSources = await wowDb.insertMany(
+        shadowName('wowdb_item_sources'),
+        ITEM_SOURCE_COLUMNS,
+        sources.itemSourceRows,
+      );
+      const insertedSearch = await wowDb.insertMany(
+        shadowName('wowdb_search_index'),
+        SEARCH_INDEX_COLUMNS,
+        searchIndex,
+      );
 
-    const gate = await runQualityGate(wowDb, {
-      expectedItems: null,
-      expectedCreatures: null,
-      expectedObjects: limited ? null : extraction.totalSourceCount,
-      tables: OBJECT_SCOPE_TABLES,
-      carryOverCounts: carryOverCounts(carryOver),
-    });
-    for (const warning of gate.warnings) log.warn(warning);
-    if (!gate.passed) throw new QualityGateError(gate.errors);
-
-    await switchShadowTables(wowDb, OBJECT_SCOPE_TABLES);
-    log.info({ tables: OBJECT_SCOPE_TABLES }, '原子切表完成');
-
-    const redisPublished = await publishSyncVersion(
-      options.redisUrl,
-      options.redisKeyPrefix,
-      syncVersion,
-    );
-
-    const durationMs = Date.now() - startedAt;
-    const stats = {
-      ...gate.metrics,
-      limited,
-      sourceSpawns: spawnExtraction.totalSourceCount,
-      warnings: gate.warnings,
-      redisPublished,
-    };
-    await finishSyncRun(wowDb, runId, { status: 'succeeded', statsJson: stats, durationMs });
-    log.info({ syncVersion, runId, durationMs, redisPublished }, '物体同步成功');
-
-    return { runId, syncVersion, gate, durationMs, redisPublished, stats };
-  } catch (error) {
-    await dropShadowTables(wowDb, OBJECT_SCOPE_TABLES).catch((cleanupError: unknown) => {
-      log.error({ err: cleanupError }, '清理影子表失败');
-    });
-    const durationMs = Date.now() - startedAt;
-    await finishSyncRun(wowDb, runId, {
-      status: 'failed',
-      statsJson: { error: error instanceof Error ? error.message : String(error), limited },
-      durationMs,
-    }).catch((updateError: unknown) => {
-      log.error({ err: updateError }, '更新 sync_run 状态失败');
-    });
-    throw error;
-  }
+      return {
+        gate: {
+          expectedItems: null,
+          expectedCreatures: null,
+          expectedObjects: limited ? null : extraction.totalSourceCount,
+        },
+        stats: {
+          limited,
+          sourceSpawns: spawnExtraction.totalSourceCount,
+        },
+        writeLog: {
+          objects: insertedObjects,
+          spawns: insertedSpawns,
+          lootIndex: insertedLoot,
+          itemSources: insertedSources,
+          searchIndex: insertedSearch,
+        },
+      };
+    },
+  });
 }
