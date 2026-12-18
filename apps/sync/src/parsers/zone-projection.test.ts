@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
   contains,
   createZoneProjector,
+  projectToAreaXY,
   resolveTopLevelArea,
+  walkToRoot,
   type AreaNode,
   type DungeonFloorBounds,
   type MapNode,
@@ -83,6 +85,7 @@ describe('resolveTopLevelArea', () => {
   const areaById = new Map<number, AreaNode>([
     [12, { id: 12, mapId: 0, parentAreaId: 0 }],
     [429, { id: 429, mapId: 0, parentAreaId: 12 }],
+    [7, { id: 7, mapId: 0, parentAreaId: 999 }],
     [900, { id: 900, mapId: 0, parentAreaId: 901 }],
     [901, { id: 901, mapId: 0, parentAreaId: 900 }],
   ]);
@@ -95,15 +98,92 @@ describe('resolveTopLevelArea', () => {
   });
 
   it('当父链断链时应停在最后一个已知节点', () => {
-    expect(resolveTopLevelArea(901, areaById)?.id).toBe(901);
+    expect(resolveTopLevelArea(7, areaById)?.id).toBe(7);
   });
 
-  it('当父链成环时应在上限深度内停止而不死循环', () => {
-    expect(resolveTopLevelArea(900, areaById)).not.toBeNull();
+  it.each([
+    [900, 901],
+    [901, 900],
+  ])('当父链成环时应停在首次重复前的节点（%i → %i）', (areaId, expected) => {
+    expect(resolveTopLevelArea(areaId, areaById)?.id).toBe(expected);
   });
 
   it('当区域不存在时应返回 null', () => {
     expect(resolveTopLevelArea(1, areaById)).toBeNull();
+  });
+});
+
+describe('projectToAreaXY', () => {
+  const bounds = { yMin: -10, yMax: 10, xMin: -20, xMax: 20 };
+
+  it('当点在包围盒内时应按 areaX=(Ymax−y)/(Ymax−Ymin)、areaY=(Xmax−x)/(Xmax−Xmin) 换算百分比', () => {
+    expect(projectToAreaXY(bounds, 0, 0)).toEqual({ areaX: 50, areaY: 50 });
+  });
+
+  it('当未开启夹取时应保留盒外点的原始比例（可小于 0 或大于 100）', () => {
+    expect(projectToAreaXY(bounds, 40, 30)).toEqual({ areaX: -100, areaY: -50 });
+    expect(projectToAreaXY(bounds, -40, -30)).toEqual({ areaX: 200, areaY: 150 });
+  });
+
+  it('当开启夹取时盒外点应夹到 0–100', () => {
+    expect(projectToAreaXY(bounds, 40, 30, { clamp: true })).toEqual({ areaX: 0, areaY: 0 });
+    expect(projectToAreaXY(bounds, -40, -30, { clamp: true })).toEqual({
+      areaX: 100,
+      areaY: 100,
+    });
+  });
+
+  const degenerateCases: readonly (readonly [
+    string,
+    {
+      readonly yMin: number;
+      readonly yMax: number;
+      readonly xMin: number;
+      readonly xMax: number;
+    } | null,
+  ])[] = [
+    ['缺少包围盒', null],
+    ['零高包围盒', { yMin: 1, yMax: 1, xMin: 0, xMax: 10 }],
+    ['零宽包围盒', { yMin: 0, yMax: 10, xMin: 1, xMax: 1 }],
+  ];
+
+  it.each(degenerateCases)('当%s时应返回 null 坐标', (_label, degenerate) => {
+    expect(projectToAreaXY(degenerate, 0, 0)).toEqual({ areaX: null, areaY: null });
+  });
+});
+
+describe('walkToRoot', () => {
+  interface Node {
+    readonly id: number;
+    readonly parentId: number | null;
+  }
+  const nodes = new Map<number, Node>([
+    [12, { id: 12, parentId: null }],
+    [429, { id: 429, parentId: 12 }],
+    [5, { id: 5, parentId: 999 }],
+    [900, { id: 900, parentId: 901 }],
+    [901, { id: 901, parentId: 900 }],
+  ]);
+  const parentOf = (node: Node): number | null => node.parentId;
+
+  it('当节点为根时应返回自身', () => {
+    expect(walkToRoot(12, nodes, parentOf)?.id).toBe(12);
+  });
+
+  it('当节点为子孙时应上溯到根', () => {
+    expect(walkToRoot(429, nodes, parentOf)?.id).toBe(12);
+  });
+
+  it('当父链断链时应停在最后一个已知节点', () => {
+    expect(walkToRoot(5, nodes, parentOf)?.id).toBe(5);
+  });
+
+  it('当父链成环时应在重复节点处停止而不死循环', () => {
+    expect(walkToRoot(900, nodes, parentOf)?.id).toBe(901);
+  });
+
+  it('当起点不存在时应返回 null', () => {
+    expect(walkToRoot(1, nodes, parentOf)).toBeNull();
   });
 });
 

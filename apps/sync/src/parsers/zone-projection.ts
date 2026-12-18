@@ -71,7 +71,15 @@ export interface SpawnLocation {
 
 export type ZoneProjector = (input: ZoneProjectionInput) => SpawnLocation | null;
 
-const MAX_PARENT_DEPTH = 16;
+export interface AreaXY {
+  readonly areaX: number | null;
+  readonly areaY: number | null;
+}
+
+export interface ProjectAreaOptions {
+  /** 超出包围盒的点夹到 0–100（任务 POI 口径）；刷新点投影不夹取，原样落在包围盒外 */
+  readonly clamp?: boolean;
+}
 
 export function contains(
   bounds: WorldMapAreaBounds | DungeonFloorBounds,
@@ -85,18 +93,52 @@ function area(bounds: WorldMapAreaBounds): number {
   return (bounds.yMax - bounds.yMin) * (bounds.xMax - bounds.xMin);
 }
 
+/** 世界坐标 → 区域贴图百分比（0 = 左 / 上）；零界或缺失包围盒返回 null 坐标 */
+export function projectToAreaXY(
+  bounds: Pick<WorldMapAreaBounds, 'yMin' | 'yMax' | 'xMin' | 'xMax'> | null | undefined,
+  x: number,
+  y: number,
+  options: ProjectAreaOptions = {},
+): AreaXY {
+  if (!bounds || bounds.yMax === bounds.yMin || bounds.xMax === bounds.xMin) {
+    return { areaX: null, areaY: null };
+  }
+  const clamp = (value: number): number =>
+    options.clamp ? Math.min(100, Math.max(0, value)) : value;
+  return {
+    areaX: clamp(Number((((bounds.yMax - y) / (bounds.yMax - bounds.yMin)) * 100).toFixed(3))),
+    areaY: clamp(Number((((bounds.xMax - x) / (bounds.xMax - bounds.xMin)) * 100).toFixed(3))),
+  };
+}
+
+/** 沿父链上溯到根节点；断链停在最后一个已知节点，成环按已访问集合终止，起点不存在返回 null */
+export function walkToRoot<T extends { readonly id: number }>(
+  startId: number,
+  byId: ReadonlyMap<number, T>,
+  parentOf: (node: T) => number | null,
+): T | null {
+  let node = byId.get(startId);
+  if (!node) return null;
+  const seen = new Set<number>([node.id]);
+  for (;;) {
+    const parentId = parentOf(node);
+    if (parentId === null) break;
+    const parent = byId.get(parentId);
+    if (!parent || seen.has(parent.id)) break;
+    node = parent;
+    seen.add(node.id);
+  }
+  return node;
+}
+
 /** 沿 ParentAreaID 上溯到顶级区域；环路或断链时停在最后一个已知节点 */
 export function resolveTopLevelArea(
   areaId: number,
   areaById: ReadonlyMap<number, AreaNode>,
 ): AreaNode | null {
-  let node = areaById.get(areaId);
-  for (let depth = 0; node && node.parentAreaId !== 0 && depth < MAX_PARENT_DEPTH; depth++) {
-    const parent = areaById.get(node.parentAreaId);
-    if (!parent) break;
-    node = parent;
-  }
-  return node ?? null;
+  return walkToRoot(areaId, areaById, (node) =>
+    node.parentAreaId === 0 ? null : node.parentAreaId,
+  );
 }
 
 function toLocation(
@@ -106,13 +148,7 @@ function toLocation(
   x: number,
   y: number,
 ): SpawnLocation {
-  let areaX: number | null = null;
-  let areaY: number | null = null;
-  if (bounds && bounds.yMax !== bounds.yMin && bounds.xMax !== bounds.xMin) {
-    areaX = Number((((bounds.yMax - y) / (bounds.yMax - bounds.yMin)) * 100).toFixed(3));
-    areaY = Number((((bounds.xMax - x) / (bounds.xMax - bounds.xMin)) * 100).toFixed(3));
-  }
-  return { zoneId, floor, areaX, areaY };
+  return { zoneId, floor, ...projectToAreaXY(bounds, x, y) };
 }
 
 export function createZoneProjector(tables: ZoneProjectionTables): ZoneProjector {

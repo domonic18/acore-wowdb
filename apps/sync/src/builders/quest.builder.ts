@@ -33,6 +33,7 @@ import {
   resolveQuestMoney,
   resolveQuestRepReward,
 } from '../parsers/quest-rewards.js';
+import { projectToAreaXY, walkToRoot } from '../parsers/zone-projection.js';
 
 export type QuestRecord = QuestsTable;
 export type QuestRelationRecord = Omit<QuestRelationsTable, 'id'>;
@@ -86,16 +87,7 @@ export function resolveRootZoneId(
   zoneId: number,
   liveZones: ReadonlyMap<number, LiveZoneNode>,
 ): number | null {
-  let node = liveZones.get(zoneId);
-  if (!node) return null;
-  const seen = new Set<number>([node.id]);
-  while (node.parentZoneId !== null) {
-    const parent = liveZones.get(node.parentZoneId);
-    if (!parent || seen.has(parent.id)) break;
-    node = parent;
-    seen.add(parent.id);
-  }
-  return node.id;
+  return walkToRoot(zoneId, liveZones, (node) => node.parentZoneId)?.id ?? null;
 }
 
 interface PoiPoint {
@@ -166,21 +158,6 @@ function resolvePoiTarget(
     if (bounds) return { zoneId: instance.zoneId, bounds };
   }
   return index.byWmaId.get(row.worldMapAreaId) ?? null;
-}
-
-function projectPoiPoint(
-  bounds: WorldMapBounds | DungeonFloorBounds | null,
-  x: number,
-  y: number,
-): { areaX: number | null; areaY: number | null } {
-  if (!bounds || bounds.yMax === bounds.yMin || bounds.xMax === bounds.xMin) {
-    return { areaX: null, areaY: null };
-  }
-  const clamp = (value: number): number => Math.min(100, Math.max(0, value));
-  return {
-    areaX: clamp(Number((((bounds.yMax - y) / (bounds.yMax - bounds.yMin)) * 100).toFixed(3))),
-    areaY: clamp(Number((((bounds.xMax - x) / (bounds.xMax - bounds.xMin)) * 100).toFixed(3))),
-  };
 }
 
 function groupPoi(
@@ -351,7 +328,7 @@ export function buildQuestRecords(
         points: points.slice(0, POI_POINT_MAX).map((point) => ({
           x: point.x,
           y: point.y,
-          ...projectPoiPoint(target?.bounds ?? null, point.x, point.y),
+          ...projectToAreaXY(target?.bounds ?? null, point.x, point.y, { clamp: true }),
         })),
       };
     });
