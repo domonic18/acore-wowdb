@@ -63,6 +63,9 @@ interface CountRow extends Record<string, unknown> {
 
 const MIN_NAME_ZH_RATE = 0.999;
 
+/** 派生表行数相对源库全量的下限比例（质量守卫与 verify 共用） */
+export const MIN_SOURCE_RATIO = 0.98;
+
 /** 切表前守卫：任何 error 都会阻止 RENAME；warn 只记录到 stats_json */
 export async function runQualityGate(
   db: WowDbClient,
@@ -104,7 +107,7 @@ export async function runQualityGate(
         warnings.push(`${table} 影子表为空（抽样模式，仅告警）`);
       else errors.push(`${table} 影子表为空`);
     }
-    if (expected !== null && rows < expected * 0.98) {
+    if (expected !== null && rows < expected * MIN_SOURCE_RATIO) {
       errors.push(`${label}行数 ${rows} 低于源库 ${expected} 的 98%`);
     }
     const nameRate = await rate(
@@ -579,7 +582,7 @@ export async function runQualityGate(
     if (metrics.vendors === 0) errors.push('wowdb_vendors 影子表为空');
     // 源表少量行引用负数 / 不存在的物品会被过滤，98% 下限容忍这部分
     const expectedVendors = input.expectedVendors ?? null;
-    if (expectedVendors !== null && metrics.vendors < expectedVendors * 0.98) {
+    if (expectedVendors !== null && metrics.vendors < expectedVendors * MIN_SOURCE_RATIO) {
       errors.push(`商人货架行数 ${metrics.vendors} 低于源库 ${expectedVendors} 的 98%`);
     }
     const creatureOrphans = await count(

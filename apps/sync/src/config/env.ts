@@ -15,6 +15,26 @@ export function resolveDataDir(dir: string): string {
  * 同步器唯一配置入口（ESLint 静态守卫：除本文件外禁止读 process.env）。
  * ACORE_WORLD_* 凭据仅存在于 self-hosted runner / 本地，绝不注入 SCF 生产函数。
  */
+
+/** COS 凭据必填口径：仅 ASSETS_SINK=cos 时由 CLI 用 cosEnvSchema 二次校验，缺省不影响其他命令 */
+const cosRequired = {
+  COS_SECRET_ID: z.string().min(1),
+  COS_SECRET_KEY: z.string().min(1),
+  COS_BUCKET: z.string().min(1),
+  COS_REGION: z.string().min(1),
+  COS_PREFIX: z.string().min(1),
+};
+
+/** acore-resouces 只读账号必填口径：图标源（ICON_SOURCE=acore-res）与预览图命令由 CLI 二次校验 */
+const acoreResRequired = {
+  ACORE_RES_BASE_URL: z.string().url(),
+  ACORE_RES_USERNAME: z.string().min(1),
+  ACORE_RES_PASSWORD: z.string().min(1),
+};
+
+export const cosEnvSchema = z.object(cosRequired);
+export const acoreResEnvSchema = z.object(acoreResRequired);
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   APP_ENV: z.enum(['development', 'staging', 'production']).default('development'),
@@ -65,17 +85,17 @@ const envSchema = z.object({
   ASSETS_SINK: z.enum(['cos', 'local']).default('cos'),
   LOCAL_ASSETS_DIR: z.string().min(1).default('./workspace/assets'),
 
-  // COS 资产上传：仅 `assets upload` 子命令消费，缺省不影响其他命令（cli.ts 内二次校验 fail-fast）
-  COS_SECRET_ID: z.string().default(''),
-  COS_SECRET_KEY: z.string().default(''),
-  COS_BUCKET: z.string().default(''),
-  COS_REGION: z.string().default('ap-beijing'),
-  COS_PREFIX: z.string().default('wowdb'),
+  // COS 资产上传：仅资产子命令消费，缺省不影响其他命令（CLI 内按 ASSETS_SINK=cos 用 cosEnvSchema 二次校验 fail-fast）
+  COS_SECRET_ID: cosRequired.COS_SECRET_ID.default(''),
+  COS_SECRET_KEY: cosRequired.COS_SECRET_KEY.default(''),
+  COS_BUCKET: cosRequired.COS_BUCKET.default(''),
+  COS_REGION: cosRequired.COS_REGION.default('ap-beijing'),
+  COS_PREFIX: cosRequired.COS_PREFIX.default('wowdb'),
 
   // 图标源 acore-resouces：本机 / self-hosted runner 上的只读账号 wowdb-sync
-  ACORE_RES_BASE_URL: z.string().url().default('http://127.0.0.1:8000'),
-  ACORE_RES_USERNAME: z.string().default(''),
-  ACORE_RES_PASSWORD: z.string().default(''),
+  ACORE_RES_BASE_URL: acoreResRequired.ACORE_RES_BASE_URL.default('http://127.0.0.1:8000'),
+  ACORE_RES_USERNAME: acoreResRequired.ACORE_RES_USERNAME.default(''),
+  ACORE_RES_PASSWORD: acoreResRequired.ACORE_RES_PASSWORD.default(''),
 });
 
 export type SyncEnv = z.infer<typeof envSchema>;

@@ -313,7 +313,7 @@ export default tseslint.config(
   },
   {
     files: ['apps/sync/src/**/*.ts'],
-    ignores: ['apps/sync/src/cli.ts', '**/*.test.ts'],
+    ignores: ['apps/sync/src/cli/**/*.ts', '**/*.test.ts'],
     languageOptions: {
       globals: globals.node,
     },

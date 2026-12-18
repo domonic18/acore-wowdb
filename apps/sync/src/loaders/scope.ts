@@ -178,10 +178,16 @@ export const PREVIEW_CARRY_OVER_OWNERS: CarryOverOwners = {};
 
 export type PreviewScopeTable = (typeof PREVIEW_SCOPE_TABLES)[number];
 
+export const SHADOW_NEXT_SUFFIX = '__next';
+export const SHADOW_OLD_SUFFIX = '__old';
+
 export function shadowName(table: string): string {
-  return `${table}__next`;
+  return `${table}${SHADOW_NEXT_SUFFIX}`;
 }
 
 export function oldName(table: string): string {
-  return `${table}__old`;
+  return `${table}${SHADOW_OLD_SUFFIX}`;
 }
+
+/** verify 残留检查：表名以 __next / __old 结尾（PostgreSQL 正则） */
+export const SHADOW_RESIDUAL_TABLE_REGEX = `(${SHADOW_NEXT_SUFFIX}|${SHADOW_OLD_SUFFIX})$`;
