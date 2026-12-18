@@ -52,6 +52,12 @@ const envSchema = z.object({
   /** PNG 转码（`assets maps upload` 地图贴图）：ffmpeg 可执行路径 */
   FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
 
+  // 图标源（`assets upload`）：acore-res = acore-resouces HTTP 整库（CI / runner 现状）；mpq = MPQ_DIR 归档 Interface\Icons BLP → sharp WebP
+  ICON_SOURCE: z.enum(['acore-res', 'mpq']).default('acore-res'),
+  // 资产落盘（四条 assets 管线）：cos = COS_*；local = LOCAL_ASSETS_DIR 目录（任意静态服务器可托管，对象键即相对路径）
+  ASSETS_SINK: z.enum(['cos', 'local']).default('cos'),
+  LOCAL_ASSETS_DIR: z.string().min(1).default('./workspace/assets'),
+
   // COS 资产上传：仅 `assets upload` 子命令消费，缺省不影响其他命令（cli.ts 内二次校验 fail-fast）
   COS_SECRET_ID: z.string().default(''),
   COS_SECRET_KEY: z.string().default(''),
@@ -74,6 +80,7 @@ export const env: SyncEnv = {
   DBC_DIR: resolveDataDir(parsedEnv.DBC_DIR),
   MPQ_DIR: resolveDataDir(parsedEnv.MPQ_DIR),
   SYNC_CACHE_DIR: resolveDataDir(parsedEnv.SYNC_CACHE_DIR),
+  LOCAL_ASSETS_DIR: resolveDataDir(parsedEnv.LOCAL_ASSETS_DIR),
 };
 
 /** 派生库连接参数（host / port / user / password / database），连接池与集成测试的 *_test 安全守卫共用 */

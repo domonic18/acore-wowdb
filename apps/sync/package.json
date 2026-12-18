@@ -18,6 +18,7 @@
     "mysql2": "catalog:",
     "pg": "catalog:",
     "pino": "catalog:",
+    "sharp": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

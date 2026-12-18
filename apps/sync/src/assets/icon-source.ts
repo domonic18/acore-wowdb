@@ -22,6 +22,8 @@ export interface IconSource {
   listIcons(): Promise<string[]>;
   /** 200 → 图标字节；404 / 422 → 'missing'（不重试）；401 → UnauthorizedError；其余状态抛错 */
   fetchIcon(name: string): Promise<Buffer | 'missing'>;
+  /** 持有文件句柄的源（MPQ 归档）在命令结束时释放；HTTP 源无需实现 */
+  close?(): Promise<void>;
 }
 
 export interface IconSourceOptions {

@@ -3,8 +3,9 @@ import { modelTexturesSchema } from '@acore-wowdb/shared';
 import { z } from 'zod';
 
 import { runAssetsUpload } from './assets/assets-pipeline.js';
-import { createUploader } from './assets/cos-uploader.js';
-import { createIconSource } from './assets/icon-source.js';
+import { createUploader, type Uploader } from './assets/cos-uploader.js';
+import { createIconSource, type IconSource } from './assets/icon-source.js';
+import { createLocalUploader } from './assets/local-uploader.js';
 import { openMpqMapSource, parseWorldMapAreaRows, planMapTextures } from './assets/map-textures.js';
 import { runMapsUpload } from './assets/maps-pipeline.js';
 import { openMpqModelSource } from './assets/models-mpq.js';
@@ -13,6 +14,7 @@ import {
   runModelsUpload,
   type ModelCatalogSourceRow,
 } from './assets/models-pipeline.js';
+import { openMpqIconSource } from './assets/mpq-icon-source.js';
 import { createFfmpegPngTranscoder } from './assets/png-transcoder.js';
 import { createPreviewSource } from './assets/preview-source.js';
 import {
@@ -20,6 +22,7 @@ import {
   runPreviewsUpload,
   type PreviewCatalogSourceRow,
 } from './assets/previews-pipeline.js';
+import { createSharpWebpTranscoder } from './assets/webp-transcoder.js';
 import { env, pgConn, resolveDataDir } from './config/env.js';
 import { checkDbcDir, summarizeDbcCheck } from './extractors/dbc/dbc-check.js';
 import { extractDbcFromClient, type DbcExtractStatus } from './extractors/dbc/dbc-extract.js';
@@ -59,13 +62,14 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
   wowdb-sync dbc extract [--client <mpqDir>] [--out <dir>] [--overwrite]
                                                        从 3.3.5a 客户端 Data 目录的 MPQ 归档提取 ${DBC_LAYOUTS.length} 个 DBC（后加载归档优先）到目录，默认 MPQ_DIR → DBC_DIR；已存在跳过，--overwrite 重写
   wowdb-sync assets upload [--concurrency 8] [--limit N] [--force]
-                                                       把 acore-resouces 图标库上传到 COS（按 manifest 增量，--force 全量重传）
+                                                       上传图标整库到资产落盘出口（按 manifest 增量，--force 全量重传）；
+                                                       图标源按 ICON_SOURCE：acore-res（acore-resouces HTTP）/ mpq（MPQ_DIR 归档 BLP → WebP）
   wowdb-sync assets maps upload [--concurrency 8] [--limit N] [--force]
-                                                       读 DBC_DIR WorldMapArea / DungeonMap + MPQ_DIR 地图贴图，拼图后 ffmpeg 转 PNG 上传 COS（按 manifest 增量）
+                                                       读 DBC_DIR WorldMapArea / DungeonMap + MPQ_DIR 地图贴图，拼图后 ffmpeg 转 PNG 上传（按 manifest 增量）
   wowdb-sync assets models upload [--concurrency 8] [--limit N] [--force]
-                                                       读派生库 wowdb_models 的键 + MPQ_DIR 归档，M2 / SKIN / BLP 上传 COS（按 manifest 增量）
+                                                       读派生库 wowdb_models 的键 + MPQ_DIR 归档，M2 / SKIN / BLP 上传（按 manifest 增量）
   wowdb-sync assets previews upload [--concurrency 8] [--limit N] [--force]
-                                                       读派生库 wowdb_previews 的图片键 + acore-resouces 预览图，上传 COS（按 manifest 增量）
+                                                       读派生库 wowdb_previews 的图片键 + acore-resouces 预览图，上传（按 manifest 增量）
   wowdb-sync help                                      显示本帮助
 
 --entities 按给定顺序逐实体执行，各自独立影子表 / 守卫 / 切表 / sync_run / 版本键；
@@ -79,11 +83,11 @@ const USAGE = `wowdb-sync — 离线 ETL 同步器
 --target 显式给出时，Redis 版本键前缀固定为 wowdb:<target>:（与该环境服务端 REDIS_KEY_PREFIX 对齐）；
 省略时 target 由 APP_ENV 推导、前缀取 REDIS_KEY_PREFIX（本地开发默认 wowdb:dev:）。
 
-环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_PG_URL / REDIS_URL / DBC_DIR；
-assets upload 另需 COS_* 与 ACORE_RES_*，进度记在 COS 的 <COS_PREFIX>/assets-manifest.json；
-assets maps upload 另需 COS_* / MPQ_DIR / DBC_DIR / FFMPEG_PATH，进度记在 COS 的 <COS_PREFIX>/maps-manifest.json；
-assets models upload 另需 COS_* / MPQ_DIR，进度记在 COS 的 <COS_PREFIX>/models-manifest.json；
-assets previews upload 另需 COS_* / ACORE_RES_*，进度记在 COS 的 <COS_PREFIX>/previews-manifest.json）。
+环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_PG_URL / REDIS_URL / DBC_DIR / MPQ_DIR；dbc 子命令只读本地文件、不连数据库与网络；
+四条资产管线的落盘出口按 ASSETS_SINK：cos（默认，需 COS_*）/ local（LOCAL_ASSETS_DIR 目录，键 = <COS_PREFIX>/… 子路径）；
+assets upload 的图标源按 ICON_SOURCE：acore-res（默认，需 ACORE_RES_*）/ mpq（需 MPQ_DIR，BLP 经 sharp 转 WebP）；
+assets maps upload 另需 MPQ_DIR / DBC_DIR / FFMPEG_PATH；assets models upload 另需 MPQ_DIR + 派生库连接；
+assets previews upload 另需 ACORE_RES_* + 派生库连接；进度记在落盘出口的 <COS_PREFIX>/{assets,maps,models,previews}-manifest.json）。
 `;
 
 const SUPPORTED_ENTITIES = [
@@ -315,19 +319,7 @@ function parseAssetsOptions(args: readonly string[]): AssetsOptions {
   return { concurrency, force, limit };
 }
 
-/** 只有 assets 子命令才要求 COS / 图标源配置齐全，其余命令缺这些变量照常运行 */
-const assetsEnvSchema = z.object({
-  COS_SECRET_ID: z.string().min(1),
-  COS_SECRET_KEY: z.string().min(1),
-  COS_BUCKET: z.string().min(1),
-  COS_REGION: z.string().min(1),
-  COS_PREFIX: z.string().min(1),
-  ACORE_RES_BASE_URL: z.string().min(1),
-  ACORE_RES_USERNAME: z.string().min(1),
-  ACORE_RES_PASSWORD: z.string().min(1),
-});
-
-/** assets 子命令公共的 COS 凭据校验 */
+/** assets 子命令公共的 COS 凭据校验（仅 ASSETS_SINK=cos 时要求齐全） */
 const cosEnvSchema = z.object({
   COS_SECRET_ID: z.string().min(1),
   COS_SECRET_KEY: z.string().min(1),
@@ -336,24 +328,68 @@ const cosEnvSchema = z.object({
   COS_PREFIX: z.string().min(1),
 });
 
-/** 生态预览图同步只读 acore-resouces，需要完整的资源源配置 */
-const previewsEnvSchema = z.object({
+/** acore-resouces 只读账号：图标源（ICON_SOURCE=acore-res）与预览图同步需要 */
+const acoreResEnvSchema = z.object({
   ACORE_RES_BASE_URL: z.string().min(1),
   ACORE_RES_USERNAME: z.string().min(1),
   ACORE_RES_PASSWORD: z.string().min(1),
 });
 
-function previewsSourceFromEnv() {
-  const parsed = previewsEnvSchema.safeParse(env);
+function requireAcoreResEnv(): z.infer<typeof acoreResEnvSchema> {
+  const parsed = acoreResEnvSchema.safeParse(env);
   if (!parsed.success) {
     throw new Error(
-      `previews 同步配置不全：${z.prettifyError(parsed.error)}（需 ACORE_RES_*，见 .env.example）`,
+      `ACORE_RES_* 配置不全：${z.prettifyError(parsed.error)}（见 .env.example [acore-resouces]）`,
     );
   }
+  return parsed.data;
+}
+
+/** 四条资产管线的落盘出口：ASSETS_SINK=local → LOCAL_ASSETS_DIR 目录；cos → COS_* 凭据必须齐全 */
+function createAssetsUploader(): { readonly uploader: Uploader; readonly keyPrefix: string } {
+  if (env.ASSETS_SINK === 'local') {
+    return { uploader: createLocalUploader(env.LOCAL_ASSETS_DIR), keyPrefix: env.COS_PREFIX };
+  }
+  const parsed = cosEnvSchema.safeParse(env);
+  if (!parsed.success) {
+    throw new Error(
+      `ASSETS_SINK=cos 但 COS 配置不全：${z.prettifyError(parsed.error)}（见 .env.example [COS 资产上传]，或改 ASSETS_SINK=local）`,
+    );
+  }
+  return {
+    uploader: createUploader({
+      secretId: parsed.data.COS_SECRET_ID,
+      secretKey: parsed.data.COS_SECRET_KEY,
+      bucket: parsed.data.COS_BUCKET,
+      region: parsed.data.COS_REGION,
+    }),
+    keyPrefix: parsed.data.COS_PREFIX,
+  };
+}
+
+/** 图标源按 ICON_SOURCE 选择；MPQ 源持有归档句柄，命令结束必须 close */
+async function createAssetsIconSource(): Promise<IconSource> {
+  if (env.ICON_SOURCE === 'mpq') {
+    return openMpqIconSource({
+      mpqDir: env.MPQ_DIR,
+      transcoder: createSharpWebpTranscoder(),
+      log: logger,
+    });
+  }
+  const acoreRes = requireAcoreResEnv();
+  return createIconSource({
+    baseUrl: acoreRes.ACORE_RES_BASE_URL,
+    username: acoreRes.ACORE_RES_USERNAME,
+    password: acoreRes.ACORE_RES_PASSWORD,
+  });
+}
+
+function previewsSourceFromEnv() {
+  const acoreRes = requireAcoreResEnv();
   return createPreviewSource({
-    baseUrl: parsed.data.ACORE_RES_BASE_URL,
-    username: parsed.data.ACORE_RES_USERNAME,
-    password: parsed.data.ACORE_RES_PASSWORD,
+    baseUrl: acoreRes.ACORE_RES_BASE_URL,
+    username: acoreRes.ACORE_RES_USERNAME,
+    password: acoreRes.ACORE_RES_PASSWORD,
   });
 }
 
@@ -379,50 +415,44 @@ async function cmdAssets(args: readonly string[]): Promise<void> {
   );
 }
 
+/** 图标上传：图标源按 ICON_SOURCE（acore-res HTTP / mpq 归档），落盘按 ASSETS_SINK；不读任何数据库 */
 async function cmdAssetsIcons(args: readonly string[]): Promise<void> {
   const options = parseAssetsOptions(args);
-  const parsed = assetsEnvSchema.safeParse(env);
-  if (!parsed.success) {
-    throw new Error(
-      `assets upload 配置不全：${z.prettifyError(parsed.error)}（见 .env.example [COS 资产上传]）`,
+  const { uploader, keyPrefix } = createAssetsUploader();
+  const source = await createAssetsIconSource();
+  try {
+    const summary = await runAssetsUpload({
+      source,
+      uploader,
+      keyPrefix,
+      concurrency: options.concurrency,
+      force: options.force,
+      limit: options.limit,
+      log: logger,
+    });
+    console.log(
+      JSON.stringify(
+        {
+          ok: summary.failed === 0,
+          command: 'assets upload',
+          iconSource: env.ICON_SOURCE,
+          assetsSink: env.ASSETS_SINK,
+          ...summary,
+        },
+        null,
+        2,
+      ),
     );
+    if (summary.failed > 0) process.exitCode = 1;
+  } finally {
+    await source.close?.();
   }
-  const assetsEnv = parsed.data;
-
-  const summary = await runAssetsUpload({
-    source: createIconSource({
-      baseUrl: assetsEnv.ACORE_RES_BASE_URL,
-      username: assetsEnv.ACORE_RES_USERNAME,
-      password: assetsEnv.ACORE_RES_PASSWORD,
-    }),
-    uploader: createUploader({
-      secretId: assetsEnv.COS_SECRET_ID,
-      secretKey: assetsEnv.COS_SECRET_KEY,
-      bucket: assetsEnv.COS_BUCKET,
-      region: assetsEnv.COS_REGION,
-    }),
-    keyPrefix: assetsEnv.COS_PREFIX,
-    concurrency: options.concurrency,
-    force: options.force,
-    limit: options.limit,
-    log: logger,
-  });
-  console.log(
-    JSON.stringify({ ok: summary.failed === 0, command: 'assets upload', ...summary }, null, 2),
-  );
-  if (summary.failed > 0) process.exitCode = 1;
 }
 
-/** 地图贴图上传：COS_* 之外还需 DBC_DIR / MPQ_DIR / FFMPEG_PATH；贴图清单来自 WorldMapArea.dbc + MPQ listfile */
+/** 地图贴图上传：另需 DBC_DIR / MPQ_DIR / FFMPEG_PATH；贴图清单来自 WorldMapArea.dbc + MPQ listfile */
 async function cmdAssetsMaps(args: readonly string[]): Promise<void> {
   const options = parseAssetsOptions(args);
-  const parsed = cosEnvSchema.safeParse(env);
-  if (!parsed.success) {
-    throw new Error(
-      `assets maps upload 配置不全：${z.prettifyError(parsed.error)}（见 .env.example [COS 资产上传]）`,
-    );
-  }
-  const cosEnv = parsed.data;
+  const { uploader, keyPrefix } = createAssetsUploader();
 
   const wmaDbc = await new FileDbcSource(env.DBC_DIR).open(WORLD_MAP_AREA_LAYOUT);
   const areaRows = parseWorldMapAreaRows(wmaDbc);
@@ -434,13 +464,8 @@ async function cmdAssetsMaps(args: readonly string[]): Promise<void> {
       entries,
       source: mapSource,
       transcoder: createFfmpegPngTranscoder(env.FFMPEG_PATH),
-      uploader: createUploader({
-        secretId: cosEnv.COS_SECRET_ID,
-        secretKey: cosEnv.COS_SECRET_KEY,
-        bucket: cosEnv.COS_BUCKET,
-        region: cosEnv.COS_REGION,
-      }),
-      keyPrefix: cosEnv.COS_PREFIX,
+      uploader,
+      keyPrefix,
       concurrency: options.concurrency,
       force: options.force,
       limit: options.limit,
@@ -448,7 +473,12 @@ async function cmdAssetsMaps(args: readonly string[]): Promise<void> {
     });
     console.log(
       JSON.stringify(
-        { ok: summary.failed === 0, command: 'assets maps upload', ...summary },
+        {
+          ok: summary.failed === 0,
+          command: 'assets maps upload',
+          assetsSink: env.ASSETS_SINK,
+          ...summary,
+        },
         null,
         2,
       ),
@@ -459,16 +489,10 @@ async function cmdAssetsMaps(args: readonly string[]): Promise<void> {
   }
 }
 
-/** 模型上传：COS_* 之外还需 MPQ_DIR；待传键集合来自派生库 wowdb_models（不读 DBC） */
+/** 模型上传：另需 MPQ_DIR 与派生库连接；待传键集合来自派生库 wowdb_models（不读 DBC） */
 async function cmdAssetsModels(args: readonly string[]): Promise<void> {
   const options = parseAssetsOptions(args);
-  const parsed = cosEnvSchema.safeParse(env);
-  if (!parsed.success) {
-    throw new Error(
-      `assets models upload 配置不全：${z.prettifyError(parsed.error)}（见 .env.example [COS 资产上传]）`,
-    );
-  }
-  const cosEnv = parsed.data;
+  const { uploader, keyPrefix } = createAssetsUploader();
 
   const wowDb = createWowDb(wowDbConfig);
   let rows: ModelCatalogSourceRow[];
@@ -497,13 +521,8 @@ async function cmdAssetsModels(args: readonly string[]): Promise<void> {
     const summary = await runModelsUpload({
       catalog,
       source: modelSource,
-      uploader: createUploader({
-        secretId: cosEnv.COS_SECRET_ID,
-        secretKey: cosEnv.COS_SECRET_KEY,
-        bucket: cosEnv.COS_BUCKET,
-        region: cosEnv.COS_REGION,
-      }),
-      keyPrefix: cosEnv.COS_PREFIX,
+      uploader,
+      keyPrefix,
       concurrency: options.concurrency,
       force: options.force,
       limit: options.limit,
@@ -511,7 +530,12 @@ async function cmdAssetsModels(args: readonly string[]): Promise<void> {
     });
     console.log(
       JSON.stringify(
-        { ok: summary.failed === 0, command: 'assets models upload', ...summary },
+        {
+          ok: summary.failed === 0,
+          command: 'assets models upload',
+          assetsSink: env.ASSETS_SINK,
+          ...summary,
+        },
         null,
         2,
       ),
@@ -522,16 +546,10 @@ async function cmdAssetsModels(args: readonly string[]): Promise<void> {
   }
 }
 
-/** 预览图上传：COS_* 之外还需 ACORE_RES_*；待传清单来自派生库 wowdb_previews */
+/** 预览图上传：另需派生库连接与 ACORE_RES_*（预览图只有 acore-resouces 一个源）；待传清单来自派生库 wowdb_previews */
 async function cmdAssetsPreviews(args: readonly string[]): Promise<void> {
   const options = parseAssetsOptions(args);
-  const parsed = assetsEnvSchema.safeParse(env);
-  if (!parsed.success) {
-    throw new Error(
-      `assets previews upload 配置不全：${z.prettifyError(parsed.error)}（见 .env.example [COS 资产上传]）`,
-    );
-  }
-  const assetsEnv = parsed.data;
+  const { uploader, keyPrefix } = createAssetsUploader();
 
   const wowDb = createWowDb(wowDbConfig);
   let rows: PreviewCatalogSourceRow[];
@@ -551,23 +569,14 @@ async function cmdAssetsPreviews(args: readonly string[]): Promise<void> {
   }
   const catalog = buildPreviewCatalog(rows);
 
-  const previewSource = createPreviewSource({
-    baseUrl: assetsEnv.ACORE_RES_BASE_URL,
-    username: assetsEnv.ACORE_RES_USERNAME,
-    password: assetsEnv.ACORE_RES_PASSWORD,
-  });
+  const previewSource = previewsSourceFromEnv();
   await previewSource.login();
 
   const summary = await runPreviewsUpload({
     catalog,
     source: previewSource,
-    uploader: createUploader({
-      secretId: assetsEnv.COS_SECRET_ID,
-      secretKey: assetsEnv.COS_SECRET_KEY,
-      bucket: assetsEnv.COS_BUCKET,
-      region: assetsEnv.COS_REGION,
-    }),
-    keyPrefix: assetsEnv.COS_PREFIX,
+    uploader,
+    keyPrefix,
     concurrency: options.concurrency,
     force: options.force,
     limit: options.limit,
@@ -575,7 +584,12 @@ async function cmdAssetsPreviews(args: readonly string[]): Promise<void> {
   });
   console.log(
     JSON.stringify(
-      { ok: summary.failed === 0, command: 'assets previews upload', ...summary },
+      {
+        ok: summary.failed === 0,
+        command: 'assets previews upload',
+        assetsSink: env.ASSETS_SINK,
+        ...summary,
+      },
       null,
       2,
     ),
