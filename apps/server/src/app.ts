@@ -6,12 +6,17 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 
-import { assetOrigin, corsAllowedOrigins } from './config/env.js';
+import { assetOrigin } from './config/env.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { httpLogger } from './middleware/logger.js';
 import { requestId } from './middleware/request-id.js';
+import { trafficTracker } from './middleware/traffic.js';
 import { apiRouter } from './routes/api.route.js';
+import { compatRouter } from './routes/compat.route.js';
 import { healthzRouter } from './routes/healthz.route.js';
+import { internalTrafficRouter } from './routes/internal-traffic.route.js';
+import { mcpRouter } from './routes/mcp.route.js';
+import { getSystemConfig } from './services/system-config.service.js';
 
 export interface CreateAppOptions {
   /** 静态 SPA 目录覆写（生产容器默认 ./dist/public，测试可按需指定） */
@@ -44,34 +49,63 @@ export function createApp(options?: CreateAppOptions): Express {
   app.use(httpLogger);
   app.use(
     helmet({
+      // 兼容同生态站点的 ?embed=1 iframe 嵌入协议
+      frameguard: false,
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", 'data:', ...(assetOrigin ? [assetOrigin] : [])],
-          connectSrc: ["'self'"],
+          connectSrc: ["'self'", ...(assetOrigin ? [assetOrigin] : [])],
+          frameAncestors: ['*'],
+          // 允许内网/本地 HTTP 反代验证，避免强制升级为 HTTPS 导致静态资源加载失败
+          upgradeInsecureRequests: null,
         },
       },
     }),
   );
-  app.use(cors({ origin: corsAllowedOrigins.length > 0 ? corsAllowedOrigins : false }));
+  // CORS 允许列表取自运行期配置（wowdb_sys_config，≤30s 热生效），避免启动时固化
+  app.use(
+    cors((_req, callback) => {
+      void getSystemConfig()
+        .then((config) => {
+          const allowed = config.corsAllowedOrigins;
+          callback(null, { origin: allowed.length > 0 ? [...allowed] : false });
+        })
+        .catch(() => callback(null, { origin: false }));
+    }),
+  );
+  // 流量计数必须先于一切业务路由（含 MCP），才能覆盖 API / 静态 / SPA 全部出口
+  app.use(trafficTracker);
+  // MCP 端点自带 64 KiB 原始体解析与五重安全闸门（含分域 IP 限流），必须挂在全局 express.json 之前
+  app.use('/api', mcpRouter);
   app.use(express.json({ limit: '64kb' }));
-
-  // TODO(M1a 后续): 挂载分域 IP 限流中间件（Tooltip / MCP）
 
   app.use(healthzRouter);
   app.use('/api/v1', apiRouter);
+  // 服务流量导出（契约 v1）：令牌未配置时 next() 落到下方 /api JSON 404，等价于功能关闭
+  app.use('/api/internal', internalTrafficRouter);
 
   // 未命中的 API 路径始终返回 JSON 404，绝不回落到 SPA HTML
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: '资源不存在' } });
   });
 
+  // AoWoW 兼容链接（/?item= 等）先于静态 SPA 与 SPA fallback 命中
+  app.use(compatRouter);
+
   const publicDir =
     options?.publicDir !== undefined ? options.publicDir : resolveDefaultPublicDir();
   if (publicDir && existsSync(path.join(publicDir, 'index.html'))) {
-    app.use('/embed', cors({ origin: '*', methods: ['GET', 'OPTIONS'], credentials: false }));
+    app.use(
+      '/embed',
+      cors({ origin: '*', methods: ['GET', 'OPTIONS'], credentials: false }),
+      (_req, res, next) => {
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        next();
+      },
+    );
     app.use(express.static(publicDir, { index: false }));
     app.use((req, res, next) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {

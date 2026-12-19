@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+import { syncRunStatsSchema } from '@acore-wowdb/shared';
+
 import type { WowDbClient } from './target-db.js';
 
 export type SyncRunStatus = 'running' | 'succeeded' | 'failed';
@@ -18,7 +20,7 @@ export interface FinishSyncRunInput {
   readonly durationMs: number;
 }
 
-/** 同一秒内输入完全相同视为同一版本；uk_sync_version 兜底防重 */
+/** 同一秒内输入完全相同视为同一版本；uk_sync_runs_sync_version 兜底防重 */
 export function buildSyncVersion(
   sourceWorldAnchor: string,
   dbcFingerprint: string,
@@ -36,10 +38,12 @@ export function buildSyncVersion(
 }
 
 export async function insertSyncRun(db: WowDbClient, input: StartSyncRunInput): Promise<number> {
-  const header = await db.execute(
+  // timestamptz 列由库端 now() 写入，与应用进程时区无关
+  const rows = await db.query<{ id: number }>(
     `INSERT INTO wowdb_sys_sync_runs
        (sync_version, target_env, status, source_world_anchor, dbc_fingerprint, started_at)
-     VALUES (?, ?, 'running', ?, ?, NOW(3))`,
+     VALUES ($1, $2, 'running', $3, $4, now())
+     RETURNING id`,
     [
       input.syncVersion,
       input.targetEnv,
@@ -47,7 +51,7 @@ export async function insertSyncRun(db: WowDbClient, input: StartSyncRunInput): 
       input.dbcFingerprint.slice(0, 64),
     ],
   );
-  return header.insertId;
+  return rows[0]!.id;
 }
 
 export async function finishSyncRun(
@@ -55,15 +59,12 @@ export async function finishSyncRun(
   runId: number,
   input: FinishSyncRunInput,
 ): Promise<void> {
+  // 写前校验 stats_json 跨进程契约：已知键类型漂移（如 items 写成字符串）在落库前直接报错
+  if (input.statsJson !== null) syncRunStatsSchema.parse(input.statsJson);
   await db.execute(
     `UPDATE wowdb_sys_sync_runs
-        SET status = ?, stats_json = ?, duration_ms = ?, finished_at = NOW(3)
-      WHERE id = ?`,
-    [
-      input.status,
-      input.statsJson ? JSON.stringify(input.statsJson) : null,
-      Math.round(input.durationMs),
-      runId,
-    ],
+        SET status = $1, stats_json = $2, duration_ms = $3, finished_at = now()
+      WHERE id = $4`,
+    [input.status, input.statsJson, Math.round(input.durationMs), runId],
   );
 }

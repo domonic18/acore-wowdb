@@ -1,4 +1,4 @@
-# 本地开发依赖栈：仅启动 MySQL 8 + Redis 7，应用本体在宿主机热重载
+# 本地开发依赖栈：仅启动 PostgreSQL 16（含 pg_bigm）+ Redis 7，应用本体在宿主机热重载
 # 统一通过 Makefile 调用：docker compose -f docker/docker-compose.dev.yml -p acore-wowdb --env-file .env up -d
 # 数据一律 bind mount 至 ../workspace/（禁用 named volume），重置 = 删对应目录
 
@@ -9,23 +9,28 @@ x-logging: &default-logging
     max-file: '3'
 
 services:
-  mysql:
-    image: mysql:8.0.41
+  postgres:
+    build:
+      context: ./postgres
+    # 与 docker-compose.yml 共用同一镜像，避免两份 compose 各构建一份
+    image: acore-wowdb-postgres:16-pg-bigm
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中配置}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-acore_wowdb}
-    command:
-      - --character-set-server=utf8mb4
-      - --collation-server=utf8mb4_unicode_ci
+      # 首次启动（数据目录为空）时 init/01-init.sh 按 POSTGRES_USER（默认 postgres）+ 以下密码建角色与三库；之后改密码不会自动生效
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 中配置}
+      WOWDB_DEV_PASSWORD: ${WOWDB_DEV_PASSWORD:?请在 .env 中配置}
+      WOWDB_SYNC_PASSWORD: ${WOWDB_SYNC_PASSWORD:?请在 .env 中配置}
+      WOWDB_APP_PASSWORD: ${WOWDB_APP_PASSWORD:?请在 .env 中配置}
+      # 库名基名（可选，缺省 acore_wowdb）：仅首次初始化生效，须与 .env 的 WOWDB_PG_URL 库名一致
+      WOWDB_PG_DATABASE: ${WOWDB_PG_DATABASE:-acore_wowdb}
     ports:
-      # 默认 13306：避免与本机已运行的 acore 栈（3306）撞端口；需要时在 .env 覆盖
-      - '127.0.0.1:${DEV_MYSQL_PORT:-13306}:3306'
+      # 默认 15432：避免与本机已运行的 PG（5432，acore-manager 开发栈）撞端口；需要时在 .env 覆盖
+      - '127.0.0.1:${DEV_PG_PORT:-15432}:5432'
     volumes:
-      # mysqld --initialize 要求数据目录为空，故与 .gitkeep 隔离为 data 子目录
-      - ../workspace/mysql/data:/var/lib/mysql
+      # initdb 要求数据目录为空，故与 .gitkeep 隔离为 data 子目录；PG 16 数据目录路径见 docker/postgres/Dockerfile 坑注释
+      - ../workspace/postgres/data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres']
       interval: 10s
       timeout: 5s
       retries: 10
@@ -44,4 +49,33 @@ services:
       interval: 10s
       timeout: 3s
       retries: 10
+    logging: *default-logging
+
+  world-mysql:
+    # 可选的本地 acore_world 源库（仅 make world-up 启动，make dev-up 不带此 profile）；导入数据见 scripts/dev/world-import.sh
+    # 只供离线同步器 / 集成测试读取，线上服务永不持有源库凭据（红线见根 CLAUDE.md §1）
+    image: mysql:8.0
+    profiles: ['world-mysql']
+    restart: unless-stopped
+    # 本地只读源库不需要 binlog：全量导入 342MB SQL 会多写出 300MB+ 的 binlog，关掉省磁盘也加快导入
+    command: ['--skip-log-bin']
+    environment:
+      # 首次启动（数据目录为空）时 world-mysql/init/01-init.sh 按以下值建只读账号；之后改密码不会自动生效
+      MYSQL_ROOT_PASSWORD: ${WORLD_MYSQL_ROOT_PASSWORD:?请在 .env 中配置}
+      MYSQL_DATABASE: ${ACORE_WORLD_MYSQL_DATABASE:-acore_world}
+      ACORE_WORLD_MYSQL_USER: ${ACORE_WORLD_MYSQL_USER:?请在 .env 中配置}
+      ACORE_WORLD_MYSQL_PASSWORD: ${ACORE_WORLD_MYSQL_PASSWORD:?请在 .env 中配置}
+    ports:
+      # 默认 13306：避免与本机已运行的 MySQL（3306，acore 栈）撞端口；与 .env.example 的 ACORE_WORLD_MYSQL_PORT 对应
+      - '127.0.0.1:${DEV_WORLD_MYSQL_PORT:-13306}:3306'
+    volumes:
+      # 初始化要求数据目录为空，故与 .gitkeep 隔离为 data 子目录；重置 = make world-down 后删除该目录
+      - ../workspace/world-mysql/data:/var/lib/mysql
+      - ./world-mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # 初始化期间官方入口只起 skip-networking 的临时实例，TCP 探针会失败，避免把初始化误判为就绪
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 12
     logging: *default-logging

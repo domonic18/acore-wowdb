@@ -2,7 +2,8 @@ import type { ItemSourcesTable, ItemsTable } from '@acore-wowdb/db';
 import type { Selectable } from 'kysely';
 import { describe, expect, it } from 'vitest';
 
-import { escapeLike, toItemDetail, toItemSource, toItemSummary } from './item.repo.js';
+import { toItemDetail, toItemSource, toItemSummary } from './item.repo.js';
+import { escapeLike } from './sql-helpers.js';
 
 function makeItemRow(overrides: Partial<Selectable<ItemsTable>> = {}): Selectable<ItemsTable> {
   return {

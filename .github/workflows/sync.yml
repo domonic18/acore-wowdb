@@ -10,41 +10,82 @@ on:
         required: true
         default: 'staging'
         options: [staging, production]
-      sync_assets:
-        description: '是否同时提取并增量上传图标/地图至 COS'
-        type: boolean
-        default: false
       dry_run:
-        description: '仅校验源库与 DBC 完整性，不写目标库'
+        description: '仅校验源库与派生库一致性，不写目标库'
         type: boolean
         default: false
+      sync_assets:
+        description: '数据同步后上传图标资产到 COS（按 manifest 增量，只有新增图标才会上传）'
+        type: boolean
+        default: true
+      sync_maps:
+        description: '数据同步后上传世界地图贴图到 COS（runner 本机 MPQ 读 WorldMap 贴图 + ffmpeg 转 PNG，按 manifest 增量）'
+        type: boolean
+        default: true
+      sync_models:
+        description: '数据同步后上传 3D 模型资产到 COS（runner 本机 MPQ 读 M2 / SKIN / BLP，按 manifest 增量）'
+        type: boolean
+        default: true
+      sync_previews:
+        description: '数据同步后上传生态预览图到 COS（acore-resouces 坐骑 / 宠物 / NPC 截图，按 manifest 增量）'
+        type: boolean
+        default: true
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
-  PNPM_VERSION: '9.15.9'
 
 jobs:
   sync:
     name: wowdb-sync / 离线数据同步
     runs-on: [self-hosted]
+    # 源库（MySQL，只读）/ 派生库（PostgreSQL 16，经 frp 隧道）/ Redis 凭据挂在 environment 上，staging 与 production 物理隔离
     environment: ${{ inputs.target }}
     timeout-minutes: 60
+    # 干净 checkout 没有 .env，同步器各子命令统一读取同一套环境变量（env.ts 模块加载时 fail-fast 校验，
+    # 资产子命令不读库也需满足 schema 必填），故整体提到 job 级；
+    # DBC_DIR / MPQ_DIR 是 runner 本机路径，由 self-hosted runner 服务环境变量提供（不进仓库与 GitHub variables）；
+    # 版本键前缀由 --target 推导为 wowdb:<target>:，与该环境服务端 REDIS_KEY_PREFIX 对齐；
+    # COS_* / ACORE_RES_* 为仓库级 secrets / vars（staging 与 production 共用同一个桶，environment 无覆盖时自动回落）
+    env:
+      ACORE_WORLD_MYSQL_HOST: ${{ secrets.ACORE_WORLD_MYSQL_HOST }}
+      ACORE_WORLD_MYSQL_PORT: ${{ secrets.ACORE_WORLD_MYSQL_PORT }}
+      ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
+      ACORE_WORLD_MYSQL_PASSWORD: ${{ secrets.ACORE_WORLD_MYSQL_PASSWORD }}
+      ACORE_WORLD_MYSQL_DATABASE: ${{ secrets.ACORE_WORLD_MYSQL_DATABASE }}
+      WOWDB_PG_URL: ${{ secrets.WOWDB_PG_URL }}
+      REDIS_URL: ${{ secrets.REDIS_URL }}
+      ACORE_RES_BASE_URL: ${{ vars.ACORE_RES_BASE_URL }}
+      ACORE_RES_USERNAME: ${{ secrets.ACORE_RES_USERNAME }}
+      ACORE_RES_PASSWORD: ${{ secrets.ACORE_RES_PASSWORD }}
+      COS_SECRET_ID: ${{ secrets.COS_SECRET_ID }}
+      COS_SECRET_KEY: ${{ secrets.COS_SECRET_KEY }}
+      COS_BUCKET: ${{ vars.COS_BUCKET }}
+      COS_REGION: ${{ vars.COS_REGION }}
+      COS_PREFIX: ${{ vars.COS_PREFIX }}
 
     steps:
       - name: Checkout / 检出代码
         uses: actions/checkout@v4.2.2
 
-      - name: Setup pnpm / 安装 pnpm
-        uses: pnpm/action-setup@v4.1.0
-        with:
-          version: ${{ env.PNPM_VERSION }}
-
-      # 复用 self-hosted runner 本机 Node（actions/setup-node 国内拉不动），并挂载 workspace/dbc 与 workspace/mpq
-      - name: Install Dependencies / 安装依赖
+      # 复用 runner 本机 pnpm / node（与 packageManager、ci.yml 的 NODE_VERSION 钉版一致）；
+      # 不用 pnpm/action-setup 与 actions/setup-node：它们从 github.com 下载，国内基本拉不动
+      - name: Check toolchain / 校验工具链
         run: |
+          set -euo pipefail
           node -v
           pnpm -v
-          pnpm install --frozen-lockfile
+          EXPECTED_PNPM="$(node --input-type=module -e "import { readFileSync } from 'node:fs'; console.log(JSON.parse(readFileSync('package.json', 'utf8')).packageManager.replace(/^pnpm@/, ''))")"
+          if [ "$(pnpm -v)" != "$EXPECTED_PNPM" ]; then
+            echo "::error::pnpm 版本应为 $EXPECTED_PNPM（根 package.json packageManager），实际 $(pnpm -v)"
+            exit 1
+          fi
+
+      - name: Install Dependencies / 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      # 同步器经 tsx 直跑源码，@acore-wowdb/shared 与 @acore-wowdb/db 需先产出 dist/
+      - name: Build workspace packages / 构建共享包
+        run: pnpm run build:libs
 
       - name: Verify or Sync / 校验或同步
         run: |
@@ -52,12 +93,39 @@ jobs:
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             pnpm --filter @acore-wowdb/sync start -- verify --target ${{ inputs.target }}
           else
-            pnpm --filter @acore-wowdb/sync start -- full --target ${{ inputs.target }}
+            # 迁移幂等（DDL 全部 IF NOT EXISTS，已存在对象的 SQLSTATE 视为跳过）：先把派生库表结构补到当前版本，缺列会让影子表写入失败；
+            # 表齐后顺手给运行时角色 wowdb_app 补 MCP 两表写权限（staging / production 的派生库凭据须用库 owner wowdb_sync）
+            pnpm --filter @acore-wowdb/sync start -- migrate
+            # 固定口径：npcs → zones（等级区间读同轮生物）→ objects / vendors / quests（根区域读同轮区域，写 item_sources）
+            #           → spells（坐骑 / 配方只留线上已有物品与生物，写 craft 来源）→ items 最后叠加 source_mask
+            #           → dict（套装部件 / 货币物品 / 加成法术 / 专业检索行只物化线上已有实体，读同轮 items 与 spells）
+            #           → models（物品 / 生物 display → M2 / SKIN / BLP 键，读同轮 items 与 creatures）
+            #           → previews（acore-resouces 坐骑 / 宠物 / NPC 资源图映射到线上物品 / NPC / 法术）
+            pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items,dict,models,previews --target ${{ inputs.target }}
           fi
 
-      - name: Upload Assets / 增量上传图标与地图
-        if: inputs.sync_assets == true && inputs.dry_run == false
-        run: pnpm --filter @acore-wowdb/sync start -- assets upload --target ${{ inputs.target }}
+      # 图标资产：源是 runner 本机的 acore-resouces（127.0.0.1:8000），进度记在 COS 的 wowdb/assets-manifest.json
+      - name: Assets Upload / 图标上传
+        if: inputs.dry_run == false && inputs.sync_assets
+        run: pnpm --filter @acore-wowdb/sync start -- assets upload
+
+      # 世界地图贴图：按 DBC_DIR 的 WorldMapArea / DungeonMap 从 runner 本机 MPQ 归档读 4×3 分块 BLP，拼图后 ffmpeg 转 PNG 上传
+      # <COS_PREFIX>/maps/<areaId>[-<floor>].png；进度记在 COS 的 wowdb/maps-manifest.json（无贴图区域记 skipped）
+      - name: Maps Upload / 地图贴图上传
+        if: inputs.dry_run == false && inputs.sync_maps
+        run: pnpm --filter @acore-wowdb/sync start -- assets maps upload
+
+      # 3D 模型资产：读派生库 wowdb_models 的键集合，从 runner 本机 MPQ 提取 M2 / SKIN / BLP 上传
+      # <COS_PREFIX>/models/<key>.<ext>；进度记在 COS 的 wowdb/models-manifest.json（MPQ 缺失永久跳过）
+      - name: Models Upload / 模型上传
+        if: inputs.dry_run == false && inputs.sync_models
+        run: pnpm --filter @acore-wowdb/sync start -- assets models upload
+
+      # 生态预览图资产：读派生库 wowdb_previews 的 image_key / source_path，从 runner 本机 acore-resouces
+      # 下载原始图片上传 <COS_PREFIX>/previews/<image_key>；进度记在 COS 的 wowdb/previews-manifest.json
+      - name: Previews Upload / 预览图上传
+        if: inputs.dry_run == false && inputs.sync_previews
+        run: pnpm --filter @acore-wowdb/sync start -- assets previews upload
 
       - name: Summary / 输出同步摘要
         if: always()
@@ -67,7 +135,10 @@ jobs:
             echo ""
             echo "- dry_run: ${{ inputs.dry_run }}"
             echo "- sync_assets: ${{ inputs.sync_assets }}"
+            echo "- sync_maps: ${{ inputs.sync_maps }}"
+            echo "- sync_models: ${{ inputs.sync_models }}"
+            echo "- sync_previews: ${{ inputs.sync_previews }}"
             echo "- 结论: ${{ job.status }}"
             echo ""
-            echo "详细行数校验、耗时与资产增量见同步器 stdout 日志（CLS / workspace/logs）。"
+            echo "详细行数校验、耗时、质量守卫告警与资产上传摘要见同步器 stdout 日志。"
           } >> "$GITHUB_STEP_SUMMARY"

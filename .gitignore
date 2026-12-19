@@ -20,9 +20,9 @@ coverage/
 
 # workspace 宿主机持久化目录：仅保留各子目录 .gitkeep，忽略全部运行期数据
 workspace/*
-!workspace/mysql/
-workspace/mysql/*
-!workspace/mysql/.gitkeep
+!workspace/postgres/
+workspace/postgres/*
+!workspace/postgres/.gitkeep
 !workspace/redis/
 workspace/redis/*
 !workspace/redis/.gitkeep
@@ -41,3 +41,13 @@ workspace/backups/*
 !workspace/logs/
 workspace/logs/*
 !workspace/logs/.gitkeep
+!workspace/world-mysql/
+workspace/world-mysql/*
+!workspace/world-mysql/.gitkeep
+!workspace/assets/
+workspace/assets/*
+!workspace/assets/.gitkeep
+
+# 内部文档与 cc-connect 会话目录：含生产 IP / 网段 / 桶名与机器人配置，永不入库（本仓库公开）
+docs/
+.cc-connect/

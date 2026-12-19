@@ -5,9 +5,12 @@ import { gzipSync } from 'node:zlib';
 
 import { build } from 'esbuild';
 
+import { GZIP_LIMIT } from './limits.mjs';
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outfile = resolve(root, 'dist/power.js');
-const GZIP_LIMIT = 15360;
+// 版本由 package.json 注入产物（src/index.ts 的 __EMBED_VERSION__），源码不再手写版本字面量
+const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
 
 await build({
   entryPoints: [resolve(root, 'src/index.ts')],
@@ -19,6 +22,7 @@ await build({
   minify: true,
   legalComments: 'none',
   banner: { js: '/* acore-wowdb power.js | Tooltip SDK | zero runtime deps */' },
+  define: { __EMBED_VERSION__: JSON.stringify(pkg.version) },
 });
 
 const raw = readFileSync(outfile);

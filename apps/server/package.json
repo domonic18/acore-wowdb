@@ -11,17 +11,21 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
     "test": "vitest run",
-    "mcp:token": "tsx --env-file-if-exists=../../.env src/cli/mcp-token.ts"
+    "test:integration": "REDIS_KEY_PREFIX=wowdb:test: LOG_LEVEL=silent node --env-file=../../.env ./node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts",
+    "mcp:token": "tsx --env-file-if-exists=../../.env src/cli/mcp-token.ts",
+    "config": "tsx --env-file-if-exists=../../.env src/cli/config.ts",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@acore-wowdb/db": "workspace:*",
     "@acore-wowdb/shared": "workspace:*",
+    "@modelcontextprotocol/sdk": "catalog:",
     "cors": "catalog:",
     "express": "catalog:",
     "helmet": "catalog:",
     "ioredis": "catalog:",
     "kysely": "catalog:",
-    "mysql2": "catalog:",
+    "pg": "catalog:",
     "pino": "catalog:",
     "pino-http": "catalog:",
     "zod": "catalog:"
@@ -30,7 +34,9 @@
     "@types/cors": "catalog:",
     "@types/express": "catalog:",
     "@types/node": "catalog:",
+    "@types/pg": "catalog:",
     "@types/supertest": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "supertest": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",

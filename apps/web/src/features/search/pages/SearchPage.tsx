@@ -1,35 +1,84 @@
-import { useSearchParams } from 'react-router';
+import { ENTITY_TYPES, PAGINATION, type EntityType, type SearchHit } from '@acore-wowdb/shared';
+import { Search } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router';
 
-import { ItemLink } from '../../../components/tooltip/ItemLink';
-import { qualityColor } from '../../../lib/quality';
-import { useSearch } from '../hooks';
+import { EntityLink } from '../../../components/EntityLink';
+import { Section } from '../../../components/ui/Section';
+import { EmptyState } from '../../../components/ui/EmptyState';
+import { ErrorState } from '../../../components/ui/ErrorState';
+import { Pagination } from '../../../components/ui/Pagination';
+import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
+import { Tabs } from '../../../components/ui/Tabs';
+import { TextInput } from '../../../components/ui/TextInput';
+import { ENTITY_TYPE_LABEL_KEYS, useLocale } from '../../../lib/i18n';
+import { totalPages as calcTotalPages } from '../../../lib/pagination';
+import { usePageTitle } from '../../../lib/use-page-title';
+import { useSearch, useSearchOverview } from '../hooks';
 
-const PAGE_SIZE = 20;
+function parseType(raw: string | null): EntityType | undefined {
+  return raw && (ENTITY_TYPES as readonly string[]).includes(raw) ? (raw as EntityType) : undefined;
+}
 
-const ENTITY_TYPE_LABELS: Readonly<Record<string, string>> = {
-  item: '物品',
-  npc: 'NPC',
-  quest: '任务',
-  spell: '法术',
-  object: '物体',
-  achievement: '成就',
-  zone: '区域',
-  faction: '阵营',
-  item_set: '套装',
-  mount: '坐骑',
-  title: '头衔',
-  currency: '货币',
-};
+function HitTable({ hits, showType }: { hits: readonly SearchHit[]; showType: boolean }) {
+  const { t } = useLocale();
+  const columns = [
+    { label: t('search.col.name') },
+    { label: t('search.col.subclass') },
+    ...(showType ? [{ label: t('search.col.type') }] : []),
+    { label: t('search.col.ilvl'), align: 'right' as const },
+    { label: t('search.col.reqLevel'), align: 'right' as const },
+  ];
+  return (
+    <DataTable columns={columns}>
+      {hits.map((hit) => (
+        <tr key={`${hit.entityType}:${hit.entityId}`} className={TR_CLASS}>
+          <td className={TD_NAME_CLASS}>
+            <EntityLink
+              type={hit.entityType}
+              id={hit.entityId}
+              nameZh={hit.nameZh}
+              nameEn={hit.nameEn}
+              quality={hit.quality}
+              icon={hit.icon}
+              showIcon
+            />
+          </td>
+          <td className={TD_CLASS}>{hit.subTextZh || '—'}</td>
+          {showType && (
+            <td className={`${TD_CLASS} text-ink-muted`}>
+              {t(ENTITY_TYPE_LABEL_KEYS[hit.entityType])}
+            </td>
+          )}
+          <td className={`${TD_CLASS} text-right font-mono text-gold`}>
+            {hit.itemLevel > 0 ? hit.itemLevel : '—'}
+          </td>
+          <td className={`${TD_CLASS} text-right font-mono`}>
+            {hit.reqLevel > 0 ? hit.reqLevel : '—'}
+          </td>
+        </tr>
+      ))}
+    </DataTable>
+  );
+}
 
 export function SearchPage() {
+  const { locale, t, tn } = useLocale();
   const [params, setParams] = useSearchParams();
   const keyword = params.get('q') ?? '';
   const trimmed = keyword.trim();
   const rawPage = params.get('page');
   const page = rawPage && /^[1-9]\d*$/.test(rawPage) ? Number(rawPage) : 1;
+  const type = parseType(params.get('type'));
 
-  const { data, isPending, isError } = useSearch({ q: keyword, page, pageSize: PAGE_SIZE });
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const overview = useSearchOverview(trimmed);
+  // 未选类型时只展示总览分组，分页列表请求按类型 tab 才发起
+  const search = useSearch(
+    { q: trimmed, type, page, pageSize: PAGINATION.defaultPageSize },
+    type !== undefined,
+  );
+  const groups = overview.data ?? [];
+  const totalPages = search.data ? calcTotalPages(search.data.total, search.data.pageSize) : 1;
+  usePageTitle(trimmed ? t('search.titleWithQuery', { q: trimmed }) : t('search.title'));
 
   function goToPage(nextPage: number) {
     const next = new URLSearchParams(params);
@@ -38,112 +87,103 @@ export function SearchPage() {
     setParams(next);
   }
 
+  function typeUrl(nextType?: EntityType): string {
+    const next = new URLSearchParams();
+    next.set('q', keyword);
+    if (nextType !== undefined) next.set('type', nextType);
+    return `/search?${next.toString()}`;
+  }
+
+  const tabs = [
+    { key: 'all', label: t('search.tabAll'), to: typeUrl(), active: type === undefined },
+    ...groups.map((group) => ({
+      key: group.entityType,
+      label: `${t(ENTITY_TYPE_LABEL_KEYS[group.entityType])} ${group.total.toLocaleString(locale)}`,
+      to: typeUrl(group.entityType),
+      active: type === group.entityType,
+    })),
+  ];
+
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-bold text-[#ffd100]">全站搜索</h1>
-        {trimmed !== '' && data && (
-          <span className="text-xs text-[#a39f93]">
-            共命中 {data.total.toLocaleString('zh-CN')} 条（第 {data.page} / {totalPages} 页）
-          </span>
-        )}
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <h1 className="font-display text-2xl font-bold leading-tight text-gold sm:text-3xl">
+          {t('search.title')}
+        </h1>
       </div>
 
-      <input
-        type="search"
-        value={keyword}
-        onChange={(event) => {
-          const next = event.target.value;
-          setParams(next ? { q: next } : {}, { replace: true });
-        }}
-        placeholder="输入物品中文/英文名或 ID（如：影之哀伤、49623）"
-        className="w-full max-w-md rounded border border-[#2a2d33] bg-[#12151a] px-3 py-2 text-sm outline-none focus:border-[#ffd100]"
-      />
+      <div className="max-w-md">
+        <TextInput
+          type="search"
+          icon={<Search size={14} aria-hidden="true" />}
+          aria-label={t('search.keywordLabel')}
+          value={keyword}
+          onChange={(event) => {
+            const next = event.target.value;
+            setParams(next ? { q: next } : {}, { replace: true });
+          }}
+          placeholder={t('search.keywordPlaceholder')}
+        />
+      </div>
 
-      {trimmed === '' && <p className="text-sm text-[#7d7a70]">请输入关键词开始搜索。</p>}
-      {trimmed !== '' && isPending && <p className="text-sm text-[#a39f93]">加载中…</p>}
-      {isError && (
-        <p className="rounded border border-[#5a2424] bg-[#241212] p-3 text-sm text-[#ff8a8a]">
-          搜索请求失败，请稍后重试。
-        </p>
+      {trimmed === '' && (
+        <div className="rounded-panel border border-dashed border-edge bg-panel/50 p-6 text-center text-sm text-ink-muted">
+          {t('search.prompt')}
+        </div>
       )}
 
-      {data && data.items.length === 0 && (
-        <p className="text-sm text-[#a39f93]">未找到匹配结果。</p>
+      {trimmed !== '' && (overview.isPending || (type !== undefined && search.isPending)) && (
+        <p className="text-sm text-ink-soft">{t('common.loading')}</p>
       )}
 
-      {data && data.items.length > 0 && (
-        <>
-          <div className="overflow-x-auto rounded border border-[#2a2d33] bg-[#12151a]">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[#2a2d33] bg-[#161920] text-left text-xs text-[#a39f93]">
-                  <th className="px-3 py-2">名称</th>
-                  <th className="px-3 py-2">分类</th>
-                  <th className="px-3 py-2">类型</th>
-                  <th className="px-3 py-2 text-right">装等</th>
-                  <th className="px-3 py-2 text-right">需求</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((hit) => (
-                  <tr
-                    key={`${hit.entityType}:${hit.entityId}`}
-                    className="border-b border-[#1b1e23] last:border-b-0 hover:bg-[#181c23]"
-                  >
-                    <td className="px-3 py-2">
-                      {hit.entityType === 'item' ? (
-                        <ItemLink
-                          id={hit.entityId}
-                          nameZh={hit.nameZh}
-                          quality={hit.quality}
-                          icon={hit.icon}
-                          showIcon
-                        />
-                      ) : (
-                        <span style={{ color: qualityColor(hit.quality) }}>{hit.nameZh}</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-[#a39f93]">{hit.subTextZh || '—'}</td>
-                    <td className="px-3 py-2 text-xs text-[#7d7a70]">
-                      {ENTITY_TYPE_LABELS[hit.entityType] ?? hit.entityType}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-[#ffd100]">
-                      {hit.itemLevel > 0 ? hit.itemLevel : '—'}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono text-[#a39f93]">
-                      {hit.reqLevel > 0 ? hit.reqLevel : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+      {(overview.isError || search.isError) && <ErrorState message={t('search.failed')} />}
 
-          {data.total > PAGE_SIZE && (
-            <div className="flex items-center justify-between text-sm">
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => goToPage(page - 1)}
-                className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:opacity-40"
-              >
-                上一页
-              </button>
-              <span className="text-xs text-[#a39f93]">
-                第 {data.page} / {totalPages} 页
-              </span>
-              <button
-                type="button"
-                disabled={page >= totalPages}
-                onClick={() => goToPage(page + 1)}
-                className="cursor-pointer rounded border border-[#2a2d33] bg-[#12151a] px-3 py-1.5 hover:border-[#ffd100] disabled:opacity-40"
-              >
-                下一页
-              </button>
-            </div>
+      {groups.length > 0 && <Tabs items={tabs} label={t('search.tabsLabel')} />}
+
+      {trimmed !== '' && overview.isSuccess && groups.length === 0 && (
+        <EmptyState title={t('search.empty')} />
+      )}
+
+      {type === undefined &&
+        groups.map((group) => (
+          <Section
+            key={group.entityType}
+            title={t(ENTITY_TYPE_LABEL_KEYS[group.entityType])}
+            count={tn('search.groupTotal', group.total)}
+            action={
+              group.total > group.items.length ? (
+                <Link
+                  to={typeUrl(group.entityType)}
+                  className="font-medium text-gold transition-colors hover:text-gold-bright"
+                >
+                  {t('search.more')}
+                </Link>
+              ) : undefined
+            }
+          >
+            <HitTable hits={group.items} showType={false} />
+          </Section>
+        ))}
+
+      {type !== undefined && search.data && search.data.items.length === 0 && (
+        <EmptyState title={t('search.empty')} />
+      )}
+
+      {type !== undefined && search.data && search.data.items.length > 0 && (
+        <div className="space-y-4">
+          <p className="text-xs text-ink-soft">
+            {t('search.hitTotal', {
+              count: search.data.total.toLocaleString(locale),
+              page: search.data.page,
+              pages: totalPages,
+            })}
+          </p>
+          <HitTable hits={search.data.items} showType={false} />
+
+          {search.data.total > PAGINATION.defaultPageSize && (
+            <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
           )}
-        </>
+        </div>
       )}
     </section>
   );

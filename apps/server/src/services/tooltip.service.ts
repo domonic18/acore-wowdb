@@ -1,33 +1,65 @@
 import {
+  CREATURE_RANK_COLORS,
   DAMAGE_TYPE_NAMES_ZH,
-  ENTITY_PATH_SEGMENTS,
+  POSITIVE_ID_PATTERN,
+  QUEST_SIDE_NAMES_ZH,
+  QUEST_SPECIAL_FLAGS,
+  REACTION_NAMES_ZH,
   buildEntityUrl,
   formatMoney,
-  getBondingNameZh,
-  getItemSubTextZh,
-  getStatTypeNameZh,
+  formatSpellCastTime,
+  formatSpellPowerCost,
+  formatSpellRange,
+  formatSpellTime,
+  getBondingName,
+  getCreatureRankName,
+  getGameObjectTypeName,
+  getItemSubText,
+  getNpcFlagLabels,
+  getStatTypeName,
   tooltipEntityTypeSchema,
   type ItemDetail,
+  type Locale,
+  type NpcDetail,
+  type ObjectDetail,
+  type QuestDetail,
+  type Reaction,
+  type SpellDetail,
   type TooltipBatchSummary,
   type TooltipEntityType,
   type TooltipLine,
   type TooltipPayload,
 } from '@acore-wowdb/shared';
 
-import { env } from '../config/env.js';
 import { AppError } from '../errors/app-error.js';
 import { findTooltipBatchSummaries, type ParsedTooltipKey } from '../repositories/tooltip.repo.js';
 import { LruCache, getDataVersion, getOrSetCached } from './cache.service.js';
 import { getItemDetail } from './item.service.js';
+import { getNpcDetail } from './npc.service.js';
+import { getObjectDetail } from './object.service.js';
+import { getQuestDetail } from './quest.service.js';
+import { getSpellDetail } from './spell.service.js';
+import { getSystemConfig } from './system-config.service.js';
 
 export const TOOLTIP_BATCH_MAX_KEYS = 50;
 export const TOOLTIP_DYNAMIC_LRU_LIMIT = 500;
+
+/** Tooltip 协议（含 /embed/power.js）当前只输出中文；多语言接入时改为按请求 lang 取值 */
+const LOCALE: Locale = 'zh-CN';
 
 const COLOR_WHITE = '#ffffff';
 const COLOR_GOLD = '#ffd100';
 const COLOR_GREEN = '#1eff00';
 const COLOR_GRAY = '#9d9d9d';
+const COLOR_RED = '#ff2020';
 const COLOR_SET_PIECE = '#ffff98';
+
+/** 反应行着色：任一侧敌对即红，否则任一侧友善即绿 */
+function reactionLineColor(alliance: Reaction, horde: Reaction): string {
+  if (alliance === 'hostile' || horde === 'hostile') return COLOR_RED;
+  if (alliance === 'friendly' || horde === 'friendly') return COLOR_GREEN;
+  return COLOR_WHITE;
+}
 
 /** 3.3.5a 主属性（白字直接展示 +N 属性名），其余属性走绿字「装备：…」 */
 const PRIMARY_STAT_TYPES = new Set([0, 1, 3, 4, 5, 6, 7]);
@@ -109,7 +141,7 @@ export function buildItemTooltipPayload(
     lines.push({ text: `物品等级 ${item.itemLevel}`, color: COLOR_GOLD });
   }
 
-  const bondingName = getBondingNameZh(item.bonding);
+  const bondingName = getBondingName(item.bonding, LOCALE);
   if (bondingName) {
     lines.push({ text: bondingName, color: COLOR_WHITE });
   }
@@ -120,7 +152,7 @@ export function buildItemTooltipPayload(
     lines.push({ text: `唯一（${detail.maxCount}）`, color: COLOR_WHITE });
   }
 
-  const subText = getItemSubTextZh(item.itemClass, item.itemSubclass, item.inventoryType);
+  const subText = getItemSubText(item.itemClass, item.itemSubclass, item.inventoryType, LOCALE);
   if (item.itemClass === 1 && detail.containerSlots > 0) {
     lines.push({ text: `${detail.containerSlots}格${subText || '容器'}`, color: COLOR_WHITE });
   } else if (subText) {
@@ -154,7 +186,7 @@ export function buildItemTooltipPayload(
 
   const secondaryStats: { type: number; value: number; name: string }[] = [];
   for (const stat of detail.statList) {
-    const name = getStatTypeNameZh(stat.type);
+    const name = getStatTypeName(stat.type, LOCALE);
     if (!name) continue;
     if (PRIMARY_STAT_TYPES.has(stat.type)) {
       lines.push({ text: formatSignedStat(stat.value, name), color: COLOR_WHITE });
@@ -243,7 +275,7 @@ export function buildItemTooltipPayload(
   }
 
   if (detail.sellPrice > 0) {
-    lines.push({ text: `售价：${formatMoney(detail.sellPrice)}`, color: COLOR_WHITE });
+    lines.push({ text: `售价：${formatMoney(detail.sellPrice, LOCALE)}`, color: COLOR_WHITE });
   }
 
   return {
@@ -255,7 +287,259 @@ export function buildItemTooltipPayload(
     quality: item.quality,
     icon: item.icon,
     lines,
-    url: buildEntityUrl(publicBaseUrl, ENTITY_PATH_SEGMENTS.item, item.id),
+    url: buildEntityUrl(publicBaseUrl, 'item', item.id),
+  };
+}
+
+/** 纯函数：从 NPC 详情拼装 Tooltip 载荷；NPC 无品质概念，quality 恒为 -1 由渲染端按精英色自行着色 */
+export function buildNpcTooltipPayload(npc: NpcDetail, publicBaseUrl: string): TooltipPayload {
+  const lines: TooltipLine[] = [];
+
+  if (npc.subNameZh) {
+    lines.push({ text: npc.subNameZh, color: COLOR_GOLD });
+  }
+
+  lines.push({
+    text:
+      npc.minLevel === npc.maxLevel
+        ? `等级 ${npc.maxLevel}`
+        : `等级 ${npc.minLevel} - ${npc.maxLevel}`,
+    color: COLOR_WHITE,
+  });
+
+  // 普通（rank 0）不占行，避免每个 NPC 的 Tooltip 都挂着「普通」
+  if (npc.rankType > 0) {
+    lines.push({
+      text: getCreatureRankName(npc.rankType, LOCALE),
+      color: CREATURE_RANK_COLORS[npc.rankType] ?? COLOR_WHITE,
+    });
+  }
+
+  if (npc.isBoss) {
+    lines.push({ text: '首领', color: COLOR_GOLD });
+  }
+
+  if (npc.typeNameZh) {
+    lines.push({ text: `类型：${npc.typeNameZh}`, color: COLOR_WHITE });
+  }
+  if (npc.familyNameZh) {
+    lines.push({ text: `家族：${npc.familyNameZh}`, color: COLOR_WHITE });
+  }
+
+  if (npc.detail.factionNameZh) {
+    lines.push({ text: `阵营：${npc.detail.factionNameZh}`, color: COLOR_WHITE });
+  }
+  const reaction = npc.detail.reaction;
+  if (reaction.alliance !== 'neutral' || reaction.horde !== 'neutral') {
+    lines.push({
+      text: `对联盟 ${REACTION_NAMES_ZH[reaction.alliance]} / 对部落 ${REACTION_NAMES_ZH[reaction.horde]}`,
+      color: reactionLineColor(reaction.alliance, reaction.horde),
+    });
+  }
+
+  const flagLabels = getNpcFlagLabels(npc.npcFlags, LOCALE);
+  if (flagLabels.length > 0) {
+    lines.push({ text: flagLabels.join('、'), color: COLOR_GREEN });
+  }
+
+  return {
+    key: `npc:${npc.id}`,
+    entityType: 'npc',
+    id: npc.id,
+    nameZh: npc.nameZh,
+    nameEn: npc.nameEn,
+    quality: -1,
+    icon: npc.icon,
+    lines,
+    url: buildEntityUrl(publicBaseUrl, 'npc', npc.id),
+  };
+}
+
+/** 纯函数：从物体详情拼装 Tooltip 载荷（类型 / 交互标题 / 开启需求）；quality 恒为 -1 */
+export function buildObjectTooltipPayload(
+  object: ObjectDetail,
+  publicBaseUrl: string,
+): TooltipPayload {
+  const lines: TooltipLine[] = [];
+
+  if (object.detail.castBarCaptionZh) {
+    lines.push({ text: object.detail.castBarCaptionZh, color: COLOR_GOLD });
+  }
+
+  const typeName = getGameObjectTypeName(object.objectType, LOCALE);
+  if (typeName) {
+    lines.push({ text: typeName, color: COLOR_WHITE });
+  }
+
+  if (object.detail.reqSkillNameZh) {
+    const levelSuffix = object.reqSkillValue > 0 ? `（${object.reqSkillValue}）` : '';
+    lines.push({ text: `需要${object.detail.reqSkillNameZh}${levelSuffix}`, color: COLOR_GRAY });
+  }
+
+  return {
+    key: `object:${object.id}`,
+    entityType: 'object',
+    id: object.id,
+    nameZh: object.nameZh,
+    nameEn: object.nameEn,
+    quality: -1,
+    icon: '',
+    lines,
+    url: buildEntityUrl(publicBaseUrl, 'object', object.id),
+  };
+}
+
+/** 任务目标文本中的客户端变量（$B 换行 / $N 玩家名 / $C 职业 …）在 Tooltip 里无上下文，折叠为空格 */
+function stripQuestTextVariables(text: string): string {
+  return text
+    .replace(/\$[A-Za-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const QUEST_OBJECTIVES_TOOLTIP_MAX = 160;
+
+/** 纯函数：从任务详情拼装 Tooltip 载荷（等级 / 需求 / 阵营 / 类型 / 日常 / 目标文本）；quality 恒为 -1 */
+export function buildQuestTooltipPayload(
+  quest: QuestDetail,
+  publicBaseUrl: string,
+): TooltipPayload {
+  const lines: TooltipLine[] = [];
+  const { detail } = quest;
+
+  lines.push({
+    text: detail.levelDynamic ? '等级 随玩家等级' : `等级 ${quest.questLevel}`,
+    color: COLOR_WHITE,
+  });
+
+  if (quest.minLevel > 1) {
+    lines.push({ text: `需要等级 ${quest.minLevel}`, color: COLOR_GRAY });
+  }
+
+  if (quest.side !== 3) {
+    lines.push({ text: `仅限${QUEST_SIDE_NAMES_ZH[quest.side]}`, color: COLOR_WHITE });
+  }
+
+  if (detail.typeNameZh) {
+    lines.push({ text: `类型：${detail.typeNameZh}`, color: COLOR_WHITE });
+  }
+
+  const cycleLabels: string[] = [];
+  if (quest.isDaily) cycleLabels.push('日常任务');
+  if (quest.isWeekly) cycleLabels.push('每周任务');
+  if ((detail.specialFlags & QUEST_SPECIAL_FLAGS.MONTHLY) !== 0) cycleLabels.push('每月任务');
+  if (quest.isRepeatable) cycleLabels.push('可重复');
+  if (cycleLabels.length > 0) {
+    lines.push({ text: cycleLabels.join('、'), color: COLOR_WHITE });
+  }
+
+  const objectivesText = stripQuestTextVariables(detail.text.zh.objectives);
+  if (objectivesText) {
+    lines.push({
+      text:
+        objectivesText.length > QUEST_OBJECTIVES_TOOLTIP_MAX
+          ? `${objectivesText.slice(0, QUEST_OBJECTIVES_TOOLTIP_MAX)}…`
+          : objectivesText,
+      color: COLOR_WHITE,
+    });
+  }
+
+  return {
+    key: `quest:${quest.id}`,
+    entityType: 'quest',
+    id: quest.id,
+    nameZh: quest.titleZh,
+    nameEn: quest.titleEn,
+    quality: -1,
+    icon: '',
+    lines,
+    url: buildEntityUrl(publicBaseUrl, 'quest', quest.id),
+  };
+}
+
+/** 纯函数：从法术详情拼装 Tooltip 载荷（施法 / 消耗 / 距离 / 冷却 / 描述 / 光环）；quality 恒为 -1 */
+export function buildSpellTooltipPayload(
+  spell: SpellDetail,
+  publicBaseUrl: string,
+): TooltipPayload {
+  const lines: TooltipLine[] = [];
+  const { detail } = spell;
+
+  if (spell.rankZh) {
+    lines.push({ text: spell.rankZh, color: COLOR_GOLD });
+  }
+
+  const castTime = formatSpellCastTime(
+    {
+      castTimeMs: spell.castTimeMs,
+      channeled: detail.channeled,
+      replacesAutoHit: detail.replacesAutoHit,
+      requiresAmmo: detail.requiresAmmo,
+      powerType: detail.powerType,
+      powerCost: detail.powerCost,
+    },
+    LOCALE,
+  );
+  if (castTime) {
+    lines.push({ text: castTime, color: COLOR_WHITE });
+  }
+
+  const powerCost = formatSpellPowerCost(
+    {
+      powerType: detail.powerType,
+      powerCost: detail.powerCost,
+      powerCostPct: detail.powerCostPct,
+      powerPerSecond: detail.powerPerSecond,
+      powerCostPerLevel: detail.powerCostPerLevel,
+    },
+    LOCALE,
+  );
+  if (powerCost) {
+    lines.push({ text: powerCost, color: COLOR_WHITE });
+  }
+
+  if (detail.range) {
+    const rangeText = formatSpellRange(
+      {
+        minHostile: detail.range.minHostile,
+        maxHostile: detail.range.maxHostile,
+        maxFriend: detail.range.maxFriend,
+        flags: detail.range.flags,
+        name: detail.range.nameZh,
+        hidden: detail.hidesRange,
+        replacesAutoHit: detail.replacesAutoHit,
+      },
+      LOCALE,
+    );
+    if (rangeText) {
+      lines.push({ text: rangeText, color: COLOR_WHITE });
+    }
+  }
+
+  if (!detail.hidesCooldown && spell.cooldownMs > 0) {
+    lines.push({
+      text: formatSpellTime(spell.cooldownMs, 'cooldown', LOCALE),
+      color: COLOR_WHITE,
+    });
+  }
+
+  if (spell.descriptionParsedZh) {
+    lines.push({ text: spell.descriptionParsedZh, color: COLOR_WHITE });
+  }
+  if (spell.auraParsedZh) {
+    lines.push({ text: spell.auraParsedZh, color: COLOR_GOLD });
+  }
+
+  return {
+    key: `spell:${spell.id}`,
+    entityType: 'spell',
+    id: spell.id,
+    nameZh: spell.nameZh,
+    nameEn: spell.nameEn,
+    quality: -1,
+    icon: spell.icon,
+    lines,
+    url: buildEntityUrl(publicBaseUrl, 'spell', spell.id),
   };
 }
 
@@ -264,6 +548,44 @@ export async function getTooltip(
   id: number,
   params?: TooltipDynamicParams,
 ): Promise<TooltipPayload> {
+  const { publicBaseUrl } = await getSystemConfig();
+  // NPC / 物体 / 任务 / 法术没有附魔 / 宝石 / 套装概念，动态参数无意义，恒走版本化 Redis 缓存
+  if (
+    entityType === 'npc' ||
+    entityType === 'object' ||
+    entityType === 'quest' ||
+    entityType === 'spell'
+  ) {
+    const label =
+      entityType === 'npc'
+        ? 'NPC'
+        : entityType === 'object'
+          ? '物体'
+          : entityType === 'quest'
+            ? '任务'
+            : '法术';
+    const cached = await getOrSetCached(`tooltip:${entityType}:${id}`, async () => {
+      if (entityType === 'npc') {
+        const npc = await getNpcDetail(id);
+        return buildNpcTooltipPayload(npc, publicBaseUrl);
+      }
+      if (entityType === 'object') {
+        const object = await getObjectDetail(id);
+        return buildObjectTooltipPayload(object, publicBaseUrl);
+      }
+      if (entityType === 'quest') {
+        const quest = await getQuestDetail(id);
+        return buildQuestTooltipPayload(quest, publicBaseUrl);
+      }
+      const spell = await getSpellDetail(id);
+      return buildSpellTooltipPayload(spell, publicBaseUrl);
+    });
+    if (!cached) {
+      throw AppError.notFound(`${label} ${id} 不存在`);
+    }
+    return cached;
+  }
+
   if (entityType !== 'item') {
     throw AppError.notFound(`实体类型 ${entityType} 暂未同步`);
   }
@@ -271,7 +593,7 @@ export async function getTooltip(
   if (!hasDynamicParams(params)) {
     const cached = await getOrSetCached(`tooltip:item:${id}`, async () => {
       const item = await getItemDetail(id);
-      return buildItemTooltipPayload(item, env.PUBLIC_BASE_URL);
+      return buildItemTooltipPayload(item, publicBaseUrl);
     });
     if (!cached) {
       throw AppError.notFound(`物品 ${id} 不存在`);
@@ -286,12 +608,12 @@ export async function getTooltip(
   if (hit) return hit;
 
   const item = await getItemDetail(id);
-  const payload = buildItemTooltipPayload(item, env.PUBLIC_BASE_URL, params);
+  const payload = buildItemTooltipPayload(item, publicBaseUrl, params);
   dynamicTooltipLru.set(lruKey, payload);
   return payload;
 }
 
-const KEY_PATTERN = /^([a-z]+):([1-9]\d*)$/;
+const KEY_PATTERN = /^([a-z]+):(.+)$/;
 
 export function parseTooltipBatchKeys(rawKeys: string): ParsedTooltipKey[] {
   const parts = rawKeys
@@ -310,7 +632,7 @@ export function parseTooltipBatchKeys(rawKeys: string): ParsedTooltipKey[] {
   const parsed: ParsedTooltipKey[] = [];
   for (const part of parts) {
     const match = KEY_PATTERN.exec(part);
-    if (!match) {
+    if (!match || !POSITIVE_ID_PATTERN.test(match[2] ?? '')) {
       throw AppError.badRequest(`非法 Tooltip key：${part}`);
     }
     const entityTypeResult = tooltipEntityTypeSchema.safeParse(match[1]);

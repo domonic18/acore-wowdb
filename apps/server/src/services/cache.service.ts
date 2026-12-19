@@ -1,10 +1,11 @@
-import { env } from '../config/env.js';
-import { getRedis } from '../db/redis.js';
+import { VERSION_KEY_SUFFIX } from '@acore-wowdb/shared';
+
+import { getReadyRedis } from '../db/redis.js';
+import { redisKey } from '../db/redis-key.js';
 import { logger } from '../middleware/logger.js';
 
 export const DEFAULT_CACHE_TTL_SEC = 600;
 export const VERSION_POLL_INTERVAL_MS = 5_000;
-const VERSION_KEY_SUFFIX = 'version';
 
 let cachedVersion = '0';
 let cachedVersionAt = 0;
@@ -42,14 +43,6 @@ export class LruCache<K, V> {
   }
 }
 
-async function getReadyRedis() {
-  const redis = getRedis();
-  if (redis.status === 'wait') {
-    await redis.connect();
-  }
-  return redis;
-}
-
 /** 进程内每 5s 拉取一次 Redis 版本键；Redis 不可用时降级为 "0" 不阻塞主链路 */
 export async function getDataVersion(): Promise<string> {
   const now = Date.now();
@@ -58,7 +51,7 @@ export async function getDataVersion(): Promise<string> {
   }
   try {
     const redis = await getReadyRedis();
-    const remote = await redis.get(`${env.REDIS_KEY_PREFIX}${VERSION_KEY_SUFFIX}`);
+    const remote = await redis.get(redisKey(VERSION_KEY_SUFFIX));
     cachedVersion = remote ?? '0';
     cachedVersionAt = now;
   } catch (error) {
@@ -78,7 +71,7 @@ export async function getOrSetCached<T>(
   ttlSec = DEFAULT_CACHE_TTL_SEC,
 ): Promise<T | null> {
   const version = await getDataVersion();
-  const fullKey = `${env.REDIS_KEY_PREFIX}${segment}:${version}`;
+  const fullKey = redisKey(`${segment}:${version}`);
 
   try {
     const redis = await getReadyRedis();

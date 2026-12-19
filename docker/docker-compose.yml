@@ -1,4 +1,4 @@
-# 本地全栈容器模拟栈：app + mysql + redis，1:1 复现 SCF 容器行为与健康检查
+# 本地全栈容器模拟栈：app + postgres + redis，1:1 复现 SCF 容器行为与健康检查
 # 统一通过 Makefile 调用：docker compose -f docker/docker-compose.yml -p acore-wowdb --env-file .env up -d
 # 内部依赖不向宿主机暴露端口，对外仅保留单入口 127.0.0.1:9000
 
@@ -9,20 +9,23 @@ x-logging: &default-logging
     max-file: '3'
 
 services:
-  mysql:
-    image: mysql:8.0.41
+  postgres:
+    build:
+      context: ./postgres
+    # 与 docker-compose.dev.yml 共用同一镜像与数据目录（同一 compose 项目名）
+    image: acore-wowdb-postgres:16-pg-bigm
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中配置}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-acore_wowdb}
-    command:
-      - --character-set-server=utf8mb4
-      - --collation-server=utf8mb4_unicode_ci
+      # 不传 WOWDB_DEV_PASSWORD：全栈模拟里 app 固定用运行时角色 wowdb_app，不建开发超级用户
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 中配置}
+      WOWDB_SYNC_PASSWORD: ${WOWDB_SYNC_PASSWORD:?请在 .env 中配置}
+      WOWDB_APP_PASSWORD: ${WOWDB_APP_PASSWORD:?请在 .env 中配置}
+      # 库名基名（可选，缺省 acore_wowdb）：仅首次初始化生效，须与 .env 的 WOWDB_PG_URL 库名一致
+      WOWDB_PG_DATABASE: ${WOWDB_PG_DATABASE:-acore_wowdb}
     volumes:
-      # mysqld --initialize 要求数据目录为空，故与 .gitkeep 隔离为 data 子目录
-      - ../workspace/mysql/data:/var/lib/mysql
+      - ../workspace/postgres/data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres']
       interval: 10s
       timeout: 5s
       retries: 10
@@ -46,10 +49,11 @@ services:
       dockerfile: docker/Dockerfile
       args:
         VITE_ASSET_BASE_URL: ${VITE_ASSET_BASE_URL:-https://cdn.example.com/wowdb}
-        VITE_APP_VERSION: ${VITE_APP_VERSION:-0.1.0-dev}
+        # 应用版本：make up 经 Makefile 从根 VERSION 导出（web 脚注与 /healthz 同源），直跑缺省 dev
+        APP_VERSION: ${APP_VERSION:-dev}
     restart: unless-stopped
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -60,16 +64,16 @@ services:
       PORT: 9000
       LOG_LEVEL: ${LOG_LEVEL:-info}
       REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-wowdb:dev:}
-      WOWDB_MYSQL_HOST: mysql
-      WOWDB_MYSQL_PORT: 3306
-      WOWDB_MYSQL_USER: root
-      WOWDB_MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中配置}
-      WOWDB_MYSQL_DATABASE: ${MYSQL_DATABASE:-acore_wowdb}
+      # 与 SCF 线上同口径：运行时角色只有 SELECT（全表）+ MCP 两表写入，建表 / 切表走 wowdb_sync（make migrate）；
+      # WOWDB_APP_PASSWORD 直接拼进连接串，只能用字母数字与 _ -（见 .env.example）
+      WOWDB_PG_URL: postgresql://wowdb_app:${WOWDB_APP_PASSWORD:?请在 .env 中配置}@postgres:5432/${WOWDB_PG_DATABASE:-acore_wowdb}
       REDIS_URL: redis://redis:6379/0
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:9000}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       MCP_IP_RPM: ${MCP_IP_RPM:-120}
       MCP_AUDIT_TIMEOUT_MS: ${MCP_AUDIT_TIMEOUT_MS:-500}
+      TRAFFIC_EXPORT_TOKEN: ${TRAFFIC_EXPORT_TOKEN:-}
+      TRAFFIC_TRACK_ENABLED: ${TRAFFIC_TRACK_ENABLED:-true}
     ports:
       - '127.0.0.1:9000:9000'
     healthcheck:

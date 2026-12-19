@@ -1,32 +1,28 @@
 import type { Database } from '@acore-wowdb/db';
-import { Kysely, MysqlDialect } from 'kysely';
-import { createPool } from 'mysql2';
+import { Kysely, PostgresDialect } from 'kysely';
+import pg from 'pg';
 
-import { env } from '../config/env.js';
+import { pgConn } from '../config/env.js';
 
 let db: Kysely<Database> | undefined;
 
 /**
  * 惰性建连：SCF 冷启动不触发 TCP 握手，首个查询才建池。
- * `decimalNumbers: true` 是 packages/db 类型映射（DECIMAL → number）的前置条件。
+ * int8 / numeric 默认返回字符串，注册解析器对齐 packages/db 类型映射（bigint / numeric → number）；
+ * timestamptz 由 pg 解析为 Date（UTC 瞬时，不依赖会话时区）。
  */
 export function getDb(): Kysely<Database> {
   if (!db) {
-    const pool = createPool({
-      host: env.WOWDB_MYSQL_HOST,
-      port: env.WOWDB_MYSQL_PORT,
-      user: env.WOWDB_MYSQL_USER,
-      password: env.WOWDB_MYSQL_PASSWORD,
-      database: env.WOWDB_MYSQL_DATABASE,
-      charset: 'utf8mb4',
-      connectionLimit: 5,
-      maxIdle: 2,
-      idleTimeout: 30000,
-      decimalNumbers: true,
-      // MySQL 8 默认 caching_sha2_password，内网/本地无 TLS 连接需允许拉取服务端公钥
-      allowPublicKeyRetrieval: true,
+    pg.types.setTypeParser(pg.types.builtins.INT8, (value: string) => Number(value));
+    pg.types.setTypeParser(pg.types.builtins.NUMERIC, (value: string) => parseFloat(value));
+
+    const pool = new pg.Pool({
+      ...pgConn,
+      max: 5,
+      idleTimeoutMillis: 30_000,
+      application_name: 'wowdb-server',
     });
-    db = new Kysely<Database>({ dialect: new MysqlDialect({ pool }) });
+    db = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
   }
   return db;
 }

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  itemContainedInSchema,
   itemDetailJsonSchema,
   itemListQuerySchema,
   itemSourceSchema,
+  itemVendorSchema,
   itemSummarySchema,
 } from './item.js';
 
@@ -65,18 +67,40 @@ describe('itemListQuerySchema', () => {
       pageSize: 20,
       sort: '-ilvl',
       class: 4,
-      subclass: 4,
-      quality: 4,
+      subclass: [4],
+      quality: [4],
       minIlvl: 200,
       maxIlvl: 284,
-      slot: 1,
+      slot: [1],
       bonding: 1,
       q: '头盔',
     });
   });
 
+  it('当品质 / 槽位以 CSV 或重复参数传入时应去重解析为多选数组', () => {
+    expect(itemListQuerySchema.parse({ quality: '4,5,4,', slot: ['1', '2'] })).toMatchObject({
+      quality: [4, 5],
+      slot: [1, 2],
+    });
+    expect(itemListQuerySchema.parse({ quality: ['', ','] }).quality).toBeUndefined();
+  });
+
+  it('当子类以 CSV 多选并带雕文类型时应去重解析为数组', () => {
+    expect(itemListQuerySchema.parse({ class: '2', subclass: '15,13,0,4,7,15' }).subclass).toEqual([
+      15, 13, 0, 4, 7,
+    ]);
+    expect(itemListQuerySchema.parse({ glyphType: '2' }).glyphType).toBe(2);
+    expect(itemListQuerySchema.parse({ subclass: '' }).subclass).toBeUndefined();
+  });
+
+  it('当传入需求等级区间与阵营时应保留筛选值', () => {
+    expect(
+      itemListQuerySchema.parse({ minReqLevel: '60', maxReqLevel: '70', side: 'horde' }),
+    ).toMatchObject({ minReqLevel: 60, maxReqLevel: 70, side: 'horde' });
+  });
+
   it('当筛选参数为空串时应视为未传而不是强转成 0', () => {
-    expect(itemListQuerySchema.parse({ class: '', quality: '' })).toEqual({
+    expect(itemListQuerySchema.parse({ class: '', quality: '', slot: '' })).toEqual({
       page: 1,
       pageSize: 20,
       sort: '-ilvl',
@@ -86,7 +110,13 @@ describe('itemListQuerySchema', () => {
   it.each([
     ['class 超出 0–16', { class: 17 }],
     ['slot 超出 0–28', { slot: 29 }],
+    ['slot 多选含越界值', { slot: '1,29' }],
     ['quality 超出 0–7', { quality: 8 }],
+    ['quality 多选含越界值', { quality: '4,8' }],
+    ['subclass 多选含越界值', { subclass: '15,32' }],
+    ['glyphType 超出 1–2', { glyphType: 3 }],
+    ['side 不在白名单', { side: 'neutral' }],
+    ['minReqLevel 超出 0–80', { minReqLevel: 81 }],
     ['sort 非白名单', { sort: 'name_zh; DROP TABLE' }],
     ['q 超过 50 字', { q: 'a'.repeat(51) }],
     ['pageSize 超过 50', { pageSize: 51 }],
@@ -204,5 +234,60 @@ describe('itemSourceSchema', () => {
     ['ref_type 为空', { refType: '' }],
   ])('当 %s 时应校验失败', (_case, patch) => {
     expect(() => itemSourceSchema.parse({ ...SOURCE, ...patch })).toThrow();
+  });
+});
+
+describe('itemVendorSchema / itemContainedInSchema', () => {
+  const VENDOR = {
+    creatureId: 5108,
+    nameZh: '格兰达·狼心',
+    zoneId: 2817,
+    zoneNameZh: '晶歌森林',
+    honorPoints: 0,
+    arenaPoints: 0,
+    reqArenaRating: 0,
+    reqItems: [],
+    maxCount: 0,
+    incrTimeSec: 0,
+    buyPrice: 1800,
+  };
+
+  it('当商人行字段齐全时应解析成功并补齐默认值', () => {
+    const parsed = itemVendorSchema.parse(VENDOR);
+    expect(parsed.nameEn).toBe('');
+    expect(parsed.zoneId).toBe(2817);
+    expect(parsed.zoneNameEn).toBe('');
+    expect(itemVendorSchema.parse({ ...VENDOR, zoneNameEn: 'Crystalsong Forest' }).zoneNameEn).toBe(
+      'Crystalsong Forest',
+    );
+  });
+
+  it('当 reqItems 含代价物品时应保留', () => {
+    const parsed = itemVendorSchema.parse({ ...VENDOR, reqItems: [{ itemId: 4306, count: 1 }] });
+    expect(parsed.reqItems[0]?.itemId).toBe(4306);
+  });
+
+  it('当 creatureId 为 0 时应拒绝', () => {
+    expect(itemVendorSchema.safeParse({ ...VENDOR, creatureId: 0 }).success).toBe(false);
+  });
+
+  const CONTAINER = {
+    itemId: 208867,
+    nameZh: '锁盒',
+    quality: 1,
+    itemLevel: 1,
+    dropChance: 100,
+    minCount: 1,
+    maxCount: 1,
+  };
+
+  it('当容器行字段齐全时应解析成功并补齐默认值', () => {
+    const parsed = itemContainedInSchema.parse(CONTAINER);
+    expect(parsed.icon).toBe('');
+    expect(parsed.nameEn).toBe('');
+  });
+
+  it('当 dropChance 越界时应拒绝', () => {
+    expect(itemContainedInSchema.safeParse({ ...CONTAINER, dropChance: 101 }).success).toBe(false);
   });
 });

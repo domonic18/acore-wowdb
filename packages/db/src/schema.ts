@@ -1,22 +1,23 @@
 import type { Generated } from 'kysely';
 
 /**
- * 派生库 35 张表的 Kysely 强类型定义（32 张 wowdb_* 业务表 + 3 张 wowdb_sys_* 控制表）。
+ * 派生库 39 张表的 Kysely 强类型定义（35 张 wowdb_* 业务表 + 4 张 wowdb_sys_* 控制表，PostgreSQL 16）。
  * 与 migrations/*.sql 一一对应；字段命名严格 snake_case，主键统一 id（天然法术标识用 spell_id）。
  *
- * 类型映射约定（连接池须开启 `decimalNumbers: true`）：
- *   DECIMAL / FLOAT → number；JSON → JsonValue；DATETIME(3) → Date；TINYINT(1) → number；
- *   AUTO_INCREMENT → Generated<number>；可空列显式 `| null`。
+ * 类型映射约定（连接池须对 int8 / numeric 注册 pg.types.setTypeParser 转为 number）：
+ *   bigint / integer / smallint / numeric / real → number；jsonb → JsonValue；timestamptz(3) → Date；
+ *   MySQL 时代的 TINYINT(1) 标志列 → boolean（PG 原生布尔）；identity 自增列 → Generated<number>；
+ *   枚举列在 PG 侧为 text + 命名 CHECK，TS 侧为字符串字面量联合类型；可空列显式 `| null`。
  */
 
 export type JsonValue =
   string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
-/** JSON 列（可为 NULL） */
+/** jsonb 列（可为 NULL） */
 type Json = JsonValue | null;
 
 // ============================================================
-// A. 核心实体宽表（14）
+// A. 核心实体宽表（15）
 // ============================================================
 
 export interface ItemsTable {
@@ -63,17 +64,21 @@ export interface CreaturesTable {
   name_en: string;
   sub_name_zh: string;
   sub_name_en: string;
+  icon: string;
+  display_id: number | null;
   min_level: number;
   max_level: number;
   rank_type: number;
   creature_type: number;
   family_id: number;
   faction_id: number;
+  /** 0 中立 / 1 联盟 / 2 部落 / 3 双方（FactionTemplate.dbc 掩码推导） */
+  side: number;
   npc_flags: number;
   zone_id: number | null;
   base_creature_id: number | null;
   difficulty_ids_json: Json;
-  is_boss: number;
+  is_boss: boolean;
   cu_flags: number;
   detail_json: Json;
 }
@@ -83,13 +88,14 @@ export interface QuestsTable {
   title_zh: string;
   title_en: string;
   zone_or_sort: number;
+  zone_id: number | null;
   quest_level: number;
   min_level: number;
   quest_type: number;
   side: number;
   quest_flags: number;
-  is_daily: number;
-  is_repeatable: number;
+  is_daily: boolean;
+  is_repeatable: boolean;
   exclusive_group: number;
   reward_xp: number;
   reward_money: number;
@@ -108,6 +114,8 @@ export interface SpellsTable {
   icon: string;
   category_type: number;
   school_mask: number;
+  mechanic: number;
+  dispel_type: number;
   spell_level: number;
   class_mask: number;
   skill_line_id: number;
@@ -115,7 +123,7 @@ export interface SpellsTable {
   cooldown_ms: number;
   duration_ms: number;
   range_max: number | null;
-  is_mount: number;
+  is_mount: boolean;
   cu_flags: number;
   detail_json: Json;
 }
@@ -160,6 +168,14 @@ export interface AchievementCriteriaTable {
   order_index: number;
 }
 
+export interface AchievementCategoriesTable {
+  id: number;
+  parent_id: number | null;
+  name_zh: string;
+  name_en: string;
+  ui_order: number;
+}
+
 export interface ZonesTable {
   id: number;
   map_id: number;
@@ -172,6 +188,8 @@ export interface ZonesTable {
   max_level: number;
   floor_count: number;
   expansion: number;
+  /** 运营方未开放（disables 表 MAP 行 / mod-keep-out 封禁）：列表标注，详情横幅 */
+  disabled: boolean;
   detail_json: Json;
 }
 
@@ -227,6 +245,8 @@ export interface CurrenciesTable {
   id: number;
   item_id: number;
   category_id: number | null;
+  category_name_zh: string;
+  category_name_en: string;
   name_zh: string;
   name_en: string;
   icon: string;
@@ -281,6 +301,8 @@ export interface GlyphsTable {
 export interface SkillLinesTable {
   id: number;
   category_id: number | null;
+  category_name_zh: string;
+  category_name_en: string;
   name_zh: string;
   name_en: string;
   description_zh: string | null;
@@ -345,7 +367,7 @@ export interface LootIndexTable {
   max_count: number;
   loot_mode: number;
   difficulty_tag: string;
-  is_quest_required: number;
+  is_quest_required: boolean;
   reference_chain: string | null;
   condition_desc: string | null;
 }
@@ -396,20 +418,30 @@ export interface SpawnsTable {
   phase_mask: number;
 }
 
+export type QuestRelationType =
+  | 'starter_npc'
+  | 'ender_npc'
+  | 'starter_object'
+  | 'ender_object'
+  | 'starter_item'
+  | 'prev_quest'
+  | 'next_quest'
+  | 'exclusive_group'
+  | 'breadcrumb'
+  | 'reward_item'
+  | 'prev_quest_neg'
+  | 'objective_npc'
+  | 'objective_object'
+  | 'required_item'
+  | 'reward_choice_item'
+  | 'reward_next_quest'
+  /** 开始任务时给予的物品（quest_template.StartItem） */
+  | 'provided_item';
+
 export interface QuestRelationsTable {
   id: Generated<number>;
   quest_id: number;
-  relation_type:
-    | 'starter_npc'
-    | 'ender_npc'
-    | 'starter_object'
-    | 'ender_object'
-    | 'starter_item'
-    | 'prev_quest'
-    | 'next_quest'
-    | 'exclusive_group'
-    | 'breadcrumb'
-    | 'reward_item';
+  relation_type: QuestRelationType;
   ref_id: number;
 }
 
@@ -426,11 +458,15 @@ export interface VendorsTable {
 export interface TrainersTable {
   id: Generated<number>;
   creature_id: number;
+  trainer_type: number;
+  requirement: number;
   spell_id: number;
   spell_cost: number;
   req_skill_id: number;
   req_skill_value: number;
   req_level: number;
+  req_abilities_json: Json;
+  greeting_zh: string;
 }
 
 export interface RecipesTable {
@@ -452,16 +488,58 @@ export interface RecipeReagentsTable {
   reagent_count: number;
 }
 
+export type SpellRelationType =
+  | 'item_trigger'
+  | 'npc_cast'
+  | 'glyph'
+  | 'talent'
+  /** item_template 法术槽 spelltrigger = 6：spell_id = 被教会法术，ref_id = 物品 */
+  | 'item_teach'
+  /** 效果 TriggerSpell：spell_id = 触发方，ref_id = 被触发法术 */
+  | 'trigger'
+  /** 效果 LearnSpell / LearnPetSpell：spell_id = 教学法术，ref_id = 被教会法术 */
+  | 'teach';
+
 export interface SpellRelationsTable {
   id: Generated<number>;
   spell_id: number;
-  relation_type: 'item_trigger' | 'npc_cast' | 'glyph' | 'talent';
+  relation_type: SpellRelationType;
   ref_id: number;
   extra_json: Json;
 }
 
 // ============================================================
-// D. 全站统一检索表（1）
+// D. 3D 模型表（1）
+// ============================================================
+
+export interface ModelsTable {
+  id: Generated<number>;
+  kind: 'item' | 'creature';
+  display_id: number;
+  m2_key: string;
+  skin_key: string;
+  textures_json: Json;
+}
+
+// ============================================================
+// E. 生态预览图表（1）
+// ============================================================
+
+export interface PreviewsTable {
+  id: Generated<number>;
+  entity_kind: 'item' | 'npc' | 'spell';
+  entity_id: number;
+  image_key: string;
+  media_type: string;
+  label: string;
+  sort_order: number;
+  source_kind: 'mount' | 'pet' | 'npc';
+  source_id: number;
+  source_path: string;
+}
+
+// ============================================================
+// F. 全站统一检索表（1）
 // ============================================================
 
 export interface SearchIndexTable {
@@ -477,7 +555,9 @@ export interface SearchIndexTable {
     | 'item_set'
     | 'mount'
     | 'title'
-    | 'currency';
+    | 'currency'
+    | 'event'
+    | 'skill';
   entity_id: number;
   name_zh: string;
   name_en: string;
@@ -491,7 +571,7 @@ export interface SearchIndexTable {
 }
 
 // ============================================================
-// E. 系统控制表（3，不参与原子切表）
+// G. 系统控制表（3，不参与事务化切表）
 // ============================================================
 
 export interface SysSyncRunsTable {
@@ -528,12 +608,20 @@ export interface SysMcpAuditTable {
   token_name: string;
   tool_name: string;
   args_summary: string;
-  is_ok: number;
+  is_ok: boolean;
   error_code: string | null;
   result_count: number | null;
   duration_ms: number;
   client_ip: string;
   created_at: Generated<Date>;
+}
+
+export interface SysConfigTable {
+  config_key: string;
+  config_value: string;
+  is_secret: boolean;
+  updated_by: string;
+  updated_at: Date;
 }
 
 export interface Database {
@@ -544,6 +632,7 @@ export interface Database {
   wowdb_objects: ObjectsTable;
   wowdb_achievements: AchievementsTable;
   wowdb_achievement_criteria: AchievementCriteriaTable;
+  wowdb_achievement_categories: AchievementCategoriesTable;
   wowdb_zones: ZonesTable;
   wowdb_factions: FactionsTable;
   wowdb_item_sets: ItemSetsTable;
@@ -568,8 +657,11 @@ export interface Database {
   wowdb_recipes: RecipesTable;
   wowdb_recipe_reagents: RecipeReagentsTable;
   wowdb_spell_relations: SpellRelationsTable;
+  wowdb_models: ModelsTable;
+  wowdb_previews: PreviewsTable;
   wowdb_search_index: SearchIndexTable;
   wowdb_sys_sync_runs: SysSyncRunsTable;
   wowdb_sys_mcp_tokens: SysMcpTokensTable;
   wowdb_sys_mcp_audit: SysMcpAuditTable;
+  wowdb_sys_config: SysConfigTable;
 }

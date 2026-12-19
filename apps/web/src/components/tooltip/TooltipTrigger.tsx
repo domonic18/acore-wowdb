@@ -11,22 +11,31 @@ export interface TooltipTriggerProps {
 }
 
 const HOVER_DELAY_MS = 120;
+const EXIT_ANIMATION_MS = 120;
 const CARD_MAX_WIDTH = 340;
 const VIEWPORT_MARGIN = 12;
 
+type Phase = 'hidden' | 'shown' | 'leaving';
+
 export function TooltipTrigger({ type, id, children }: TooltipTriggerProps) {
-  const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState<Phase>('hidden');
   const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const timerRef = useRef<number | undefined>(undefined);
+  const exitTimerRef = useRef<number | undefined>(undefined);
+  const phaseRef = useRef<Phase>('hidden');
   const anchorRef = useRef<HTMLSpanElement | null>(null);
 
-  const { data } = useTooltip(type, id, open);
+  const { data } = useTooltip(type, id, phase !== 'hidden');
+
+  const updatePhase = (next: Phase) => {
+    phaseRef.current = next;
+    setPhase(next);
+  };
 
   useEffect(() => {
     return () => {
-      if (timerRef.current !== undefined) {
-        window.clearTimeout(timerRef.current);
-      }
+      if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
+      if (exitTimerRef.current !== undefined) window.clearTimeout(exitTimerRef.current);
     };
   }, []);
 
@@ -43,11 +52,20 @@ export function TooltipTrigger({ type, id, children }: TooltipTriggerProps) {
   }
 
   function handleOpen() {
-    updatePosition();
     if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
+    if (exitTimerRef.current !== undefined) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = undefined;
+    }
+    if (phaseRef.current !== 'hidden') {
+      updatePosition();
+      updatePhase('shown');
+      return;
+    }
+    updatePosition();
     timerRef.current = window.setTimeout(() => {
       updatePosition();
-      setOpen(true);
+      updatePhase('shown');
     }, HOVER_DELAY_MS);
   }
 
@@ -56,7 +74,19 @@ export function TooltipTrigger({ type, id, children }: TooltipTriggerProps) {
       window.clearTimeout(timerRef.current);
       timerRef.current = undefined;
     }
-    setOpen(false);
+    if (exitTimerRef.current !== undefined) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = undefined;
+    }
+    if (phaseRef.current !== 'shown') {
+      updatePhase('hidden');
+      return;
+    }
+    updatePhase('leaving');
+    exitTimerRef.current = window.setTimeout(() => {
+      exitTimerRef.current = undefined;
+      updatePhase('hidden');
+    }, EXIT_ANIMATION_MS);
   }
 
   return (
@@ -69,11 +99,13 @@ export function TooltipTrigger({ type, id, children }: TooltipTriggerProps) {
       onBlur={handleClose}
     >
       {children}
-      {open && data && (
+      {phase !== 'hidden' && data && (
         <div
           role="tooltip"
           style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
-          className="pointer-events-none fixed z-50"
+          className={`pointer-events-none fixed z-50 ${
+            phase === 'leaving' ? 'animate-fade-out' : 'animate-fade-in-up'
+          }`}
         >
           <TooltipCard payload={data} />
         </div>

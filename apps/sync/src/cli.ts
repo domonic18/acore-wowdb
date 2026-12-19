@@ -1,221 +1,23 @@
-import { Redis } from 'ioredis';
-
-import { env } from './config/env.js';
-import { FileDbcSource } from './extractors/dbc/dbc-source.js';
-import { createWorldDb } from './extractors/world-db.js';
-import type { TargetEnv } from './loaders/sync-runs.js';
+import { runAssetsCommand } from './cli/assets.js';
+import { runDbcCommand } from './cli/dbc.js';
+import { runFullCommand } from './cli/full.js';
+import { printUnknownCommand, printUsage } from './cli/usage.js';
+import { runVerifyCommand } from './cli/verify.js';
+import { env, pgConn } from './config/env.js';
 import { createWowDb } from './loaders/target-db.js';
-import { VERSION_KEY_SUFFIX } from './loaders/version-key.js';
 import { logger } from './logger.js';
-import { runItemsSync, runMigrate } from './pipelines/items.pipeline.js';
+import { runMigrate } from './pipelines/migrate.js';
 
 const rawArgv = process.argv.slice(2);
 const strippedArgv = rawArgv[0] === '--' ? rawArgv.slice(1) : rawArgv;
 const argv = strippedArgv.filter((arg) => arg !== 'sync');
 const command = argv[0] ?? 'help';
 
-const USAGE = `wowdb-sync — 离线 ETL 同步器
-
-用法：
-  wowdb-sync migrate                                   按序应用 packages/db/migrations/*.sql（幂等）
-  wowdb-sync full [--entities items] [--limit N]       全量同步：影子表 → 质量守卫 → 原子切表 → 刷新版本
-  wowdb-sync verify                                    只读校验派生库 / sync_runs / Redis 版本一致性
-  wowdb-sync help                                      显示本帮助
-
-环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_MYSQL_* / REDIS_URL / DBC_DIR）。
-`;
-
-interface CliOptions {
-  readonly entities: readonly string[];
-  readonly limit: number | undefined;
-}
-
-function parseOptions(args: readonly string[]): CliOptions {
-  let entities = ['items'];
-  let limit: number | undefined;
-
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    const value = args[i + 1];
-    if (arg === '--entities') {
-      if (!value) throw new Error('--entities 缺少取值');
-      entities = value
-        .split(',')
-        .map((item) => item.trim())
-        .filter(Boolean);
-      i++;
-    } else if (arg === '--limit') {
-      if (!value || !/^\d+$/.test(value) || Number(value) <= 0) {
-        throw new Error('--limit 需要正整数');
-      }
-      limit = Number(value);
-      i++;
-    } else {
-      throw new Error(`未知参数：${arg}`);
-    }
-  }
-
-  const unsupported = entities.filter((entity) => entity !== 'items');
-  if (unsupported.length > 0) {
-    throw new Error(`暂不支持的实体：${unsupported.join(', ')}（本轮仅 items）`);
-  }
-  return { entities, limit };
-}
-
-function resolveTargetEnv(): TargetEnv {
-  return env.APP_ENV === 'production' ? 'production' : 'staging';
-}
-
-const wowDbConfig = {
-  host: env.WOWDB_MYSQL_HOST,
-  port: env.WOWDB_MYSQL_PORT,
-  user: env.WOWDB_MYSQL_USER,
-  password: env.WOWDB_MYSQL_PASSWORD,
-  database: env.WOWDB_MYSQL_DATABASE,
-};
-
-const worldDbConfig = {
-  host: env.ACORE_WORLD_MYSQL_HOST,
-  port: env.ACORE_WORLD_MYSQL_PORT,
-  user: env.ACORE_WORLD_MYSQL_USER,
-  password: env.ACORE_WORLD_MYSQL_PASSWORD,
-  database: env.ACORE_WORLD_MYSQL_DATABASE,
-};
-
 async function cmdMigrate(): Promise<void> {
-  const wowDb = createWowDb(wowDbConfig);
+  const wowDb = createWowDb(pgConn);
   try {
-    await runMigrate(wowDb, logger);
+    await runMigrate(wowDb, logger, { runtimeRole: env.WOWDB_RUNTIME_ROLE });
   } finally {
-    await wowDb.close();
-  }
-}
-
-async function cmdFull(args: readonly string[]): Promise<void> {
-  const options = parseOptions(args);
-  const worldDb = createWorldDb(worldDbConfig);
-  const wowDb = createWowDb(wowDbConfig);
-  try {
-    const result = await runItemsSync(
-      worldDb,
-      wowDb,
-      new FileDbcSource(env.DBC_DIR),
-      {
-        limit: options.limit,
-        targetEnv: resolveTargetEnv(),
-        redisUrl: env.REDIS_URL,
-        redisKeyPrefix: env.REDIS_KEY_PREFIX,
-      },
-      logger,
-    );
-    console.log(
-      JSON.stringify(
-        {
-          ok: true,
-          syncVersion: result.syncVersion,
-          runId: result.runId,
-          durationMs: result.durationMs,
-          stats: result.stats,
-        },
-        null,
-        2,
-      ),
-    );
-  } finally {
-    await worldDb.close();
-    await wowDb.close();
-  }
-}
-
-interface VerifyCheck {
-  name: string;
-  ok: boolean;
-  detail: string;
-}
-
-async function cmdVerify(): Promise<void> {
-  const checks: VerifyCheck[] = [];
-  const worldDb = createWorldDb(worldDbConfig);
-  const wowDb = createWowDb(wowDbConfig);
-  try {
-    const [run] = await wowDb.query<{ sync_version: string; status: string; finished_at: Date }>(
-      `SELECT sync_version, status, finished_at FROM wowdb_sys_sync_runs
-        WHERE status = 'succeeded' ORDER BY id DESC LIMIT 1`,
-    );
-    checks.push({
-      name: '存在 succeeded 的 sync_run',
-      ok: Boolean(run),
-      detail: run ? `${run.sync_version} @ ${run.finished_at.toISOString()}` : '无记录',
-    });
-
-    const residual = await wowDb.query<{ table_name: string }>(
-      `SELECT TABLE_NAME AS table_name FROM information_schema.TABLES
-        WHERE TABLE_SCHEMA = DATABASE() AND (TABLE_NAME LIKE '%\\_\\_next' OR TABLE_NAME LIKE '%\\_\\_old')`,
-    );
-    checks.push({
-      name: '无残留影子表',
-      ok: residual.length === 0,
-      detail: residual.length === 0 ? '无' : residual.map((row) => row.table_name).join(', '),
-    });
-
-    const [counts] = await wowDb.query<{
-      items: number;
-      search_items: number;
-      sources: number;
-      loot: number;
-    }>(
-      `SELECT
-         (SELECT COUNT(*) FROM wowdb_items) AS items,
-         (SELECT COUNT(*) FROM wowdb_search_index WHERE entity_type = 'item') AS search_items,
-         (SELECT COUNT(*) FROM wowdb_item_sources) AS sources,
-         (SELECT COUNT(*) FROM wowdb_loot_index) AS loot`,
-    );
-    checks.push({
-      name: 'search_index 物品行数 == wowdb_items',
-      ok: Number(counts?.items) === Number(counts?.search_items),
-      detail: `items=${counts?.items} search=${counts?.search_items} sources=${counts?.sources} loot_index=${counts?.loot}`,
-    });
-
-    const [sourceCount] = await worldDb.query<{ cnt: number }>(
-      'SELECT COUNT(*) AS cnt FROM item_template',
-    );
-    const sourceItems = Number(sourceCount?.cnt ?? 0);
-    const ratio = sourceItems > 0 ? Number(counts?.items ?? 0) / sourceItems : 0;
-    checks.push({
-      name: 'wowdb_items ≥ 源库 item_template × 98%',
-      ok: ratio >= 0.98,
-      detail: `wowdb=${counts?.items} source=${sourceItems} ratio=${ratio.toFixed(4)}`,
-    });
-
-    if (env.REDIS_URL && run) {
-      const redis = new Redis(env.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1 });
-      try {
-        await redis.connect();
-        const version = await redis.get(`${env.REDIS_KEY_PREFIX}${VERSION_KEY_SUFFIX}`);
-        checks.push({
-          name: 'Redis 版本键 == 最近成功的 sync_version',
-          ok: version === run.sync_version,
-          detail: `redis=${version ?? 'nil'} db=${run.sync_version}`,
-        });
-      } finally {
-        redis.disconnect();
-      }
-    }
-
-    for (const check of checks) {
-      console.log(`${check.ok ? '✔' : '✘'} ${check.name} — ${check.detail}`);
-    }
-    const failed = checks.filter((check) => !check.ok);
-    console.log(
-      JSON.stringify({
-        ok: failed.length === 0,
-        passed: checks.length - failed.length,
-        failed: failed.length,
-      }),
-    );
-    if (failed.length > 0) process.exitCode = 1;
-  } finally {
-    await worldDb.close();
     await wowDb.close();
   }
 }
@@ -227,18 +29,24 @@ async function main(): Promise<void> {
       await cmdMigrate();
       break;
     case 'full':
-      await cmdFull(args);
+      await runFullCommand(args);
       break;
     case 'verify':
-      await cmdVerify();
+      await runVerifyCommand(args);
+      break;
+    case 'dbc':
+      await runDbcCommand(args);
+      break;
+    case 'assets':
+      await runAssetsCommand(args);
       break;
     case 'help':
     case '--help':
     case '-h':
-      console.log(USAGE);
+      printUsage();
       break;
     default:
-      console.error(`未知子命令：${command}\n\n${USAGE}`);
+      printUnknownCommand(command);
       process.exitCode = 1;
   }
 }

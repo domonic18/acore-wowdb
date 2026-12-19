@@ -13,10 +13,12 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "pnpm build && vitest run"
+    "test": "pnpm build && vitest run",
+    "test:coverage": "pnpm build && vitest run --coverage"
   },
   "devDependencies": {
     "@acore-wowdb/shared": "workspace:*",
+    "@vitest/coverage-v8": "catalog:",
     "esbuild": "catalog:",
     "jsdom": "catalog:",
     "typescript": "catalog:",

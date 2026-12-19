@@ -11,12 +11,13 @@
   "packageManager": "pnpm@9.15.9",
   "scripts": {
     "build": "pnpm -r build",
-    "typecheck": "pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build && pnpm -r typecheck",
+    "build:libs": "pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build",
+    "typecheck": "pnpm run build:libs && pnpm -r typecheck",
     "lint": "eslint . && prettier --check .",
     "lint:fix": "eslint . --fix && prettier --write .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "pnpm --filter @acore-wowdb/shared --filter @acore-wowdb/db build && pnpm -r test",
+    "test": "pnpm run build:libs && pnpm -r test",
     "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "devDependencies": {
