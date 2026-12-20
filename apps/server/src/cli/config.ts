@@ -2,8 +2,9 @@ import { userInfo } from 'node:os';
 
 import { AppError } from '../errors/app-error.js';
 import {
-  generateTrafficExportToken,
+  generateSecretToken,
   listSystemConfigEntries,
+  setEdgeOriginToken,
   setSystemConfigValue,
   setTrafficExportToken,
   unsetSystemConfigValue,
@@ -19,7 +20,7 @@ import {
   type CliIo as BaseCliIo,
 } from './io.js';
 
-/** config 独有的布尔开关只有 --generate（set-traffic-token 生成随机令牌） */
+/** config 独有的布尔开关只有 --generate（set-traffic-token / set-edge-origin-token 生成随机令牌） */
 export const parseArgv = createArgvParser(['by'], ['generate']);
 
 export interface CliIo extends BaseCliIo {
@@ -57,6 +58,9 @@ function usageText(): string {
   set-traffic-token [--generate] [--by <操作人>]
                                             写入流量导出令牌：明文从 stdin 读入，库中只存 SHA-256 哈希；
                                             --generate 生成随机令牌并仅在本次输出明文
+  set-edge-origin-token [--generate] [--by <操作人>]
+                                            写入 CDN 回源令牌（明文配到 CDN 的回源请求头，非空即开启校验）：
+                                            同样只存哈希，--generate 生成随机令牌并仅在本次输出明文
 
 配置项：
   public_base_url            对外访问根 URL（Tooltip / MCP 返回链接）
@@ -66,6 +70,7 @@ function usageText(): string {
   traffic_track_enabled      流量统计采集开关（true / false）
   block_disguised_bots        拒绝伪装浏览器爬虫（UA 自称浏览器但请求头不自洽 → 403；true / false，默认 true）
   traffic_export_token_hash  流量导出令牌哈希（密钥，只能经 set-traffic-token 写入）
+  edge_origin_token_hash     CDN 回源令牌哈希（密钥，只能经 set-edge-origin-token 写入；空 = 不校验回源令牌）
 
 通用参数：
   --json                                    以 JSON 输出，便于脚本消费
@@ -115,16 +120,20 @@ async function executeCommand(parsed: ParsedArgv, io: CliIo): Promise<number> {
       }
       return 0;
     }
-    case 'set-traffic-token': {
+    case 'set-traffic-token':
+    case 'set-edge-origin-token': {
+      const setToken =
+        parsed.command === 'set-traffic-token' ? setTrafficExportToken : setEdgeOriginToken;
+      const label = parsed.command === 'set-traffic-token' ? '流量导出令牌' : 'CDN 回源令牌';
       if (parsed.flags.has('generate')) {
-        const plaintext = generateTrafficExportToken();
-        const update = await setTrafficExportToken(plaintext, updatedBy);
+        const plaintext = generateSecretToken();
+        const update = await setToken(plaintext, updatedBy);
         if (parsed.json) {
           writeJson(io, { token: plaintext, ...update });
         } else {
           io.stdout(
             [
-              `已生成并写入流量导出令牌（${update.masked}，${update.updatedBy}）`,
+              `已生成并写入${label}（${update.masked}，${update.updatedBy}）`,
               '',
               '明文令牌（仅本次显示，请立即保存）：',
               plaintext,
@@ -138,11 +147,11 @@ async function executeCommand(parsed: ParsedArgv, io: CliIo): Promise<number> {
       if (plaintext.length === 0) {
         throw AppError.badRequest('请经 stdin 提供令牌明文，或使用 --generate 生成随机令牌');
       }
-      const update = await setTrafficExportToken(plaintext, updatedBy);
+      const update = await setToken(plaintext, updatedBy);
       if (parsed.json) {
         writeJson(io, update);
       } else {
-        io.stdout(`已写入流量导出令牌（${update.masked}，${update.updatedBy}）\n`);
+        io.stdout(`已写入${label}（${update.masked}，${update.updatedBy}）\n`);
       }
       return 0;
     }
