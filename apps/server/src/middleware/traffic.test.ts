@@ -29,8 +29,12 @@ vi.mock('../services/traffic.service.js', async (importOriginal) => {
 const BROWSER_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
-/** 真实浏览器请求头（压缩 + Chromium Sec-Fetch-*）；缺任一项的浏览器 UA 按伪装爬虫计 */
-const BROWSER_HEADERS = { 'accept-encoding': 'gzip, deflate, br', 'sec-fetch-mode': 'navigate' };
+/** 真实浏览器请求头（Chromium Sec-Fetch-* + Accept-Language）；函数网关会把 Accept-Encoding 改写为 identity，故不作判据 */
+const BROWSER_HEADERS = {
+  'accept-encoding': 'identity',
+  'sec-fetch-mode': 'navigate',
+  'accept-language': 'zh-CN,zh;q=0.9',
+};
 
 function browserRequest(app: ReturnType<typeof createApp>, path: string) {
   return request(app).get(path).set('user-agent', BROWSER_UA).set(BROWSER_HEADERS);
@@ -59,22 +63,20 @@ describe('trafficTracker', () => {
     const page = await browserRequest(app, '/item/25');
     const api = await browserRequest(app, '/api/v1/site');
     const bot = await request(app).get('/api/v1/site').set('user-agent', 'Googlebot/2.1');
-    const disguised = await request(app)
-      .get('/api/v1/site')
-      .set('user-agent', BROWSER_UA)
-      .set('accept-encoding', 'identity');
+    const disguised = await request(app).get('/api/v1/site').set('user-agent', BROWSER_UA);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(page.status).toBe(404);
     expect(api.status).toBe(200);
     expect(bot.status).toBe(200);
-    expect(disguised.status).toBe(200);
+    // 伪装浏览器的爬虫被 bot-block 中间件拒绝（403），但仍先经 trafficTracker 按 bot 计数
+    expect(disguised.status).toBe(403);
     const samples = recordedSamples();
     expect(samples).toHaveLength(4);
     expect(samples[0]).toMatchObject({ kind: 'page', route: 'item', status: 404, bot: false });
     expect(samples[1]).toMatchObject({ kind: 'api', route: 'site', status: 200, bot: false });
     expect(samples[2]).toMatchObject({ kind: 'api', route: 'site', status: 200, bot: true });
-    expect(samples[3]).toMatchObject({ kind: 'api', route: 'site', status: 200, bot: true });
+    expect(samples[3]).toMatchObject({ kind: 'api', route: 'site', status: 403, bot: true });
     for (const sample of samples) {
       expect(sample.at).toBeInstanceOf(Date);
       expect(sample.ip).not.toContain('::ffff:');

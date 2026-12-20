@@ -73,6 +73,7 @@ describe('buildSystemConfig', () => {
       row('mcp_audit_timeout_ms', '1500'),
       row('traffic_export_token_hash', 'a'.repeat(64), { isSecret: true }),
       row('traffic_track_enabled', 'false'),
+      row('block_disguised_bots', 'false'),
     ]);
     expect(config).toEqual({
       publicBaseUrl: 'https://db.example.com',
@@ -81,6 +82,7 @@ describe('buildSystemConfig', () => {
       mcpAuditTimeoutMs: 1500,
       trafficExportTokenHash: 'a'.repeat(64),
       trafficTrackEnabled: false,
+      blockDisguisedBots: false,
     });
   });
 
@@ -94,6 +96,9 @@ describe('buildSystemConfig', () => {
     expect(config.mcpAuditTimeoutMs).toBe(500);
     expect(config.trafficExportTokenHash).toBe(sha256Hex('test-traffic-token'));
     expect(config.trafficTrackEnabled).toBe(true);
+    // 无 env 回落的开关：默认拦截伪装爬虫，非法值同样回落默认
+    expect(config.blockDisguisedBots).toBe(true);
+    expect(buildSystemConfig([row('block_disguised_bots', 'maybe')]).blockDisguisedBots).toBe(true);
   });
 
   it('当单键数据非法时应只回落该键且不影响其它键', () => {
@@ -162,6 +167,7 @@ describe('validateSystemConfigValue', () => {
     ['mcp_ip_rpm', ' 60 ', '60'],
     ['mcp_audit_timeout_ms', '500', '500'],
     ['traffic_track_enabled', 'false', 'false'],
+    ['block_disguised_bots', ' true ', 'true'],
     ['traffic_export_token_hash', 'f'.repeat(64), 'f'.repeat(64)],
   ] as const)('当 %s=%j 时应规整为 %j', (key, input, expected) => {
     expect(validateSystemConfigValue(key, input)).toBe(expected);
@@ -176,6 +182,7 @@ describe('validateSystemConfigValue', () => {
     ['mcp_ip_rpm', '1.5'],
     ['mcp_audit_timeout_ms', '-5'],
     ['traffic_track_enabled', 'yes'],
+    ['block_disguised_bots', '0'],
     ['traffic_export_token_hash', 'abc'],
   ] as const)('当 %s=%j 时应拒绝', (key, input) => {
     expect(() => validateSystemConfigValue(key, input)).toThrowError(

@@ -64,6 +64,7 @@ function usageText(): string {
   mcp_ip_rpm                 MCP 分域 IP 限流（每分钟请求数）
   mcp_audit_timeout_ms       MCP 审计写库超时（毫秒）
   traffic_track_enabled      流量统计采集开关（true / false）
+  block_disguised_bots        拒绝伪装浏览器爬虫（UA 自称浏览器但请求头不自洽 → 403；true / false，默认 true）
   traffic_export_token_hash  流量导出令牌哈希（密钥，只能经 set-traffic-token 写入）
 
 通用参数：
