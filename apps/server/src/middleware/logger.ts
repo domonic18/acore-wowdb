@@ -1,9 +1,29 @@
+import type { IncomingHttpHeaders } from 'node:http';
+
 import pino from 'pino';
 import { pinoHttp } from 'pino-http';
 
 import { env } from '../config/env.js';
 
-/** 结构化 JSON 直出 stdout（对接 SCF CLS）；令牌与 Cookie 永不落日志 */
+/** SCF 网关注入的运行期内部头（x-scf-private-environment 携带函数全部环境变量明文），不得进入日志 */
+const SCF_PRIVATE_HEADER_PATTERN = /^x-scf-private-/i;
+
+export function sanitizeLoggedHeaders(headers: IncomingHttpHeaders): IncomingHttpHeaders {
+  const sanitized: IncomingHttpHeaders = {};
+  for (const [name, value] of Object.entries(headers)) {
+    if (!SCF_PRIVATE_HEADER_PATTERN.test(name)) {
+      sanitized[name] = value;
+    }
+  }
+  return sanitized;
+}
+
+/** pino-http 把标准序列化结果（id / method / url / headers…）交给自定义 req 序列化器，这里只替换 headers */
+export function serializeRequest(req: { headers: IncomingHttpHeaders }): Record<string, unknown> {
+  return { ...req, headers: sanitizeLoggedHeaders(req.headers) };
+}
+
+/** 结构化 JSON 直出 stdout（对接 SCF CLS）；令牌、Cookie 与网关注入的私有头永不落日志 */
 export const logger = pino({
   level: env.LOG_LEVEL,
   redact: {
@@ -15,4 +35,5 @@ export const logger = pino({
 export const httpLogger = pinoHttp({
   logger,
   genReqId: (_req, res) => String(res.getHeader('x-request-id') ?? ''),
+  serializers: { req: serializeRequest },
 });
