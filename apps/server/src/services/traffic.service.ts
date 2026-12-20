@@ -47,7 +47,7 @@ const PAGE_ROUTES: ReadonlySet<string> = new Set([
 const BOT_UA_PATTERN =
   /bot|crawl|spider|slurp|curl|wget|python|go-http|okhttp|java\/|scrapy|headless|lighthouse|preview|monitor|fetcher|archiver|validator|facebookexternalhit|whatsapp|telegram|discord|petal|yandex|baidu|sogou|bing|semrush|ahrefs|mj12|dotbot|python-requests|httpclient/i;
 
-/** 自称浏览器的 UA：浏览器必带 Accept-Encoding（gzip / br / zstd），缺失或 identity 即为伪装 */
+/** 自称浏览器的 UA：伪装判定的前提（诚实爬虫 UA 与空 UA 由 isBotUserAgent 另行按爬虫计，不进此判定） */
 const BROWSER_UA_PATTERN = /mozilla\/.*(chrome|firefox|safari|edge|edg\/|opr\/)/i;
 /** Chromium 系自 76 起所有 HTTP(S) 请求都带 Sec-Fetch-* 头，缺失即为非浏览器客户端 */
 const CHROMIUM_UA_PATTERN = /chrome\/|chromium\/|edg\/|opr\//i;
@@ -101,11 +101,11 @@ export function isBotUserAgent(userAgent: string | undefined): boolean {
 }
 
 /** 伪装判定命中的规则；随 403 返回，便于运维对照客户端实际请求头排查误拦 */
-export type DisguisedBrowserReason = 'accept-encoding' | 'sec-fetch-mode';
+export type DisguisedBrowserReason = 'sec-fetch-mode' | 'accept-language';
 
 export type DisguisedBrowserEvidence = {
   readonly reasons: readonly DisguisedBrowserReason[];
-  /** 判定所依据的请求头观测值（函数侧实际收到的，网关可能已改写） */
+  /** 判定所依据的请求头观测值（函数侧实际收到的，网关可能已改写）；acceptEncoding / accept 仅供对照，不参与判定 */
   readonly observed: {
     readonly acceptEncoding: string;
     readonly secFetchMode: string;
@@ -120,8 +120,10 @@ const NO_EVIDENCE: DisguisedBrowserEvidence = {
 };
 
 /**
- * 伪装浏览器判定：UA 自称浏览器但请求头不自洽（Chrome UA + Accept-Encoding: identity / 缺失，
- * 或 Chromium 系缺 Sec-Fetch-Mode）。诚实爬虫 UA 与空 UA 不算伪装——前者要留给搜索引擎，后者多为脚本 / 探活。
+ * 伪装浏览器判定：UA 自称浏览器但请求头不自洽——Chromium 系 UA 缺 Sec-Fetch-Mode，或任意浏览器 UA 缺 Accept-Language
+ * （真实浏览器两者必带；只换 UA 的采集脚本通常都缺）。
+ * 不能用 Accept-Encoding 判定：SCF 函数网关会把全部请求的 Accept-Encoding 改写为 identity（staging 实测），
+ * Sec-Fetch-Mode / Accept-Language 则原样透传。诚实爬虫 UA 与空 UA 不算伪装——前者要留给搜索引擎，后者多为脚本 / 探活。
  */
 export function disguisedBrowserEvidence(
   userAgent: string | undefined,
@@ -136,11 +138,11 @@ export function disguisedBrowserEvidence(
     accept: headerText(headers['accept']),
   };
   const reasons: DisguisedBrowserReason[] = [];
-  if (observed.acceptEncoding === '' || observed.acceptEncoding === 'identity') {
-    reasons.push('accept-encoding');
-  }
   if (CHROMIUM_UA_PATTERN.test(ua) && observed.secFetchMode === '') {
     reasons.push('sec-fetch-mode');
+  }
+  if (observed.acceptLanguage === '') {
+    reasons.push('accept-language');
   }
   return { reasons, observed };
 }
