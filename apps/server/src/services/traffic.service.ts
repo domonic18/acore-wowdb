@@ -103,7 +103,7 @@ export function isBotUserAgent(userAgent: string | undefined): boolean {
 /** 伪装判定命中的规则；随 403 返回，便于运维对照客户端实际请求头排查误拦 */
 export type DisguisedBrowserReason = 'accept-encoding' | 'sec-fetch-mode';
 
-export interface DisguisedBrowserEvidence {
+export type DisguisedBrowserEvidence = {
   readonly reasons: readonly DisguisedBrowserReason[];
   /** 判定所依据的请求头观测值（函数侧实际收到的，网关可能已改写） */
   readonly observed: {
@@ -112,7 +112,7 @@ export interface DisguisedBrowserEvidence {
     readonly acceptLanguage: string;
     readonly accept: string;
   };
-}
+};
 
 const NO_EVIDENCE: DisguisedBrowserEvidence = {
   reasons: [],
