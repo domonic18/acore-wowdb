@@ -21,7 +21,7 @@ import { redisKey } from '../db/redis-key.js';
 import { AppError } from '../errors/app-error.js';
 import { logger } from '../middleware/logger.js';
 import { extractBearerToken, sha256Hex, sha256HexMatches } from './crypto-helpers.js';
-import { getSystemConfig } from './system-config.service.js';
+import { getSystemConfig, isSystemConfigDegraded } from './system-config.service.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -176,14 +176,17 @@ export async function recordTraffic(sample: TrafficSample): Promise<void> {
   }
 }
 
-export type TrafficExportAuth = 'disabled' | 'unauthorized' | 'ok';
+/** unavailable = 冷实例读库失败、配置只是环境变量回落（不能据此判定「已关闭」），端点回 503 让消费者按 5xx 重试 */
+export type TrafficExportAuth = 'disabled' | 'unavailable' | 'unauthorized' | 'ok';
 
-/** Bearer 恒定时间比对：求 SHA-256 后与库中哈希比对；配置哈希为空 = 功能关闭 */
+/** Bearer 恒定时间比对：求 SHA-256 后与库中哈希比对；配置哈希为空 = 功能关闭（配置降级时除外） */
 export async function authorizeTrafficExport(
   authorization: string | undefined,
 ): Promise<TrafficExportAuth> {
   const { trafficExportTokenHash } = await getSystemConfig();
-  if (trafficExportTokenHash === '') return 'disabled';
+  if (trafficExportTokenHash === '') {
+    return isSystemConfigDegraded() ? 'unavailable' : 'disabled';
+  }
   const presented = extractBearerToken(authorization, { caseInsensitive: false });
   if (presented === undefined) return 'unauthorized';
   return sha256HexMatches(trafficExportTokenHash, sha256Hex(presented)) ? 'ok' : 'unauthorized';

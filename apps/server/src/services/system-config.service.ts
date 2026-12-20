@@ -27,6 +27,8 @@ const SECRET_KEYS: ReadonlySet<SystemConfigKey> = new Set(['traffic_export_token
 export const TRAFFIC_EXPORT_TOKEN_MIN_LENGTH = 16;
 
 const SNAPSHOT_TTL_MS = 30_000;
+/** 冷实例（尚无成功快照）读库失败后的重试间隔：不能按 30s 缓存环境变量回落值，否则派生库恢复后仍被当成「功能关闭」 */
+const DEGRADED_RETRY_MS = 2_000;
 const FAILURE_LOG_INTERVAL_MS = 60_000;
 const MAX_LIMIT = 100_000;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
@@ -189,7 +191,9 @@ export function buildSystemConfig(rows: readonly SystemConfigRow[]): SystemConfi
 
 interface ConfigSnapshot {
   readonly value: SystemConfig;
-  readonly loadedAt: number;
+  readonly expiresAt: number;
+  /** true = 本进程尚未成功读库，value 只是环境变量回落，不能据此判定「功能关闭」 */
+  readonly degraded: boolean;
 }
 
 let snapshot: ConfigSnapshot | null = null;
@@ -197,27 +201,33 @@ let lastLoadFailureLogAt = 0;
 
 /**
  * 读取运行期配置（进程内快照，TTL 30s）：改库后 ≤30s 热生效，避免每请求一击库。
- * 读库失败绝不抛出：保留上一次成功快照（如有），否则回落环境变量 / 默认值；告警 60s 节流。
+ * 读库失败绝不抛出：保留上一次成功快照（如有），否则回落环境变量 / 默认值；
+ * 冷实例的回落值只缓存 DEGRADED_RETRY_MS（尽快重试），告警 60s 节流。
  */
 export async function getSystemConfig(now = Date.now()): Promise<SystemConfig> {
-  if (snapshot !== null && now - snapshot.loadedAt < SNAPSHOT_TTL_MS) {
+  if (snapshot !== null && now < snapshot.expiresAt) {
     return snapshot.value;
   }
   try {
     const rows = await systemConfigRepo.listSystemConfigRows();
     const value = buildSystemConfig(rows);
-    snapshot = { value, loadedAt: now };
+    snapshot = { value, expiresAt: now + SNAPSHOT_TTL_MS, degraded: false };
     return value;
   } catch (error) {
     if (now - lastLoadFailureLogAt > FAILURE_LOG_INTERVAL_MS) {
       lastLoadFailureLogAt = now;
       logger.warn(
-        { err: error, hadSnapshot: snapshot !== null },
+        { err: error, hadSnapshot: !isSystemConfigDegraded() },
         '读取 wowdb_sys_config 失败，回落上次快照 / 环境变量',
       );
     }
+    const degraded = isSystemConfigDegraded();
     const value = snapshot?.value ?? envFallback();
-    snapshot = { value, loadedAt: now };
+    snapshot = {
+      value,
+      expiresAt: now + (degraded ? DEGRADED_RETRY_MS : SNAPSHOT_TTL_MS),
+      degraded,
+    };
     return value;
   }
 }
@@ -225,6 +235,11 @@ export async function getSystemConfig(now = Date.now()): Promise<SystemConfig> {
 /** 同步取当前有效配置（不触发查库）：仅供已保证快照已加载的同步路径兜底，未加载时回落环境变量 */
 export function peekSystemConfig(): SystemConfig {
   return snapshot?.value ?? envFallback();
+}
+
+/** 本进程尚未成功读库（当前值是环境变量回落）：靠库值判定开关的路径应报「暂不可用」而非「已关闭」 */
+export function isSystemConfigDegraded(): boolean {
+  return snapshot?.degraded ?? true;
 }
 
 export function resetSystemConfigCache(): void {
