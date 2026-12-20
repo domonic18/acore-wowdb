@@ -1,4 +1,5 @@
 import { ENTITY_LIST_SEGMENTS, ENTITY_PATH_SEGMENTS, ENTITY_TYPES } from '@acore-wowdb/shared';
+import type { IncomingHttpHeaders } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { env } from '../config/env.js';
@@ -12,6 +13,7 @@ import {
   exportTraffic,
   isBotRequest,
   isBotUserAgent,
+  isDisguisedBrowserRequest,
   normalizeIp,
   parseIsoUtc,
   recordTraffic,
@@ -221,6 +223,40 @@ describe('isBotRequest', () => {
     ['空 UA', true, undefined, browserHeaders],
   ])('当 %s 时应判定 bot=%s', (_label, expected, ua, headers) => {
     expect(isBotRequest(ua, headers)).toBe(expected);
+  });
+});
+
+describe('isDisguisedBrowserRequest', () => {
+  const CHROME_UA =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+  const FIREFOX_UA =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0';
+  const browserHeaders = {
+    'accept-encoding': 'gzip, deflate, br, zstd',
+    'sec-fetch-mode': 'navigate',
+  };
+
+  // 只有「自称浏览器却不带浏览器必有的请求头」才算伪装；诚实爬虫与空 UA 不拦，留给 robots.txt 与限流
+  it.each([
+    ['Chrome UA + Accept-Encoding: identity', true, CHROME_UA, { 'accept-encoding': 'identity' }],
+    ['Chrome UA + 缺 Sec-Fetch-Mode', true, CHROME_UA, { 'accept-encoding': 'gzip' }],
+    ['Firefox UA + Accept-Encoding: identity', true, FIREFOX_UA, { 'accept-encoding': 'identity' }],
+    ['Chrome UA + 浏览器完整请求头', false, CHROME_UA, browserHeaders],
+    [
+      'Chrome UA + Sec-Fetch-Mode 为数组形式（防御性：Node 对已知头不会产生数组）',
+      false,
+      CHROME_UA,
+      {
+        'accept-encoding': 'gzip',
+        'sec-fetch-mode': ['navigate'],
+      } as unknown as IncomingHttpHeaders,
+    ],
+    ['Firefox UA + 正常压缩头', false, FIREFOX_UA, { 'accept-encoding': 'gzip, deflate, br' }],
+    ['诚实爬虫 UA', false, 'Googlebot/2.1', browserHeaders],
+    ['空 UA', false, undefined, browserHeaders],
+    ['非浏览器 UA', false, 'undici', {}],
+  ])('当 %s 时应判定伪装=%s', (_label, expected, ua, headers) => {
+    expect(isDisguisedBrowserRequest(ua, headers)).toBe(expected);
   });
 });
 

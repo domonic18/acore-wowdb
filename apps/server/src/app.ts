@@ -7,6 +7,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 
 import { assetOrigin } from './config/env.js';
+import { blockDisguisedBots } from './middleware/bot-block.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { httpLogger } from './middleware/logger.js';
 import { requestId } from './middleware/request-id.js';
@@ -79,6 +80,8 @@ export function createApp(options?: CreateAppOptions): Express {
   );
   // 流量计数必须先于一切业务路由（含 MCP），才能覆盖 API / 静态 / SPA 全部出口
   app.use(trafficTracker);
+  // 伪装浏览器爬虫在计数之后拒绝（403 仍计入 bot 统计），且必须先于 MCP 与全部业务路由
+  app.use(blockDisguisedBots);
   // MCP 端点自带 64 KiB 原始体解析与五重安全闸门（含分域 IP 限流），必须挂在全局 express.json 之前
   app.use('/api', mcpRouter);
   app.use(express.json({ limit: '64kb' }));

@@ -17,6 +17,7 @@ export const SYSTEM_CONFIG_KEYS = [
   'mcp_audit_timeout_ms',
   'traffic_export_token_hash',
   'traffic_track_enabled',
+  'block_disguised_bots',
 ] as const;
 
 export type SystemConfigKey = (typeof SYSTEM_CONFIG_KEYS)[number];
@@ -25,6 +26,9 @@ export type SystemConfigKey = (typeof SYSTEM_CONFIG_KEYS)[number];
 const SECRET_KEYS: ReadonlySet<SystemConfigKey> = new Set(['traffic_export_token_hash']);
 
 export const TRAFFIC_EXPORT_TOKEN_MIN_LENGTH = 16;
+
+/** 拦截伪装浏览器爬虫的默认值：无 env 回落，冷实例读库失败时同样生效（拦截只会少服务爬虫，不会误伤真人） */
+const BLOCK_DISGUISED_BOTS_DEFAULT = true;
 
 const SNAPSHOT_TTL_MS = 30_000;
 /** 冷实例（尚无成功快照）读库失败后的重试间隔：不能按 30s 缓存环境变量回落值，否则派生库恢复后仍被当成「功能关闭」 */
@@ -41,6 +45,8 @@ export interface SystemConfig {
   /** SHA-256 十六进制；空串 = 服务流量导出功能关闭 */
   readonly trafficExportTokenHash: string;
   readonly trafficTrackEnabled: boolean;
+  /** 是否拒绝「UA 自称浏览器但请求头不自洽」的伪装爬虫（403） */
+  readonly blockDisguisedBots: boolean;
 }
 
 function parseOrigins(raw: string): string[] {
@@ -99,7 +105,8 @@ export function validateSystemConfigValue(key: SystemConfigKey, rawValue: string
     case 'mcp_ip_rpm':
     case 'mcp_audit_timeout_ms':
       return validatePositiveInt(rawValue);
-    case 'traffic_track_enabled': {
+    case 'traffic_track_enabled':
+    case 'block_disguised_bots': {
       const trimmed = rawValue.trim();
       if (trimmed !== 'true' && trimmed !== 'false') {
         throw AppError.badRequest('仅支持 true / false');
@@ -126,6 +133,7 @@ function envFallback(): SystemConfig {
     mcpAuditTimeoutMs: env.MCP_AUDIT_TIMEOUT_MS,
     trafficExportTokenHash: token === '' ? '' : sha256Hex(token),
     trafficTrackEnabled: env.TRAFFIC_TRACK_ENABLED,
+    blockDisguisedBots: BLOCK_DISGUISED_BOTS_DEFAULT,
   };
 }
 
@@ -185,6 +193,12 @@ export function buildSystemConfig(rows: readonly SystemConfigRow[]): SystemConfi
       'traffic_track_enabled',
       (v) => validateSystemConfigValue('traffic_track_enabled', v) === 'true',
       fallback.trafficTrackEnabled,
+    ),
+    blockDisguisedBots: readValidated(
+      rowsByKey,
+      'block_disguised_bots',
+      (v) => validateSystemConfigValue('block_disguised_bots', v) === 'true',
+      fallback.blockDisguisedBots,
     ),
   };
 }
@@ -277,6 +291,7 @@ export async function listSystemConfigEntries(): Promise<SystemConfigEntry[]> {
     mcp_audit_timeout_ms: String(current.mcpAuditTimeoutMs),
     traffic_export_token_hash: current.trafficExportTokenHash,
     traffic_track_enabled: current.trafficTrackEnabled ? 'true' : 'false',
+    block_disguised_bots: current.blockDisguisedBots ? 'true' : 'false',
   };
   return SYSTEM_CONFIG_KEYS.map((key) => {
     const row = rowsByKey.get(key);

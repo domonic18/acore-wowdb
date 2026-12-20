@@ -68,13 +68,14 @@ describe('trafficTracker', () => {
     expect(page.status).toBe(404);
     expect(api.status).toBe(200);
     expect(bot.status).toBe(200);
-    expect(disguised.status).toBe(200);
+    // 伪装浏览器的爬虫被 bot-block 中间件拒绝（403），但仍先经 trafficTracker 按 bot 计数
+    expect(disguised.status).toBe(403);
     const samples = recordedSamples();
     expect(samples).toHaveLength(4);
     expect(samples[0]).toMatchObject({ kind: 'page', route: 'item', status: 404, bot: false });
     expect(samples[1]).toMatchObject({ kind: 'api', route: 'site', status: 200, bot: false });
     expect(samples[2]).toMatchObject({ kind: 'api', route: 'site', status: 200, bot: true });
-    expect(samples[3]).toMatchObject({ kind: 'api', route: 'site', status: 200, bot: true });
+    expect(samples[3]).toMatchObject({ kind: 'api', route: 'site', status: 403, bot: true });
     for (const sample of samples) {
       expect(sample.at).toBeInstanceOf(Date);
       expect(sample.ip).not.toContain('::ffff:');
