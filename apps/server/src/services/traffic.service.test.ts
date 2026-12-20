@@ -10,6 +10,7 @@ import { resetSystemConfigCache } from './system-config.service.js';
 import {
   authorizeTrafficExport,
   classifyRequest,
+  disguisedBrowserEvidence,
   exportTraffic,
   isBotRequest,
   isBotUserAgent,
@@ -194,30 +195,44 @@ describe('isBotRequest', () => {
   const browserHeaders = {
     'accept-encoding': 'gzip, deflate, br, zstd',
     'sec-fetch-mode': 'navigate',
+    'accept-language': 'zh-CN,zh;q=0.9',
   };
+  /** SCF 函数网关会把 Accept-Encoding 统一改写为 identity，其余头透传：函数侧看到的真实浏览器即此形态 */
+  const gatewayBrowserHeaders = { ...browserHeaders, 'accept-encoding': 'identity' };
 
   it.each([
+    ['Chrome UA + 仅换 UA、不带浏览器请求头（采集脚本）', true, CHROME_UA, {}],
     [
-      'Chrome UA + Accept-Encoding: identity（伪装爬虫实测特征）',
+      'Chrome UA + 带 Accept-Language 但缺 Sec-Fetch-Mode',
       true,
       CHROME_UA,
-      { 'accept-encoding': 'identity' },
+      { 'accept-language': 'zh-CN' },
     ],
-    ['Chrome UA + 无 Accept-Encoding', true, CHROME_UA, {}],
     [
-      'Chrome UA + 正常压缩头但缺 Sec-Fetch-Mode',
+      'Chrome UA + 带 Sec-Fetch-Mode 但缺 Accept-Language',
       true,
       CHROME_UA,
-      { 'accept-encoding': 'gzip, deflate, br' },
+      { 'sec-fetch-mode': 'navigate' },
     ],
     ['Chrome UA + 浏览器完整请求头', false, CHROME_UA, browserHeaders],
     [
-      'Firefox UA + 正常压缩头（无 Sec-Fetch 规则）',
+      'Chrome UA + 经函数网关（Accept-Encoding 已被改写为 identity）',
       false,
+      CHROME_UA,
+      gatewayBrowserHeaders,
+    ],
+    [
+      'Firefox UA + 带 Accept-Language（Firefox 不要求 Sec-Fetch-Mode）',
+      false,
+      FIREFOX_UA,
+      { 'accept-language': 'zh-CN' },
+    ],
+    [
+      'Firefox UA + 缺 Accept-Language',
+      true,
       FIREFOX_UA,
       { 'accept-encoding': 'gzip, deflate, br' },
     ],
-    ['Firefox UA + Accept-Encoding: identity', true, FIREFOX_UA, { 'accept-encoding': 'identity' }],
     ['非浏览器 UA（MCP SDK）', false, 'undici', {}],
     ['爬虫词表 UA', true, 'Googlebot/2.1', browserHeaders],
     ['空 UA', true, undefined, browserHeaders],
@@ -234,29 +249,73 @@ describe('isDisguisedBrowserRequest', () => {
   const browserHeaders = {
     'accept-encoding': 'gzip, deflate, br, zstd',
     'sec-fetch-mode': 'navigate',
+    'accept-language': 'zh-CN,zh;q=0.9',
   };
+  const gatewayBrowserHeaders = { ...browserHeaders, 'accept-encoding': 'identity' };
 
-  // 只有「自称浏览器却不带浏览器必有的请求头」才算伪装；诚实爬虫与空 UA 不拦，留给 robots.txt 与限流
+  // 只有「自称浏览器却不带浏览器必有的请求头」才算伪装；诚实爬虫与空 UA 不拦，留给 robots.txt 与限流。
+  // Accept-Encoding 不作判据：函数网关会把它统一改写为 identity
   it.each([
-    ['Chrome UA + Accept-Encoding: identity', true, CHROME_UA, { 'accept-encoding': 'identity' }],
-    ['Chrome UA + 缺 Sec-Fetch-Mode', true, CHROME_UA, { 'accept-encoding': 'gzip' }],
-    ['Firefox UA + Accept-Encoding: identity', true, FIREFOX_UA, { 'accept-encoding': 'identity' }],
+    ['Chrome UA + 不带浏览器请求头', true, CHROME_UA, {}],
+    [
+      'Chrome UA + 带 Accept-Language 但缺 Sec-Fetch-Mode',
+      true,
+      CHROME_UA,
+      { 'accept-language': 'zh-CN' },
+    ],
+    [
+      'Chrome UA + 带 Sec-Fetch-Mode 但缺 Accept-Language',
+      true,
+      CHROME_UA,
+      { 'sec-fetch-mode': 'navigate' },
+    ],
     ['Chrome UA + 浏览器完整请求头', false, CHROME_UA, browserHeaders],
+    [
+      'Chrome UA + 经函数网关（Accept-Encoding 为 identity，其余头齐全）',
+      false,
+      CHROME_UA,
+      gatewayBrowserHeaders,
+    ],
     [
       'Chrome UA + Sec-Fetch-Mode 为数组形式（防御性：Node 对已知头不会产生数组）',
       false,
       CHROME_UA,
       {
-        'accept-encoding': 'gzip',
+        'accept-language': 'zh-CN',
         'sec-fetch-mode': ['navigate'],
       } as unknown as IncomingHttpHeaders,
     ],
-    ['Firefox UA + 正常压缩头', false, FIREFOX_UA, { 'accept-encoding': 'gzip, deflate, br' }],
+    ['Firefox UA + 带 Accept-Language', false, FIREFOX_UA, { 'accept-language': 'zh-CN' }],
+    [
+      'Firefox UA + 缺 Accept-Language',
+      true,
+      FIREFOX_UA,
+      { 'accept-encoding': 'gzip, deflate, br' },
+    ],
     ['诚实爬虫 UA', false, 'Googlebot/2.1', browserHeaders],
     ['空 UA', false, undefined, browserHeaders],
     ['非浏览器 UA', false, 'undici', {}],
   ])('当 %s 时应判定伪装=%s', (_label, expected, ua, headers) => {
     expect(isDisguisedBrowserRequest(ua, headers)).toBe(expected);
+  });
+
+  it('当命中多条规则时应按固定顺序返回 reasons 与函数侧观测值', () => {
+    const evidence = disguisedBrowserEvidence(CHROME_UA, {
+      'accept-encoding': 'Identity',
+      accept: 'text/html',
+    });
+    expect(evidence.reasons).toEqual(['sec-fetch-mode', 'accept-language']);
+    expect(evidence.observed).toEqual({
+      acceptEncoding: 'identity',
+      secFetchMode: '',
+      acceptLanguage: '',
+      accept: 'text/html',
+    });
+  });
+
+  it('当 UA 不自称浏览器时应返回空证据（不读请求头）', () => {
+    expect(disguisedBrowserEvidence('Googlebot/2.1', {})).toMatchObject({ reasons: [] });
+    expect(disguisedBrowserEvidence(undefined, {})).toMatchObject({ reasons: [] });
   });
 });
 

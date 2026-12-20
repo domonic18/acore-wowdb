@@ -9,8 +9,12 @@ import { resetSystemConfigCache } from '../src/services/system-config.service.js
 
 const BROWSER_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-/** 真实浏览器请求头；缺任一项的浏览器 UA 会被 bot-block 中间件按伪装爬虫拒绝 */
-const BROWSER_HEADERS = { 'accept-encoding': 'gzip, deflate, br', 'sec-fetch-mode': 'navigate' };
+/** 真实浏览器请求头（函数网关会把 Accept-Encoding 改写为 identity，不作判据）；缺 Sec-Fetch-Mode / Accept-Language 的浏览器 UA 会被 bot-block 拒绝 */
+const BROWSER_HEADERS = {
+  'accept-encoding': 'identity',
+  'sec-fetch-mode': 'navigate',
+  'accept-language': 'zh-CN,zh;q=0.9',
+};
 const TOKEN = 'integration-traffic-token';
 const HOUR_MS = 3_600_000;
 const RETENTION_SEC = 35 * 24 * 3_600;
@@ -89,10 +93,7 @@ describe('访问统计采集与导出（真实 Redis）', () => {
       .set('user-agent', BROWSER_UA)
       .set(BROWSER_HEADERS);
     const bot = await request(app).get('/api/v1/site').set('user-agent', 'Googlebot/2.1');
-    const disguised = await request(app)
-      .get('/api/v1/site')
-      .set('user-agent', BROWSER_UA)
-      .set('accept-encoding', 'identity');
+    const disguised = await request(app).get('/api/v1/site').set('user-agent', BROWSER_UA);
     await request(app).get('/healthz');
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
