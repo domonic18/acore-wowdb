@@ -1,8 +1,9 @@
 import request from 'supertest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { env } from '../config/env.js';
 import { createApp } from '../app.js';
+import * as systemConfigRepo from '../repositories/system-config.repo.js';
 import { resetSystemConfigCache } from '../services/system-config.service.js';
 
 vi.mock('../db/kysely.js', () => ({
@@ -10,6 +11,13 @@ vi.mock('../db/kysely.js', () => ({
     throw new Error('unit test 无数据库');
   },
   closeDb: async () => undefined,
+}));
+
+// 默认模拟「读库成功但无配置行」（有效值全部来自环境变量回落），降级场景由个别用例改为 reject
+vi.mock('../repositories/system-config.repo.js', () => ({
+  listSystemConfigRows: vi.fn(),
+  upsertSystemConfigRow: vi.fn(),
+  deleteSystemConfigRow: vi.fn(),
 }));
 
 const redisState = {
@@ -48,6 +56,11 @@ vi.mock('../db/redis.js', () => ({
 
 const AUTH = { Authorization: 'Bearer test-traffic-token' };
 const RANGE = { from: '2026-12-17T02:00:00Z', to: '2026-12-18T02:00:00Z' };
+const mockedListConfigRows = vi.mocked(systemConfigRepo.listSystemConfigRows);
+
+beforeEach(() => {
+  mockedListConfigRows.mockReset().mockResolvedValue([]);
+});
 
 afterEach(() => {
   env.TRAFFIC_EXPORT_TOKEN = 'test-traffic-token';
@@ -109,6 +122,21 @@ describe('GET /api/internal/traffic', () => {
     expect(response.status).toBe(404);
     expect(response.body).toEqual(unknown.body);
     expect(response.body).toEqual({ error: { code: 'NOT_FOUND', message: '资源不存在' } });
+  });
+
+  it('当冷实例读库失败且环境变量无令牌时应返回 503 而非冒充「功能关闭」的 404', async () => {
+    env.TRAFFIC_EXPORT_TOKEN = '';
+    resetSystemConfigCache();
+    mockedListConfigRows.mockRejectedValue(new Error('db down'));
+    const response = await request(createApp({ publicDir: null }))
+      .get('/api/internal/traffic')
+      .set(AUTH);
+
+    expect(response.status).toBe(503);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body).toEqual({
+      error: { code: 'SERVICE_UNAVAILABLE', message: '运行期配置暂不可用，请稍后再试' },
+    });
   });
 
   it('当时间参数非法时应返回 400', async () => {

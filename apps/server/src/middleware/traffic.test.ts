@@ -29,6 +29,13 @@ vi.mock('../services/traffic.service.js', async (importOriginal) => {
 const BROWSER_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
+/** 真实浏览器请求头（压缩 + Chromium Sec-Fetch-*）；缺任一项的浏览器 UA 按伪装爬虫计 */
+const BROWSER_HEADERS = { 'accept-encoding': 'gzip, deflate, br', 'sec-fetch-mode': 'navigate' };
+
+function browserRequest(app: ReturnType<typeof createApp>, path: string) {
+  return request(app).get(path).set('user-agent', BROWSER_UA).set(BROWSER_HEADERS);
+}
+
 function recordedSamples() {
   return vi.mocked(recordTraffic).mock.calls.map(([sample]) => sample);
 }
@@ -46,22 +53,28 @@ afterEach(() => {
 });
 
 describe('trafficTracker', () => {
-  it('当请求命中页面 / API / 静态路径时应按归类与响应状态计数', async () => {
+  it('当请求命中页面 / API / 静态路径时应按归类与响应状态计数，伪装浏览器的爬虫按 bot 计', async () => {
     const app = createApp({ publicDir: null });
 
-    const page = await request(app).get('/item/25').set('user-agent', BROWSER_UA);
-    const api = await request(app).get('/api/v1/site').set('user-agent', BROWSER_UA);
+    const page = await browserRequest(app, '/item/25');
+    const api = await browserRequest(app, '/api/v1/site');
     const bot = await request(app).get('/api/v1/site').set('user-agent', 'Googlebot/2.1');
+    const disguised = await request(app)
+      .get('/api/v1/site')
+      .set('user-agent', BROWSER_UA)
+      .set('accept-encoding', 'identity');
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(page.status).toBe(404);
     expect(api.status).toBe(200);
     expect(bot.status).toBe(200);
+    expect(disguised.status).toBe(200);
     const samples = recordedSamples();
-    expect(samples).toHaveLength(3);
+    expect(samples).toHaveLength(4);
     expect(samples[0]).toMatchObject({ kind: 'page', route: 'item', status: 404, bot: false });
     expect(samples[1]).toMatchObject({ kind: 'api', route: 'site', status: 200, bot: false });
     expect(samples[2]).toMatchObject({ kind: 'api', route: 'site', status: 200, bot: true });
+    expect(samples[3]).toMatchObject({ kind: 'api', route: 'site', status: 200, bot: true });
     for (const sample of samples) {
       expect(sample.at).toBeInstanceOf(Date);
       expect(sample.ip).not.toContain('::ffff:');
@@ -72,7 +85,7 @@ describe('trafficTracker', () => {
     const app = createApp({ publicDir: null });
 
     await request(app).get('/healthz');
-    await request(app).get('/api/internal/traffic').set('user-agent', BROWSER_UA);
+    await browserRequest(app, '/api/internal/traffic');
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(recordedSamples()).toHaveLength(0);
@@ -84,7 +97,7 @@ describe('trafficTracker', () => {
     const app = createApp({ publicDir: null });
 
     await request(app).get('/healthz');
-    await request(app).get('/item/25').set('user-agent', BROWSER_UA);
+    await browserRequest(app, '/item/25');
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(recordedSamples()).toHaveLength(0);

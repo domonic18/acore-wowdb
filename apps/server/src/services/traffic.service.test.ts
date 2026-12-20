@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '../config/env.js';
 import { getReadyRedis } from '../db/redis.js';
 import { AppError } from '../errors/app-error.js';
+import * as systemConfigRepo from '../repositories/system-config.repo.js';
 import { resetSystemConfigCache } from './system-config.service.js';
 import {
   authorizeTrafficExport,
   classifyRequest,
   exportTraffic,
+  isBotRequest,
   isBotUserAgent,
   normalizeIp,
   parseIsoUtc,
@@ -26,6 +28,13 @@ vi.mock('../db/kysely.js', () => ({
 vi.mock('../db/redis.js', () => ({
   getReadyRedis: vi.fn(),
   closeRedis: async () => undefined,
+}));
+
+// 默认模拟「读库成功但无配置行」（有效值全部来自环境变量回落），降级场景由个别用例改为 reject
+vi.mock('../repositories/system-config.repo.js', () => ({
+  listSystemConfigRows: vi.fn(),
+  upsertSystemConfigRow: vi.fn(),
+  deleteSystemConfigRow: vi.fn(),
 }));
 
 const PREFIX = env.REDIS_KEY_PREFIX;
@@ -104,9 +113,11 @@ function createFakeRedis() {
 }
 
 const mockedGetReadyRedis = vi.mocked(getReadyRedis);
+const mockedListConfigRows = vi.mocked(systemConfigRepo.listSystemConfigRows);
 
 beforeEach(() => {
   mockedGetReadyRedis.mockReset();
+  mockedListConfigRows.mockReset().mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -170,6 +181,46 @@ describe('isBotUserAgent', () => {
     ],
   ])('当 UA 为 %s 时应判定 bot=%s', (ua, expected) => {
     expect(isBotUserAgent(ua)).toBe(expected);
+  });
+});
+
+describe('isBotRequest', () => {
+  const CHROME_UA =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+  const FIREFOX_UA =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0';
+  const browserHeaders = {
+    'accept-encoding': 'gzip, deflate, br, zstd',
+    'sec-fetch-mode': 'navigate',
+  };
+
+  it.each([
+    [
+      'Chrome UA + Accept-Encoding: identity（伪装爬虫实测特征）',
+      true,
+      CHROME_UA,
+      { 'accept-encoding': 'identity' },
+    ],
+    ['Chrome UA + 无 Accept-Encoding', true, CHROME_UA, {}],
+    [
+      'Chrome UA + 正常压缩头但缺 Sec-Fetch-Mode',
+      true,
+      CHROME_UA,
+      { 'accept-encoding': 'gzip, deflate, br' },
+    ],
+    ['Chrome UA + 浏览器完整请求头', false, CHROME_UA, browserHeaders],
+    [
+      'Firefox UA + 正常压缩头（无 Sec-Fetch 规则）',
+      false,
+      FIREFOX_UA,
+      { 'accept-encoding': 'gzip, deflate, br' },
+    ],
+    ['Firefox UA + Accept-Encoding: identity', true, FIREFOX_UA, { 'accept-encoding': 'identity' }],
+    ['非浏览器 UA（MCP SDK）', false, 'undici', {}],
+    ['爬虫词表 UA', true, 'Googlebot/2.1', browserHeaders],
+    ['空 UA', true, undefined, browserHeaders],
+  ])('当 %s 时应判定 bot=%s', (_label, expected, ua, headers) => {
+    expect(isBotRequest(ua, headers)).toBe(expected);
   });
 });
 
@@ -237,11 +288,26 @@ describe('resolveTrafficRange', () => {
 });
 
 describe('authorizeTrafficExport', () => {
-  it('当令牌未配置时应返回 disabled', async () => {
+  it('当读库成功且令牌未配置时应返回 disabled', async () => {
     env.TRAFFIC_EXPORT_TOKEN = '';
     resetSystemConfigCache();
     await expect(authorizeTrafficExport('Bearer anything')).resolves.toBe('disabled');
     await expect(authorizeTrafficExport(undefined)).resolves.toBe('disabled');
+  });
+
+  it('当冷实例读库失败且环境变量无令牌时应返回 unavailable 而非 disabled', async () => {
+    env.TRAFFIC_EXPORT_TOKEN = '';
+    resetSystemConfigCache();
+    mockedListConfigRows.mockRejectedValue(new Error('db down'));
+    await expect(authorizeTrafficExport('Bearer anything')).resolves.toBe('unavailable');
+    await expect(authorizeTrafficExport(undefined)).resolves.toBe('unavailable');
+  });
+
+  it('当冷实例读库失败但环境变量有令牌时应按环境变量回落鉴权', async () => {
+    resetSystemConfigCache();
+    mockedListConfigRows.mockRejectedValue(new Error('db down'));
+    await expect(authorizeTrafficExport('Bearer test-traffic-token')).resolves.toBe('ok');
+    await expect(authorizeTrafficExport('Bearer nope')).resolves.toBe('unauthorized');
   });
 
   it('当 Bearer 匹配时应返回 ok', async () => {

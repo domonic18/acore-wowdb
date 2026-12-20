@@ -9,6 +9,7 @@ import {
   buildSystemConfig,
   generateTrafficExportToken,
   getSystemConfig,
+  isSystemConfigDegraded,
   listSystemConfigEntries,
   peekSystemConfig,
   resetSystemConfigCache,
@@ -117,23 +118,35 @@ describe('getSystemConfig / peekSystemConfig', () => {
     expect(listRows).toHaveBeenCalledTimes(2);
   });
 
-  it('当读库失败且无快照时应回落环境变量而不抛错', async () => {
+  it('当读库失败且无快照时应回落环境变量不抛错，标记降级并在 2s 后重试，成功后解除降级', async () => {
     listRows.mockRejectedValue(new Error('db down'));
     await expect(getSystemConfig(1_000)).resolves.toMatchObject({ mcpIpRpm: 120 });
+    expect(isSystemConfigDegraded()).toBe(true);
+    await getSystemConfig(2_500);
+    expect(listRows).toHaveBeenCalledTimes(1);
+    listRows.mockResolvedValue([row('mcp_ip_rpm', '42')]);
+    await expect(getSystemConfig(3_001)).resolves.toMatchObject({ mcpIpRpm: 42 });
+    expect(isSystemConfigDegraded()).toBe(false);
   });
 
-  it('当读库失败但有快照时应保留上次快照', async () => {
+  it('当读库失败但有快照时应保留上次快照 30s 且不算降级', async () => {
     listRows.mockResolvedValueOnce([row('mcp_ip_rpm', '42')]);
     await getSystemConfig(1_000);
     listRows.mockRejectedValueOnce(new Error('db down'));
     await expect(getSystemConfig(60_000)).resolves.toMatchObject({ mcpIpRpm: 42 });
+    expect(isSystemConfigDegraded()).toBe(false);
+    listRows.mockRejectedValue(new Error('db down'));
+    await expect(getSystemConfig(70_000)).resolves.toMatchObject({ mcpIpRpm: 42 });
+    expect(listRows).toHaveBeenCalledTimes(2);
   });
 
-  it('当快照未加载时 peekSystemConfig 应回落环境变量，加载后返回快照值', async () => {
+  it('当快照未加载时 peekSystemConfig 应回落环境变量且视为降级，加载后返回快照值', async () => {
     expect(peekSystemConfig().mcpIpRpm).toBe(120);
+    expect(isSystemConfigDegraded()).toBe(true);
     listRows.mockResolvedValue([row('mcp_ip_rpm', '9')]);
     await getSystemConfig(1_000);
     expect(peekSystemConfig().mcpIpRpm).toBe(9);
+    expect(isSystemConfigDegraded()).toBe(false);
   });
 });
 

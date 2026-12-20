@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { IncomingHttpHeaders } from 'node:http';
 
 import {
   ENTITY_LIST_SEGMENTS,
@@ -21,7 +22,7 @@ import { redisKey } from '../db/redis-key.js';
 import { AppError } from '../errors/app-error.js';
 import { logger } from '../middleware/logger.js';
 import { extractBearerToken, sha256Hex, sha256HexMatches } from './crypto-helpers.js';
-import { getSystemConfig } from './system-config.service.js';
+import { getSystemConfig, isSystemConfigDegraded } from './system-config.service.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -45,6 +46,11 @@ const PAGE_ROUTES: ReadonlySet<string> = new Set([
 /** 常见爬虫 / 机器客户端 UA 片段；空 UA 一律按爬虫计 */
 const BOT_UA_PATTERN =
   /bot|crawl|spider|slurp|curl|wget|python|go-http|okhttp|java\/|scrapy|headless|lighthouse|preview|monitor|fetcher|archiver|validator|facebookexternalhit|whatsapp|telegram|discord|petal|yandex|baidu|sogou|bing|semrush|ahrefs|mj12|dotbot|python-requests|httpclient/i;
+
+/** 自称浏览器的 UA：浏览器必带 Accept-Encoding（gzip / br / zstd），缺失或 identity 即为伪装 */
+const BROWSER_UA_PATTERN = /mozilla\/.*(chrome|firefox|safari|edge|edg\/|opr\/)/i;
+/** Chromium 系自 76 起所有 HTTP(S) 请求都带 Sec-Fetch-* 头，缺失即为非浏览器客户端 */
+const CHROMIUM_UA_PATTERN = /chrome\/|chromium\/|edg\/|opr\//i;
 
 const STATIC_FILE_PATTERN = /\.[a-z0-9]{1,8}$/i;
 const ISO_UTC_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|\+00:00)$/;
@@ -92,6 +98,25 @@ function toRouteToken(raw: string): string {
 export function isBotUserAgent(userAgent: string | undefined): boolean {
   if (userAgent === undefined || userAgent.trim() === '') return true;
   return BOT_UA_PATTERN.test(userAgent);
+}
+
+/**
+ * 请求级爬虫判定：UA 命中爬虫词表之外，还识别「UA 自称浏览器但请求头不自洽」的伪装爬虫
+ * （Chrome UA + Accept-Encoding: identity / 缺失，或 Chromium 系缺 Sec-Fetch-Mode），
+ * 否则这类流量会把真人 UV 与 PV 灌水。
+ */
+export function isBotRequest(userAgent: string | undefined, headers: IncomingHttpHeaders): boolean {
+  if (isBotUserAgent(userAgent)) return true;
+  const ua = (userAgent ?? '').trim();
+  if (!BROWSER_UA_PATTERN.test(ua)) return false;
+  const acceptEncoding = (headers['accept-encoding'] ?? '').trim().toLowerCase();
+  if (acceptEncoding === '' || acceptEncoding === 'identity') return true;
+  if (CHROMIUM_UA_PATTERN.test(ua) && headerText(headers['sec-fetch-mode']) === '') return true;
+  return false;
+}
+
+function headerText(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? (value[0] ?? '') : (value ?? '')).trim();
 }
 
 /** IPv4 映射地址去前缀，保证同一访客在双栈监听下 UV 不翻倍 */
@@ -176,14 +201,17 @@ export async function recordTraffic(sample: TrafficSample): Promise<void> {
   }
 }
 
-export type TrafficExportAuth = 'disabled' | 'unauthorized' | 'ok';
+/** unavailable = 冷实例读库失败、配置只是环境变量回落（不能据此判定「已关闭」），端点回 503 让消费者按 5xx 重试 */
+export type TrafficExportAuth = 'disabled' | 'unavailable' | 'unauthorized' | 'ok';
 
-/** Bearer 恒定时间比对：求 SHA-256 后与库中哈希比对；配置哈希为空 = 功能关闭 */
+/** Bearer 恒定时间比对：求 SHA-256 后与库中哈希比对；配置哈希为空 = 功能关闭（配置降级时除外） */
 export async function authorizeTrafficExport(
   authorization: string | undefined,
 ): Promise<TrafficExportAuth> {
   const { trafficExportTokenHash } = await getSystemConfig();
-  if (trafficExportTokenHash === '') return 'disabled';
+  if (trafficExportTokenHash === '') {
+    return isSystemConfigDegraded() ? 'unavailable' : 'disabled';
+  }
   const presented = extractBearerToken(authorization, { caseInsensitive: false });
   if (presented === undefined) return 'unauthorized';
   return sha256HexMatches(trafficExportTokenHash, sha256Hex(presented)) ? 'ok' : 'unauthorized';
