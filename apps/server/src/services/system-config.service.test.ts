@@ -7,12 +7,13 @@ import { sha256Hex } from './crypto-helpers.js';
 import {
   SYSTEM_CONFIG_KEYS,
   buildSystemConfig,
-  generateTrafficExportToken,
+  generateSecretToken,
   getSystemConfig,
   isSystemConfigDegraded,
   listSystemConfigEntries,
   peekSystemConfig,
   resetSystemConfigCache,
+  setEdgeOriginToken,
   setSystemConfigValue,
   setTrafficExportToken,
   unsetSystemConfigValue,
@@ -72,6 +73,7 @@ describe('buildSystemConfig', () => {
       row('mcp_ip_rpm', '30'),
       row('mcp_audit_timeout_ms', '1500'),
       row('traffic_export_token_hash', 'a'.repeat(64), { isSecret: true }),
+      row('edge_origin_token_hash', 'b'.repeat(64), { isSecret: true }),
       row('traffic_track_enabled', 'false'),
       row('block_disguised_bots', 'false'),
     ]);
@@ -81,6 +83,7 @@ describe('buildSystemConfig', () => {
       mcpIpRpm: 30,
       mcpAuditTimeoutMs: 1500,
       trafficExportTokenHash: 'a'.repeat(64),
+      edgeOriginTokenHash: 'b'.repeat(64),
       trafficTrackEnabled: false,
       blockDisguisedBots: false,
     });
@@ -96,8 +99,10 @@ describe('buildSystemConfig', () => {
     expect(config.mcpAuditTimeoutMs).toBe(500);
     expect(config.trafficExportTokenHash).toBe(sha256Hex('test-traffic-token'));
     expect(config.trafficTrackEnabled).toBe(true);
-    // 无 env 回落的开关：默认拦截伪装爬虫，非法值同样回落默认
+    // 无 env 回落的开关：默认拦截伪装爬虫，非法值同样回落默认；CDN 回源令牌默认为空 = 不校验
     expect(config.blockDisguisedBots).toBe(true);
+    expect(config.edgeOriginTokenHash).toBe('');
+    expect(buildSystemConfig([row('edge_origin_token_hash', 'zzz')]).edgeOriginTokenHash).toBe('');
     expect(buildSystemConfig([row('block_disguised_bots', 'maybe')]).blockDisguisedBots).toBe(true);
   });
 
@@ -169,6 +174,7 @@ describe('validateSystemConfigValue', () => {
     ['traffic_track_enabled', 'false', 'false'],
     ['block_disguised_bots', ' true ', 'true'],
     ['traffic_export_token_hash', 'f'.repeat(64), 'f'.repeat(64)],
+    ['edge_origin_token_hash', 'e'.repeat(64), 'e'.repeat(64)],
   ] as const)('当 %s=%j 时应规整为 %j', (key, input, expected) => {
     expect(validateSystemConfigValue(key, input)).toBe(expected);
   });
@@ -184,6 +190,7 @@ describe('validateSystemConfigValue', () => {
     ['traffic_track_enabled', 'yes'],
     ['block_disguised_bots', '0'],
     ['traffic_export_token_hash', 'abc'],
+    ['edge_origin_token_hash', 'abc'],
   ] as const)('当 %s=%j 时应拒绝', (key, input) => {
     expect(() => validateSystemConfigValue(key, input)).toThrowError(
       expect.objectContaining({ code: 'BAD_REQUEST' }),
@@ -204,10 +211,19 @@ describe('setSystemConfigValue / unsetSystemConfigValue', () => {
     expect(entry).toMatchObject({ key: 'mcp_ip_rpm', value: '30', source: 'db' });
   });
 
-  it('当 key 为密钥项或未知项时应拒绝且不写库', async () => {
+  it('当 key 为密钥项或未知项时应拒绝且不写库，并指路专用命令', async () => {
     await expect(
       setSystemConfigValue('traffic_export_token_hash', 'f'.repeat(64), 'alice'),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    ).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+      message: expect.stringContaining('set-traffic-token'),
+    });
+    await expect(
+      setSystemConfigValue('edge_origin_token_hash', 'e'.repeat(64), 'alice'),
+    ).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+      message: expect.stringContaining('set-edge-origin-token'),
+    });
     await expect(setSystemConfigValue('unknown_key', '1', 'alice')).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });
@@ -222,15 +238,16 @@ describe('setSystemConfigValue / unsetSystemConfigValue', () => {
   });
 });
 
-describe('setTrafficExportToken', () => {
-  it('当明文长度足够时应只写入 SHA-256 哈希', async () => {
+describe('setTrafficExportToken / setEdgeOriginToken', () => {
+  it.each([
+    ['流量导出令牌', setTrafficExportToken, 'traffic_export_token_hash'],
+    ['CDN 回源令牌', setEdgeOriginToken, 'edge_origin_token_hash'],
+  ] as const)('当 %s 明文长度足够时应只写入 SHA-256 哈希', async (_label, setToken, key) => {
     const plaintext = 'a'.repeat(32);
-    upsertRow.mockResolvedValue(
-      row('traffic_export_token_hash', sha256Hex(plaintext), { isSecret: true }),
-    );
-    const update = await setTrafficExportToken(`  ${plaintext}  `, 'alice');
+    upsertRow.mockResolvedValue(row(key, sha256Hex(plaintext), { isSecret: true }));
+    const update = await setToken(`  ${plaintext}  `, 'alice');
     expect(upsertRow).toHaveBeenCalledWith({
-      key: 'traffic_export_token_hash',
+      key,
       value: sha256Hex(plaintext),
       isSecret: true,
       updatedBy: 'alice',
@@ -239,15 +256,18 @@ describe('setTrafficExportToken', () => {
     expect(update.masked).not.toContain(plaintext);
   });
 
-  it('当明文过短时应拒绝', async () => {
-    await expect(setTrafficExportToken('short', 'alice')).rejects.toMatchObject({
+  it.each([
+    ['流量导出令牌', setTrafficExportToken],
+    ['CDN 回源令牌', setEdgeOriginToken],
+  ] as const)('当 %s 明文过短时应拒绝', async (_label, setToken) => {
+    await expect(setToken('short', 'alice')).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });
     expect(upsertRow).not.toHaveBeenCalled();
   });
 
   it('当生成令牌时应为 64 位十六进制', () => {
-    expect(generateTrafficExportToken()).toMatch(/^[0-9a-f]{64}$/);
+    expect(generateSecretToken()).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 
@@ -256,6 +276,7 @@ describe('listSystemConfigEntries', () => {
     listRows.mockResolvedValue([
       row('mcp_ip_rpm', '30'),
       row('traffic_export_token_hash', 'a'.repeat(64), { isSecret: true }),
+      row('edge_origin_token_hash', 'b'.repeat(64), { isSecret: true }),
     ]);
     const entries = await listSystemConfigEntries();
     expect(entries.map((entry) => entry.key)).toEqual([...SYSTEM_CONFIG_KEYS]);
@@ -264,6 +285,11 @@ describe('listSystemConfigEntries', () => {
       isSecret: true,
       source: 'db',
       value: `sha256:${'a'.repeat(12)}…`,
+    });
+    expect(entries.find((entry) => entry.key === 'edge_origin_token_hash')).toMatchObject({
+      isSecret: true,
+      source: 'db',
+      value: `sha256:${'b'.repeat(12)}…`,
     });
     expect(entries.find((entry) => entry.key === 'mcp_ip_rpm')).toMatchObject({
       value: '30',

@@ -116,7 +116,7 @@ make sync ARGS="verify"
   ```
 
   四条管线都按落盘出口的 `<COS_PREFIX>/*-manifest.json` 增量。前端构建时把 `VITE_ASSET_BASE_URL` 设为资产公共前缀即可展示；留空则全部降级。对应数据实体 `models`（3D 模型，需 `DBC_DIR` + `MPQ_DIR`）与 `previews`（生态预览图，需 `ACORE_RES_*`）同样为可选扩展，不接入时省略即可。MPQ 归档与 DBC 均来自自备 3.3.5a 客户端。
-- **运行期配置与令牌**：6 项运行期开关（`public_base_url` / `cors_allowed_origins` / `mcp_ip_rpm` / `mcp_audit_timeout_ms` / `traffic_export_token_hash` / `traffic_track_enabled`）以数据库表 `wowdb_sys_config` 为准、未录入的行回落环境变量，改库后 ≤30s 热生效，通过 `make config ARGS="list|set|unset|set-traffic-token"` 管理；MCP 令牌通过 `make mcp-token ARGS="create --name ..."` 管理（库中只存 SHA-256 哈希，明文仅输出一次）。完整变量说明见 [`.env.example`](./.env.example)。
+- **运行期配置与令牌**：8 项运行期配置（`public_base_url` / `cors_allowed_origins` / `mcp_ip_rpm` / `mcp_audit_timeout_ms` / `traffic_export_token_hash` / `edge_origin_token_hash` / `traffic_track_enabled` / `block_disguised_bots`）以数据库表 `wowdb_sys_config` 为准，前 6 项未录入时回落环境变量、后两项只有默认值，改库后 ≤30s 热生效，通过 `make config ARGS="list|set|unset|set-traffic-token|set-edge-origin-token"` 管理；MCP 令牌通过 `make mcp-token ARGS="create --name ..."` 管理（库中只存 SHA-256 哈希，明文仅输出一次）。完整变量说明见 [`.env.example`](./.env.example)。
 - **生产部署**：`docker/Dockerfile` 产出单镜像，任意支持容器 / 函数镜像的平台均可部署（`docker/docker-compose.yml` 是本机全栈模拟栈，`make up` 启动）。仓库内流水线绑定运营者的 self-hosted runner 与腾讯云 COS / TCR / SCF，fork 仓库默认只运行质量闸门（`quality` job），部署 job 自动跳过。
 
 ## 常用命令

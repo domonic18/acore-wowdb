@@ -8,6 +8,7 @@ import helmet from 'helmet';
 
 import { assetOrigin } from './config/env.js';
 import { blockDisguisedBots } from './middleware/bot-block.js';
+import { requireEdgeOrigin } from './middleware/edge-origin.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { httpLogger } from './middleware/logger.js';
 import { requestId } from './middleware/request-id.js';
@@ -38,6 +39,15 @@ function resolveDefaultPublicDir(): string | null {
     }
   }
   return null;
+}
+
+const ASSETS_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+/** 未哈希的静态文件（favicon / embed/power.js）只能短缓存，变更后靠 ETag 重新验证 */
+const STATIC_CACHE_CONTROL = 'public, max-age=3600';
+
+/** Vite 产物 assets/* 文件名带内容哈希，浏览器与 CDN 可长缓存；CDN 节点 TTL 由边缘规则覆盖，这里是浏览器与回源侧口径 */
+export function staticCacheControl(relativePath: string): string {
+  return relativePath.startsWith(`assets${path.sep}`) ? ASSETS_CACHE_CONTROL : STATIC_CACHE_CONTROL;
 }
 
 /** Express 组装工厂：只装配不监听，供集成测试零端口冲突复用 */
@@ -80,6 +90,8 @@ export function createApp(options?: CreateAppOptions): Express {
   );
   // 流量计数必须先于一切业务路由（含 MCP），才能覆盖 API / 静态 / SPA 全部出口
   app.use(trafficTracker);
+  // CDN 回源令牌校验（默认关闭）：开启后绕过 CDN 直打函数域名的请求一律 403，仍先计入统计
+  app.use(requireEdgeOrigin);
   // 伪装浏览器爬虫在计数之后拒绝（403 仍计入 bot 统计），且必须先于 MCP 与全部业务路由
   app.use(blockDisguisedBots);
   // MCP 端点自带 64 KiB 原始体解析与五重安全闸门（含分域 IP 限流），必须挂在全局 express.json 之前
@@ -111,7 +123,14 @@ export function createApp(options?: CreateAppOptions): Express {
         next();
       },
     );
-    app.use(express.static(publicDir, { index: false }));
+    app.use(
+      express.static(publicDir, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          res.setHeader('Cache-Control', staticCacheControl(path.relative(publicDir, filePath)));
+        },
+      }),
+    );
     app.use((req, res, next) => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         next();

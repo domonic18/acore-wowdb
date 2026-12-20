@@ -5,8 +5,9 @@ import { parseArgv, runConfigCli, type CliIo } from './config.js';
 
 vi.mock('../services/system-config.service.js', () => ({
   SYSTEM_CONFIG_KEYS: [],
-  generateTrafficExportToken: vi.fn(),
+  generateSecretToken: vi.fn(),
   listSystemConfigEntries: vi.fn(),
+  setEdgeOriginToken: vi.fn(),
   setSystemConfigValue: vi.fn(),
   setTrafficExportToken: vi.fn(),
   unsetSystemConfigValue: vi.fn(),
@@ -16,7 +17,8 @@ const listEntries = vi.mocked(systemConfigService.listSystemConfigEntries);
 const setValue = vi.mocked(systemConfigService.setSystemConfigValue);
 const unsetValue = vi.mocked(systemConfigService.unsetSystemConfigValue);
 const setToken = vi.mocked(systemConfigService.setTrafficExportToken);
-const generateToken = vi.mocked(systemConfigService.generateTrafficExportToken);
+const setEdgeToken = vi.mocked(systemConfigService.setEdgeOriginToken);
+const generateToken = vi.mocked(systemConfigService.generateSecretToken);
 
 interface CapturedIo {
   readonly io: CliIo;
@@ -54,8 +56,9 @@ describe('parseArgv', () => {
     expect(parsed.flags.has('generate')).toBe(false);
   });
 
-  it('当 set-traffic-token 带 --generate 时应收入自有布尔开关', () => {
+  it('当 set-traffic-token / set-edge-origin-token 带 --generate 时应收入自有布尔开关', () => {
     expect(parseArgv(['set-traffic-token', '--generate']).flags.has('generate')).toBe(true);
+    expect(parseArgv(['set-edge-origin-token', '--generate']).flags.has('generate')).toBe(true);
   });
 
   it('当参数未知时应抛 400', () => {
@@ -140,6 +143,24 @@ describe('runConfigCli', () => {
       runConfigCli(['set-traffic-token', '--generate', '--by', 'alice'], captured.io),
     ).resolves.toBe(0);
     expect(setToken).toHaveBeenCalledWith(plaintext, 'alice');
+    expect(captured.stdout.join('')).toContain(plaintext);
+  });
+
+  it('当 set-edge-origin-token --generate 时应写入 CDN 回源令牌并输出一次明文', async () => {
+    const plaintext = 'd'.repeat(64);
+    generateToken.mockReturnValue(plaintext);
+    setEdgeToken.mockResolvedValue({
+      masked: `sha256:${'2'.repeat(12)}…`,
+      updatedBy: 'alice',
+      updatedAt: '2026-12-21T00:00:00.000Z',
+    });
+    const captured = createIo();
+    await expect(
+      runConfigCli(['set-edge-origin-token', '--generate', '--by', 'alice'], captured.io),
+    ).resolves.toBe(0);
+    expect(setEdgeToken).toHaveBeenCalledWith(plaintext, 'alice');
+    expect(setToken).not.toHaveBeenCalled();
+    expect(captured.stdout.join('')).toContain('CDN 回源令牌');
     expect(captured.stdout.join('')).toContain(plaintext);
   });
 

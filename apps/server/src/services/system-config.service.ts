@@ -16,16 +16,24 @@ export const SYSTEM_CONFIG_KEYS = [
   'mcp_ip_rpm',
   'mcp_audit_timeout_ms',
   'traffic_export_token_hash',
+  'edge_origin_token_hash',
   'traffic_track_enabled',
   'block_disguised_bots',
 ] as const;
 
 export type SystemConfigKey = (typeof SYSTEM_CONFIG_KEYS)[number];
 
-/** 密钥类配置：库中只存 SHA-256 哈希，CLI 掩码回显，`set` 拒绝明文写入 */
-const SECRET_KEYS: ReadonlySet<SystemConfigKey> = new Set(['traffic_export_token_hash']);
+/** 密钥类配置：库中只存 SHA-256 哈希，CLI 掩码回显，`set` 拒绝明文写入（须经对应专用命令） */
+const SECRET_TOKEN_WRITERS = {
+  traffic_export_token_hash: 'set-traffic-token',
+  edge_origin_token_hash: 'set-edge-origin-token',
+} as const;
+type SecretTokenKey = keyof typeof SECRET_TOKEN_WRITERS;
+const SECRET_KEYS: ReadonlySet<SystemConfigKey> = new Set(
+  Object.keys(SECRET_TOKEN_WRITERS) as SecretTokenKey[],
+);
 
-export const TRAFFIC_EXPORT_TOKEN_MIN_LENGTH = 16;
+export const SECRET_TOKEN_MIN_LENGTH = 16;
 
 /** 拦截伪装浏览器爬虫的默认值：无 env 回落，冷实例读库失败时同样生效（拦截只会少服务爬虫，不会误伤真人） */
 const BLOCK_DISGUISED_BOTS_DEFAULT = true;
@@ -44,6 +52,8 @@ export interface SystemConfig {
   readonly mcpAuditTimeoutMs: number;
   /** SHA-256 十六进制；空串 = 服务流量导出功能关闭 */
   readonly trafficExportTokenHash: string;
+  /** SHA-256 十六进制；空串 = 不校验 CDN 回源令牌（接入 CDN 前的默认态） */
+  readonly edgeOriginTokenHash: string;
   readonly trafficTrackEnabled: boolean;
   /** 是否拒绝「UA 自称浏览器但请求头不自洽」的伪装爬虫（403） */
   readonly blockDisguisedBots: boolean;
@@ -113,7 +123,8 @@ export function validateSystemConfigValue(key: SystemConfigKey, rawValue: string
       }
       return trimmed;
     }
-    case 'traffic_export_token_hash': {
+    case 'traffic_export_token_hash':
+    case 'edge_origin_token_hash': {
       const trimmed = rawValue.trim();
       if (!SHA256_HEX_RE.test(trimmed)) {
         throw AppError.badRequest('须为 64 位小写十六进制 SHA-256');
@@ -132,6 +143,8 @@ function envFallback(): SystemConfig {
     mcpIpRpm: env.MCP_IP_RPM,
     mcpAuditTimeoutMs: env.MCP_AUDIT_TIMEOUT_MS,
     trafficExportTokenHash: token === '' ? '' : sha256Hex(token),
+    // 无 env 回落：接入 CDN 并在网关配置好回源令牌头之前保持不校验
+    edgeOriginTokenHash: '',
     trafficTrackEnabled: env.TRAFFIC_TRACK_ENABLED,
     blockDisguisedBots: BLOCK_DISGUISED_BOTS_DEFAULT,
   };
@@ -187,6 +200,12 @@ export function buildSystemConfig(rows: readonly SystemConfigRow[]): SystemConfi
       'traffic_export_token_hash',
       (v) => validateSystemConfigValue('traffic_export_token_hash', v),
       fallback.trafficExportTokenHash,
+    ),
+    edgeOriginTokenHash: readValidated(
+      rowsByKey,
+      'edge_origin_token_hash',
+      (v) => validateSystemConfigValue('edge_origin_token_hash', v),
+      fallback.edgeOriginTokenHash,
     ),
     trafficTrackEnabled: readValidated(
       rowsByKey,
@@ -290,6 +309,7 @@ export async function listSystemConfigEntries(): Promise<SystemConfigEntry[]> {
     mcp_ip_rpm: String(current.mcpIpRpm),
     mcp_audit_timeout_ms: String(current.mcpAuditTimeoutMs),
     traffic_export_token_hash: current.trafficExportTokenHash,
+    edge_origin_token_hash: current.edgeOriginTokenHash,
     traffic_track_enabled: current.trafficTrackEnabled ? 'true' : 'false',
     block_disguised_bots: current.blockDisguisedBots ? 'true' : 'false',
   };
@@ -314,9 +334,9 @@ export async function setSystemConfigValue(
   updatedBy: string,
 ): Promise<SystemConfigEntry> {
   assertKnownKey(key);
-  if (SECRET_KEYS.has(key)) {
+  if (isSecretTokenKey(key)) {
     throw AppError.badRequest(
-      `${key} 为密钥类配置，请用 set-traffic-token 写入明文（库中只存哈希）`,
+      `${key} 为密钥类配置，请用 ${SECRET_TOKEN_WRITERS[key]} 写入明文（库中只存哈希）`,
     );
   }
   const value = validateSystemConfigValue(key, rawValue);
@@ -344,23 +364,29 @@ export async function unsetSystemConfigValue(key: string): Promise<boolean> {
   return deleted;
 }
 
-export interface TrafficTokenUpdate {
+function isSecretTokenKey(key: SystemConfigKey): key is SecretTokenKey {
+  return SECRET_KEYS.has(key);
+}
+
+export interface SecretTokenUpdate {
   readonly masked: string;
   readonly updatedBy: string;
   readonly updatedAt: string;
 }
 
-export async function setTrafficExportToken(
+async function setSecretToken(
+  key: SecretTokenKey,
+  label: string,
   plaintext: string,
   updatedBy: string,
-): Promise<TrafficTokenUpdate> {
+): Promise<SecretTokenUpdate> {
   const token = plaintext.trim();
-  if (token.length < TRAFFIC_EXPORT_TOKEN_MIN_LENGTH) {
-    throw AppError.badRequest(`流量导出令牌至少 ${TRAFFIC_EXPORT_TOKEN_MIN_LENGTH} 个字符`);
+  if (token.length < SECRET_TOKEN_MIN_LENGTH) {
+    throw AppError.badRequest(`${label}至少 ${SECRET_TOKEN_MIN_LENGTH} 个字符`);
   }
   const hash = sha256Hex(token);
   const row = await systemConfigRepo.upsertSystemConfigRow({
-    key: 'traffic_export_token_hash',
+    key,
     value: hash,
     isSecret: true,
     updatedBy,
@@ -373,6 +399,21 @@ export async function setTrafficExportToken(
   };
 }
 
-export function generateTrafficExportToken(): string {
+export function setTrafficExportToken(
+  plaintext: string,
+  updatedBy: string,
+): Promise<SecretTokenUpdate> {
+  return setSecretToken('traffic_export_token_hash', '流量导出令牌', plaintext, updatedBy);
+}
+
+/** CDN 回源令牌：明文配置在 CDN 的回源请求头里，库中只存哈希供服务端比对 */
+export function setEdgeOriginToken(
+  plaintext: string,
+  updatedBy: string,
+): Promise<SecretTokenUpdate> {
+  return setSecretToken('edge_origin_token_hash', 'CDN 回源令牌', plaintext, updatedBy);
+}
+
+export function generateSecretToken(): string {
   return randomBytes(32).toString('hex');
 }
