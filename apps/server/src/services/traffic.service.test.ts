@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '../config/env.js';
 import { getReadyRedis } from '../db/redis.js';
 import { AppError } from '../errors/app-error.js';
+import * as systemConfigRepo from '../repositories/system-config.repo.js';
 import { resetSystemConfigCache } from './system-config.service.js';
 import {
   authorizeTrafficExport,
@@ -26,6 +27,13 @@ vi.mock('../db/kysely.js', () => ({
 vi.mock('../db/redis.js', () => ({
   getReadyRedis: vi.fn(),
   closeRedis: async () => undefined,
+}));
+
+// 默认模拟「读库成功但无配置行」（有效值全部来自环境变量回落），降级场景由个别用例改为 reject
+vi.mock('../repositories/system-config.repo.js', () => ({
+  listSystemConfigRows: vi.fn(),
+  upsertSystemConfigRow: vi.fn(),
+  deleteSystemConfigRow: vi.fn(),
 }));
 
 const PREFIX = env.REDIS_KEY_PREFIX;
@@ -104,9 +112,11 @@ function createFakeRedis() {
 }
 
 const mockedGetReadyRedis = vi.mocked(getReadyRedis);
+const mockedListConfigRows = vi.mocked(systemConfigRepo.listSystemConfigRows);
 
 beforeEach(() => {
   mockedGetReadyRedis.mockReset();
+  mockedListConfigRows.mockReset().mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -237,11 +247,26 @@ describe('resolveTrafficRange', () => {
 });
 
 describe('authorizeTrafficExport', () => {
-  it('当令牌未配置时应返回 disabled', async () => {
+  it('当读库成功且令牌未配置时应返回 disabled', async () => {
     env.TRAFFIC_EXPORT_TOKEN = '';
     resetSystemConfigCache();
     await expect(authorizeTrafficExport('Bearer anything')).resolves.toBe('disabled');
     await expect(authorizeTrafficExport(undefined)).resolves.toBe('disabled');
+  });
+
+  it('当冷实例读库失败且环境变量无令牌时应返回 unavailable 而非 disabled', async () => {
+    env.TRAFFIC_EXPORT_TOKEN = '';
+    resetSystemConfigCache();
+    mockedListConfigRows.mockRejectedValue(new Error('db down'));
+    await expect(authorizeTrafficExport('Bearer anything')).resolves.toBe('unavailable');
+    await expect(authorizeTrafficExport(undefined)).resolves.toBe('unavailable');
+  });
+
+  it('当冷实例读库失败但环境变量有令牌时应按环境变量回落鉴权', async () => {
+    resetSystemConfigCache();
+    mockedListConfigRows.mockRejectedValue(new Error('db down'));
+    await expect(authorizeTrafficExport('Bearer test-traffic-token')).resolves.toBe('ok');
+    await expect(authorizeTrafficExport('Bearer nope')).resolves.toBe('unauthorized');
   });
 
   it('当 Bearer 匹配时应返回 ok', async () => {

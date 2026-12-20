@@ -2,7 +2,7 @@ import type { Database } from '@acore-wowdb/db';
 import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 
-import { pgConn } from '../config/env.js';
+import { env, pgConn } from '../config/env.js';
 
 let db: Kysely<Database> | undefined;
 
@@ -18,8 +18,8 @@ export function getDb(): Kysely<Database> {
 
     const pool = new pg.Pool({
       ...pgConn,
-      max: 5,
-      idleTimeoutMillis: 30_000,
+      max: env.WOWDB_PG_POOL_MAX,
+      idleTimeoutMillis: env.WOWDB_PG_POOL_IDLE_MS,
       application_name: 'wowdb-server',
     });
     db = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });

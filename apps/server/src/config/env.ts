@@ -26,6 +26,11 @@ const envSchema = z.object({
     }
     return parsed;
   }),
+  // 每进程连接池上限；派生库可用连接槽须 ≥ 并发实例数 × max（生产 max_connections 20 - 3 超级用户预留 = 17）
+  WOWDB_PG_POOL_MAX: z.coerce.number().int().min(1).max(20).default(5),
+  // 空闲回收须远小于运行期配置快照刷新周期（30s）：空闲 ≥30s 会让每个存活实例长期占住 1 条连接，
+  // SCF 按流量扩容到十几实例即占满派生库全部连接槽
+  WOWDB_PG_POOL_IDLE_MS: z.coerce.number().int().min(500).max(60_000).default(5_000),
 
   REDIS_URL: z.string().url(),
   REDIS_KEY_PREFIX: z.string().min(1).default(redisKeyPrefixForTarget('dev')),
