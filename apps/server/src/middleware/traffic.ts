@@ -3,7 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { getSystemConfig } from '../services/system-config.service.js';
 import {
   classifyRequest,
-  isBotUserAgent,
+  isBotRequest,
   normalizeIp,
   recordTraffic,
 } from '../services/traffic.service.js';
@@ -31,7 +31,7 @@ export async function trafficTracker(
   const sample = {
     kind: classified.kind,
     route: classified.route,
-    bot: isBotUserAgent(userAgent),
+    bot: isBotRequest(userAgent, req.headers),
     ip: normalizeIp(req.ip ?? req.socket.remoteAddress ?? 'unknown'),
   };
   res.on('finish', () => {

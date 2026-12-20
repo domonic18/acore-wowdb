@@ -14,6 +14,7 @@ import { trafficTracker } from './middleware/traffic.js';
 import { apiRouter } from './routes/api.route.js';
 import { compatRouter } from './routes/compat.route.js';
 import { healthzRouter } from './routes/healthz.route.js';
+import { robotsRouter } from './routes/robots.route.js';
 import { internalTrafficRouter } from './routes/internal-traffic.route.js';
 import { mcpRouter } from './routes/mcp.route.js';
 import { getSystemConfig } from './services/system-config.service.js';
@@ -92,7 +93,8 @@ export function createApp(options?: CreateAppOptions): Express {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: '资源不存在' } });
   });
 
-  // AoWoW 兼容链接（/?item= 等）先于静态 SPA 与 SPA fallback 命中
+  // robots.txt 与 AoWoW 兼容链接（/?item= 等）先于静态 SPA 与 SPA fallback 命中
+  app.use(robotsRouter);
   app.use(compatRouter);
 
   const publicDir =

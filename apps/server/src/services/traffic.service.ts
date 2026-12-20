@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { IncomingHttpHeaders } from 'node:http';
 
 import {
   ENTITY_LIST_SEGMENTS,
@@ -46,6 +47,11 @@ const PAGE_ROUTES: ReadonlySet<string> = new Set([
 const BOT_UA_PATTERN =
   /bot|crawl|spider|slurp|curl|wget|python|go-http|okhttp|java\/|scrapy|headless|lighthouse|preview|monitor|fetcher|archiver|validator|facebookexternalhit|whatsapp|telegram|discord|petal|yandex|baidu|sogou|bing|semrush|ahrefs|mj12|dotbot|python-requests|httpclient/i;
 
+/** 自称浏览器的 UA：浏览器必带 Accept-Encoding（gzip / br / zstd），缺失或 identity 即为伪装 */
+const BROWSER_UA_PATTERN = /mozilla\/.*(chrome|firefox|safari|edge|edg\/|opr\/)/i;
+/** Chromium 系自 76 起所有 HTTP(S) 请求都带 Sec-Fetch-* 头，缺失即为非浏览器客户端 */
+const CHROMIUM_UA_PATTERN = /chrome\/|chromium\/|edg\/|opr\//i;
+
 const STATIC_FILE_PATTERN = /\.[a-z0-9]{1,8}$/i;
 const ISO_UTC_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|\+00:00)$/;
 
@@ -92,6 +98,25 @@ function toRouteToken(raw: string): string {
 export function isBotUserAgent(userAgent: string | undefined): boolean {
   if (userAgent === undefined || userAgent.trim() === '') return true;
   return BOT_UA_PATTERN.test(userAgent);
+}
+
+/**
+ * 请求级爬虫判定：UA 命中爬虫词表之外，还识别「UA 自称浏览器但请求头不自洽」的伪装爬虫
+ * （Chrome UA + Accept-Encoding: identity / 缺失，或 Chromium 系缺 Sec-Fetch-Mode），
+ * 否则这类流量会把真人 UV 与 PV 灌水。
+ */
+export function isBotRequest(userAgent: string | undefined, headers: IncomingHttpHeaders): boolean {
+  if (isBotUserAgent(userAgent)) return true;
+  const ua = (userAgent ?? '').trim();
+  if (!BROWSER_UA_PATTERN.test(ua)) return false;
+  const acceptEncoding = (headers['accept-encoding'] ?? '').trim().toLowerCase();
+  if (acceptEncoding === '' || acceptEncoding === 'identity') return true;
+  if (CHROMIUM_UA_PATTERN.test(ua) && headerText(headers['sec-fetch-mode']) === '') return true;
+  return false;
+}
+
+function headerText(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? (value[0] ?? '') : (value ?? '')).trim();
 }
 
 /** IPv4 映射地址去前缀，保证同一访客在双栈监听下 UV 不翻倍 */

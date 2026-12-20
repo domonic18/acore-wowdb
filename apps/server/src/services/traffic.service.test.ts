@@ -10,6 +10,7 @@ import {
   authorizeTrafficExport,
   classifyRequest,
   exportTraffic,
+  isBotRequest,
   isBotUserAgent,
   normalizeIp,
   parseIsoUtc,
@@ -180,6 +181,46 @@ describe('isBotUserAgent', () => {
     ],
   ])('当 UA 为 %s 时应判定 bot=%s', (ua, expected) => {
     expect(isBotUserAgent(ua)).toBe(expected);
+  });
+});
+
+describe('isBotRequest', () => {
+  const CHROME_UA =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+  const FIREFOX_UA =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0';
+  const browserHeaders = {
+    'accept-encoding': 'gzip, deflate, br, zstd',
+    'sec-fetch-mode': 'navigate',
+  };
+
+  it.each([
+    [
+      'Chrome UA + Accept-Encoding: identity（伪装爬虫实测特征）',
+      true,
+      CHROME_UA,
+      { 'accept-encoding': 'identity' },
+    ],
+    ['Chrome UA + 无 Accept-Encoding', true, CHROME_UA, {}],
+    [
+      'Chrome UA + 正常压缩头但缺 Sec-Fetch-Mode',
+      true,
+      CHROME_UA,
+      { 'accept-encoding': 'gzip, deflate, br' },
+    ],
+    ['Chrome UA + 浏览器完整请求头', false, CHROME_UA, browserHeaders],
+    [
+      'Firefox UA + 正常压缩头（无 Sec-Fetch 规则）',
+      false,
+      FIREFOX_UA,
+      { 'accept-encoding': 'gzip, deflate, br' },
+    ],
+    ['Firefox UA + Accept-Encoding: identity', true, FIREFOX_UA, { 'accept-encoding': 'identity' }],
+    ['非浏览器 UA（MCP SDK）', false, 'undici', {}],
+    ['爬虫词表 UA', true, 'Googlebot/2.1', browserHeaders],
+    ['空 UA', true, undefined, browserHeaders],
+  ])('当 %s 时应判定 bot=%s', (_label, expected, ua, headers) => {
+    expect(isBotRequest(ua, headers)).toBe(expected);
   });
 });
 
