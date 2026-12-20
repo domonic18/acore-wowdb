@@ -100,19 +100,56 @@ export function isBotUserAgent(userAgent: string | undefined): boolean {
   return BOT_UA_PATTERN.test(userAgent);
 }
 
+/** 伪装判定命中的规则；随 403 返回，便于运维对照客户端实际请求头排查误拦 */
+export type DisguisedBrowserReason = 'accept-encoding' | 'sec-fetch-mode';
+
+export interface DisguisedBrowserEvidence {
+  readonly reasons: readonly DisguisedBrowserReason[];
+  /** 判定所依据的请求头观测值（函数侧实际收到的，网关可能已改写） */
+  readonly observed: {
+    readonly acceptEncoding: string;
+    readonly secFetchMode: string;
+    readonly acceptLanguage: string;
+    readonly accept: string;
+  };
+}
+
+const NO_EVIDENCE: DisguisedBrowserEvidence = {
+  reasons: [],
+  observed: { acceptEncoding: '', secFetchMode: '', acceptLanguage: '', accept: '' },
+};
+
 /**
  * 伪装浏览器判定：UA 自称浏览器但请求头不自洽（Chrome UA + Accept-Encoding: identity / 缺失，
  * 或 Chromium 系缺 Sec-Fetch-Mode）。诚实爬虫 UA 与空 UA 不算伪装——前者要留给搜索引擎，后者多为脚本 / 探活。
  */
+export function disguisedBrowserEvidence(
+  userAgent: string | undefined,
+  headers: IncomingHttpHeaders,
+): DisguisedBrowserEvidence {
+  const ua = (userAgent ?? '').trim();
+  if (!BROWSER_UA_PATTERN.test(ua)) return NO_EVIDENCE;
+  const observed = {
+    acceptEncoding: headerText(headers['accept-encoding']).toLowerCase(),
+    secFetchMode: headerText(headers['sec-fetch-mode']),
+    acceptLanguage: headerText(headers['accept-language']),
+    accept: headerText(headers['accept']),
+  };
+  const reasons: DisguisedBrowserReason[] = [];
+  if (observed.acceptEncoding === '' || observed.acceptEncoding === 'identity') {
+    reasons.push('accept-encoding');
+  }
+  if (CHROMIUM_UA_PATTERN.test(ua) && observed.secFetchMode === '') {
+    reasons.push('sec-fetch-mode');
+  }
+  return { reasons, observed };
+}
+
 export function isDisguisedBrowserRequest(
   userAgent: string | undefined,
   headers: IncomingHttpHeaders,
 ): boolean {
-  const ua = (userAgent ?? '').trim();
-  if (!BROWSER_UA_PATTERN.test(ua)) return false;
-  const acceptEncoding = (headers['accept-encoding'] ?? '').trim().toLowerCase();
-  if (acceptEncoding === '' || acceptEncoding === 'identity') return true;
-  return CHROMIUM_UA_PATTERN.test(ua) && headerText(headers['sec-fetch-mode']) === '';
+  return disguisedBrowserEvidence(userAgent, headers).reasons.length > 0;
 }
 
 /** 请求级爬虫判定：UA 词表 / 空 UA 之外，伪装浏览器的流量同样不得灌进真人 UV */

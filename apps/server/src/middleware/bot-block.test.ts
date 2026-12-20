@@ -75,10 +75,15 @@ describe('blockDisguisedBots', () => {
     for (const response of [identity, noSecFetch, page]) {
       expect(response.status).toBe(403);
       expect(response.headers['cache-control']).toBe('no-store');
-      expect(response.body).toEqual({
-        error: { code: 'FORBIDDEN', message: expect.stringContaining('伪装浏览器') },
+      expect(response.body.error).toMatchObject({
+        code: 'FORBIDDEN',
+        message: expect.stringContaining('伪装浏览器'),
       });
     }
+    // 403 体附带命中规则与函数侧观测值，便于对照客户端请求头排查误拦
+    expect(identity.body.error.reasons).toEqual(['accept-encoding', 'sec-fetch-mode']);
+    expect(identity.body.error.observed.acceptEncoding).toBe('identity');
+    expect(noSecFetch.body.error.reasons).toEqual(['sec-fetch-mode']);
     expect(recordedSamples()).toHaveLength(3);
     for (const sample of recordedSamples()) {
       expect(sample).toMatchObject({ bot: true, status: 403 });
