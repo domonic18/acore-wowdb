@@ -101,18 +101,23 @@ export function isBotUserAgent(userAgent: string | undefined): boolean {
 }
 
 /**
- * 请求级爬虫判定：UA 命中爬虫词表之外，还识别「UA 自称浏览器但请求头不自洽」的伪装爬虫
- * （Chrome UA + Accept-Encoding: identity / 缺失，或 Chromium 系缺 Sec-Fetch-Mode），
- * 否则这类流量会把真人 UV 与 PV 灌水。
+ * 伪装浏览器判定：UA 自称浏览器但请求头不自洽（Chrome UA + Accept-Encoding: identity / 缺失，
+ * 或 Chromium 系缺 Sec-Fetch-Mode）。诚实爬虫 UA 与空 UA 不算伪装——前者要留给搜索引擎，后者多为脚本 / 探活。
  */
-export function isBotRequest(userAgent: string | undefined, headers: IncomingHttpHeaders): boolean {
-  if (isBotUserAgent(userAgent)) return true;
+export function isDisguisedBrowserRequest(
+  userAgent: string | undefined,
+  headers: IncomingHttpHeaders,
+): boolean {
   const ua = (userAgent ?? '').trim();
   if (!BROWSER_UA_PATTERN.test(ua)) return false;
   const acceptEncoding = (headers['accept-encoding'] ?? '').trim().toLowerCase();
   if (acceptEncoding === '' || acceptEncoding === 'identity') return true;
-  if (CHROMIUM_UA_PATTERN.test(ua) && headerText(headers['sec-fetch-mode']) === '') return true;
-  return false;
+  return CHROMIUM_UA_PATTERN.test(ua) && headerText(headers['sec-fetch-mode']) === '';
+}
+
+/** 请求级爬虫判定：UA 词表 / 空 UA 之外，伪装浏览器的流量同样不得灌进真人 UV */
+export function isBotRequest(userAgent: string | undefined, headers: IncomingHttpHeaders): boolean {
+  return isBotUserAgent(userAgent) || isDisguisedBrowserRequest(userAgent, headers);
 }
 
 function headerText(value: string | string[] | undefined): string {

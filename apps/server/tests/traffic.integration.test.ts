@@ -9,6 +9,8 @@ import { resetSystemConfigCache } from '../src/services/system-config.service.js
 
 const BROWSER_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+/** 真实浏览器请求头；缺任一项的浏览器 UA 会被 bot-block 中间件按伪装爬虫拒绝 */
+const BROWSER_HEADERS = { 'accept-encoding': 'gzip, deflate, br', 'sec-fetch-mode': 'navigate' };
 const TOKEN = 'integration-traffic-token';
 const HOUR_MS = 3_600_000;
 const RETENTION_SEC = 35 * 24 * 3_600;
@@ -78,15 +80,30 @@ describe('访问统计采集与导出（真实 Redis）', () => {
   it('当请求被采集时应写入小时桶与日 UV 并可经导出端点读回', async () => {
     const hourKey = hourKeyOf(new Date());
 
-    const first = await request(app).get('/api/v1/site').set('user-agent', BROWSER_UA);
-    const second = await request(app).get('/api/v1/site').set('user-agent', BROWSER_UA);
+    const first = await request(app)
+      .get('/api/v1/site')
+      .set('user-agent', BROWSER_UA)
+      .set(BROWSER_HEADERS);
+    const second = await request(app)
+      .get('/api/v1/site')
+      .set('user-agent', BROWSER_UA)
+      .set(BROWSER_HEADERS);
     const bot = await request(app).get('/api/v1/site').set('user-agent', 'Googlebot/2.1');
+    const disguised = await request(app)
+      .get('/api/v1/site')
+      .set('user-agent', BROWSER_UA)
+      .set('accept-encoding', 'identity');
     await request(app).get('/healthz');
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
     expect(bot.status).toBe(200);
+    expect(disguised.status).toBe(403);
 
-    const hash = await waitForHourFields(hourKey, { 'api|site|2|0': '2', 'api|site|2|1': '1' });
+    const hash = await waitForHourFields(hourKey, {
+      'api|site|2|0': '2',
+      'api|site|2|1': '1',
+      'api|site|4|1': '1',
+    });
     expect(Object.keys(hash).some((field) => field.endsWith('|healthz'))).toBe(false);
 
     const from = hourStartOf(hourKey);
@@ -106,6 +123,7 @@ describe('访问统计采集与导出（真实 Redis）', () => {
       expect.arrayContaining([
         expect.objectContaining({ kind: 'api', route: 'site', status: 2, bot: false, pv: 2 }),
         expect.objectContaining({ kind: 'api', route: 'site', status: 2, bot: true, pv: 1 }),
+        expect.objectContaining({ kind: 'api', route: 'site', status: 4, bot: true, pv: 1 }),
       ]),
     );
     expect(payload.days).toEqual(
