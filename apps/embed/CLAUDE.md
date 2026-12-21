@@ -58,6 +58,7 @@ scripts/limits.mjs     # GZIP_LIMIT 唯一真相源（15360 字节；配 limits.
 5. **幂等**：重复 `refreshLinks()`、多次批量返回都不得重复插图标 / 重复改名 / 重复着色（靠 `data-wowdb-*` 标记位保证）。
 6. **体积敏感**：不得引入 polyfill、不得引入 zod / 框架；新增逻辑前先看 gzip 余量。
 7. **结构化行渲染只走 DOM API**：`renderer.renderLine` 对 `copper`（`createElementNS` 内联 SVG 金 / 银 / 铜圆，仅非零档，label 取 `：` 前）、`socket`（14px 插槽色圆）、`right`（flex 两端对齐、左段去尾空格）、`parts`（各段 span + 自身 color）、`small`（灰色小字）、空行（`div.gap`）逐项渲染，`parts` 存在时覆盖整行不再拆 `right` / `small`；头部图标是否外置（`.tip.out`，悬于卡片左上角外侧）由 `position()` 返回的左缘 ≥ `ICON_OUTSIDE_MIN_LEFT_PX`(60) 决定，否则内联在名字左侧，每次 `show` 都要重算（`classList.toggle`）避免沿用上一次的外置态。
+8. **显式退出约定**：`data-wowdb="off"` 为单条链接的接入退出值——`parseLink` 直接返回 `null` 且**不回退 href**（无 Tooltip、不图标化、不着色）；`data-wowdb` 一旦出现即为权威，其余解析不出的值同样不回退 href（防把写错的键猜成别的实体）。退出语义锚定在字面量 `off` 上，由 `scanner.test.ts` / `index.test.ts` 锁死，**不得改成「非法值回退 href」**（会静默破坏接入方的退出链接）；门户 acore-portal 的 `WOWDB_SDK_OPT_OUT` 同值，改值须两仓同步。
 
 ## 5. 测试规范
 

@@ -70,6 +70,10 @@ describe('parseLink', () => {
     expect(parseLink(anchor({ 'data-wowdb': 'item=abc' }), BASE)).toBeNull();
     expect(parseLink(anchor({ 'data-wowdb': 'foo=1' }), BASE)).toBeNull();
   });
+
+  it('data-wowdb="off" 显式退出：即便 href 是本服实体路径也不识别（不回退 href）', () => {
+    expect(parseLink(anchor({ href: `${BASE}/item/49623`, 'data-wowdb': 'off' }), BASE)).toBeNull();
+  });
 });
 
 describe('scanLinks / markLink', () => {
@@ -86,5 +90,16 @@ describe('scanLinks / markLink', () => {
     expect(dynamic.getAttribute('data-wowdb-key')).toBe('spell:42995');
     expect(dynamic.hasAttribute('data-wowdb-query')).toBe(false);
     expect(scanLinks(document.body, BASE)).toHaveLength(2);
+  });
+
+  it('显式退出的链接不被收集、不打标，同级本服链接照常', () => {
+    const good = anchor({ href: `${BASE}/item/49623` });
+    const optedOut = anchor({ href: `${BASE}/spell/42995`, 'data-wowdb': 'off' });
+
+    const refs = scanLinks(document.body, BASE);
+    expect(refs.map((ref) => ref.anchor)).toEqual([good]);
+
+    for (const ref of refs) markLink(ref);
+    expect(optedOut.hasAttribute('data-wowdb-key')).toBe(false);
   });
 });
