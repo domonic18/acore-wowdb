@@ -27,10 +27,10 @@ describe('class-icons 纯函数', () => {
   it('当掩码含多个职业位时应按职业 ID 升序展开', () => {
     expect(classIdsOfMask(1 | 32)).toEqual([1, 6]);
     expect(classIdsOfMask(1 << 10)).toEqual([11]);
-    expect(classIdsOfMask(0x5ff)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 11]);
   });
 
-  it.each([[0], [-1], [0xffffffff], [1.5], [Number.NaN]])(
+  // 0x5ff = 全部已知职业位；32767 = ICC 装备常见写法（低 15 位全 1），均等价于不限职业
+  it.each([[0], [-1], [0xffffffff], [0x5ff], [32767], [1.5], [Number.NaN]])(
     '当掩码为 %s 时应视为不限职业',
     (mask) => {
       expect(classIdsOfMask(mask)).toEqual([]);
