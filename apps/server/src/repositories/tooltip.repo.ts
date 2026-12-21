@@ -12,6 +12,69 @@ export async function findItemForTooltip(id: number): Promise<ItemDetail | null>
   return findItemById(id);
 }
 
+/** 物品 Tooltip 文案所需的最小法术引用（法术槽描述 / 需求法术名） */
+export interface TooltipSpellRef {
+  readonly id: number;
+  readonly nameZh: string;
+  readonly descriptionParsedZh: string | null;
+}
+
+export async function findTooltipSpellRefs(
+  ids: readonly number[],
+): Promise<Map<number, TooltipSpellRef>> {
+  if (ids.length === 0) return new Map();
+  const rows = await getDb()
+    .selectFrom('wowdb_spells')
+    .select(['id', 'name_zh', 'description_parsed_zh'])
+    .where('id', 'in', [...ids])
+    .execute();
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      { id: row.id, nameZh: row.name_zh, descriptionParsedZh: row.description_parsed_zh },
+    ]),
+  );
+}
+
+/** SpellItemEnchantment 引用（插槽奖励 / 动态附魔参数的名称） */
+export interface TooltipEnchantRef {
+  readonly id: number;
+  readonly nameZh: string;
+}
+
+export async function findEnchantRefs(
+  ids: readonly number[],
+): Promise<Map<number, TooltipEnchantRef>> {
+  if (ids.length === 0) return new Map();
+  const rows = await getDb()
+    .selectFrom('wowdb_item_enchants')
+    .select(['id', 'name_zh'])
+    .where('id', 'in', [...ids])
+    .execute();
+  return new Map(rows.map((row) => [row.id, { id: row.id, nameZh: row.name_zh }]));
+}
+
+/** 动态宝石参数引用：按宝石品质色渲染 */
+export interface TooltipGemRef {
+  readonly id: number;
+  readonly nameZh: string;
+  readonly quality: number;
+}
+
+export async function findTooltipGemRefs(
+  ids: readonly number[],
+): Promise<Map<number, TooltipGemRef>> {
+  if (ids.length === 0) return new Map();
+  const rows = await getDb()
+    .selectFrom('wowdb_items')
+    .select(['id', 'name_zh', 'quality'])
+    .where('id', 'in', [...ids])
+    .execute();
+  return new Map(
+    rows.map((row) => [row.id, { id: row.id, nameZh: row.name_zh, quality: row.quality }]),
+  );
+}
+
 /** 批量摘要查询：已同步 item / npc / object / quest / spell，其余实体类型待后续里程碑接入 */
 export async function findTooltipBatchSummaries(
   keys: readonly ParsedTooltipKey[],

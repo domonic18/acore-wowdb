@@ -73,3 +73,7 @@ function parseOrigin(url: string): string | null {
 }
 
 export const assetOrigin: string | null = parseOrigin(env.VITE_ASSET_BASE_URL);
+
+/** 资产公共前缀（可含路径，已剥尾随斜杠）；空 = 未配置，Tooltip 不下发绝对图标地址 */
+export const assetBaseUrl: string | null =
+  env.VITE_ASSET_BASE_URL.trim().replace(/\/+$/, '') || null;
