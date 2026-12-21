@@ -5,6 +5,7 @@ import type {
   CurrenciesTable,
   EventsTable,
   FactionsTable,
+  ItemEnchantsTable,
   ItemSetsTable,
   SearchIndexTable,
   TitlesTable,
@@ -30,6 +31,7 @@ import { resolveFactionSide } from '../parsers/faction.js';
 import { classifyItemSetType } from '../parsers/item-set.js';
 
 export type ItemSetRecord = ItemSetsTable;
+export type ItemEnchantRecord = ItemEnchantsTable;
 export type AchievementRecord = AchievementsTable;
 export type AchievementCategoryRecord = AchievementCategoriesTable;
 export type AchievementCriteriaRecord = AchievementCriteriaTable;
@@ -62,6 +64,7 @@ export interface DictBuildSkipped {
 
 export interface BuildDictRecordsResult {
   readonly itemSets: ItemSetRecord[];
+  readonly itemEnchants: ItemEnchantRecord[];
   readonly achievements: AchievementRecord[];
   readonly achievementCategories: AchievementCategoryRecord[];
   readonly achievementCriteria: AchievementCriteriaRecord[];
@@ -87,7 +90,7 @@ const ALL_CLASSES_MASK = 0xffffffff;
 const ACHIEVEMENT_FLAG_COUNTER = 0x1;
 
 /**
- * 组装字典域全部表：item_sets / achievements / achievement_categories / achievement_criteria /
+ * 组装字典域全部表：item_sets / item_enchants / achievements / achievement_categories / achievement_criteria /
  * factions / titles / currencies / events + search_index（achievement / item_set / faction / title /
  * currency / event / skill）。
  * 套装部件与加成法术、货币物品只物化线上已有实体；skill 检索行按线上 wowdb_skill_lines 逐行生成。
@@ -99,6 +102,7 @@ export function buildDictRecords(
   ctx: DictBuildContext,
 ): BuildDictRecordsResult {
   const itemSets: ItemSetRecord[] = [];
+  const itemEnchants: ItemEnchantRecord[] = [];
   const achievements: AchievementRecord[] = [];
   const achievementCategories: AchievementCategoryRecord[] = [];
   const achievementCriteria: AchievementCriteriaRecord[] = [];
@@ -196,6 +200,25 @@ export function buildDictRecords(
       req_level: 0,
       cu_flags: 0,
       popularity: pieces.length * 10 + Math.min(maxItemLevel, 300),
+    });
+  }
+
+  // ---------- 物品附魔（SpellItemEnchantment：镶孔奖励 / 附魔名称） ----------
+  // 整表直落、不依赖线上物品：gem_item_id 指向的宝石不在线上时服务端自行回退占位
+  for (const row of tables.itemEnchants) {
+    itemEnchants.push({
+      id: row.id,
+      name_zh: row.nameZh.slice(0, NAME_MAX),
+      name_en: '',
+      gem_item_id: row.gemItemId,
+      effects_json: row.effects.map((effect) => ({
+        effect: effect.effect,
+        pointsMin: effect.pointsMin,
+        pointsMax: effect.pointsMax,
+        arg: effect.arg,
+      })),
+      req_skill_id: row.reqSkillId,
+      req_skill_value: row.reqSkillValue,
     });
   }
 
@@ -442,6 +465,7 @@ export function buildDictRecords(
 
   return {
     itemSets,
+    itemEnchants,
     achievements,
     achievementCategories,
     achievementCriteria,

@@ -493,9 +493,9 @@ const getItemTool = defineTool({
       },
     };
     if (include.has('tooltip')) {
-      output.tooltipLines = tooltipService
-        .buildItemTooltipPayload(item, peekSystemConfig().publicBaseUrl)
-        .lines.map((line) => line.text);
+      output.tooltipLines = (await tooltipService.getTooltip('item', input.id)).lines.map(
+        (line) => line.text,
+      );
     }
     if (include.has('sources')) {
       output.sources = await sourcesOutput(input.id);
@@ -880,9 +880,9 @@ const getMountTool = defineTool({
           ...compactItem(itemDetail),
           descriptionZh: itemDetail.descriptionZh,
           detail: itemDetail.detail,
-          tooltipLines: tooltipService
-            .buildItemTooltipPayload(itemDetail, peekSystemConfig().publicBaseUrl)
-            .lines.map((line) => line.text),
+          tooltipLines: (await tooltipService.getTooltip('item', itemDetail.id)).lines.map(
+            (line) => line.text,
+          ),
         };
         output.sources = await sourcesOutput(itemDetail.id);
       }

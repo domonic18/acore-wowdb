@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   GAMEOBJECT_TYPE_NAMES_EN,
   GAMEOBJECT_TYPE_NAMES_ZH,
+  REPUTATION_RANK_NAMES_EN,
+  REPUTATION_RANK_NAMES_ZH,
   SIDE_NAMES_EN,
   SIDE_NAMES_ZH,
   ZONE_TYPE_NAMES_EN,
@@ -13,6 +15,7 @@ import {
   getExpansionName,
   getGameObjectTypeName,
   getReactionName,
+  getReputationRankName,
   getSideName,
   getZoneTypeName,
 } from './world.js';
@@ -54,5 +57,18 @@ describe('世界静态名表', () => {
   it('当查询反应名时应区分中英', () => {
     expect(getReactionName('hostile', 'zh-CN')).toBe('敌对');
     expect(getReactionName('friendly', 'en-US')).toBe('Friendly');
+  });
+
+  it('当查询声望等级名时应覆盖 0–7 且中英键集一致', () => {
+    for (let rank = 0; rank <= 7; rank++) {
+      expect(REPUTATION_RANK_NAMES_ZH[rank]).toBeTruthy();
+      expect(REPUTATION_RANK_NAMES_EN[rank]).toBeTruthy();
+      expect(getReputationRankName(rank, 'zh-CN')).toBe(REPUTATION_RANK_NAMES_ZH[rank]);
+      expect(getReputationRankName(rank, 'en-US')).toBe(REPUTATION_RANK_NAMES_EN[rank]);
+    }
+    expect(Object.keys(REPUTATION_RANK_NAMES_ZH)).toEqual(Object.keys(REPUTATION_RANK_NAMES_EN));
+    expect(getReputationRankName(2, 'zh-CN')).toBe('冷淡');
+    expect(getReputationRankName(7, 'en-US')).toBe('Exalted');
+    expect(getReputationRankName(8, 'zh-CN')).toBe('');
   });
 });

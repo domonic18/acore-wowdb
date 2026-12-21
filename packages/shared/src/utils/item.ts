@@ -121,6 +121,40 @@ export function getItemSubclassName(
 const ARMOR_MATERIAL_SUBCLASSES = new Set([1, 2, 3, 4]);
 
 /**
+ * Tooltip 双列行（AoWoW / Wowhead 的「槽位｜类型」）：武器左 = 持握（单手 / 双手 / 主手 / 副手）、
+ * 右 = 武器类；护甲左 = 槽位、右 = 材质（布 / 皮 / 锁 / 板），杂项护甲（项链 / 戒指 / 饰品 / 披风 /
+ * 盾牌）只左；其余大类有槽位（容器 / 圣物…）才出行，没有槽位的消耗品 / 杂项返回 null。
+ */
+export function getItemSlotAndType(
+  itemClass: number,
+  itemSubclass: number,
+  inventoryType: number,
+  locale: Locale,
+): { slot: string; type: string } | null {
+  const base =
+    (locale === 'en-US' ? ITEM_SUBCLASS_NAMES_EN : ITEM_SUBCLASS_NAMES_ZH)[itemClass]?.[
+      itemSubclass
+    ] ?? '';
+
+  if (itemClass === 2) {
+    const hand = getWeaponHand(itemSubclass, inventoryType, locale);
+    if (!hand && !base) return null;
+    return { slot: hand || base, type: hand ? base : '' };
+  }
+
+  const slot = getInventoryTypeName(inventoryType, locale);
+  if (itemClass === 4) {
+    if (!slot) return base ? { slot: base, type: '' } : null;
+    if (ARMOR_MATERIAL_SUBCLASSES.has(itemSubclass)) return { slot, type: base };
+    // 杂项护甲：子类名「杂项」没有信息量，只显示槽位；盾牌 / 圣契等子类名与槽位相同也只出一列
+    if (itemSubclass === 0 || base === slot) return { slot, type: '' };
+    return { slot, type: base };
+  }
+
+  return slot ? { slot, type: '' } : null;
+}
+
+/**
  * 列表 / 搜索 / Tooltip 的副标题（对标 AoWoW subtext）：
  * 武器「双手斧」「Main Hand Sword」、护甲「头部 板甲」「Head Plate」、杂项护甲取槽位「颈部」，其余取子类名。
  */

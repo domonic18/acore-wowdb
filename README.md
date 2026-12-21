@@ -54,14 +54,14 @@ make build             # 全仓构建（含 apps/embed power.js gzip ≤ 15KB �
 
      导入按 AzerothCore 约定顺序（base → db_world → updates → custom，目录内按文件名升序）逐文件执行；`.env` 默认的 `ACORE_WORLD_MYSQL_*` 已指向它（首次启动自动创建只读账号）。彻底重置：`make world-down` 后删除 `workspace/world-mysql/data`。
    - **现成 worldserver 的只读副本**：把 `.env` 的 `ACORE_WORLD_MYSQL_*` 改指向它（同步器只需 `SELECT` 权限，不会写源库）。
-2. **3.3.5a DBC 文件**：自备 **zhCN 3.3.5a（12340）客户端**，一条命令从其 `Data` 目录的 MPQ 归档提取同步器实际读取的 47 个 `.dbc` 到 `workspace/dbc/`：
+2. **3.3.5a DBC 文件**：自备 **zhCN 3.3.5a（12340）客户端**，一条命令从其 `Data` 目录的 MPQ 归档提取同步器实际读取的 48 个 `.dbc` 到 `workspace/dbc/`：
 
    ```bash
    make sync ARGS="dbc extract --client /path/to/WoW/Data"   # 默认读 .env 的 MPQ_DIR → DBC_DIR；已存在跳过，--overwrite 重写
    make sync ARGS="dbc check"                                # 逐个校验与 3.3.5.12340 布局一致，有问题退出码 1
    ```
 
-   同步器按 locale 索引 4 读中文名，原版 zhCN 客户端的 DBC 可直接使用；也可用任意 MPQ 工具手动提取 `DBFilesClient\*.dbc`，或直接复制现成 worldserver 的 `data/dbc`（与本服行为完全一致）。`make sync ARGS="dbc list"` 列出这 47 个布局的名称与字段数。
+   同步器按 locale 索引 4 读中文名，原版 zhCN 客户端的 DBC 可直接使用；也可用任意 MPQ 工具手动提取 `DBFilesClient\*.dbc`，或直接复制现成 worldserver 的 `data/dbc`（与本服行为完全一致）。`make sync ARGS="dbc list"` 列出这 48 个布局的名称与字段数。
 
 PostgreSQL 已由 Level 0 的 `make dev-up` 起好（`.env` 默认 `WOWDB_PG_URL` 即指向它），然后执行：
 

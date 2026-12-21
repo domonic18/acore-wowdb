@@ -278,6 +278,7 @@ export async function runVerify(
 
   const [dictCounts] = await wowDb.query<{
     item_sets: number;
+    item_enchants: number;
     search_item_sets: number;
     achievements: number;
     search_achievements: number;
@@ -292,6 +293,7 @@ export async function runVerify(
   }>(
     `SELECT
        (SELECT COUNT(*) FROM wowdb_item_sets) AS item_sets,
+       (SELECT COUNT(*) FROM wowdb_item_enchants) AS item_enchants,
        (SELECT COUNT(*) FROM wowdb_search_index WHERE entity_type = 'item_set') AS search_item_sets,
        (SELECT COUNT(*) FROM wowdb_achievements) AS achievements,
        (SELECT COUNT(*) FROM wowdb_search_index WHERE entity_type = 'achievement') AS search_achievements,
@@ -318,13 +320,14 @@ export async function runVerify(
     'SELECT COUNT(*) AS cnt FROM game_event',
   );
   checks.push({
-    name: '字典表（头衔 / 货币 / 事件 / 成就标准）非空且 wowdb_events ≥ 源库 game_event × 98%',
+    name: '字典表（头衔 / 货币 / 事件 / 成就标准 / 物品附魔）非空且 wowdb_events ≥ 源库 game_event × 98%',
     ok:
       Number(dictCounts?.titles ?? 0) > 0 &&
       Number(dictCounts?.currencies ?? 0) > 0 &&
       Number(dictCounts?.achievement_criteria ?? 0) > 0 &&
+      Number(dictCounts?.item_enchants ?? 0) > 0 &&
       Number(dictCounts?.events ?? 0) >= Number(gameEventCount?.cnt ?? 0) * MIN_SOURCE_RATIO,
-    detail: `titles=${dictCounts?.titles} currencies=${dictCounts?.currencies} events=${dictCounts?.events} source_events=${gameEventCount?.cnt} criteria=${dictCounts?.achievement_criteria}`,
+    detail: `titles=${dictCounts?.titles} currencies=${dictCounts?.currencies} events=${dictCounts?.events} source_events=${gameEventCount?.cnt} criteria=${dictCounts?.achievement_criteria} item_enchants=${dictCounts?.item_enchants}`,
   });
 
   const [modelCounts] = await wowDb.query<{

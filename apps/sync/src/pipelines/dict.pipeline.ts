@@ -5,6 +5,7 @@ import type {
   CurrenciesTable,
   EventsTable,
   FactionsTable,
+  ItemEnchantsTable,
   ItemSetsTable,
   TitlesTable,
 } from '@acore-wowdb/db';
@@ -40,6 +41,16 @@ const ITEM_SET_COLUMNS: readonly (keyof ItemSetsTable)[] = [
   'piece_count',
   'items_json',
   'bonuses_json',
+];
+
+const ITEM_ENCHANT_COLUMNS: readonly (keyof ItemEnchantsTable)[] = [
+  'id',
+  'name_zh',
+  'name_en',
+  'gem_item_id',
+  'effects_json',
+  'req_skill_id',
+  'req_skill_value',
 ];
 
 const ACHIEVEMENT_COLUMNS: readonly (keyof AchievementsTable)[] = [
@@ -134,10 +145,10 @@ function byId<T extends { readonly id: number }>(rows: readonly T[]): T[] {
 }
 
 /**
- * 字典域端到端同步：12 个 DBC + 源库 game_event + 线上物品 / 法术 / 专业 → 构建 →
- * 影子表写入（8 张字典表 + search_index）→ 质量守卫 → 原子切表。
+ * 字典域端到端同步：13 个 DBC + 源库 game_event + 线上物品 / 法术 / 专业 → 构建 →
+ * 影子表写入（9 张字典表 + search_index）→ 质量守卫 → 原子切表。
  * 套装部件 / 加成法术 / 货币物品只物化线上已有实体，skill 检索行按线上 wowdb_skill_lines 逐行生成，
- * 因此全量同步排在 spells / items 之后。
+ * 因此全量同步排在 spells / items 之后；物品附魔表（SpellItemEnchantment）整表直落、不依赖线上物品。
  * 失败时删除影子表并标记 sync_run 为 failed，绝不切表。
  */
 export async function runDictSync(
@@ -164,6 +175,7 @@ export async function runDictSync(
     tables = {
       ...dbc.tables,
       itemSets: byId(dbc.tables.itemSets).slice(0, limit),
+      itemEnchants: byId(dbc.tables.itemEnchants).slice(0, limit),
       achievements,
       achievementCriteria: dbc.tables.achievementCriteria.filter((row) =>
         achievementIds.has(row.achievementId),
@@ -186,6 +198,7 @@ export async function runDictSync(
   log.info(
     {
       itemSets: extraction.tables.itemSets.length,
+      itemEnchants: extraction.tables.itemEnchants.length,
       achievements: extraction.tables.achievements.length,
       factions: extraction.tables.factions.length,
       titles: extraction.tables.titles.length,
@@ -237,6 +250,7 @@ export async function runDictSync(
       log.info(
         {
           itemSets: built.itemSets.length,
+          itemEnchants: built.itemEnchants.length,
           achievements: built.achievements.length,
           achievementCategories: built.achievementCategories.length,
           achievementCriteria: built.achievementCriteria.length,
@@ -254,6 +268,11 @@ export async function runDictSync(
         shadowName('wowdb_item_sets'),
         ITEM_SET_COLUMNS,
         built.itemSets,
+      );
+      const insertedItemEnchants = await wowDb.insertMany(
+        shadowName('wowdb_item_enchants'),
+        ITEM_ENCHANT_COLUMNS,
+        built.itemEnchants,
       );
       const insertedAchievements = await wowDb.insertMany(
         shadowName('wowdb_achievements'),
@@ -307,6 +326,7 @@ export async function runDictSync(
             : extraction.sourceCounts.itemSets -
               built.skipped.emptyItemSets -
               built.skipped.missingItemSets,
+          expectedItemEnchants: limited ? null : extraction.sourceCounts.itemEnchants,
           expectedAchievements: limited ? null : extraction.sourceCounts.achievements,
           expectedFactions: limited ? null : extraction.sourceCounts.factions,
           expectedTitles: limited ? null : extraction.sourceCounts.titles,
@@ -323,6 +343,7 @@ export async function runDictSync(
         },
         writeLog: {
           itemSets: insertedItemSets,
+          itemEnchants: insertedItemEnchants,
           achievements: insertedAchievements,
           achievementCategories: insertedCategories,
           achievementCriteria: insertedCriteria,

@@ -22,6 +22,8 @@ import {
   NPC_FLAG_LABELS_ZH,
   QUALITY_NAMES_EN,
   QUALITY_NAMES_ZH,
+  REPUTATION_RANK_NAMES_EN,
+  REPUTATION_RANK_NAMES_ZH,
   SOURCE_MASK,
   SOURCE_TYPES,
   STAT_TYPE_NAMES_EN,
@@ -116,6 +118,7 @@ describe('中英文静态名表键集', () => {
     ['精英类型', CREATURE_RANK_NAMES_ZH, CREATURE_RANK_NAMES_EN],
     ['单位职业', UNIT_CLASS_NAMES_ZH, UNIT_CLASS_NAMES_EN],
     ['NPC 职能', NPC_FLAG_LABELS_ZH, NPC_FLAG_LABELS_EN],
+    ['声望等级', REPUTATION_RANK_NAMES_ZH, REPUTATION_RANK_NAMES_EN],
   ];
 
   it.each(flatTables)('当遍历「%s」表时中英文键集应一致且值非空', (_name, zh, en) => {

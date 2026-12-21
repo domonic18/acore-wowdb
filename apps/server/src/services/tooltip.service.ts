@@ -1,24 +1,36 @@
 import {
   CREATURE_RANK_COLORS,
   DAMAGE_TYPE_NAMES_ZH,
+  PLAYER_CLASS_COLORS,
+  PLAYER_CLASS_MASK_NAMES_ZH,
   POSITIVE_ID_PATTERN,
   QUEST_SIDE_NAMES_ZH,
   QUEST_SPECIAL_FLAGS,
+  QUALITY_COLORS,
   REACTION_NAMES_ZH,
   buildEntityUrl,
+  classIdMask,
+  classIdsOfMask,
   formatMoney,
+  formatRatingPercent,
   formatSpellCastTime,
   formatSpellPowerCost,
   formatSpellRange,
   formatSpellTime,
+  getAllowableRaceLabels,
   getBondingName,
   getCreatureRankName,
   getGameObjectTypeName,
+  getItemSlotAndType,
   getItemSubText,
   getNpcFlagLabels,
+  getReputationRankName,
   getStatTypeName,
   tooltipEntityTypeSchema,
   type ItemDetail,
+  type ItemQuality,
+  type ItemSetDetail,
+  type ItemSpellSlot,
   type Locale,
   type NpcDetail,
   type ObjectDetail,
@@ -28,11 +40,30 @@ import {
   type TooltipBatchSummary,
   type TooltipEntityType,
   type TooltipLine,
+  type TooltipLinePart,
   type TooltipPayload,
+  type TooltipSocketColor,
 } from '@acore-wowdb/shared';
 
+import { assetBaseUrl } from '../config/env.js';
 import { AppError } from '../errors/app-error.js';
-import { findTooltipBatchSummaries, type ParsedTooltipKey } from '../repositories/tooltip.repo.js';
+import { findFactionDetailRow } from '../repositories/faction.repo.js';
+import {
+  findItemSetById,
+  findItemSetContainingItem,
+  toItemSetDetail,
+} from '../repositories/item-set.repo.js';
+import { findSkillLineById } from '../repositories/skill.repo.js';
+import {
+  findEnchantRefs,
+  findTooltipBatchSummaries,
+  findTooltipGemRefs,
+  findTooltipSpellRefs,
+  type ParsedTooltipKey,
+  type TooltipEnchantRef,
+  type TooltipGemRef,
+  type TooltipSpellRef,
+} from '../repositories/tooltip.repo.js';
 import { LruCache, getDataVersion, getOrSetCached } from './cache.service.js';
 import { getItemDetail } from './item.service.js';
 import { getNpcDetail } from './npc.service.js';
@@ -65,6 +96,14 @@ function reactionLineColor(alliance: Reaction, horde: Reaction): string {
 const PRIMARY_STAT_TYPES = new Set([0, 1, 3, 4, 5, 6, 7]);
 const REGEN_STAT_TYPES = new Set([43, 46]);
 
+/** ItemSocketColor 位 → 行首插槽图标键 */
+const SOCKET_COLOR_KEYS: Readonly<Record<number, TooltipSocketColor>> = {
+  1: 'meta',
+  2: 'red',
+  4: 'yellow',
+  8: 'blue',
+};
+
 const SOCKET_COLOR_NAMES_ZH: Readonly<Record<number, string>> = {
   1: '多彩插槽',
   2: '红色插槽',
@@ -80,6 +119,12 @@ const SPELL_TRIGGER_PREFIX_ZH: Readonly<Record<number, string>> = {
   5: '使用',
   6: '学习',
 };
+
+/** item_template.Flags 0x80000：唯一装备（同类的这一件只能佩戴一件） */
+const ITEM_FLAG_UNIQUE_EQUIPPED = 0x80000;
+
+/** 物品法术槽里「使用」类触发（On Use / On Use no delay），才补充充能与冷却 */
+const USE_SPELL_TRIGGERS = new Set([0, 5]);
 
 export interface TooltipDynamicParams {
   readonly ench?: number;
@@ -128,33 +173,213 @@ function formatEquipStatLine(statType: number, value: number, name: string): str
   return `装备：使你的${name}提高 ${value} 点。`;
 }
 
-/** 纯函数：从物品详情与可选动态参数拼装游戏原版黑框 Tooltip 载荷（不含标题重复行） */
+/** 物品 Tooltip 拼装所需的外部引用：loadItemTooltipContext 一次批量拉齐，builder 保持纯函数 */
+export interface ItemTooltipContext {
+  readonly spells: ReadonlyMap<number, TooltipSpellRef>;
+  readonly enchants: ReadonlyMap<number, TooltipEnchantRef>;
+  readonly gems: ReadonlyMap<number, TooltipGemRef>;
+  readonly itemSet: ItemSetDetail | null;
+  readonly skillNameZh: string | null;
+  readonly factionNameZh: string | null;
+}
+
+const EMPTY_ITEM_TOOLTIP_CONTEXT: ItemTooltipContext = {
+  spells: new Map(),
+  enchants: new Map(),
+  gems: new Map(),
+  itemSet: null,
+  skillNameZh: null,
+  factionNameZh: null,
+};
+
+/** 无引用上下文：所有占位回退到「法术 #id / 套装 #id」，供单测与不需要外部名称的场景 */
+export function emptyItemTooltipContext(): ItemTooltipContext {
+  return EMPTY_ITEM_TOOLTIP_CONTEXT;
+}
+
+/** 套装归属：物品行 item_set_id 优先，为空或行缺失时按 ItemSet.dbc 部件清单反查 */
+async function loadItemSetForTooltip(item: ItemDetail): Promise<ItemSetDetail | null> {
+  const row =
+    (item.itemSetId !== null ? await findItemSetById(item.itemSetId) : null) ??
+    (await findItemSetContainingItem(item.id));
+  return row ? toItemSetDetail(row) : null;
+}
+
+export async function loadItemTooltipContext(
+  item: ItemDetail,
+  params?: TooltipDynamicParams,
+): Promise<ItemTooltipContext> {
+  const { detail } = item;
+  const spellIds = new Set<number>();
+  for (const slot of detail.spells) {
+    if (slot.id > 0) spellIds.add(slot.id);
+  }
+  if (detail.requiredSpellId > 0) spellIds.add(detail.requiredSpellId);
+  const enchantIds = new Set<number>();
+  if (detail.socketBonusSpellId > 0) enchantIds.add(detail.socketBonusSpellId);
+  if (params?.ench !== undefined && params.ench > 0) enchantIds.add(params.ench);
+  const gemIds = [...new Set((params?.gems ?? []).filter((id) => id > 0))];
+
+  const [spells, enchants, gems, itemSet, skillRow, factionRow] = await Promise.all([
+    findTooltipSpellRefs([...spellIds]),
+    findEnchantRefs([...enchantIds]),
+    findTooltipGemRefs(gemIds),
+    loadItemSetForTooltip(item),
+    detail.requiredSkillId > 0 ? findSkillLineById(detail.requiredSkillId) : Promise.resolve(null),
+    detail.requiredReputationFaction > 0
+      ? findFactionDetailRow(detail.requiredReputationFaction)
+      : Promise.resolve(null),
+  ]);
+
+  return {
+    spells,
+    enchants,
+    gems,
+    itemSet,
+    skillNameZh: skillRow?.name_zh ?? null,
+    factionNameZh: factionRow?.name_zh ?? null,
+  };
+}
+
+function qualityColorOf(quality: number): string {
+  return QUALITY_COLORS[quality as ItemQuality] ?? COLOR_WHITE;
+}
+
+/** 「职业：」行：受限职业按客户端职业色逐段着色；不限职业返回 null */
+function buildClassLine(mask: number): TooltipLine | null {
+  const classIds = classIdsOfMask(mask);
+  if (classIds.length === 0) return null;
+  const parts: TooltipLinePart[] = [{ text: '职业：' }];
+  for (const classId of classIds) {
+    if (parts.length > 1) parts.push({ text: '、' });
+    parts.push({
+      text: PLAYER_CLASS_MASK_NAMES_ZH[classIdMask(classId)] ?? '',
+      color: PLAYER_CLASS_COLORS[classId],
+    });
+  }
+  return { text: parts.map((part) => part.text).join(''), color: COLOR_WHITE, parts };
+}
+
+/** 法术槽文案：描述缺失回退法术名，再缺回退「法术 #id」；使用类补充充能 / 冷却，PPM 触发补充每分钟次数 */
+function buildItemSpellLineText(spell: ItemSpellSlot, ctx: ItemTooltipContext): string {
+  const prefix = SPELL_TRIGGER_PREFIX_ZH[spell.trigger] ?? '效果';
+  const ref = ctx.spells.get(spell.id);
+  const body = ref?.descriptionParsedZh || ref?.nameZh || `法术 #${spell.id}`;
+  const suffixes: string[] = [];
+  if (USE_SPELL_TRIGGERS.has(spell.trigger)) {
+    if (spell.charges > 0) suffixes.push(`（${spell.charges} 充能）`);
+    // 分类冷却优先于法术自身冷却（游戏内按分类冷却显示）
+    const cooldownMs = spell.categoryCooldown > 0 ? spell.categoryCooldown : spell.cooldown;
+    if (cooldownMs > 0) suffixes.push(`（${formatSpellTime(cooldownMs, 'cooldown', LOCALE)}）`);
+  }
+  if (spell.ppmRate > 0) suffixes.push(`（每分钟约触发 ${spell.ppmRate} 次）`);
+  return `${prefix}：${body}${suffixes.join('')}`;
+}
+
+/** 宝石引用缺失（库里查不到该物品）时退回「宝石 #id」占位，与法术 / 附魔 / 套装口径一致 */
+function buildSocketLine(
+  socketColor: number,
+  gemId: number,
+  gem: TooltipGemRef | undefined,
+): TooltipLine {
+  const slotName = SOCKET_COLOR_NAMES_ZH[socketColor] ?? '插槽';
+  const line: TooltipLine = { text: slotName, color: COLOR_GRAY };
+  const socketKey = SOCKET_COLOR_KEYS[socketColor];
+  if (socketKey) line.socket = socketKey;
+  if (gemId > 0) {
+    const gemName = gem?.nameZh ?? `宝石 #${gemId}`;
+    line.text = `${slotName}：${gemName}`;
+    if (gem) {
+      line.parts = [
+        { text: `${slotName}：` },
+        { text: gemName, color: qualityColorOf(gem.quality) },
+      ];
+    }
+  }
+  return line;
+}
+
+/** 套装块：空行 → 黄字「套装名（已装备 N/M）」→ 品质色部件 → 已达件数绿字 / 未达灰字的加成；套装行缺失时退回「套装 #id」占位 */
+function pushItemSetLines(
+  lines: TooltipLine[],
+  item: ItemDetail,
+  ctx: ItemTooltipContext,
+  params?: TooltipDynamicParams,
+): void {
+  const equippedIds = new Set((params?.pcs ?? []).filter((id) => id > 0));
+  const set = ctx.itemSet;
+  if (!set) {
+    if (item.itemSetId === null) return;
+    const suffix = equippedIds.size > 0 ? `（已装备 ${equippedIds.size} 件）` : '';
+    lines.push({ text: `套装 #${item.itemSetId}${suffix}`, color: COLOR_GOLD });
+    for (const pieceId of equippedIds) {
+      lines.push({ text: `套装部件 #${pieceId}`, color: COLOR_SET_PIECE, indent: 1 });
+    }
+    return;
+  }
+
+  const equippedCount = set.pieces.filter((piece) => equippedIds.has(piece.itemId)).length;
+  lines.push({ text: '' });
+  lines.push({
+    text: `${set.nameZh}（${equippedCount}/${set.pieces.length}）`,
+    color: COLOR_GOLD,
+  });
+  for (const piece of set.pieces) {
+    lines.push({ text: piece.nameZh, color: qualityColorOf(piece.quality), indent: 1 });
+  }
+  // 同步器按 ItemSet.dbc 槽位顺序写入，(4) 套装可能排在 (2) 前；展示按件数升序对齐 Wowhead
+  for (const bonus of [...set.bonuses].sort((a, b) => a.threshold - b.threshold)) {
+    const description = bonus.spellDescriptionZh || bonus.spellNameZh || `法术 #${bonus.spellId}`;
+    lines.push({
+      text: `(${bonus.threshold}) 套装：${description}`,
+      color: equippedCount >= bonus.threshold ? COLOR_GREEN : COLOR_GRAY,
+      indent: 1,
+    });
+  }
+}
+
+/**
+ * 纯函数：从物品详情、外部引用上下文与可选动态参数拼装游戏原版黑框 Tooltip 载荷（不含标题重复行）。
+ * 行序对齐 Wowhead / AoWoW：绑定 → 唯一 → 槽位｜类型 → 伤害｜速度 → 护甲 → 白字属性 / 抗性 → 插槽 →
+ * 镶孔奖励 → 附魔 → 耐久 → 职业 / 种族 → 需求 → 物品等级（置底）→ 绿字效果 → 套装块 → 风味 → 卖价。
+ */
 export function buildItemTooltipPayload(
   item: ItemDetail,
+  ctx: ItemTooltipContext,
   publicBaseUrl: string,
   params?: TooltipDynamicParams,
 ): TooltipPayload {
   const lines: TooltipLine[] = [];
   const { detail } = item;
 
-  if (item.itemLevel > 0) {
-    lines.push({ text: `物品等级 ${item.itemLevel}`, color: COLOR_GOLD });
-  }
-
   const bondingName = getBondingName(item.bonding, LOCALE);
   if (bondingName) {
     lines.push({ text: bondingName, color: COLOR_WHITE });
   }
 
-  if (detail.maxCount === 1) {
+  if ((detail.flags & ITEM_FLAG_UNIQUE_EQUIPPED) !== 0) {
+    lines.push({ text: '唯一装备', color: COLOR_WHITE });
+  } else if (detail.maxCount === 1) {
     lines.push({ text: '唯一', color: COLOR_WHITE });
   } else if (detail.maxCount > 1) {
     lines.push({ text: `唯一（${detail.maxCount}）`, color: COLOR_WHITE });
   }
 
   const subText = getItemSubText(item.itemClass, item.itemSubclass, item.inventoryType, LOCALE);
+  const slotType = getItemSlotAndType(
+    item.itemClass,
+    item.itemSubclass,
+    item.inventoryType,
+    LOCALE,
+  );
   if (item.itemClass === 1 && detail.containerSlots > 0) {
     lines.push({ text: `${detail.containerSlots}格${subText || '容器'}`, color: COLOR_WHITE });
+  } else if (slotType) {
+    lines.push(
+      slotType.type
+        ? { text: `${slotType.slot}  ${slotType.type}`, color: COLOR_WHITE, right: slotType.type }
+        : { text: slotType.slot, color: COLOR_WHITE },
+    );
   } else if (subText) {
     lines.push({ text: subText, color: COLOR_WHITE });
   }
@@ -164,19 +389,28 @@ export function buildItemTooltipPayload(
     if (first) {
       const schoolPrefix = first.type === 0 ? '' : (DAMAGE_TYPE_NAMES_ZH[first.type] ?? '');
       const damageText = `${Math.round(first.min)} - ${Math.round(first.max)} ${schoolPrefix}伤害`;
-      const speedText =
-        detail.weapon.delay > 0 ? `  速度 ${(detail.weapon.delay / 1000).toFixed(2)}` : '';
-      lines.push({ text: `${damageText}${speedText}`, color: COLOR_WHITE });
+      if (detail.weapon.delay > 0) {
+        const speedText = `速度 ${(detail.weapon.delay / 1000).toFixed(2)}`;
+        lines.push({ text: `${damageText}  ${speedText}`, color: COLOR_WHITE, right: speedText });
+      } else {
+        lines.push({ text: damageText, color: COLOR_WHITE });
+      }
     }
     for (const extraDmg of rest) {
       const school = DAMAGE_TYPE_NAMES_ZH[extraDmg.type] ?? '';
       lines.push({
         text: `+${Math.round(extraDmg.min)} - ${Math.round(extraDmg.max)} ${school}伤害`,
-        color: COLOR_WHITE,
+        color: COLOR_GREEN,
       });
     }
-    if (item.dps !== null) {
-      lines.push({ text: `（每秒伤害 ${item.dps.toFixed(2)}）`, color: COLOR_WHITE });
+    // 列表字段 item.dps 在同步时已四舍五入到 2 位（53.95 → 显示 54.0），这里按原始伤害重算对齐 Wowhead 的 53.9
+    const dps =
+      detail.weapon.delay > 0
+        ? detail.weapon.damages.reduce((sum, dmg) => sum + (dmg.min + dmg.max) / 2, 0) /
+          (detail.weapon.delay / 1000)
+        : item.dps;
+    if (dps !== null) {
+      lines.push({ text: `（每秒伤害 ${dps.toFixed(1)}）`, color: COLOR_WHITE });
     }
   }
 
@@ -213,24 +447,21 @@ export function buildItemTooltipPayload(
 
   if (detail.sockets.length > 0) {
     detail.sockets.forEach((socket, index) => {
-      const pluggedGem = params?.gems?.[index];
-      const slotName = SOCKET_COLOR_NAMES_ZH[socket.color] ?? '插槽';
-      if (pluggedGem && pluggedGem > 0) {
-        lines.push({ text: `${slotName}：宝石 #${pluggedGem}`, color: COLOR_WHITE });
-      } else {
-        lines.push({ text: slotName, color: COLOR_GRAY });
-      }
+      const gemId = params?.gems?.[index] ?? 0;
+      lines.push(buildSocketLine(socket.color, gemId, gemId > 0 ? ctx.gems.get(gemId) : undefined));
     });
     if (detail.socketBonusSpellId > 0) {
+      const enchant = ctx.enchants.get(detail.socketBonusSpellId);
       lines.push({
-        text: `插槽奖励：法术 #${detail.socketBonusSpellId}`,
+        text: `镶孔奖励：${enchant?.nameZh ?? `附魔 #${detail.socketBonusSpellId}`}`,
         color: COLOR_GRAY,
       });
     }
   }
 
-  if (params?.ench && params.ench > 0) {
-    lines.push({ text: `附魔：#${params.ench}`, color: COLOR_GREEN });
+  if (params?.ench !== undefined && params.ench > 0) {
+    const enchant = ctx.enchants.get(params.ench);
+    lines.push({ text: `附魔：${enchant?.nameZh ?? `#${params.ench}`}`, color: COLOR_GREEN });
   }
 
   if (detail.maxDurability > 0) {
@@ -240,42 +471,62 @@ export function buildItemTooltipPayload(
     });
   }
 
+  const classLine = buildClassLine(item.allowableClassMask);
+  if (classLine) lines.push(classLine);
+  const raceLabels = getAllowableRaceLabels(item.allowableRaceMask, LOCALE);
+  if (raceLabels.length > 0) {
+    lines.push({ text: `种族：${raceLabels.join('、')}`, color: COLOR_WHITE });
+  }
+
   if (item.requiredLevel > 0) {
     lines.push({ text: `需要等级 ${item.requiredLevel}`, color: COLOR_WHITE });
   }
+  if (ctx.skillNameZh) {
+    const rankSuffix = detail.requiredSkillRank > 0 ? `（${detail.requiredSkillRank}）` : '';
+    lines.push({ text: `需要 ${ctx.skillNameZh}${rankSuffix}`, color: COLOR_WHITE });
+  }
+  if (ctx.factionNameZh && detail.requiredReputationRank > 0) {
+    const rankName = getReputationRankName(detail.requiredReputationRank, LOCALE);
+    lines.push({ text: `需要 ${ctx.factionNameZh} - ${rankName}`, color: COLOR_WHITE });
+  }
+  if (detail.requiredSpellId > 0) {
+    const spell = ctx.spells.get(detail.requiredSpellId);
+    lines.push({
+      text: `需要 ${spell?.nameZh ?? `法术 #${detail.requiredSpellId}`}`,
+      color: COLOR_WHITE,
+    });
+  }
+
+  if (item.itemLevel > 0) {
+    lines.push({ text: `物品等级 ${item.itemLevel}`, color: COLOR_WHITE });
+  }
 
   for (const stat of secondaryStats) {
-    lines.push({
-      text: formatEquipStatLine(stat.type, stat.value, stat.name),
-      color: COLOR_GREEN,
-    });
+    const text = formatEquipStatLine(stat.type, stat.value, stat.name);
+    const rating = formatRatingPercent(stat.type, stat.value);
+    const small = rating ? `（${rating} @ 等级 80）` : undefined;
+    lines.push(
+      small ? { text: `${text}${small}`, color: COLOR_GREEN, small } : { text, color: COLOR_GREEN },
+    );
   }
 
   for (const spell of detail.spells) {
     if (spell.id <= 0) continue;
-    const prefix = SPELL_TRIGGER_PREFIX_ZH[spell.trigger] ?? '效果';
-    lines.push({ text: `${prefix}：法术 #${spell.id}`, color: COLOR_GREEN });
+    lines.push({ text: buildItemSpellLineText(spell, ctx), color: COLOR_GREEN });
   }
 
-  if (item.itemSetId !== null) {
-    const equippedPcs = params?.pcs ? [...new Set(params.pcs)].filter((id) => id > 0) : [];
-    const suffix = equippedPcs.length > 0 ? `（已装备 ${equippedPcs.length} 件）` : '';
-    lines.push({ text: `套装 #${item.itemSetId}${suffix}`, color: COLOR_GOLD });
-    for (const pieceId of equippedPcs) {
-      lines.push({
-        text: `套装部件 #${pieceId}`,
-        color: COLOR_SET_PIECE,
-        indent: 1,
-      });
-    }
-  }
+  pushItemSetLines(lines, item, ctx, params);
 
   if (item.descriptionZh) {
     lines.push({ text: `“${item.descriptionZh}”`, color: COLOR_GOLD });
   }
 
   if (detail.sellPrice > 0) {
-    lines.push({ text: `售价：${formatMoney(detail.sellPrice, LOCALE)}`, color: COLOR_WHITE });
+    lines.push({
+      text: `卖价：${formatMoney(detail.sellPrice, LOCALE)}`,
+      color: COLOR_WHITE,
+      copper: detail.sellPrice,
+    });
   }
 
   return {
@@ -543,6 +794,12 @@ export function buildSpellTooltipPayload(
   };
 }
 
+/** 绝对图标地址只在出口统一拼装（随 Redis 版本缓存；换资产域需版本升级，sync 切表已带），builder 保持纯函数 */
+function withIconUrl(payload: TooltipPayload): TooltipPayload {
+  if (!assetBaseUrl || !payload.icon) return payload;
+  return { ...payload, iconUrl: `${assetBaseUrl}/icons/${payload.icon}.webp` };
+}
+
 export async function getTooltip(
   entityType: TooltipEntityType,
   id: number,
@@ -567,18 +824,18 @@ export async function getTooltip(
     const cached = await getOrSetCached(`tooltip:${entityType}:${id}`, async () => {
       if (entityType === 'npc') {
         const npc = await getNpcDetail(id);
-        return buildNpcTooltipPayload(npc, publicBaseUrl);
+        return withIconUrl(buildNpcTooltipPayload(npc, publicBaseUrl));
       }
       if (entityType === 'object') {
         const object = await getObjectDetail(id);
-        return buildObjectTooltipPayload(object, publicBaseUrl);
+        return withIconUrl(buildObjectTooltipPayload(object, publicBaseUrl));
       }
       if (entityType === 'quest') {
         const quest = await getQuestDetail(id);
-        return buildQuestTooltipPayload(quest, publicBaseUrl);
+        return withIconUrl(buildQuestTooltipPayload(quest, publicBaseUrl));
       }
       const spell = await getSpellDetail(id);
-      return buildSpellTooltipPayload(spell, publicBaseUrl);
+      return withIconUrl(buildSpellTooltipPayload(spell, publicBaseUrl));
     });
     if (!cached) {
       throw AppError.notFound(`${label} ${id} 不存在`);
@@ -593,7 +850,8 @@ export async function getTooltip(
   if (!hasDynamicParams(params)) {
     const cached = await getOrSetCached(`tooltip:item:${id}`, async () => {
       const item = await getItemDetail(id);
-      return buildItemTooltipPayload(item, publicBaseUrl);
+      const ctx = await loadItemTooltipContext(item);
+      return withIconUrl(buildItemTooltipPayload(item, ctx, publicBaseUrl));
     });
     if (!cached) {
       throw AppError.notFound(`物品 ${id} 不存在`);
@@ -608,7 +866,8 @@ export async function getTooltip(
   if (hit) return hit;
 
   const item = await getItemDetail(id);
-  const payload = buildItemTooltipPayload(item, publicBaseUrl, params);
+  const ctx = await loadItemTooltipContext(item, params);
+  const payload = withIconUrl(buildItemTooltipPayload(item, ctx, publicBaseUrl, params));
   dynamicTooltipLru.set(lruKey, payload);
   return payload;
 }

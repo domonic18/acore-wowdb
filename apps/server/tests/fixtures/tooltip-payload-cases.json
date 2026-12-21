@@ -1,6 +1,6 @@
 [
   {
-    "name": "传说双手斧（影之哀伤，含伤害/DPS/主属性/三红槽/副属性/法术/售价）",
+    "name": "传说双手斧（影之哀伤：绑定 / 唯一 / 双列槽位 / 伤害速度 / DPS / 插槽图标 / 镶孔奖励 / 职业色 / 置底物品等级 / 评级小字 / 法术 / 金币卖价）",
     "item": {
       "id": 49623,
       "nameZh": "影之哀伤",
@@ -67,9 +67,18 @@
         "gemPropertiesId": 0,
         "socketBonusSpellId": 3312,
         "sockets": [
-          { "color": 2, "content": 0 },
-          { "color": 2, "content": 0 },
-          { "color": 2, "content": 0 }
+          {
+            "color": 2,
+            "content": 0
+          },
+          {
+            "color": 2,
+            "content": 0
+          },
+          {
+            "color": 2,
+            "content": 0
+          }
         ],
         "spells": [
           {
@@ -83,73 +92,195 @@
           }
         ],
         "statList": [
-          { "type": 4, "value": 223 },
-          { "type": 7, "value": 198 },
-          { "type": 32, "value": 114 },
-          { "type": 44, "value": 114 }
+          {
+            "type": 4,
+            "value": 223
+          },
+          {
+            "type": 7,
+            "value": 198
+          },
+          {
+            "type": 32,
+            "value": 114
+          },
+          {
+            "type": 44,
+            "value": 114
+          }
         ],
         "weapon": {
-          "damages": [{ "min": 954, "max": 1592, "type": 0 }],
+          "damages": [
+            {
+              "min": 954,
+              "max": 1592,
+              "type": 0
+            }
+          ],
           "delay": 3700
         },
         "resistances": null
       }
     },
+    "ctx": {
+      "spells": [
+        {
+          "id": 71903,
+          "nameZh": "Item - Shadowmourne Legendary",
+          "descriptionParsedZh": "你的近战攻击有一定几率从目标体内抽出灵魂残片，并使你的力量提高30点。当灵魂残片累积到10枚时，它们将会释放并触发森罗万象，由15码范围内的所有敌人分摊1900到2100点暗影伤害，并让你获得270点力量值，持续10 秒。"
+        }
+      ],
+      "enchants": [
+        {
+          "id": 3312,
+          "nameZh": "+8 力量"
+        }
+      ]
+    },
     "expectedLines": [
-      { "text": "物品等级 284", "color": "#ffd100" },
-      { "text": "拾取后绑定", "color": "#ffffff" },
-      { "text": "唯一", "color": "#ffffff" },
-      { "text": "双手斧", "color": "#ffffff" },
-      { "text": "954 - 1592 伤害  速度 3.70", "color": "#ffffff" },
-      { "text": "（每秒伤害 344.05）", "color": "#ffffff" },
-      { "text": "+223 力量", "color": "#ffffff" },
-      { "text": "+198 耐力", "color": "#ffffff" },
-      { "text": "红色插槽", "color": "#9d9d9d" },
-      { "text": "红色插槽", "color": "#9d9d9d" },
-      { "text": "红色插槽", "color": "#9d9d9d" },
-      { "text": "插槽奖励：法术 #3312", "color": "#9d9d9d" },
-      { "text": "耐久度 145 / 145", "color": "#ffffff" },
-      { "text": "需要等级 80", "color": "#ffffff" },
-      { "text": "装备：使你的暴击等级提高 114 点。", "color": "#1eff00" },
-      { "text": "装备：使你的护甲穿透等级提高 114 点。", "color": "#1eff00" },
-      { "text": "装备：法术 #71903", "color": "#1eff00" },
-      { "text": "售价：50金47银62铜", "color": "#ffffff" }
+      {
+        "text": "拾取后绑定",
+        "color": "#ffffff"
+      },
+      {
+        "text": "唯一",
+        "color": "#ffffff"
+      },
+      {
+        "text": "双手  斧",
+        "color": "#ffffff",
+        "right": "斧"
+      },
+      {
+        "text": "954 - 1592 伤害  速度 3.70",
+        "color": "#ffffff",
+        "right": "速度 3.70"
+      },
+      {
+        "text": "（每秒伤害 344.1）",
+        "color": "#ffffff"
+      },
+      {
+        "text": "+223 力量",
+        "color": "#ffffff"
+      },
+      {
+        "text": "+198 耐力",
+        "color": "#ffffff"
+      },
+      {
+        "text": "红色插槽",
+        "color": "#9d9d9d",
+        "socket": "red"
+      },
+      {
+        "text": "红色插槽",
+        "color": "#9d9d9d",
+        "socket": "red"
+      },
+      {
+        "text": "红色插槽",
+        "color": "#9d9d9d",
+        "socket": "red"
+      },
+      {
+        "text": "镶孔奖励：+8 力量",
+        "color": "#9d9d9d"
+      },
+      {
+        "text": "耐久度 145 / 145",
+        "color": "#ffffff"
+      },
+      {
+        "text": "职业：战士、圣骑士、死亡骑士",
+        "color": "#ffffff",
+        "parts": [
+          {
+            "text": "职业："
+          },
+          {
+            "text": "战士",
+            "color": "#c79c6e"
+          },
+          {
+            "text": "、"
+          },
+          {
+            "text": "圣骑士",
+            "color": "#f58cba"
+          },
+          {
+            "text": "、"
+          },
+          {
+            "text": "死亡骑士",
+            "color": "#c41f3b"
+          }
+        ]
+      },
+      {
+        "text": "需要等级 80",
+        "color": "#ffffff"
+      },
+      {
+        "text": "物品等级 284",
+        "color": "#ffffff"
+      },
+      {
+        "text": "装备：使你的暴击等级提高 114 点。（2.48% @ 等级 80）",
+        "color": "#1eff00",
+        "small": "（2.48% @ 等级 80）"
+      },
+      {
+        "text": "装备：使你的护甲穿透等级提高 114 点。（8.15% @ 等级 80）",
+        "color": "#1eff00",
+        "small": "（8.15% @ 等级 80）"
+      },
+      {
+        "text": "装备：你的近战攻击有一定几率从目标体内抽出灵魂残片，并使你的力量提高30点。当灵魂残片累积到10枚时，它们将会释放并触发森罗万象，由15码范围内的所有敌人分摊1900到2100点暗影伤害，并让你获得270点力量值，持续10 秒。",
+        "color": "#1eff00"
+      },
+      {
+        "text": "卖价：50金47银62铜",
+        "color": "#ffffff",
+        "copper": 504762
+      }
     ]
   },
   {
-    "name": "带动态 ench/gems/pcs 的板甲套装部件（含护甲/抗性/缩进）",
+    "name": "套装部件带动态 ench/gems/pcs（职业色 / 宝石品质色 / 缺宝石引用回退「宝石 #id」占位 / 附魔 / 套装块按件数升序 / 风味 / 无卖价）",
     "item": {
-      "id": 51212,
-      "nameZh": "圣洁伊米亚之王头盔",
-      "nameEn": "Sanctified Ymirjar Lord's Helmet",
-      "descriptionZh": "诺森德之王的冠冕",
+      "id": 51769,
+      "nameZh": "伊米亚之王头盔",
+      "nameEn": "Ymirjar Lord's Helmet",
+      "descriptionZh": "",
       "descriptionEn": "",
-      "icon": "inv_helmet_157",
-      "displayId": 64000,
+      "icon": "inv_helmet_158",
+      "displayId": 64527,
       "quality": 4,
       "itemClass": 4,
       "itemSubclass": 4,
       "inventoryType": 1,
-      "itemLevel": 277,
+      "itemLevel": 251,
       "requiredLevel": 80,
       "bonding": 1,
       "allowableClassMask": 1,
       "allowableRaceMask": -1,
-      "itemSetId": 884,
+      "itemSetId": 895,
       "sourceMask": 2,
-      "armor": 2178,
+      "armor": 1996,
       "dps": null,
       "delay": 0,
       "stats": {
-        "str": 168,
+        "str": 120,
         "agi": 0,
-        "sta": 195,
+        "sta": 216,
         "int": 0,
         "spi": 0,
         "sp": 0,
         "ap": 0,
-        "crit": 0,
-        "haste": 0,
+        "crit": 88,
+        "haste": 80,
         "hit": 0,
         "arp": 0,
         "resil": 0
@@ -182,51 +313,268 @@
         "randomPropertyId": 0,
         "randomSuffixId": 0,
         "gemPropertiesId": 0,
-        "socketBonusSpellId": 0,
+        "socketBonusSpellId": 3312,
         "sockets": [
-          { "color": 1, "content": 0 },
-          { "color": 4, "content": 0 }
+          {
+            "color": 1,
+            "content": 0
+          },
+          {
+            "color": 2,
+            "content": 0
+          }
         ],
         "spells": [],
         "statList": [
-          { "type": 4, "value": 168 },
-          { "type": 7, "value": 195 },
-          { "type": 43, "value": 24 }
+          {
+            "type": 4,
+            "value": 120
+          },
+          {
+            "type": 7,
+            "value": 216
+          },
+          {
+            "type": 32,
+            "value": 88
+          },
+          {
+            "type": 36,
+            "value": 80
+          }
         ],
         "weapon": null,
-        "resistances": {
-          "holy": 0,
-          "fire": 0,
-          "frost": 15,
-          "nature": 0,
-          "shadow": 0,
-          "arcane": 0
-        }
+        "resistances": null
       }
     },
     "params": {
       "ench": 3817,
-      "gems": [41285, 0],
-      "pcs": [51212, 51213]
+      "gems": [42152, 40111],
+      "pcs": [51769, 51767, 0]
+    },
+    "ctx": {
+      "enchants": [
+        {
+          "id": 3817,
+          "nameZh": "冰霜之魂秘药"
+        }
+      ],
+      "gems": [
+        {
+          "id": 42152,
+          "nameZh": "朴素龙眼石",
+          "quality": 4
+        }
+      ],
+      "itemSet": {
+        "id": 895,
+        "nameZh": "伊米亚之王战甲",
+        "nameEn": "",
+        "classMask": 1,
+        "setType": "tier",
+        "minItemLevel": 251,
+        "maxItemLevel": 251,
+        "pieceCount": 5,
+        "pieces": [
+          {
+            "itemId": 51771,
+            "nameZh": "伊米亚之王战甲",
+            "nameEn": "",
+            "icon": "inv_chest_plate_25",
+            "quality": 4,
+            "itemLevel": 251,
+            "reqLevel": 80,
+            "inventoryType": 5
+          },
+          {
+            "itemId": 51770,
+            "nameZh": "伊米亚之王护手",
+            "nameEn": "",
+            "icon": "inv_gauntlets_86",
+            "quality": 4,
+            "itemLevel": 251,
+            "reqLevel": 80,
+            "inventoryType": 10
+          },
+          {
+            "itemId": 51769,
+            "nameZh": "伊米亚之王头盔",
+            "nameEn": "",
+            "icon": "inv_helmet_158",
+            "quality": 4,
+            "itemLevel": 251,
+            "reqLevel": 80,
+            "inventoryType": 1
+          },
+          {
+            "itemId": 51768,
+            "nameZh": "伊米亚之王腿甲",
+            "nameEn": "",
+            "icon": "inv_pants_plate_32",
+            "quality": 4,
+            "itemLevel": 251,
+            "reqLevel": 80,
+            "inventoryType": 7
+          },
+          {
+            "itemId": 51767,
+            "nameZh": "伊米亚之王肩甲",
+            "nameEn": "",
+            "icon": "inv_shoulder_129",
+            "quality": 4,
+            "itemLevel": 251,
+            "reqLevel": 80,
+            "inventoryType": 3
+          }
+        ],
+        "bonuses": [
+          {
+            "threshold": 4,
+            "spellId": 70847,
+            "spellNameZh": "Item - Warrior T10 Melee 4P Bonus",
+            "spellNameEn": "",
+            "spellIcon": "",
+            "spellDescriptionZh": "你有20%的几率使自己的血涌和猝死天赋产生的效果可以生效两次，效果的持续时间延长100%，并且在效果的持续时间内你的斩杀或猛击技能触发的公共冷却时间将缩短0.5秒。"
+          },
+          {
+            "threshold": 2,
+            "spellId": 70854,
+            "spellNameZh": "Item - Warrior T10 Melee 2P Bonus",
+            "spellNameEn": "",
+            "spellIcon": "",
+            "spellDescriptionZh": "当你的重伤技能对敌人造成伤害时，你有3%的几率获得16%的攻击强度加成，持续10 秒。"
+          }
+        ],
+        "requiredSkillId": 0,
+        "requiredSkillRank": 0
+      }
     },
     "expectedLines": [
-      { "text": "物品等级 277", "color": "#ffd100" },
-      { "text": "拾取后绑定", "color": "#ffffff" },
-      { "text": "头部 板甲", "color": "#ffffff" },
-      { "text": "2178 点护甲", "color": "#ffffff" },
-      { "text": "+168 力量", "color": "#ffffff" },
-      { "text": "+195 耐力", "color": "#ffffff" },
-      { "text": "+15 冰霜抗性", "color": "#ffffff" },
-      { "text": "多彩插槽：宝石 #41285", "color": "#ffffff" },
-      { "text": "黄色插槽", "color": "#9d9d9d" },
-      { "text": "附魔：#3817", "color": "#1eff00" },
-      { "text": "耐久度 100 / 100", "color": "#ffffff" },
-      { "text": "需要等级 80", "color": "#ffffff" },
-      { "text": "装备：每5秒回复法力 24 点。", "color": "#1eff00" },
-      { "text": "套装 #884（已装备 2 件）", "color": "#ffd100" },
-      { "text": "套装部件 #51212", "color": "#ffff98", "indent": 1 },
-      { "text": "套装部件 #51213", "color": "#ffff98", "indent": 1 },
-      { "text": "“诺森德之王的冠冕”", "color": "#ffd100" }
+      {
+        "text": "拾取后绑定",
+        "color": "#ffffff"
+      },
+      {
+        "text": "头部  板甲",
+        "color": "#ffffff",
+        "right": "板甲"
+      },
+      {
+        "text": "1996 点护甲",
+        "color": "#ffffff"
+      },
+      {
+        "text": "+120 力量",
+        "color": "#ffffff"
+      },
+      {
+        "text": "+216 耐力",
+        "color": "#ffffff"
+      },
+      {
+        "text": "多彩插槽：朴素龙眼石",
+        "color": "#9d9d9d",
+        "socket": "meta",
+        "parts": [
+          {
+            "text": "多彩插槽："
+          },
+          {
+            "text": "朴素龙眼石",
+            "color": "#a335ee"
+          }
+        ]
+      },
+      {
+        "text": "红色插槽：宝石 #40111",
+        "color": "#9d9d9d",
+        "socket": "red"
+      },
+      {
+        "text": "镶孔奖励：附魔 #3312",
+        "color": "#9d9d9d"
+      },
+      {
+        "text": "附魔：冰霜之魂秘药",
+        "color": "#1eff00"
+      },
+      {
+        "text": "耐久度 100 / 100",
+        "color": "#ffffff"
+      },
+      {
+        "text": "职业：战士",
+        "color": "#ffffff",
+        "parts": [
+          {
+            "text": "职业："
+          },
+          {
+            "text": "战士",
+            "color": "#c79c6e"
+          }
+        ]
+      },
+      {
+        "text": "需要等级 80",
+        "color": "#ffffff"
+      },
+      {
+        "text": "物品等级 251",
+        "color": "#ffffff"
+      },
+      {
+        "text": "装备：使你的暴击等级提高 88 点。（1.92% @ 等级 80）",
+        "color": "#1eff00",
+        "small": "（1.92% @ 等级 80）"
+      },
+      {
+        "text": "装备：使你的急速等级提高 80 点。（2.44% @ 等级 80）",
+        "color": "#1eff00",
+        "small": "（2.44% @ 等级 80）"
+      },
+      {
+        "text": ""
+      },
+      {
+        "text": "伊米亚之王战甲（2/5）",
+        "color": "#ffd100"
+      },
+      {
+        "text": "伊米亚之王战甲",
+        "color": "#a335ee",
+        "indent": 1
+      },
+      {
+        "text": "伊米亚之王护手",
+        "color": "#a335ee",
+        "indent": 1
+      },
+      {
+        "text": "伊米亚之王头盔",
+        "color": "#a335ee",
+        "indent": 1
+      },
+      {
+        "text": "伊米亚之王腿甲",
+        "color": "#a335ee",
+        "indent": 1
+      },
+      {
+        "text": "伊米亚之王肩甲",
+        "color": "#a335ee",
+        "indent": 1
+      },
+      {
+        "text": "(2) 套装：当你的重伤技能对敌人造成伤害时，你有3%的几率获得16%的攻击强度加成，持续10 秒。",
+        "color": "#1eff00",
+        "indent": 1
+      },
+      {
+        "text": "(4) 套装：你有20%的几率使自己的血涌和猝死天赋产生的效果可以生效两次，效果的持续时间延长100%，并且在效果的持续时间内你的斩杀或猛击技能触发的公共冷却时间将缩短0.5秒。",
+        "color": "#9d9d9d",
+        "indent": 1
+      }
     ]
   },
   {
@@ -298,17 +646,949 @@
         "socketBonusSpellId": 0,
         "sockets": [],
         "spells": [],
-        "statList": [{ "type": 7, "value": -5 }],
+        "statList": [
+          {
+            "type": 7,
+            "value": -5
+          }
+        ],
         "weapon": null,
         "resistances": null
       }
     },
     "expectedLines": [
-      { "text": "物品等级 75", "color": "#ffd100" },
-      { "text": "装备后绑定", "color": "#ffffff" },
-      { "text": "20格容器", "color": "#ffffff" },
-      { "text": "-5 耐力", "color": "#ffffff" },
-      { "text": "售价：3金50银", "color": "#ffffff" }
+      {
+        "text": "装备后绑定",
+        "color": "#ffffff"
+      },
+      {
+        "text": "20格容器",
+        "color": "#ffffff"
+      },
+      {
+        "text": "-5 耐力",
+        "color": "#ffffff"
+      },
+      {
+        "text": "物品等级 75",
+        "color": "#ffffff"
+      },
+      {
+        "text": "卖价：3金50银",
+        "color": "#ffffff",
+        "copper": 35000
+      }
+    ]
+  },
+  {
+    "name": "传说单手剑（雷霆之怒：额外学派伤害绿字 / 双抗性 / PPM 触发 / 全职业全种族不出限制行）",
+    "item": {
+      "id": 19019,
+      "nameZh": "雷霆之怒，逐风者的祝福之剑",
+      "nameEn": "Thunderfury, Blessed Blade of the Windseeker",
+      "descriptionZh": "",
+      "descriptionEn": "",
+      "icon": "inv_sword_39",
+      "displayId": 30606,
+      "quality": 5,
+      "itemClass": 2,
+      "itemSubclass": 7,
+      "inventoryType": 13,
+      "itemLevel": 80,
+      "requiredLevel": 60,
+      "bonding": 1,
+      "allowableClassMask": -1,
+      "allowableRaceMask": -1,
+      "itemSetId": null,
+      "sourceMask": 0,
+      "armor": 0,
+      "dps": 53.95,
+      "delay": 1900,
+      "stats": {
+        "str": 0,
+        "agi": 5,
+        "sta": 8,
+        "int": 0,
+        "spi": 0,
+        "sp": 0,
+        "ap": 0,
+        "crit": 0,
+        "haste": 0,
+        "hit": 0,
+        "arp": 0,
+        "resil": 0
+      },
+      "cuFlags": 0,
+      "detail": {
+        "buyPrice": 615704,
+        "buyCount": 1,
+        "sellPrice": 123140,
+        "stackable": 1,
+        "maxCount": 1,
+        "containerSlots": 0,
+        "flags": 0,
+        "flagsExtra": 0,
+        "material": 1,
+        "maxDurability": 125,
+        "durationMs": 0,
+        "requiredSkillId": 0,
+        "requiredSkillRank": 0,
+        "requiredSpellId": 0,
+        "requiredHonorRank": 0,
+        "requiredReputationFaction": 0,
+        "requiredReputationRank": 0,
+        "requiredDisenchantSkill": -1,
+        "disenchantId": 0,
+        "lockId": 0,
+        "startQuestId": 0,
+        "itemLimitCategoryId": 0,
+        "holidayId": 0,
+        "randomPropertyId": 0,
+        "randomSuffixId": 0,
+        "gemPropertiesId": 0,
+        "socketBonusSpellId": 0,
+        "sockets": [],
+        "spells": [
+          {
+            "id": 21992,
+            "trigger": 2,
+            "charges": 0,
+            "ppmRate": 4,
+            "cooldown": -1,
+            "category": 0,
+            "categoryCooldown": -1
+          }
+        ],
+        "statList": [
+          {
+            "type": 3,
+            "value": 5
+          },
+          {
+            "type": 7,
+            "value": 8
+          }
+        ],
+        "weapon": {
+          "damages": [
+            {
+              "min": 44,
+              "max": 115,
+              "type": 0
+            },
+            {
+              "min": 16,
+              "max": 30,
+              "type": 3
+            }
+          ],
+          "delay": 1900
+        },
+        "resistances": {
+          "holy": 0,
+          "fire": 8,
+          "frost": 0,
+          "nature": 9,
+          "shadow": 0,
+          "arcane": 0
+        }
+      }
+    },
+    "ctx": {
+      "spells": [
+        {
+          "id": 21992,
+          "nameZh": "雷霆之怒",
+          "descriptionParsedZh": "以闪电的力量攻击敌人，对其造成300点自然伤害，然后攻击附近的下一个敌人。闪电每次跳跃都使目标的自然抗性降低25点。可攻击5个目标。你的目标也会因此被飓风吞噬，使其攻击速度降低20%，持续12 秒。"
+        }
+      ]
+    },
+    "expectedLines": [
+      {
+        "text": "拾取后绑定",
+        "color": "#ffffff"
+      },
+      {
+        "text": "唯一",
+        "color": "#ffffff"
+      },
+      {
+        "text": "单手  剑",
+        "color": "#ffffff",
+        "right": "剑"
+      },
+      {
+        "text": "44 - 115 伤害  速度 1.90",
+        "color": "#ffffff",
+        "right": "速度 1.90"
+      },
+      {
+        "text": "+16 - 30 自然伤害",
+        "color": "#1eff00"
+      },
+      {
+        "text": "（每秒伤害 53.9）",
+        "color": "#ffffff"
+      },
+      {
+        "text": "+5 敏捷",
+        "color": "#ffffff"
+      },
+      {
+        "text": "+8 耐力",
+        "color": "#ffffff"
+      },
+      {
+        "text": "+8 火焰抗性",
+        "color": "#ffffff"
+      },
+      {
+        "text": "+9 自然抗性",
+        "color": "#ffffff"
+      },
+      {
+        "text": "耐久度 125 / 125",
+        "color": "#ffffff"
+      },
+      {
+        "text": "需要等级 60",
+        "color": "#ffffff"
+      },
+      {
+        "text": "物品等级 80",
+        "color": "#ffffff"
+      },
+      {
+        "text": "击中时可能：以闪电的力量攻击敌人，对其造成300点自然伤害，然后攻击附近的下一个敌人。闪电每次跳跃都使目标的自然抗性降低25点。可攻击5个目标。你的目标也会因此被飓风吞噬，使其攻击速度降低20%，持续12 秒。（每分钟约触发 4 次）",
+        "color": "#1eff00"
+      },
+      {
+        "text": "卖价：12金31银40铜",
+        "color": "#ffffff",
+        "copper": 123140
+      }
+    ]
+  },
+  {
+    "name": "唯一装备 + 职业 / 种族限制 + 使用类充能与分类冷却（饰品）",
+    "item": {
+      "id": 99901,
+      "nameZh": "烈焰风暴坠饰",
+      "nameEn": "Firestorm Pendant",
+      "descriptionZh": "",
+      "descriptionEn": "",
+      "icon": "inv_jewelry_trinket_05",
+      "displayId": 1,
+      "quality": 4,
+      "itemClass": 4,
+      "itemSubclass": 0,
+      "inventoryType": 12,
+      "itemLevel": 258,
+      "requiredLevel": 80,
+      "bonding": 1,
+      "allowableClassMask": 1057,
+      "allowableRaceMask": 9,
+      "itemSetId": null,
+      "sourceMask": 2,
+      "armor": 0,
+      "dps": null,
+      "delay": 0,
+      "stats": {
+        "str": 0,
+        "agi": 0,
+        "sta": 0,
+        "int": 0,
+        "spi": 0,
+        "sp": 0,
+        "ap": 0,
+        "crit": 0,
+        "haste": 50,
+        "hit": 0,
+        "arp": 0,
+        "resil": 0
+      },
+      "cuFlags": 0,
+      "detail": {
+        "buyPrice": 0,
+        "buyCount": 1,
+        "sellPrice": 0,
+        "stackable": 1,
+        "maxCount": 0,
+        "containerSlots": 0,
+        "flags": 524288,
+        "flagsExtra": 0,
+        "material": 6,
+        "maxDurability": 0,
+        "durationMs": 0,
+        "requiredSkillId": 0,
+        "requiredSkillRank": 0,
+        "requiredSpellId": 0,
+        "requiredHonorRank": 0,
+        "requiredReputationFaction": 0,
+        "requiredReputationRank": 0,
+        "requiredDisenchantSkill": -1,
+        "disenchantId": 0,
+        "lockId": 0,
+        "startQuestId": 0,
+        "itemLimitCategoryId": 0,
+        "holidayId": 0,
+        "randomPropertyId": 0,
+        "randomSuffixId": 0,
+        "gemPropertiesId": 0,
+        "socketBonusSpellId": 0,
+        "sockets": [],
+        "spells": [
+          {
+            "id": 67771,
+            "trigger": 0,
+            "charges": 3,
+            "ppmRate": 0,
+            "cooldown": 0,
+            "category": 124,
+            "categoryCooldown": 1800000
+          },
+          {
+            "id": 67702,
+            "trigger": 1,
+            "charges": 0,
+            "ppmRate": 0,
+            "cooldown": -1,
+            "category": 0,
+            "categoryCooldown": -1
+          }
+        ],
+        "statList": [
+          {
+            "type": 36,
+            "value": 50
+          }
+        ],
+        "weapon": null,
+        "resistances": null
+      }
+    },
+    "ctx": {
+      "spells": [
+        {
+          "id": 67771,
+          "nameZh": "烈焰风暴",
+          "descriptionParsedZh": "召唤烈焰风暴，对周围敌人造成火焰伤害。"
+        },
+        {
+          "id": 67702,
+          "nameZh": "烈焰之怒",
+          "descriptionParsedZh": null
+        }
+      ]
+    },
+    "expectedLines": [
+      {
+        "text": "拾取后绑定",
+        "color": "#ffffff"
+      },
+      {
+        "text": "唯一装备",
+        "color": "#ffffff"
+      },
+      {
+        "text": "饰品",
+        "color": "#ffffff"
+      },
+      {
+        "text": "职业：战士、死亡骑士、德鲁伊",
+        "color": "#ffffff",
+        "parts": [
+          {
+            "text": "职业："
+          },
+          {
+            "text": "战士",
+            "color": "#c79c6e"
+          },
+          {
+            "text": "、"
+          },
+          {
+            "text": "死亡骑士",
+            "color": "#c41f3b"
+          },
+          {
+            "text": "、"
+          },
+          {
+            "text": "德鲁伊",
+            "color": "#ff7d0a"
+          }
+        ]
+      },
+      {
+        "text": "种族：人类、暗夜精灵",
+        "color": "#ffffff"
+      },
+      {
+        "text": "需要等级 80",
+        "color": "#ffffff"
+      },
+      {
+        "text": "物品等级 258",
+        "color": "#ffffff"
+      },
+      {
+        "text": "装备：使你的急速等级提高 50 点。（1.52% @ 等级 80）",
+        "color": "#1eff00",
+        "small": "（1.52% @ 等级 80）"
+      },
+      {
+        "text": "使用：召唤烈焰风暴，对周围敌人造成火焰伤害。（3 充能）（30 分钟冷却时间）",
+        "color": "#1eff00"
+      },
+      {
+        "text": "装备：烈焰之怒",
+        "color": "#1eff00"
+      }
+    ]
+  },
+  {
+    "name": "专业 / 阵营声望 / 法术需求 + 唯一（3）+ 装备后绑定 + 无耐久（戒指）",
+    "item": {
+      "id": 44555,
+      "nameZh": "泰坦神铁冲击指环",
+      "nameEn": "Titanium Impact Band",
+      "descriptionZh": "",
+      "descriptionEn": "",
+      "icon": "inv_jewelry_ring_55",
+      "displayId": 1,
+      "quality": 4,
+      "itemClass": 4,
+      "itemSubclass": 0,
+      "inventoryType": 11,
+      "itemLevel": 200,
+      "requiredLevel": 75,
+      "bonding": 2,
+      "allowableClassMask": -1,
+      "allowableRaceMask": -1,
+      "itemSetId": null,
+      "sourceMask": 2,
+      "armor": 0,
+      "dps": null,
+      "delay": 0,
+      "stats": {
+        "str": 0,
+        "agi": 0,
+        "sta": 0,
+        "int": 0,
+        "spi": 0,
+        "sp": 0,
+        "ap": 0,
+        "crit": 0,
+        "haste": 0,
+        "hit": 0,
+        "arp": 0,
+        "resil": 0
+      },
+      "cuFlags": 0,
+      "detail": {
+        "buyPrice": 0,
+        "buyCount": 1,
+        "sellPrice": 0,
+        "stackable": 1,
+        "maxCount": 3,
+        "containerSlots": 0,
+        "flags": 0,
+        "flagsExtra": 0,
+        "material": 6,
+        "maxDurability": 0,
+        "durationMs": 0,
+        "requiredSkillId": 164,
+        "requiredSkillRank": 350,
+        "requiredSpellId": 54186,
+        "requiredHonorRank": 0,
+        "requiredReputationFaction": 1119,
+        "requiredReputationRank": 6,
+        "requiredDisenchantSkill": -1,
+        "disenchantId": 0,
+        "lockId": 0,
+        "startQuestId": 0,
+        "itemLimitCategoryId": 0,
+        "holidayId": 0,
+        "randomPropertyId": 0,
+        "randomSuffixId": 0,
+        "gemPropertiesId": 0,
+        "socketBonusSpellId": 0,
+        "sockets": [],
+        "spells": [],
+        "statList": [],
+        "weapon": null,
+        "resistances": null
+      }
+    },
+    "ctx": {
+      "spells": [
+        {
+          "id": 54186,
+          "nameZh": "寒冷天气飞行",
+          "descriptionParsedZh": null
+        }
+      ],
+      "skillNameZh": "锻造",
+      "factionNameZh": "霍迪尔之子"
+    },
+    "expectedLines": [
+      {
+        "text": "装备后绑定",
+        "color": "#ffffff"
+      },
+      {
+        "text": "唯一（3）",
+        "color": "#ffffff"
+      },
+      {
+        "text": "手指",
+        "color": "#ffffff"
+      },
+      {
+        "text": "需要等级 75",
+        "color": "#ffffff"
+      },
+      {
+        "text": "需要 锻造（350）",
+        "color": "#ffffff"
+      },
+      {
+        "text": "需要 霍迪尔之子 - 崇敬",
+        "color": "#ffffff"
+      },
+      {
+        "text": "需要 寒冷天气飞行",
+        "color": "#ffffff"
+      },
+      {
+        "text": "物品等级 200",
+        "color": "#ffffff"
+      }
+    ]
+  },
+  {
+    "name": "缺引用上下文时应回退「法术 #id / 附魔 #id」占位（影之哀伤无 ctx）",
+    "item": {
+      "id": 49623,
+      "nameZh": "影之哀伤",
+      "nameEn": "Shadowmourne",
+      "descriptionZh": "",
+      "descriptionEn": "",
+      "icon": "inv_axe_113",
+      "displayId": 65153,
+      "quality": 5,
+      "itemClass": 2,
+      "itemSubclass": 1,
+      "inventoryType": 17,
+      "itemLevel": 284,
+      "requiredLevel": 80,
+      "bonding": 1,
+      "allowableClassMask": 260643,
+      "allowableRaceMask": -1,
+      "itemSetId": null,
+      "sourceMask": 0,
+      "armor": 0,
+      "dps": 344.05,
+      "delay": 3700,
+      "stats": {
+        "str": 223,
+        "agi": 0,
+        "sta": 198,
+        "int": 0,
+        "spi": 0,
+        "sp": 0,
+        "ap": 0,
+        "crit": 114,
+        "haste": 0,
+        "hit": 0,
+        "arp": 114,
+        "resil": 0
+      },
+      "cuFlags": 0,
+      "detail": {
+        "buyPrice": 2523810,
+        "buyCount": 1,
+        "sellPrice": 504762,
+        "stackable": 1,
+        "maxCount": 1,
+        "containerSlots": 0,
+        "flags": 0,
+        "flagsExtra": 0,
+        "material": 1,
+        "maxDurability": 145,
+        "durationMs": 0,
+        "requiredSkillId": 0,
+        "requiredSkillRank": 0,
+        "requiredSpellId": 0,
+        "requiredHonorRank": 0,
+        "requiredReputationFaction": 0,
+        "requiredReputationRank": 0,
+        "requiredDisenchantSkill": -1,
+        "disenchantId": 0,
+        "lockId": 0,
+        "startQuestId": 0,
+        "itemLimitCategoryId": 0,
+        "holidayId": 0,
+        "randomPropertyId": 0,
+        "randomSuffixId": 0,
+        "gemPropertiesId": 0,
+        "socketBonusSpellId": 3312,
+        "sockets": [
+          {
+            "color": 2,
+            "content": 0
+          },
+          {
+            "color": 2,
+            "content": 0
+          },
+          {
+            "color": 2,
+            "content": 0
+          }
+        ],
+        "spells": [
+          {
+            "id": 71903,
+            "trigger": 1,
+            "charges": 0,
+            "ppmRate": 0,
+            "cooldown": -1,
+            "category": 0,
+            "categoryCooldown": -1
+          }
+        ],
+        "statList": [
+          {
+            "type": 4,
+            "value": 223
+          },
+          {
+            "type": 7,
+            "value": 198
+          },
+          {
+            "type": 32,
+            "value": 114
+          },
+          {
+            "type": 44,
+            "value": 114
+          }
+        ],
+        "weapon": {
+          "damages": [
+            {
+              "min": 954,
+              "max": 1592,
+              "type": 0
+            }
+          ],
+          "delay": 3700
+        },
+        "resistances": null
+      }
+    },
+    "expectedLines": [
+      {
+        "text": "拾取后绑定",
+        "color": "#ffffff"
+      },
+      {
+        "text": "唯一",
+        "color": "#ffffff"
+      },
+      {
+        "text": "双手  斧",
+        "color": "#ffffff",
+        "right": "斧"
+      },
+      {
+        "text": "954 - 1592 伤害  速度 3.70",
+        "color": "#ffffff",
+        "right": "速度 3.70"
+      },
+      {
+        "text": "（每秒伤害 344.1）",
+        "color": "#ffffff"
+      },
+      {
+        "text": "+223 力量",
+        "color": "#ffffff"
+      },
+      {
+        "text": "+198 耐力",
+        "color": "#ffffff"
+      },
+      {
+        "text": "红色插槽",
+        "color": "#9d9d9d",
+        "socket": "red"
+      },
+      {
+        "text": "红色插槽",
+        "color": "#9d9d9d",
+        "socket": "red"
+      },
+      {
+        "text": "红色插槽",
+        "color": "#9d9d9d",
+        "socket": "red"
+      },
+      {
+        "text": "镶孔奖励：附魔 #3312",
+        "color": "#9d9d9d"
+      },
+      {
+        "text": "耐久度 145 / 145",
+        "color": "#ffffff"
+      },
+      {
+        "text": "职业：战士、圣骑士、死亡骑士",
+        "color": "#ffffff",
+        "parts": [
+          {
+            "text": "职业："
+          },
+          {
+            "text": "战士",
+            "color": "#c79c6e"
+          },
+          {
+            "text": "、"
+          },
+          {
+            "text": "圣骑士",
+            "color": "#f58cba"
+          },
+          {
+            "text": "、"
+          },
+          {
+            "text": "死亡骑士",
+            "color": "#c41f3b"
+          }
+        ]
+      },
+      {
+        "text": "需要等级 80",
+        "color": "#ffffff"
+      },
+      {
+        "text": "物品等级 284",
+        "color": "#ffffff"
+      },
+      {
+        "text": "装备：使你的暴击等级提高 114 点。（2.48% @ 等级 80）",
+        "color": "#1eff00",
+        "small": "（2.48% @ 等级 80）"
+      },
+      {
+        "text": "装备：使你的护甲穿透等级提高 114 点。（8.15% @ 等级 80）",
+        "color": "#1eff00",
+        "small": "（8.15% @ 等级 80）"
+      },
+      {
+        "text": "装备：法术 #71903",
+        "color": "#1eff00"
+      },
+      {
+        "text": "卖价：50金47银62铜",
+        "color": "#ffffff",
+        "copper": 504762
+      }
+    ]
+  },
+  {
+    "name": "缺套装行时应回退「套装 #id（已装备 N 件）」+ 部件占位",
+    "item": {
+      "id": 51769,
+      "nameZh": "伊米亚之王头盔",
+      "nameEn": "Ymirjar Lord's Helmet",
+      "descriptionZh": "",
+      "descriptionEn": "",
+      "icon": "inv_helmet_158",
+      "displayId": 64527,
+      "quality": 4,
+      "itemClass": 4,
+      "itemSubclass": 4,
+      "inventoryType": 1,
+      "itemLevel": 251,
+      "requiredLevel": 80,
+      "bonding": 1,
+      "allowableClassMask": 1,
+      "allowableRaceMask": -1,
+      "itemSetId": 895,
+      "sourceMask": 2,
+      "armor": 1996,
+      "dps": null,
+      "delay": 0,
+      "stats": {
+        "str": 120,
+        "agi": 0,
+        "sta": 216,
+        "int": 0,
+        "spi": 0,
+        "sp": 0,
+        "ap": 0,
+        "crit": 88,
+        "haste": 80,
+        "hit": 0,
+        "arp": 0,
+        "resil": 0
+      },
+      "cuFlags": 0,
+      "detail": {
+        "buyPrice": 0,
+        "buyCount": 1,
+        "sellPrice": 0,
+        "stackable": 1,
+        "maxCount": 0,
+        "containerSlots": 0,
+        "flags": 0,
+        "flagsExtra": 0,
+        "material": 6,
+        "maxDurability": 100,
+        "durationMs": 0,
+        "requiredSkillId": 0,
+        "requiredSkillRank": 0,
+        "requiredSpellId": 0,
+        "requiredHonorRank": 0,
+        "requiredReputationFaction": 0,
+        "requiredReputationRank": 0,
+        "requiredDisenchantSkill": -1,
+        "disenchantId": 0,
+        "lockId": 0,
+        "startQuestId": 0,
+        "itemLimitCategoryId": 0,
+        "holidayId": 0,
+        "randomPropertyId": 0,
+        "randomSuffixId": 0,
+        "gemPropertiesId": 0,
+        "socketBonusSpellId": 3312,
+        "sockets": [
+          {
+            "color": 1,
+            "content": 0
+          },
+          {
+            "color": 2,
+            "content": 0
+          }
+        ],
+        "spells": [],
+        "statList": [
+          {
+            "type": 4,
+            "value": 120
+          },
+          {
+            "type": 7,
+            "value": 216
+          },
+          {
+            "type": 32,
+            "value": 88
+          },
+          {
+            "type": 36,
+            "value": 80
+          }
+        ],
+        "weapon": null,
+        "resistances": null
+      }
+    },
+    "params": {
+      "pcs": [51769, 51767]
+    },
+    "expectedLines": [
+      {
+        "text": "拾取后绑定",
+        "color": "#ffffff"
+      },
+      {
+        "text": "头部  板甲",
+        "color": "#ffffff",
+        "right": "板甲"
+      },
+      {
+        "text": "1996 点护甲",
+        "color": "#ffffff"
+      },
+      {
+        "text": "+120 力量",
+        "color": "#ffffff"
+      },
+      {
+        "text": "+216 耐力",
+        "color": "#ffffff"
+      },
+      {
+        "text": "多彩插槽",
+        "color": "#9d9d9d",
+        "socket": "meta"
+      },
+      {
+        "text": "红色插槽",
+        "color": "#9d9d9d",
+        "socket": "red"
+      },
+      {
+        "text": "镶孔奖励：附魔 #3312",
+        "color": "#9d9d9d"
+      },
+      {
+        "text": "耐久度 100 / 100",
+        "color": "#ffffff"
+      },
+      {
+        "text": "职业：战士",
+        "color": "#ffffff",
+        "parts": [
+          {
+            "text": "职业："
+          },
+          {
+            "text": "战士",
+            "color": "#c79c6e"
+          }
+        ]
+      },
+      {
+        "text": "需要等级 80",
+        "color": "#ffffff"
+      },
+      {
+        "text": "物品等级 251",
+        "color": "#ffffff"
+      },
+      {
+        "text": "装备：使你的暴击等级提高 88 点。（1.92% @ 等级 80）",
+        "color": "#1eff00",
+        "small": "（1.92% @ 等级 80）"
+      },
+      {
+        "text": "装备：使你的急速等级提高 80 点。（2.44% @ 等级 80）",
+        "color": "#1eff00",
+        "small": "（2.44% @ 等级 80）"
+      },
+      {
+        "text": "套装 #895（已装备 2 件）",
+        "color": "#ffd100"
+      },
+      {
+        "text": "套装部件 #51769",
+        "color": "#ffff98",
+        "indent": 1
+      },
+      {
+        "text": "套装部件 #51767",
+        "color": "#ffff98",
+        "indent": 1
+      }
     ]
   }
 ]

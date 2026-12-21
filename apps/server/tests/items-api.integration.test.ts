@@ -47,6 +47,10 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
     await db.deleteFrom('wowdb_search_index').execute();
     await db.deleteFrom('wowdb_items').execute();
     await db.deleteFrom('wowdb_loot_index').where('loot_type', '=', 'disenchant').execute();
+    // Tooltip 占位回退（法术 #id / 附魔 #id）与批量接口「未知键丢弃」断言依赖这两张表无对应行；
+    // make test-integration 先跑 apps/sync 的真实切表用例，会把真实法术 / 附魔留在这张共享测试库里
+    await db.deleteFrom('wowdb_spells').execute();
+    await db.deleteFrom('wowdb_item_enchants').execute();
 
     await db
       .insertInto('wowdb_items')
@@ -707,8 +711,9 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
       expect(baseRes.body.key).toBe('item:49623');
       expect(baseRes.body.url).toBe(`${env.PUBLIC_BASE_URL}/item/49623`);
       expect(baseRes.body.lines).toContainEqual({
-        text: '装备：使你的护甲穿透等级提高 114 点。',
+        text: '装备：使你的护甲穿透等级提高 114 点。（8.15% @ 等级 80）',
         color: '#1eff00',
+        small: '（8.15% @ 等级 80）',
       });
 
       const redis = getRedis();
@@ -722,7 +727,8 @@ describe('REST / Tooltip API 真实库与 Redis 集成测试', () => {
       expect(dynRes.body.lines).toContainEqual({ text: '附魔：#3368', color: '#1eff00' });
       expect(dynRes.body.lines).toContainEqual({
         text: '红色插槽：宝石 #40111',
-        color: '#ffffff',
+        color: '#9d9d9d',
+        socket: 'red',
       });
 
       const dynamicKeys = await redis.keys(`${env.REDIS_KEY_PREFIX}tooltip:*ench*`);

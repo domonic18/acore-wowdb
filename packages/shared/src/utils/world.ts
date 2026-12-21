@@ -6,6 +6,8 @@ import {
   GAMEOBJECT_TYPE_NAMES_ZH,
   REACTION_NAMES_EN,
   REACTION_NAMES_ZH,
+  REPUTATION_RANK_NAMES_EN,
+  REPUTATION_RANK_NAMES_ZH,
   SIDE_NAMES_EN,
   SIDE_NAMES_ZH,
   ZONE_TYPE_NAMES_EN,
@@ -34,4 +36,9 @@ export function getSideName(side: number, locale: Locale): string {
 
 export function getReactionName(reaction: Reaction, locale: Locale): string {
   return locale === 'en-US' ? REACTION_NAMES_EN[reaction] : REACTION_NAMES_ZH[reaction];
+}
+
+/** 声望等级（ReputationRank 0 仇恨 … 7 崇拜）→ 名称，未知等级返回空串 */
+export function getReputationRankName(rank: number, locale: Locale): string {
+  return (locale === 'en-US' ? REPUTATION_RANK_NAMES_EN : REPUTATION_RANK_NAMES_ZH)[rank] ?? '';
 }

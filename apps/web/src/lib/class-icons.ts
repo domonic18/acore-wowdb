@@ -1,7 +1,13 @@
-import { getAllowableClassLabels, type Locale } from '@acore-wowdb/shared';
+import {
+  classIdMask,
+  classIdsOfMask,
+  getAllowableClassLabels,
+  PLAYER_CLASS_IDS,
+  type Locale,
+} from '@acore-wowdb/shared';
 
-/** 玩家职业 ID（ChrClasses.dbc）：1 战士 … 9 术士、11 德鲁伊（3.3.5 无 10） */
-export const PLAYER_CLASS_IDS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 11];
+// 职业 ID 与 AllowableClasses 位掩码互转只有 shared 一份实现（全位 / 覆盖全部已知职业 = 不限）
+export { PLAYER_CLASS_IDS, classIdMask, classIdsOfMask };
 
 /** 职业 ID → 图标名后缀（classicon_<后缀> / inv_glyph_major<后缀> / inv_glyph_minor<后缀>，均已对照 acore-resouces 图标库确认存在） */
 const CLASS_NAME_SUFFIX: Readonly<Record<number, string>> = {
@@ -23,17 +29,6 @@ const EXPANSION_ICON_NAMES: Readonly<Record<number, string>> = {
   1: 'expansionicon_burningcrusade',
   2: 'expansionicon_wrathofthelichking',
 };
-
-/** 职业 ID → AllowableClasses 位（SharedDefines.h Classes：1 << (id - 1)，德鲁伊 11 → 1024） */
-export function classIdMask(classId: number): number {
-  return 1 << (classId - 1);
-}
-
-/** AllowableClasses 位掩码 → 职业 ID 列表；0 / 负数 / 全位（不限职业）返回空数组 */
-export function classIdsOfMask(mask: number): number[] {
-  if (!Number.isInteger(mask) || mask <= 0 || mask === 0xffffffff) return [];
-  return PLAYER_CLASS_IDS.filter((classId) => (mask & classIdMask(classId)) !== 0);
-}
 
 export function classIconName(classId: number): string {
   const suffix = CLASS_NAME_SUFFIX[classId];

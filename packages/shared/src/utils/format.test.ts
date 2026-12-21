@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatDuration, formatLevelRange, formatMoney, formatPercent } from './format.js';
+import {
+  formatDuration,
+  formatLevelRange,
+  formatMoney,
+  formatPercent,
+  formatRatingPercent,
+} from './format.js';
 
 describe('formatMoney', () => {
   it.each([
@@ -75,5 +81,25 @@ describe('formatPercent', () => {
     [Number.NaN, 2, ''],
   ])('当值为 %s、保留 %s 位时应返回「%s」', (value, digits, expected) => {
     expect(formatPercent(value, digits)).toBe(expected);
+  });
+});
+
+describe('formatRatingPercent', () => {
+  // 影之哀伤 114 爆击 / 114 护甲穿透 与 53 急速（evoWoW 样本）换算得到的百分比与 Wowhead 一致
+  it.each([
+    [32, 114, '2.48%'],
+    [44, 114, '8.15%'],
+    [36, 53, '1.62%'],
+    [31, 26.232, '1%'],
+    [37, -8.2, '-1%'],
+  ])('当属性类型为 %s、评级为 %s 时应返回「%s」', (statType, value, expected) => {
+    expect(formatRatingPercent(statType, value)).toBe(expected);
+  });
+
+  it('当属性类型不是评级类时应返回 null', () => {
+    expect(formatRatingPercent(4, 223)).toBeNull();
+    expect(formatRatingPercent(7, 198)).toBeNull();
+    expect(formatRatingPercent(999, 1)).toBeNull();
+    expect(formatRatingPercent(32, Number.NaN)).toBeNull();
   });
 });

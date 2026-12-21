@@ -27,6 +27,8 @@ import {
   ITEM_SET_LAYOUT,
   SPELL_ICON_FIELDS,
   SPELL_ICON_LAYOUT,
+  SPELL_ITEM_ENCHANTMENT_FIELDS,
+  SPELL_ITEM_ENCHANTMENT_LAYOUT,
 } from './dbc/layouts.js';
 import type { WorldDbClient } from './world-db.js';
 
@@ -39,6 +41,25 @@ export interface ItemSetRow {
   readonly bonuses: readonly { readonly threshold: number; readonly spellId: number }[];
   readonly requiredSkillId: number;
   readonly requiredSkillLevel: number;
+}
+
+export interface ItemEnchantEffectRow {
+  readonly effect: number;
+  readonly pointsMin: number;
+  readonly pointsMax: number;
+  /** 效果参数（Effect 5 = 加属性时为 ItemModType） */
+  readonly arg: number;
+}
+
+export interface ItemEnchantRow {
+  readonly id: number;
+  readonly nameZh: string;
+  /** 宝石 / 附魔物品对应的物品 ID；非宝石行为 0 → null */
+  readonly gemItemId: number | null;
+  /** 仅保留 Effect 非 0 的槽位 */
+  readonly effects: readonly ItemEnchantEffectRow[];
+  readonly reqSkillId: number;
+  readonly reqSkillValue: number;
 }
 
 export interface AchievementCategoryRow {
@@ -119,6 +140,7 @@ export interface HolidayRow {
 
 export interface DictDbcTables {
   readonly itemSets: readonly ItemSetRow[];
+  readonly itemEnchants: readonly ItemEnchantRow[];
   readonly achievements: readonly AchievementRow[];
   readonly achievementCategories: readonly AchievementCategoryRow[];
   readonly achievementCriteria: readonly AchievementCriteriaRow[];
@@ -139,6 +161,7 @@ export interface DictDbcTables {
 /** 源库 / DBC 行数：守卫 98% 下限的基数 */
 export interface DictSourceCounts {
   readonly itemSets: number;
+  readonly itemEnchants: number;
   readonly achievements: number;
   readonly factions: number;
   readonly titles: number;
@@ -174,6 +197,7 @@ const ICON_PREFIX = /^interface\\icons\\/i;
  */
 export function parseDictDbcTables(
   itemSet: OpenedDbc,
+  spellItemEnchantment: OpenedDbc,
   achievement: OpenedDbc,
   achievementCategory: OpenedDbc,
   achievementCriteria: OpenedDbc,
@@ -206,6 +230,53 @@ export function parseDictDbcTables(
       bonuses,
       requiredSkillId: itemSet.table.uint32(row, ITEM_SET_FIELDS.REQUIRED_SKILL_ID),
       requiredSkillLevel: itemSet.table.uint32(row, ITEM_SET_FIELDS.REQUIRED_SKILL_LEVEL),
+    });
+  }
+
+  const itemEnchants: ItemEnchantRow[] = [];
+  for (let row = 0; row < spellItemEnchantment.table.rowCount; row++) {
+    const effects: ItemEnchantEffectRow[] = [];
+    for (let slot = 0; slot < SPELL_ITEM_ENCHANTMENT_FIELDS.EFFECT_SLOTS; slot++) {
+      const effect = spellItemEnchantment.table.uint32(
+        row,
+        SPELL_ITEM_ENCHANTMENT_FIELDS.EFFECT_1 + slot,
+      );
+      if (effect === 0) continue;
+      effects.push({
+        effect,
+        pointsMin: spellItemEnchantment.table.int32(
+          row,
+          SPELL_ITEM_ENCHANTMENT_FIELDS.EFFECT_POINTS_MIN_1 + slot,
+        ),
+        pointsMax: spellItemEnchantment.table.int32(
+          row,
+          SPELL_ITEM_ENCHANTMENT_FIELDS.EFFECT_POINTS_MAX_1 + slot,
+        ),
+        arg: spellItemEnchantment.table.uint32(
+          row,
+          SPELL_ITEM_ENCHANTMENT_FIELDS.EFFECT_ARG_1 + slot,
+        ),
+      });
+    }
+    const gemItemId = spellItemEnchantment.table.uint32(
+      row,
+      SPELL_ITEM_ENCHANTMENT_FIELDS.SRC_ITEM_ID,
+    );
+    itemEnchants.push({
+      id: spellItemEnchantment.table.uint32(row, SPELL_ITEM_ENCHANTMENT_FIELDS.ID),
+      nameZh: spellItemEnchantment.table
+        .string(row, SPELL_ITEM_ENCHANTMENT_FIELDS.NAME_ZH_CN)
+        .trim(),
+      gemItemId: gemItemId > 0 ? gemItemId : null,
+      effects,
+      reqSkillId: spellItemEnchantment.table.uint32(
+        row,
+        SPELL_ITEM_ENCHANTMENT_FIELDS.REQUIRED_SKILL_ID,
+      ),
+      reqSkillValue: spellItemEnchantment.table.uint32(
+        row,
+        SPELL_ITEM_ENCHANTMENT_FIELDS.REQUIRED_SKILL_RANK,
+      ),
     });
   }
 
@@ -370,6 +441,7 @@ export function parseDictDbcTables(
 
   return {
     itemSets,
+    itemEnchants,
     achievements,
     achievementCategories,
     achievementCriteria: criteriaRows,
@@ -391,6 +463,7 @@ export async function extractDictDbcTables(dbcSource: DbcSource): Promise<{
 }> {
   const [
     itemSet,
+    spellItemEnchantment,
     achievement,
     achievementCategory,
     achievementCriteria,
@@ -404,6 +477,7 @@ export async function extractDictDbcTables(dbcSource: DbcSource): Promise<{
     spellIcon,
   ] = await Promise.all([
     dbcSource.open(ITEM_SET_LAYOUT),
+    dbcSource.open(SPELL_ITEM_ENCHANTMENT_LAYOUT),
     dbcSource.open(ACHIEVEMENT_LAYOUT),
     dbcSource.open(ACHIEVEMENT_CATEGORY_LAYOUT),
     dbcSource.open(ACHIEVEMENT_CRITERIA_LAYOUT),
@@ -417,10 +491,11 @@ export async function extractDictDbcTables(dbcSource: DbcSource): Promise<{
     dbcSource.open(SPELL_ICON_LAYOUT),
   ]);
 
-  // 指纹列宽 64：ItemSet 全量指纹 + 其余 11 个文件各自前 8 位再整体哈希
+  // 指纹列宽 64：ItemSet 全量指纹 + 其余 12 个文件各自前 8 位再整体哈希
   const miscFingerprint = createHash('sha256')
     .update(
       [
+        spellItemEnchantment,
         achievement,
         achievementCategory,
         achievementCriteria,
@@ -442,6 +517,7 @@ export async function extractDictDbcTables(dbcSource: DbcSource): Promise<{
   return {
     tables: parseDictDbcTables(
       itemSet,
+      spellItemEnchantment,
       achievement,
       achievementCategory,
       achievementCriteria,
@@ -457,6 +533,7 @@ export async function extractDictDbcTables(dbcSource: DbcSource): Promise<{
     dbcFingerprint: `DT:${itemSet.fingerprint},misc:${miscFingerprint}`,
     sourceCounts: {
       itemSets: itemSet.table.rowCount,
+      itemEnchants: spellItemEnchantment.table.rowCount,
       achievements: achievement.table.rowCount,
       factions: faction.table.rowCount,
       titles: charTitles.table.rowCount,
