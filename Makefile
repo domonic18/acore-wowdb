@@ -79,3 +79,7 @@ mcp-token: ## 执行 MCP 令牌 CLI（示例：make mcp-token ARGS="list"）
 
 config: ## 执行运行期系统配置 CLI（示例：make config ARGS="list"；写入 / 删除 / 令牌见 help）
 	pnpm --filter @acore-wowdb/server run config -- $(ARGS)
+
+edge-purge: ## 清理 EdgeOne 边缘缓存（生产 sync 切表后必跑：make edge-purge ARGS="/api/v1/"；单个 URL：ARGS="--type url /embed/power.js"）
+	@[ -d scripts/edge/node_modules ] || (cd scripts/edge && npm ci --silent)
+	node scripts/edge/purge.mjs $(ARGS)

@@ -1,0 +1,13 @@
+{
+  "name": "acore-wowdb-edge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "EdgeOne 运维工具：清理边缘缓存（独立 npm 工具，不进 pnpm workspace）",
+  "scripts": {
+    "purge": "node purge.mjs"
+  },
+  "dependencies": {
+    "tencentcloud-sdk-nodejs-teo": "4.1.367"
+  }
+}

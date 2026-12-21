@@ -47,7 +47,6 @@ tooltipRouter.use('/tooltip', openTooltipCors);
 tooltipRouter.get('/tooltip/batch', async (req, res) => {
   const { keys } = batchQuerySchema.parse(req.query);
   const summaries = await getTooltipBatch(keys);
-  res.setHeader('Cache-Control', 'public, max-age=300');
   res.json(summaries);
 });
 
@@ -62,6 +61,5 @@ tooltipRouter.get('/tooltip/:type/:id', async (req, res) => {
   };
 
   const payload = await getTooltip(entityType, id, params);
-  res.setHeader('Cache-Control', 'public, max-age=300');
   res.json(payload);
 });

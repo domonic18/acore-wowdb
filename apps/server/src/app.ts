@@ -7,7 +7,9 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 
 import { assetOrigin } from './config/env.js';
+import { apiCacheControl } from './middleware/api-cache.js';
 import { blockDisguisedBots } from './middleware/bot-block.js';
+import { edgeCompression } from './middleware/edge-compression.js';
 import { requireEdgeOrigin, trustEdgeClientIp } from './middleware/edge-origin.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { httpLogger } from './middleware/logger.js';
@@ -101,6 +103,11 @@ export function createApp(options?: CreateAppOptions): Express {
   app.use(express.json({ limit: '64kb' }));
 
   app.use(healthzRouter);
+  // /api/v1 经 CDN 回源的响应无条件 gzip（函数网关把 Accept-Encoding 改写成 identity，标准协商永远不压缩）；
+  // 静态文件不在此列——EO 智能压缩已对它们生效（br / gzip）且回源几乎全 HIT
+  app.use('/api/v1', edgeCompression);
+  // /api/v1 的 200 响应在 EdgeOne 节点缓存（数据只在 sync 切表时变化，切表后 make edge-purge）
+  app.use('/api/v1', apiCacheControl);
   app.use('/api/v1', apiRouter);
   // 服务流量导出（契约 v1）：令牌未配置时 next() 落到下方 /api JSON 404，等价于功能关闭
   app.use('/api/internal', internalTrafficRouter);

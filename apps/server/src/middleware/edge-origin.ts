@@ -10,7 +10,7 @@ export const EDGE_ORIGIN_TOKEN_HEADER = 'x-edge-origin-token';
 /** EdgeOne「存储客户端请求 IP 的头部」规则写入的头（set 语义，客户端自带的同名头在回源时被覆盖） */
 export const EDGE_CLIENT_IP_HEADER = 'eo-client-ip';
 
-function matchesEdgeOriginToken(req: Request): boolean {
+export function matchesEdgeOriginToken(req: Request): boolean {
   const { edgeOriginTokenHash } = peekSystemConfig();
   if (edgeOriginTokenHash === '') {
     return false;
