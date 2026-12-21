@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -276,5 +276,39 @@ describe('SearchPage', () => {
 
     expect(screen.getByText('请输入关键词开始搜索。')).toBeTruthy();
     expect(urls).toEqual([]);
+  });
+
+  it('当搜索落定且无命中时应经防抖上报搜索词 beacon（empty=true）', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL, init?: RequestInit) => {
+        const href = String(url);
+        calls.push({ url: href, init });
+        const body = href.includes('/api/v1/beacon')
+          ? {}
+          : href.includes('/search/overview')
+            ? { groups: [] }
+            : { total: 0, page: 1, pageSize: 20, items: [] };
+        return { ok: true, json: async () => body } as unknown as Response;
+      }),
+    );
+
+    renderPage('/search?q=不存在');
+
+    expect(await screen.findByText('未找到匹配结果。')).toBeTruthy();
+    await waitFor(
+      () => {
+        expect(calls.some((call) => call.url.includes('/api/v1/beacon'))).toBe(true);
+      },
+      { timeout: 2500 },
+    );
+    const beacon = calls.find((call) => call.url.includes('/api/v1/beacon'));
+    expect(beacon?.init).toMatchObject({ method: 'POST', keepalive: true });
+    expect(JSON.parse(String(beacon?.init?.body))).toEqual({
+      type: 'search',
+      q: '不存在',
+      empty: true,
+    });
   });
 });

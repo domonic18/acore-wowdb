@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   TRAFFIC_KINDS,
+  trafficBusinessHourSchema,
+  trafficBusinessSchema,
   trafficDayRowSchema,
   trafficExportSchema,
   trafficHourRowSchema,
@@ -76,5 +78,57 @@ describe('trafficExportSchema', () => {
 
   it('当枚举生产者 kind 时应与契约顺序一致', () => {
     expect(TRAFFIC_KINDS).toEqual(['page', 'api', 'tooltip', 'embed', 'mcp', 'static', 'other']);
+  });
+
+  it('当旧生产者不输出 business 段时应仍可解析且 business 为 undefined', () => {
+    const parsed = trafficExportSchema.parse(SAMPLE);
+    expect(parsed.business).toBeUndefined();
+  });
+
+  it('当带 business 业务段时应完整解析小时桶与北京日', () => {
+    const business = {
+      hours: [
+        {
+          hour: '2026-12-18T01:00:00.000Z',
+          partial: false,
+          pv: 5,
+          pages: [{ page: '/item/19019', pv: 3 }],
+          features: [{ feature: 'item', pv: 3 }],
+          terms: [{ term: '灰烬使者', pv: 2, emptyPv: 1 }],
+        },
+      ],
+      days: [{ day: '2026-12-18', pv: 5, uv: 2 }],
+    };
+    const parsed = trafficExportSchema.parse({ ...SAMPLE, business });
+    expect(parsed.business).toEqual(business);
+  });
+
+  it('当 business 节字段越界时应拒绝', () => {
+    expect(
+      trafficBusinessSchema.safeParse({
+        hours: [],
+        days: [{ day: '2026/12/18', pv: 1, uv: 1 }],
+      }).success,
+    ).toBe(false);
+    expect(
+      trafficBusinessHourSchema.safeParse({
+        hour: '2026-12-18T01:00:00.000Z',
+        partial: false,
+        pv: -1,
+        pages: [],
+        features: [],
+        terms: [],
+      }).success,
+    ).toBe(false);
+    expect(
+      trafficBusinessHourSchema.safeParse({
+        hour: '2026-12-18T01:00:00.000Z',
+        partial: false,
+        pv: 1,
+        pages: [{ page: '/items', pv: 1 }],
+        features: [{ feature: 'item', pv: 1 }],
+        terms: [{ term: 'a'.repeat(65), pv: 1, emptyPv: 0 }],
+      }).success,
+    ).toBe(false);
   });
 });

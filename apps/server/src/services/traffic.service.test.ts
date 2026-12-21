@@ -81,6 +81,8 @@ function createFakeRedis() {
       }
       case 'pfcount':
         return state.hll.get(key)?.size ?? 0;
+      case 'get':
+        return null;
       default:
         throw new Error(`unexpected command ${command}`);
     }
@@ -108,6 +110,10 @@ function createFakeRedis() {
         commands.push(['pfcount', args]);
         return chain;
       },
+      get(...args: unknown[]) {
+        commands.push(['get', args]);
+        return chain;
+      },
       exec: async () => commands.map(([command, args]) => [null, apply(command, args)]),
     };
     return chain;
@@ -132,6 +138,7 @@ describe('classifyRequest', () => {
   it.each([
     ['/healthz', null],
     ['/api/internal/traffic', null],
+    ['/api/v1/beacon', null],
     ['/api/mcp', { kind: 'mcp', route: '*' }],
     ['/api/v1/tooltip/item/25', { kind: 'tooltip', route: 'item' }],
     ['/api/v1/items?x=1', { kind: 'api', route: 'items' }],

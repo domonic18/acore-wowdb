@@ -16,26 +16,41 @@ const PAYLOAD: TrafficExport = {
   service: 'acore-wowdb',
   generatedAt: '2026-12-18T03:05:00.000Z',
   range: { from: '2026-12-17T03:00:00.000Z', to: '2026-12-18T03:00:00.000Z' },
-  hours: [
-    {
-      hour: '2026-12-18T01:00:00.000Z',
-      partial: false,
-      rows: [
-        { kind: 'page', route: 'item', status: 2, bot: false, pv: 300 },
-        { kind: 'page', route: 'item', status: 4, bot: true, pv: 10 },
-        { kind: 'api', route: 'items', status: 2, bot: false, pv: 90 },
-      ],
-    },
-    {
-      hour: '2026-12-18T02:00:00.000Z',
-      partial: true,
-      rows: [{ kind: 'tooltip', route: 'item', status: 2, bot: false, pv: 50 }],
-    },
-  ],
-  days: [
-    { day: '2026-12-18', kind: 'page', route: '*', bot: false, uv: 45 },
-    { day: '2026-12-18', kind: 'page', route: '*', bot: true, uv: 7 },
-  ],
+  hours: [],
+  days: [],
+  business: {
+    hours: [
+      {
+        hour: '2026-12-18T01:00:00.000Z',
+        partial: false,
+        pv: 300,
+        pages: [
+          { page: '/item/19019', pv: 200 },
+          { page: '/items', pv: 100 },
+        ],
+        features: [
+          { feature: 'item', pv: 250 },
+          { feature: 'search', pv: 30 },
+        ],
+        terms: [
+          { term: '灰烬使者', pv: 3, emptyPv: 1 },
+          { term: 'Thunderfury', pv: 2, emptyPv: 0 },
+        ],
+      },
+      {
+        hour: '2026-12-18T02:00:00.000Z',
+        partial: true,
+        pv: 50,
+        pages: [{ page: '/npc/25', pv: 50 }],
+        features: [{ feature: 'npc', pv: 50 }],
+        terms: [],
+      },
+    ],
+    days: [
+      { day: '2026-12-17', pv: 120, uv: 40 },
+      { day: '2026-12-18', pv: 350, uv: 45 },
+    ],
+  },
 };
 
 function renderPage() {
@@ -59,7 +74,6 @@ function stubFetch(status: number, body: unknown = PAYLOAD) {
   return fetchMock;
 }
 
-// 汇总卡与表格会出现相同数字（如 2xx = 440），按标签取相邻的值节点
 function statValue(label: string): string {
   return screen.getByText(label).nextElementSibling?.textContent ?? '';
 }
@@ -88,7 +102,7 @@ describe('TrafficAdminPage 令牌门禁', () => {
     fireEvent.change(screen.getByLabelText('导出令牌'), { target: { value: `  ${TOKEN}  ` } });
     fireEvent.click(screen.getByRole('button', { name: '验证并查看' }));
 
-    expect(await screen.findByText('热门路由')).toBeTruthy();
+    expect(await screen.findByText('热门页面')).toBeTruthy();
     expect(sessionStorage.getItem(TRAFFIC_TOKEN_STORAGE_KEY)).toBe(TOKEN);
 
     const [url, init] = fetchMock.mock.calls[0] as [URL, RequestInit];
@@ -99,46 +113,49 @@ describe('TrafficAdminPage 令牌门禁', () => {
   });
 });
 
-describe('TrafficAdminPage 统计展示', () => {
+describe('TrafficAdminPage 业务统计展示', () => {
   beforeEach(() => {
     sessionStorage.setItem(TRAFFIC_TOKEN_STORAGE_KEY, TOKEN);
   });
 
-  it('当载荷正常时应渲染汇总、类别表、路由表与每小时柱状图', async () => {
+  it('当载荷正常时应渲染业务汇总、热门页面、功能使用、搜索词与每日访问', async () => {
     stubFetch(200);
 
     renderPage();
 
-    expect(await screen.findByText('按类别')).toBeTruthy();
-    // 总请求 300 + 10 + 90 + 50 = 450，真人 440，爬虫 10
-    expect(statValue('请求总数')).toBe('450');
-    expect(statValue('真人请求')).toBe('440');
-    expect(statValue('爬虫请求')).toBe('10');
-    expect(statValue('爬虫占比')).toBe('2.2%');
-    expect(statValue('日 UV 合计（真人）')).toBe('45');
+    expect(await screen.findByText('热门页面')).toBeTruthy();
+    // 总 PV 300 + 50 = 350；日 UV 40 + 45 = 85；搜索 3 + 2 = 5，无结果 1；最新日 PV / UV = 350 / 45
+    expect(statValue('页面访问（PV）')).toBe('350');
+    expect(statValue('日 UV 合计')).toBe('85');
+    expect(statValue('搜索次数')).toBe('5');
+    expect(statValue('无结果搜索')).toBe('1');
+    expect(statValue('最新日 PV / UV')).toBe('350 / 45');
 
-    const kindRows = screen.getAllByRole('row').map((row) => row.textContent ?? '');
-    expect(kindRows.some((text) => text.includes('页面') && text.includes('310'))).toBe(true);
-    expect(kindRows.some((text) => text.includes('接口') && text.includes('90'))).toBe(true);
-    expect(kindRows.some((text) => text.includes('浮窗') && text.includes('50'))).toBe(true);
+    const rows = screen.getAllByRole('row').map((row) => row.textContent ?? '');
+    // 热门页面跨小时合并：/item/19019 200、/items 100、/npc/25 50
+    expect(rows.some((text) => text.includes('/item/19019') && text.includes('200'))).toBe(true);
+    expect(rows.some((text) => text.includes('/items') && text.includes('100'))).toBe(true);
+    expect(rows.some((text) => text.includes('/npc/25') && text.includes('50'))).toBe(true);
+    // 功能使用：实体类型映射为业务大类名，search 映射为「搜索」
+    expect(rows.some((text) => text.includes('物品') && text.includes('250'))).toBe(true);
+    expect(rows.some((text) => text.includes('NPC') && text.includes('50'))).toBe(true);
+    expect(rows.some((text) => text.includes('搜索') && text.includes('30'))).toBe(true);
+    // 搜索词原始文本 + 次数 + 无结果次数
+    expect(
+      rows.some((text) => text.includes('灰烬使者') && text.includes('3') && text.includes('1')),
+    ).toBe(true);
+    expect(rows.some((text) => text.includes('Thunderfury') && text.includes('2'))).toBe(true);
 
-    // 页面与浮窗都落在 item 路由 → 两行 /item
-    expect(screen.getAllByText('/item')).toHaveLength(2);
-    expect(screen.getByText('/items')).toBeTruthy();
-    expect(screen.getByText('2xx')).toBeTruthy();
-    expect(screen.getByText('4xx')).toBeTruthy();
+    expect(screen.getByText('每日访问（北京时间）')).toBeTruthy();
+    expect(screen.getByText('2026-12-17')).toBeTruthy();
     expect(screen.getByText('2026-12-18')).toBeTruthy();
-    expect(screen.getByText('每日访客（UTC）')).toBeTruthy();
 
-    const chart = screen.getByRole('img', { name: '每小时请求' });
+    const chart = screen.getByRole('img', { name: '每小时页面访问' });
     const bars = chart.querySelectorAll('[title]');
     // 区间宽度 24 小时 = 24 个整点桶，末桶是计数中的当前小时
     expect(bars.length).toBe(24);
     const titles = Array.from(bars).map((bar) => bar.getAttribute('title') ?? '');
-    // 01:00 桶：真人 300 + 90，爬虫 10；02:00 桶计数中
-    expect(titles.some((title) => title.includes('真人 390') && title.includes('爬虫 10'))).toBe(
-      true,
-    );
+    expect(titles.some((title) => title.includes('PV 300'))).toBe(true);
     expect(titles.some((title) => title.includes('计数中'))).toBe(true);
   });
 
@@ -146,7 +163,7 @@ describe('TrafficAdminPage 统计展示', () => {
     const fetchMock = stubFetch(200);
 
     renderPage();
-    await screen.findByText('按类别');
+    await screen.findByText('热门页面');
 
     fireEvent.click(screen.getByRole('button', { name: '7 天' }));
     await waitFor(() => {
@@ -191,8 +208,17 @@ describe('TrafficAdminPage 统计展示', () => {
     });
   });
 
-  it('当区间内无数据时应显示空态', async () => {
-    stubFetch(200, { ...PAYLOAD, hours: [], days: [] });
+  it('当区间内无业务数据时应显示空态', async () => {
+    stubFetch(200, { ...PAYLOAD, business: { hours: [], days: [] } });
+
+    renderPage();
+
+    expect(await screen.findByText('区间内没有数据')).toBeTruthy();
+  });
+
+  it('当旧载荷缺少 business 段时应按空数据处理而不崩溃', async () => {
+    const { business: _omitted, ...legacy } = PAYLOAD;
+    stubFetch(200, legacy);
 
     renderPage();
 
@@ -203,7 +229,7 @@ describe('TrafficAdminPage 统计展示', () => {
     stubFetch(200);
 
     renderPage();
-    await screen.findByText('按类别');
+    await screen.findByText('热门页面');
     fireEvent.click(screen.getByRole('button', { name: /退出/ }));
 
     expect(screen.getByRole('heading', { name: '输入导出令牌' })).toBeTruthy();

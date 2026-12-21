@@ -1,5 +1,6 @@
 import { Router, type IRouter } from 'express';
 
+import { beaconRouter } from './beacon.route.js';
 import { dictRouter } from './dict.route.js';
 import { itemsRouter } from './items.route.js';
 import { mountsRouter } from './mounts.route.js';
@@ -14,6 +15,7 @@ import { zonesRouter } from './zones.route.js';
 
 export const apiRouter: IRouter = Router();
 
+apiRouter.use(beaconRouter);
 apiRouter.use(siteRouter);
 apiRouter.use(itemsRouter);
 apiRouter.use(npcsRouter);

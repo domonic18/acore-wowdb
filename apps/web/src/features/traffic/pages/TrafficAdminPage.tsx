@@ -1,8 +1,14 @@
+import { ENTITY_TYPES, type EntityType } from '@acore-wowdb/shared';
 import { BarChart3, LogOut, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { ApiError } from '../../../lib/api';
-import { useLocale, type MessageKey, type MessageParams } from '../../../lib/i18n';
+import {
+  ENTITY_TYPE_LABEL_KEYS,
+  useLocale,
+  type MessageKey,
+  type MessageParams,
+} from '../../../lib/i18n';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { Button } from '../../../components/ui/Button';
 import { Chip } from '../../../components/ui/Chip';
@@ -15,7 +21,6 @@ import { SkeletonRows } from '../../../components/ui/Skeleton';
 import { useTrafficExport } from '../hooks';
 import {
   buildRange,
-  formatRoute,
   summarizeTraffic,
   TRAFFIC_RANGE_OPTIONS,
   type TrafficRangeHours,
@@ -32,21 +37,27 @@ const RANGE_LABEL_KEYS: Readonly<
   168: 'traffic.range.7d',
 };
 
-/** 契约要求消费者容忍未知 kind：已知值取字典，其余统一显示「未知」 */
-const KIND_LABEL_KEYS: Readonly<Record<string, MessageKey>> = {
-  page: 'traffic.kind.page',
-  api: 'traffic.kind.api',
-  tooltip: 'traffic.kind.tooltip',
-  embed: 'traffic.kind.embed',
-  mcp: 'traffic.kind.mcp',
-  static: 'traffic.kind.static',
-  other: 'traffic.kind.other',
+/** 非实体页面功能（实体类型功能由 shared 的 ENTITY_TYPES → i18n 实体名映射） */
+const SPECIAL_FEATURE_LABEL_KEYS: Readonly<Record<string, MessageKey>> = {
+  search: 'traffic.feature.search',
+  compare: 'traffic.feature.compare',
+  home: 'traffic.feature.home',
+  other: 'traffic.feature.other',
 };
 
-const ROUTE_TABLE_LIMIT = 20;
+const OTHER_TERM_SENTINEL = '__other__';
+const TABLE_ROW_LIMIT = 20;
 
-function kindLabel(t: (key: MessageKey, params?: MessageParams) => string, kind: string): string {
-  return t(KIND_LABEL_KEYS[kind] ?? 'traffic.kind.unknown');
+function featureLabel(
+  t: (key: MessageKey, params?: MessageParams) => string,
+  feature: string,
+): string {
+  const special = SPECIAL_FEATURE_LABEL_KEYS[feature];
+  if (special !== undefined) return t(special);
+  if ((ENTITY_TYPES as readonly string[]).includes(feature)) {
+    return t(ENTITY_TYPE_LABEL_KEYS[feature as EntityType]);
+  }
+  return t('traffic.feature.unknown');
 }
 
 function StatCard({ label, value }: { readonly label: string; readonly value: string }) {
@@ -59,7 +70,7 @@ function StatCard({ label, value }: { readonly label: string; readonly value: st
 }
 
 /**
- * 后台统计页（隐藏路由，不进导航）：直接消费服务端的契约 v1 导出端点，
+ * 后台业务统计页（隐藏路由，不进导航）：消费服务端的契约 v1 导出端点里的 business 段，
  * 令牌由运营者手动输入、只住 sessionStorage；404 表示服务端未配置令牌（功能关闭）。
  */
 export function TrafficAdminPage() {
@@ -108,6 +119,9 @@ export function TrafficAdminPage() {
 
   const summary = query.data === undefined ? null : summarizeTraffic(query.data);
   const formatNumber = (value: number) => value.toLocaleString(locale);
+  const hasData =
+    summary !== null && (summary.totalPv > 0 || summary.searchCount > 0 || summary.days.length > 0);
+  const featureTotal = summary === null ? 0 : summary.features.reduce((sum, f) => sum + f.pv, 0);
 
   return (
     <section className="space-y-5">
@@ -195,77 +209,93 @@ export function TrafficAdminPage() {
           />
         )}
 
-      {summary !== null && query.error === null && summary.totalPv === 0 && (
+      {summary !== null && query.error === null && !hasData && (
         <EmptyState title={t('traffic.empty.title')} description={t('traffic.empty.description')} />
       )}
 
-      {summary !== null && query.error === null && summary.totalPv > 0 && (
+      {summary !== null && query.error === null && hasData && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <StatCard label={t('traffic.summary.pv')} value={formatNumber(summary.totalPv)} />
-            <StatCard label={t('traffic.summary.pvHuman')} value={formatNumber(summary.humanPv)} />
-            <StatCard label={t('traffic.summary.pvBot')} value={formatNumber(summary.botPv)} />
+            <StatCard label={t('traffic.summary.uv')} value={formatNumber(summary.totalUv)} />
             <StatCard
-              label={t('traffic.summary.botShare')}
-              value={`${(summary.botShare * 100).toFixed(1)}%`}
+              label={t('traffic.summary.search')}
+              value={formatNumber(summary.searchCount)}
             />
-            <StatCard label={t('traffic.summary.uv')} value={formatNumber(summary.humanUv)} />
+            <StatCard
+              label={t('traffic.summary.emptySearch')}
+              value={formatNumber(summary.emptySearchCount)}
+            />
+            <StatCard
+              label={t('traffic.summary.latestDay')}
+              value={
+                summary.latestDay === null
+                  ? '—'
+                  : `${formatNumber(summary.latestDay.pv)} / ${formatNumber(summary.latestDay.uv)}`
+              }
+            />
           </div>
 
           <Section
             title={t('traffic.hourly.title')}
             action={
-              <span className="flex items-center gap-3 text-[11px]">
-                <span className="flex items-center gap-1">
-                  <span aria-hidden="true" className="h-2 w-2 rounded-sm bg-gold" />
-                  {t('traffic.hourly.human')}
-                </span>
-                <span className="flex items-center gap-1">
-                  <span aria-hidden="true" className="h-2 w-2 rounded-sm bg-ink-muted/60" />
-                  {t('traffic.hourly.bot')}
-                </span>
-                <span className="text-ink-muted">· {t('traffic.hourly.partial')}</span>
-              </span>
+              <span className="text-[11px] text-ink-muted">· {t('traffic.hourly.partial')}</span>
             }
           >
             <TrafficHourlyBars points={summary.hourly} />
           </Section>
 
           <div className="grid gap-5 lg:grid-cols-2">
-            <Section title={t('traffic.byKind.title')}>
+            <Section
+              title={t('traffic.pages.title')}
+              count={summary.pages.length > TABLE_ROW_LIMIT ? `top ${TABLE_ROW_LIMIT}` : undefined}
+            >
               <DataTable
                 columns={[
-                  { label: t('traffic.col.kind') },
+                  { label: t('traffic.col.page') },
                   { label: t('traffic.col.pv'), align: 'right' },
                   { label: t('traffic.col.share'), align: 'right' },
                 ]}
               >
-                {summary.kinds.map((kind) => (
-                  <tr key={kind.kind} className={TR_CLASS}>
-                    <td className={TD_NAME_CLASS}>{kindLabel(t, kind.kind)}</td>
+                {summary.pages.slice(0, TABLE_ROW_LIMIT).map((page) => (
+                  <tr key={page.page} className={TR_CLASS}>
+                    <td className={TD_NAME_CLASS}>{page.page}</td>
                     <td className={`${TD_CLASS} text-right tabular-nums`}>
-                      {formatNumber(kind.pv)}
+                      {formatNumber(page.pv)}
                     </td>
                     <td className={`${TD_CLASS} text-right tabular-nums`}>
-                      {(kind.share * 100).toFixed(1)}%
+                      {summary.totalPv === 0
+                        ? '0.0%'
+                        : `${((page.pv / summary.totalPv) * 100).toFixed(1)}%`}
                     </td>
                   </tr>
                 ))}
               </DataTable>
             </Section>
 
-            <Section title={t('traffic.byStatus.title')}>
+            <Section
+              title={t('traffic.features.title')}
+              count={
+                summary.features.length > TABLE_ROW_LIMIT ? `top ${TABLE_ROW_LIMIT}` : undefined
+              }
+            >
               <DataTable
                 columns={[
-                  { label: t('traffic.col.status') },
-                  { label: t('traffic.col.pv'), align: 'right' },
+                  { label: t('traffic.col.feature') },
+                  { label: t('traffic.col.count'), align: 'right' },
+                  { label: t('traffic.col.share'), align: 'right' },
                 ]}
               >
-                {summary.statuses.map((status) => (
-                  <tr key={status.status} className={TR_CLASS}>
-                    <td className={TD_NAME_CLASS}>{status.status}xx</td>
+                {summary.features.slice(0, TABLE_ROW_LIMIT).map((feature) => (
+                  <tr key={feature.feature} className={TR_CLASS}>
+                    <td className={TD_NAME_CLASS}>{featureLabel(t, feature.feature)}</td>
                     <td className={`${TD_CLASS} text-right tabular-nums`}>
-                      {formatNumber(status.pv)}
+                      {formatNumber(feature.pv)}
+                    </td>
+                    <td className={`${TD_CLASS} text-right tabular-nums`}>
+                      {featureTotal === 0
+                        ? '0.0%'
+                        : `${((feature.pv / featureTotal) * 100).toFixed(1)}%`}
                     </td>
                   </tr>
                 ))}
@@ -273,26 +303,28 @@ export function TrafficAdminPage() {
             </Section>
           </div>
 
-          {summary.routes.length > 0 && (
+          {summary.terms.length > 0 && (
             <Section
-              title={t('traffic.byRoute.title')}
-              count={
-                summary.routes.length > ROUTE_TABLE_LIMIT ? `top ${ROUTE_TABLE_LIMIT}` : undefined
-              }
+              title={t('traffic.terms.title')}
+              count={summary.terms.length > TABLE_ROW_LIMIT ? `top ${TABLE_ROW_LIMIT}` : undefined}
             >
               <DataTable
                 columns={[
-                  { label: t('traffic.col.kind') },
-                  { label: t('traffic.col.route') },
-                  { label: t('traffic.col.pv'), align: 'right' },
+                  { label: t('traffic.col.term') },
+                  { label: t('traffic.col.count'), align: 'right' },
+                  { label: t('traffic.col.emptyCount'), align: 'right' },
                 ]}
               >
-                {summary.routes.slice(0, ROUTE_TABLE_LIMIT).map((route) => (
-                  <tr key={`${route.kind}|${route.route}`} className={TR_CLASS}>
-                    <td className={TD_CLASS}>{kindLabel(t, route.kind)}</td>
-                    <td className={TD_NAME_CLASS}>{formatRoute(route.route)}</td>
+                {summary.terms.slice(0, TABLE_ROW_LIMIT).map((term) => (
+                  <tr key={term.term} className={TR_CLASS}>
+                    <td className={TD_NAME_CLASS}>
+                      {term.term === OTHER_TERM_SENTINEL ? t('traffic.term.other') : term.term}
+                    </td>
                     <td className={`${TD_CLASS} text-right tabular-nums`}>
-                      {formatNumber(route.pv)}
+                      {formatNumber(term.pv)}
+                    </td>
+                    <td className={`${TD_CLASS} text-right tabular-nums`}>
+                      {formatNumber(term.emptyPv)}
                     </td>
                   </tr>
                 ))}
@@ -305,18 +337,18 @@ export function TrafficAdminPage() {
               <DataTable
                 columns={[
                   { label: t('traffic.col.day') },
-                  { label: t('traffic.col.uvHuman'), align: 'right' },
-                  { label: t('traffic.col.uvBot'), align: 'right' },
+                  { label: t('traffic.col.pv'), align: 'right' },
+                  { label: t('traffic.col.uv'), align: 'right' },
                 ]}
               >
                 {summary.days.map((day) => (
                   <tr key={day.day} className={TR_CLASS}>
                     <td className={TD_NAME_CLASS}>{day.day}</td>
                     <td className={`${TD_CLASS} text-right tabular-nums`}>
-                      {formatNumber(day.human)}
+                      {formatNumber(day.pv)}
                     </td>
                     <td className={`${TD_CLASS} text-right tabular-nums`}>
-                      {formatNumber(day.bot)}
+                      {formatNumber(day.uv)}
                     </td>
                   </tr>
                 ))}
