@@ -6,9 +6,9 @@ import { pinoHttp } from 'pino-http';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
-import { sanitizeLoggedHeaders, serializeRequest } from './logger.js';
+import { LOG_REDACT, sanitizeLoggedHeaders, serializeRequest } from './logger.js';
 
-function captureApp() {
+function captureApp(redact: typeof LOG_REDACT | undefined = undefined) {
   const lines: string[] = [];
   const stream = new Writable({
     write(chunk, _encoding, callback) {
@@ -19,7 +19,7 @@ function captureApp() {
   const app = express();
   app.use(
     pinoHttp({
-      logger: pino({ level: 'info' }, stream),
+      logger: pino({ level: 'info', redact }, stream),
       serializers: { req: serializeRequest },
     }),
   );
@@ -64,6 +64,21 @@ describe('访问日志请求头脱敏', () => {
     });
     expect(JSON.stringify(entry)).not.toContain('x-scf-private');
     expect(JSON.stringify(entry)).not.toContain('secret@db');
+  });
+
+  it('当请求带 CDN 回源令牌头时应以 [redacted] 占位落日志而不是明文', async () => {
+    const { app, lines } = captureApp(LOG_REDACT);
+
+    await request(app)
+      .get('/probe')
+      .set('X-Edge-Origin-Token', 'edge-origin-secret-0123456789')
+      .set('eo-client-ip', '203.0.113.7')
+      .expect(200);
+
+    const entry = await firstRequestLog(lines);
+    expect(entry.req.headers['x-edge-origin-token']).toBe('[redacted]');
+    expect(entry.req.headers['eo-client-ip']).toBe('203.0.113.7');
+    expect(JSON.stringify(entry)).not.toContain('edge-origin-secret');
   });
 
   it.each([
