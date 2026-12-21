@@ -30,7 +30,7 @@
 | `packages/db` | `@acore-wowdb/db` | 39 张表 PostgreSQL DDL + Kysely 强类型 + 权威表清单 + 连接串解析 `parsePgUrl` | [packages/db/CLAUDE.md](packages/db/CLAUDE.md) |
 | `e2e` | `@acore-wowdb/e2e` | 顶层 Playwright 端到端测试（规划中：当前仅 healthz 冒烟脚手架） | —（规则同 `docs/arch/04`） |
 | `docker/` | — | `Dockerfile`（SCF 单镜像）+ `postgres/`（派生库镜像：PG 16 + pg_bigm + 三库初始化）+ `world-mysql/`（可选的本地 `acore_world` 源库 init：MySQL 8.0 + 只读账号，compose profile `world-mysql`）+ 生产/开发 compose | `docs/arch/05` |
-| `scripts/` | — | `deploy/`（SCF 更新镜像）、`backup/`（pg_dump 逻辑备份）、`dev/`（`world-import.sh` 向本地源库导入 AzerothCore SQL） | `docs/arch/05` |
+| `scripts/` | — | `deploy/`（SCF 更新镜像）、`edge/`（EdgeOne 清边缘缓存：独立 npm 工具，生产 sync 切表后自动调用）、`backup/`（pg_dump 逻辑备份）、`dev/`（`world-import.sh` 向本地源库导入 AzerothCore SQL） | `docs/arch/05` |
 | `workspace/` | — | 宿主机持久化（bind mount，9 子目录各带 `.gitkeep`：postgres / redis / dbc / mpq / cache / backups / logs / world-mysql / assets） | `docs/arch/05` |
 
 **新增或重命名一级代码目录时，必须在同一提交内同步**：本表、`docs/arch/00` 目录树、`pnpm-workspace.yaml`。
@@ -61,7 +61,8 @@ make up                # 启动本地全栈容器模拟栈（app + postgres + re
 make down              # 停止本地全栈容器模拟栈
 make logs              # 查看本地全栈容器日志
 make mcp-token         # MCP 令牌 CLI（ARGS="create|list|rotate|revoke|stats|cleanup ..."）
-make config            # 运行期系统配置 CLI（wowdb_sys_config：list / set / unset / set-traffic-token）
+make config            # 运行期系统配置 CLI（wowdb_sys_config：list / set / unset / set-traffic-token / set-edge-origin-token）
+make edge-purge        # 清理 EdgeOne 边缘缓存（生产 sync 切表后：ARGS="/api/v1/"；单个 URL：ARGS="--type url /embed/power.js"）
 make backup            # PostgreSQL 逻辑备份 + 14 天清理
 ```
 
