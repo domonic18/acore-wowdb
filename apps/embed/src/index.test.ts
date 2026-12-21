@@ -136,6 +136,29 @@ describe('bootstrap', () => {
     expect(document.getElementById(TOOLTIP_HOST_ID)).toBeNull();
   });
 
+  it('响应形状不符契约时静默降级，不渲染也不向宿主抛错', async () => {
+    // 接入方的 API 拦截 / 反向代理可能把 tooltip 请求改写成通用列表响应（ranking 实测踩过）
+    const { urls, fetchImpl } = stubFetch(() => ({ success: true, count: 0, data: [] }));
+    const anchor = link({ href: `${BASE}/item/49623` });
+    const rejections: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      rejections.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+
+    api = bootstrap(options(), SCRIPT_SRC, document, fetchImpl);
+    hover(anchor);
+    await vi.advanceTimersByTimeAsync(200);
+    // 切回真实计时并跨一个宏任务，让 Node 把可能存在的 unhandledRejection 发出来
+    vi.useRealTimers();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    process.off('unhandledRejection', onUnhandled);
+
+    expect(urls).toEqual([`${BASE}/api/v1/tooltip/item/49623`]);
+    expect(rejections).toEqual([]);
+    expect(document.getElementById(TOOLTIP_HOST_ID)).toBeNull();
+  });
+
   it('destroy 后不再响应悬停', async () => {
     const { urls, fetchImpl } = stubFetch(() => PAYLOAD);
     const anchor = link({ href: `${BASE}/item/49623` });

@@ -52,7 +52,7 @@ scripts/limits.mjs     # GZIP_LIMIT 唯一真相源（15360 字节；配 limits.
 ### 架构强制项（违反视为事故级）
 
 1. **禁止 `innerHTML` / `outerHTML` / `document.write`**（ESLint 静态拦截）：所有文本走 `textContent`，所有结构走 `createElement`。
-2. **绝不向宿主页面抛错**：网络失败、JSON 异常、接口 4xx/5xx 一律静默降级（返回 `null` / 空数组），Tooltip 不显示即可。
+2. **绝不向宿主页面抛错**：网络失败、JSON 异常、接口 4xx/5xx、**响应形状不符契约**（接入方反向代理 / 拦截可能把 tooltip 请求改写成通用响应）一律静默降级（返回 `null` / 空数组），Tooltip 不显示即可。`client.ts` 是唯一的外部 JSON 入口：`getJson` 返回 `unknown`，由 `isTooltipPayload` / `isTooltipBatchSummary` 按 SDK 实际消费字段（`nameZh` / `quality` / `lines[].text`、摘要 `key`）校验后才进缓存 / 返回；`renderer` / `enhance` 只接收已校验的强类型对象，不得再各自兜底。
 3. **只扫本服链接**：`baseUrl` 由 `document.currentScript.src` 推导（或显式覆写）；未推导成功时只认显式 `data-wowdb`，避免误增强宿主自身链接。
 4. **图标 URL 只接受宿主显式配置的 `iconBaseUrl` 前缀**，未配置则不渲染任何图标（拼装 `iconBaseUrl.replace(/\/+$/, '') + '/' + encodeURIComponent(icon) + '.webp'`）。图标源与主站同一份 COS 资产（`wowdb-sync assets upload` 同步 acore-resouces 整库，公共读、一年 immutable 缓存，**不开 Referer 防盗链**以便第三方站点渲染），接入方配置 `iconBaseUrl: 'https://assets.lokta.cn/wowdb/icons'`（基址须含 `/icons`），只需改此配置，SDK 不发版。
 5. **幂等**：重复 `refreshLinks()`、多次批量返回都不得重复插图标 / 重复改名 / 重复着色（靠 `data-wowdb-*` 标记位保证）。
