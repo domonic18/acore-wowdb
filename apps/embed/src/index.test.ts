@@ -172,6 +172,33 @@ describe('bootstrap', () => {
     expect(urls).toEqual([]);
   });
 
+  it('data-wowdb="off" 的链接全程不接入：不进批量增强、不打标、悬停不请求', async () => {
+    const { urls, fetchImpl } = stubFetch(() => [
+      { key: 'item:49623', nameZh: '影之哀伤', quality: 6, icon: 'inv_axe' },
+    ]);
+    const anchor = link({ href: `${BASE}/item/49623`, 'data-wowdb': 'off' });
+
+    api = bootstrap(
+      options({
+        colorLinks: true,
+        iconizeLinks: true,
+        iconBaseUrl: 'https://cdn.example.com/wowdb/',
+      }),
+      SCRIPT_SRC,
+      document,
+      fetchImpl,
+    );
+    await vi.advanceTimersByTimeAsync(50);
+    expect(anchor.hasAttribute('data-wowdb-key')).toBe(false);
+    expect(anchor.getAttribute('data-wowdb-colored')).toBeNull();
+    expect(anchor.querySelector('img')).toBeNull();
+
+    hover(anchor);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(urls).toEqual([]);
+    expect(document.getElementById(TOOLTIP_HOST_ID)).toBeNull();
+  });
+
   it('浮窗头部图标应优先取载荷 iconUrl，宿主零配置也出图', async () => {
     const iconUrl = 'https://assets.example.test/wowdb/icons/inv_axe.webp';
     const { fetchImpl } = stubFetch(() => ({ ...PAYLOAD, iconUrl }));
