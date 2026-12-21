@@ -171,4 +171,42 @@ describe('bootstrap', () => {
     await vi.advanceTimersByTimeAsync(200);
     expect(urls).toEqual([]);
   });
+
+  it('浮窗头部图标应优先取载荷 iconUrl，宿主零配置也出图', async () => {
+    const iconUrl = 'https://assets.example.test/wowdb/icons/inv_axe.webp';
+    const { fetchImpl } = stubFetch(() => ({ ...PAYLOAD, iconUrl }));
+    const anchor = link({ href: `${BASE}/item/49623` });
+
+    api = bootstrap(options(), SCRIPT_SRC, document, fetchImpl);
+    hover(anchor);
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(
+      document
+        .getElementById(TOOLTIP_HOST_ID)
+        ?.shadowRoot?.querySelector('.tip img.icon')
+        ?.getAttribute('src'),
+    ).toBe(iconUrl);
+  });
+
+  it('载荷无 iconUrl 时头部图标应回退宿主 iconBaseUrl（旧服务端兼容）', async () => {
+    const { fetchImpl } = stubFetch(() => ({ ...PAYLOAD, iconUrl: 'javascript:alert(1)' }));
+    const anchor = link({ href: `${BASE}/item/49623` });
+
+    api = bootstrap(
+      options({ iconBaseUrl: 'https://cdn.example.com/wowdb/icons' }),
+      SCRIPT_SRC,
+      document,
+      fetchImpl,
+    );
+    hover(anchor);
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(
+      document
+        .getElementById(TOOLTIP_HOST_ID)
+        ?.shadowRoot?.querySelector('.tip img.icon')
+        ?.getAttribute('src'),
+    ).toBe('https://cdn.example.com/wowdb/icons/inv_axe.webp');
+  });
 });

@@ -16,7 +16,6 @@ import {
 
 /** 尚无任何管道写入的业务表：对应实体接入时从本清单移除并加入某张 *_SCOPE_TABLES，本测试随之收紧 */
 const UNSCOPED_CONTENT_TABLES: readonly string[] = [
-  'wowdb_item_enchants',
   'wowdb_item_random_enchants',
   'wowdb_scaling_stats',
 ];

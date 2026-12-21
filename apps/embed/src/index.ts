@@ -35,6 +35,11 @@ function readOptions(): EmbedOptions {
   };
 }
 
+function iconUrlOf(icon: string, iconBaseUrl: string | undefined): string | undefined {
+  if (!iconBaseUrl || !icon) return undefined;
+  return `${iconBaseUrl.replace(/\/+$/, '')}/${encodeURIComponent(icon)}.webp`;
+}
+
 function enhance(
   anchor: HTMLAnchorElement,
   summary: TooltipBatchSummary,
@@ -46,14 +51,14 @@ function enhance(
     anchor.setAttribute('data-wowdb-colored', '1');
   }
 
-  if (
-    options.iconizeLinks &&
-    options.iconBaseUrl &&
-    summary.icon &&
-    anchor.getAttribute('data-wowdb-iconized') !== '1'
-  ) {
+  // 链接图标化只认宿主显式配置的 iconBaseUrl，与浮窗头部图标（载荷 iconUrl）是两套来源
+  const linkIconUrl =
+    options.iconizeLinks && anchor.getAttribute('data-wowdb-iconized') !== '1'
+      ? iconUrlOf(summary.icon, options.iconBaseUrl)
+      : undefined;
+  if (linkIconUrl) {
     const icon = doc.createElement('img');
-    icon.src = `${options.iconBaseUrl.replace(/\/+$/, '')}/${encodeURIComponent(summary.icon)}.webp`;
+    icon.src = linkIconUrl;
     icon.width = 16;
     icon.height = 16;
     icon.alt = '';
@@ -128,7 +133,11 @@ export function bootstrap(
     const type = key.slice(0, separator);
     const id = Number(key.slice(separator + 1));
     const payload = await client.get(type, id, anchor.getAttribute('data-wowdb-query') ?? '');
-    if (payload) renderer.show(payload, anchor);
+    if (payload) {
+      // 头部图标优先服务端下发的绝对地址（已由 client 校验），旧服务端兼容回退宿主 iconBaseUrl
+      const iconUrl = payload.iconUrl ?? iconUrlOf(payload.icon, options.iconBaseUrl);
+      renderer.show(payload, anchor, iconUrl);
+    }
   }
 
   const onPointerOver = (event: PointerEvent): void => {

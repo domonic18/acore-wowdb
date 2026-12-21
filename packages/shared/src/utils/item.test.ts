@@ -7,6 +7,7 @@ import {
   getItemClassName,
   getItemSide,
   getItemSetTypeName,
+  getItemSlotAndType,
   getItemSubclassName,
   getItemSubText,
   getInventoryTypeName,
@@ -14,6 +15,50 @@ import {
   getSourceTypeMask,
   getStatTypeName,
 } from './item.js';
+
+describe('getItemSlotAndType', () => {
+  it.each([
+    // 影之哀伤 49623：双手斧（inventory_type 17）
+    ['双手武器', 2, 1, 17, '双手', '斧', 'Two-Hand', 'Axe'],
+    // 槽位缺失时回退到子类隐含的单双手
+    ['单手武器槽位缺失', 2, 0, 0, '单手', '斧', 'One-Hand', 'Axe'],
+    // 主手武器（inventory_type 21）
+    ['主手武器', 2, 7, 21, '主手', '剑', 'Main Hand', 'Sword'],
+    // 弓没有单双手语义，只出武器类；匕首按槽位 13 带单手
+    ['弓', 2, 2, 15, '弓', '', 'Bow', ''],
+    ['匕首', 2, 15, 13, '单手', '匕首', 'One-Hand', 'Dagger'],
+    // 护甲：左槽位、右材质
+    ['板甲头', 4, 4, 1, '头部', '板甲', 'Head', 'Plate'],
+    ['布甲胸', 4, 1, 5, '胸部', '布甲', 'Chest', 'Cloth'],
+    // 杂项护甲：子类名无意义，只出槽位
+    ['项链', 4, 0, 2, '颈部', '', 'Neck', ''],
+    ['戒指', 4, 0, 11, '手指', '', 'Finger', ''],
+    ['披风', 4, 0, 16, '背部', '', 'Back', ''],
+    // 盾牌子类名与槽位相同，只出一列
+    ['盾牌', 4, 6, 14, '盾牌', '', 'Shield', ''],
+    // 其余大类有槽位才出行
+    ['容器', 1, 0, 18, '容器', '', 'Bag', ''],
+    ['圣物', 4, 7, 28, '圣物', '圣契', 'Relic', 'Libram'],
+  ] as const)(
+    '当物品为「%s」（class %i / subclass %i / inv %i）时应返回「%s」｜「%s」',
+    (_case, itemClass, itemSubclass, inventoryType, slot, type, slotEn, typeEn) => {
+      expect(getItemSlotAndType(itemClass, itemSubclass, inventoryType, 'zh-CN')).toEqual({
+        slot,
+        type,
+      });
+      expect(getItemSlotAndType(itemClass, itemSubclass, inventoryType, 'en-US')).toEqual({
+        slot: slotEn,
+        type: typeEn,
+      });
+    },
+  );
+
+  it('当物品没有槽位也没有可显示的类型时应返回 null', () => {
+    expect(getItemSlotAndType(0, 1, 0, 'zh-CN')).toBeNull();
+    expect(getItemSlotAndType(7, 0, 0, 'zh-CN')).toBeNull();
+    expect(getItemSlotAndType(2, 99, 0, 'zh-CN')).toBeNull();
+  });
+});
 
 describe('getItemSide', () => {
   it.each([

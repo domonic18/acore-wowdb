@@ -4,8 +4,8 @@ import type { CarryOverOwners } from './carry-over.js';
 
 /**
  * 物品闭环（M1a-1）参与影子表与原子切换的表。
- * 全部实体 *_SCOPE_TABLES 的并集覆盖 CONTENT_TABLES 35 张中除 wowdb_item_enchants /
- * wowdb_item_random_enchants / wowdb_scaling_stats（尚无管道写入）外的 32 张，缺口由 scope.test.ts 钉住；
+ * 全部实体 *_SCOPE_TABLES 的并集覆盖 CONTENT_TABLES 35 张中除 wowdb_item_random_enchants /
+ * wowdb_scaling_stats（尚无管道写入）外的 33 张，缺口由 scope.test.ts 钉住；
  * 新表接入时挂到对应实体的清单，不得游离在 scope 之外。
  */
 export const ITEM_SCOPE_TABLES = [
@@ -129,11 +129,12 @@ export const SPELL_CARRY_OVER_OWNERS: CarryOverOwners = {
 export type SpellScopeTable = (typeof SPELL_SCOPE_TABLES)[number];
 
 /**
- * 字典闭环（阶段 5）：套装 / 成就（含分类 / 标准）/ 阵营 / 头衔 / 货币 / 事件 + 检索行。
+ * 字典闭环（阶段 5）：套装 / 物品附魔（SpellItemEnchantment 整表）/ 成就（含分类 / 标准）/ 阵营 / 头衔 / 货币 / 事件 + 检索行。
  * 共享 wowdb_search_index（achievement / item_set / faction / title / currency / event / skill），必须携带他方行 carry-over。
  */
 export const DICT_SCOPE_TABLES = [
   'wowdb_item_sets',
+  'wowdb_item_enchants',
   'wowdb_achievements',
   'wowdb_achievement_categories',
   'wowdb_achievement_criteria',

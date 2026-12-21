@@ -74,3 +74,28 @@ export function formatPercent(value: number, digits = 2): string {
   const trimmed = fixed.includes('.') ? fixed.replace(/\.?0+$/, '') : fixed;
   return `${trimmed}%`;
 }
+
+/**
+ * 80 级每 1% 所需评级（客户端 CombatRating + gtOCTRegenMS 算出；ItemModType 键：
+ * 31 命中 / 32 爆击 / 36 急速 / 37 精准 / 44 护甲穿透 / 35 韧性 / 13 躲闪 / 14 招架 / 15 格挡）。
+ */
+export const RATING_PER_PERCENT_LEVEL_80: Readonly<Record<number, number>> = {
+  31: 26.232,
+  32: 45.91,
+  36: 32.79,
+  37: 8.2,
+  44: 13.995,
+  35: 28.75,
+  13: 39.35,
+  14: 49.18,
+  15: 16.89,
+};
+
+/** 评级类属性 → 80 级换算百分比（「2.48%」， Wowhead 评级小字口径）；非评级类属性返回 null */
+export function formatRatingPercent(statType: number, value: number): string | null {
+  const perPercent = RATING_PER_PERCENT_LEVEL_80[statType];
+  if (perPercent === undefined || !Number.isFinite(value)) {
+    return null;
+  }
+  return formatPercent(value / perPercent);
+}

@@ -827,6 +827,20 @@ export const PLAYER_CLASS_MASK_NAMES_EN: Readonly<Record<number, string>> = {
   1024: 'Druid',
 };
 
+/** 玩家职业色（3.3.5a 客户端 RAID_CLASS_COLORS），按 ChrClasses.dbc 职业 ID 索引（3.3.5 无 10） */
+export const PLAYER_CLASS_COLORS: Readonly<Record<number, string>> = {
+  1: '#c79c6e',
+  2: '#f58cba',
+  3: '#abd473',
+  4: '#fff569',
+  5: '#ffffff',
+  6: '#c41f3b',
+  7: '#0070de',
+  8: '#69ccf0',
+  9: '#9482c9',
+  11: '#ff7d0a',
+};
+
 /** 玩家种族位掩码（SharedDefines.h Races：1 人类 … 1024 德莱尼；3.3.5 无狼人 / 地精位） */
 export const PLAYER_RACE_MASK_NAMES_ZH: Readonly<Record<number, string>> = {
   1: '人类',
@@ -1062,4 +1076,27 @@ export const REACTION_NAMES_EN: Readonly<Record<Reaction, string>> = {
   friendly: 'Friendly',
   neutral: 'Neutral',
   hostile: 'Hostile',
+};
+
+/** 阵营声望等级（SharedDefines.h ReputationRank 0–7，物品 / 配方的 requiredReputationRank） */
+export const REPUTATION_RANK_NAMES_ZH: Readonly<Record<number, string>> = {
+  0: '仇恨',
+  1: '敌对',
+  2: '冷淡',
+  3: '中立',
+  4: '友善',
+  5: '尊敬',
+  6: '崇敬',
+  7: '崇拜',
+};
+
+export const REPUTATION_RANK_NAMES_EN: Readonly<Record<number, string>> = {
+  0: 'Hated',
+  1: 'Hostile',
+  2: 'Unfriendly',
+  3: 'Neutral',
+  4: 'Friendly',
+  5: 'Honored',
+  6: 'Revered',
+  7: 'Exalted',
 };
