@@ -1,4 +1,4 @@
-import type { TrafficExport, TrafficHourBucket } from '@acore-wowdb/shared';
+import type { TrafficExport } from '@acore-wowdb/shared';
 
 import type { TrafficRange } from './api';
 
@@ -19,45 +19,42 @@ export interface HourlyPoint {
   /** 本地时间 HH:00，供横轴显示 */
   readonly label: string;
   readonly partial: boolean;
-  readonly human: number;
-  readonly bot: number;
-  readonly total: number;
-}
-
-export interface KindShare {
-  readonly kind: string;
-  readonly pv: number;
-  readonly share: number;
-}
-
-export interface RouteCount {
-  readonly kind: string;
-  readonly route: string;
   readonly pv: number;
 }
 
-export interface StatusCount {
-  readonly status: number;
+export interface PageCount {
+  readonly page: string;
   readonly pv: number;
+}
+
+export interface FeatureCount {
+  readonly feature: string;
+  readonly pv: number;
+}
+
+export interface TermCount {
+  readonly term: string;
+  readonly pv: number;
+  readonly emptyPv: number;
 }
 
 export interface DayCount {
-  /** UTC 自然日 */
+  /** 北京自然日 YYYY-MM-DD */
   readonly day: string;
-  readonly human: number;
-  readonly bot: number;
+  readonly pv: number;
+  readonly uv: number;
 }
 
 export interface TrafficSummary {
   readonly totalPv: number;
-  readonly humanPv: number;
-  readonly botPv: number;
-  readonly botShare: number;
-  readonly humanUv: number;
+  readonly totalUv: number;
+  readonly searchCount: number;
+  readonly emptySearchCount: number;
+  readonly latestDay: DayCount | null;
   readonly hourly: HourlyPoint[];
-  readonly kinds: KindShare[];
-  readonly routes: RouteCount[];
-  readonly statuses: StatusCount[];
+  readonly pages: PageCount[];
+  readonly features: FeatureCount[];
+  readonly terms: TermCount[];
   readonly days: DayCount[];
 }
 
@@ -65,21 +62,30 @@ export function formatHourLabel(iso: string): string {
   return `${String(new Date(iso).getHours()).padStart(2, '0')}:00`;
 }
 
-function bucketTotals(bucket: TrafficHourBucket): { human: number; bot: number } {
-  let human = 0;
-  let bot = 0;
-  for (const row of bucket.rows) {
-    if (row.bot) bot += row.pv;
-    else human += row.pv;
-  }
-  return { human, bot };
-}
-
-/** 把契约载荷拍平成看板所需的各组数据；小时序列按区间补零，保证柱状图连续 */
+/** 把契约业务口径拍平成看板数据：小时序列按区间补零，页面 / 功能 / 搜索词跨小时累加 */
 export function summarizeTraffic(payload: TrafficExport): TrafficSummary {
-  const byHour = new Map<string, { partial: boolean; human: number; bot: number }>();
-  for (const bucket of payload.hours) {
-    byHour.set(bucket.hour, { partial: bucket.partial, ...bucketTotals(bucket) });
+  const business = payload.business ?? { hours: [], days: [] };
+  const byHour = new Map<string, { partial: boolean; pv: number }>();
+  const pagePv = new Map<string, number>();
+  const featurePv = new Map<string, number>();
+  const termPv = new Map<string, { pv: number; emptyPv: number }>();
+  let totalPv = 0;
+
+  for (const bucket of business.hours) {
+    totalPv += bucket.pv;
+    byHour.set(bucket.hour, { partial: bucket.partial, pv: bucket.pv });
+    for (const page of bucket.pages) {
+      pagePv.set(page.page, (pagePv.get(page.page) ?? 0) + page.pv);
+    }
+    for (const feature of bucket.features) {
+      featurePv.set(feature.feature, (featurePv.get(feature.feature) ?? 0) + feature.pv);
+    }
+    for (const term of bucket.terms) {
+      const entry = termPv.get(term.term) ?? { pv: 0, emptyPv: 0 };
+      entry.pv += term.pv;
+      entry.emptyPv += term.emptyPv;
+      termPv.set(term.term, entry);
+    }
   }
 
   const hourly: HourlyPoint[] = [];
@@ -87,77 +93,44 @@ export function summarizeTraffic(payload: TrafficExport): TrafficSummary {
   for (let time = Date.parse(payload.range.from); time < to; time += HOUR_MS) {
     const hour = new Date(time).toISOString();
     const point = byHour.get(hour);
-    const human = point?.human ?? 0;
-    const bot = point?.bot ?? 0;
     hourly.push({
       hour,
       label: formatHourLabel(hour),
       partial: point?.partial ?? false,
-      human,
-      bot,
-      total: human + bot,
+      pv: point?.pv ?? 0,
     });
   }
 
-  const kindPv = new Map<string, number>();
-  const routePv = new Map<string, number>();
-  const statusPv = new Map<number, number>();
-  let humanPv = 0;
-  let botPv = 0;
-  for (const bucket of payload.hours) {
-    for (const row of bucket.rows) {
-      kindPv.set(row.kind, (kindPv.get(row.kind) ?? 0) + row.pv);
-      if (row.route !== '*') {
-        const key = `${row.kind}|${row.route}`;
-        routePv.set(key, (routePv.get(key) ?? 0) + row.pv);
-      }
-      statusPv.set(row.status, (statusPv.get(row.status) ?? 0) + row.pv);
-      if (row.bot) botPv += row.pv;
-      else humanPv += row.pv;
-    }
+  const terms: TermCount[] = [...termPv]
+    .map(([term, entry]) => ({ term, pv: entry.pv, emptyPv: entry.emptyPv }))
+    .sort((a, b) => b.pv - a.pv || b.emptyPv - a.emptyPv || a.term.localeCompare(b.term));
+  let searchCount = 0;
+  let emptySearchCount = 0;
+  for (const term of terms) {
+    searchCount += term.pv;
+    emptySearchCount += term.emptyPv;
   }
-  const totalPv = humanPv + botPv;
 
-  const dayMap = new Map<string, { human: number; bot: number }>();
-  let humanUv = 0;
-  for (const row of payload.days) {
-    const entry = dayMap.get(row.day) ?? { human: 0, bot: 0 };
-    if (row.bot) entry.bot += row.uv;
-    else {
-      entry.human += row.uv;
-      humanUv += row.uv;
-    }
-    dayMap.set(row.day, entry);
-  }
+  const days: DayCount[] = [...business.days]
+    .map((day) => ({ day: day.day, pv: day.pv, uv: day.uv }))
+    .sort((a, b) => a.day.localeCompare(b.day));
+  let totalUv = 0;
+  for (const day of days) totalUv += day.uv;
 
   return {
     totalPv,
-    humanPv,
-    botPv,
-    botShare: totalPv === 0 ? 0 : botPv / totalPv,
-    humanUv,
+    totalUv,
+    searchCount,
+    emptySearchCount,
+    latestDay: days[days.length - 1] ?? null,
     hourly,
-    kinds: [...kindPv]
-      .map(([kind, pv]) => ({ kind, pv, share: totalPv === 0 ? 0 : pv / totalPv }))
-      .sort((a, b) => b.pv - a.pv),
-    routes: [...routePv]
-      .map(([key, pv]) => {
-        const [kind, route] = key.split('|');
-        return { kind: kind ?? '', route: route ?? '', pv };
-      })
-      .sort((a, b) => b.pv - a.pv),
-    statuses: [...statusPv]
-      .map(([status, pv]) => ({ status, pv }))
-      .sort((a, b) => a.status - b.status),
-    days: [...dayMap]
-      .map(([day, entry]) => ({ day, human: entry.human, bot: entry.bot }))
-      .sort((a, b) => a.day.localeCompare(b.day)),
+    pages: [...pagePv]
+      .map(([page, pv]) => ({ page, pv }))
+      .sort((a, b) => b.pv - a.pv || a.page.localeCompare(b.page)),
+    features: [...featurePv]
+      .map(([feature, pv]) => ({ feature, pv }))
+      .sort((a, b) => b.pv - a.pv || a.feature.localeCompare(b.feature)),
+    terms,
+    days,
   };
-}
-
-/** 路由短名的展示形式：home → `/`，其余加前导斜杠，通配保持 `*` */
-export function formatRoute(route: string): string {
-  if (route === '*') return route;
-  if (route === 'home') return '/';
-  return `/${route}`;
 }

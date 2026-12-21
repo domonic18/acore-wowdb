@@ -23,6 +23,7 @@ import { AppError } from '../errors/app-error.js';
 import { logger } from '../middleware/logger.js';
 import { extractBearerToken, sha256Hex, sha256HexMatches } from './crypto-helpers.js';
 import { getSystemConfig, isSystemConfigDegraded } from './system-config.service.js';
+import { exportBusinessTraffic } from './traffic-business.service.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -176,6 +177,8 @@ export function classifyRequest(rawPathname: string): TrafficClassification | nu
   // req.path 已不含查询串；这里再剥一次，保证直接调用时也不把 ?x=1 混进路由短名
   const pathname = rawPathname.split('?', 1)[0] ?? rawPathname;
   if (pathname === '/healthz' || pathname.startsWith('/api/internal/')) return null;
+  // 业务统计 beacon 自行记录业务口径，不再混进技术请求计数
+  if (pathname === '/api/v1/beacon') return null;
   if (pathname === '/api/mcp') return { kind: 'mcp', route: TRAFFIC_ROUTE_WILDCARD };
   const segments = pathname.split('/').filter((segment) => segment.length > 0);
   if (pathname.startsWith('/api/v1/tooltip/')) {
@@ -385,6 +388,8 @@ export async function exportTraffic(range: TrafficRange, now = new Date()): Prom
     });
   });
 
+  const business = await exportBusinessTraffic(redis, range.from, range.to, now);
+
   return {
     version: 1,
     service: TRAFFIC_SERVICE_NAME,
@@ -392,5 +397,6 @@ export async function exportTraffic(range: TrafficRange, now = new Date()): Prom
     range: { from: range.from.toISOString(), to: range.to.toISOString() },
     hours,
     days,
+    business,
   };
 }

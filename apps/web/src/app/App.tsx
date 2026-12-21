@@ -34,6 +34,7 @@ import { TrafficAdminPage } from '../features/traffic/pages/TrafficAdminPage';
 import { ZoneDetailPage } from '../features/zones/pages/ZoneDetailPage';
 import { ZoneListPage } from '../features/zones/pages/ZoneListPage';
 import { AppShell } from './AppShell';
+import { PageBeacon } from './PageBeacon';
 import { ScrollToTop } from './ScrollToTop';
 import { LocaleProvider } from '../lib/i18n';
 import { queryClient } from './query-client';
@@ -44,6 +45,7 @@ export function App() {
       <BrowserRouter>
         <LocaleProvider>
           <ScrollToTop />
+          <PageBeacon />
           <AppShell>
             <Routes>
               <Route path="/" element={<HomePage />} />
