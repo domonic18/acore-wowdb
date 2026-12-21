@@ -104,6 +104,19 @@ jobs:
             pnpm --filter @acore-wowdb/sync start -- full --entities npcs,zones,objects,vendors,quests,spells,items,dict,models,previews --target ${{ inputs.target }}
           fi
 
+      # 服务端对 /api/v1 发 public, max-age=3600：切表后边缘最多陈旧 1h，这里主动清掉；staging 不经 EdgeOne 不清。
+      # 失败不把成功的同步标红（continue-on-error）——1h 后自然过期
+      - name: Purge Edge Cache / 清理边缘缓存
+        if: inputs.dry_run == false && inputs.target == 'production'
+        continue-on-error: true
+        working-directory: scripts/edge
+        env:
+          TENCENT_SECRET_ID: ${{ secrets.TENCENT_SECRET_ID }}
+          TENCENT_SECRET_KEY: ${{ secrets.TENCENT_SECRET_KEY }}
+        run: |
+          npm ci
+          node purge.mjs /api/v1/
+
       # 图标资产：源是 runner 本机的 acore-resouces（127.0.0.1:8000），进度记在 COS 的 wowdb/assets-manifest.json
       - name: Assets Upload / 图标上传
         if: inputs.dry_run == false && inputs.sync_assets
