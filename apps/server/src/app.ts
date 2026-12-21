@@ -96,8 +96,6 @@ export function createApp(options?: CreateAppOptions): Express {
   app.use(trafficTracker);
   // CDN 回源令牌校验（默认关闭）：开启后绕过 CDN 直打函数域名的请求一律 403，仍先计入统计
   app.use(requireEdgeOrigin);
-  // 经 CDN 回源的响应无条件 gzip（函数网关把 Accept-Encoding 改写成 identity，标准协商永远不压缩）
-  app.use(edgeCompression);
   // 伪装浏览器爬虫在计数之后拒绝（403 仍计入 bot 统计），且必须先于 MCP 与全部业务路由
   app.use(blockDisguisedBots);
   // MCP 端点自带 64 KiB 原始体解析与五重安全闸门（含分域 IP 限流），必须挂在全局 express.json 之前
@@ -105,6 +103,9 @@ export function createApp(options?: CreateAppOptions): Express {
   app.use(express.json({ limit: '64kb' }));
 
   app.use(healthzRouter);
+  // /api/v1 经 CDN 回源的响应无条件 gzip（函数网关把 Accept-Encoding 改写成 identity，标准协商永远不压缩）；
+  // 静态文件不在此列——EO 智能压缩已对它们生效（br / gzip）且回源几乎全 HIT
+  app.use('/api/v1', edgeCompression);
   // /api/v1 的 200 响应在 EdgeOne 节点缓存（数据只在 sync 切表时变化，切表后 make edge-purge）
   app.use('/api/v1', apiCacheControl);
   app.use('/api/v1', apiRouter);
