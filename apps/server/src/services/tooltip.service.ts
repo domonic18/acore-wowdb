@@ -276,17 +276,25 @@ function buildItemSpellLineText(spell: ItemSpellSlot, ctx: ItemTooltipContext): 
   return `${prefix}：${body}${suffixes.join('')}`;
 }
 
-function buildSocketLine(socketColor: number, gem: TooltipGemRef | undefined): TooltipLine {
+/** 宝石引用缺失（库里查不到该物品）时退回「宝石 #id」占位，与法术 / 附魔 / 套装口径一致 */
+function buildSocketLine(
+  socketColor: number,
+  gemId: number,
+  gem: TooltipGemRef | undefined,
+): TooltipLine {
   const slotName = SOCKET_COLOR_NAMES_ZH[socketColor] ?? '插槽';
   const line: TooltipLine = { text: slotName, color: COLOR_GRAY };
   const socketKey = SOCKET_COLOR_KEYS[socketColor];
   if (socketKey) line.socket = socketKey;
-  if (gem) {
-    line.text = `${slotName}：${gem.nameZh}`;
-    line.parts = [
-      { text: `${slotName}：` },
-      { text: gem.nameZh, color: qualityColorOf(gem.quality) },
-    ];
+  if (gemId > 0) {
+    const gemName = gem?.nameZh ?? `宝石 #${gemId}`;
+    line.text = `${slotName}：${gemName}`;
+    if (gem) {
+      line.parts = [
+        { text: `${slotName}：` },
+        { text: gemName, color: qualityColorOf(gem.quality) },
+      ];
+    }
   }
   return line;
 }
@@ -440,7 +448,7 @@ export function buildItemTooltipPayload(
   if (detail.sockets.length > 0) {
     detail.sockets.forEach((socket, index) => {
       const gemId = params?.gems?.[index] ?? 0;
-      lines.push(buildSocketLine(socket.color, gemId > 0 ? ctx.gems.get(gemId) : undefined));
+      lines.push(buildSocketLine(socket.color, gemId, gemId > 0 ? ctx.gems.get(gemId) : undefined));
     });
     if (detail.socketBonusSpellId > 0) {
       const enchant = ctx.enchants.get(detail.socketBonusSpellId);
