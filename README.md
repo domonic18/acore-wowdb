@@ -7,7 +7,7 @@
 ## 核心能力
 
 - **全量游戏资料库（深色魔兽主题）**：物品、套装、NPC、任务（含 DAG 任务链）、法术（含公式解析）、物体、成就、区域与副本（含多难度）、阵营、专业配方、坐骑与小宠物、头衔 / 货币 / 节日；数据可见性与实用度排序对标 `db.nfuwow.com/80/`
-- **对外悬浮 Tooltip（对标 Wowhead Hover Tips）**：独立零依赖脚本 `/embed/power.js`（≤ 15KB gzipped + Shadow DOM 样式隔离），任何外部网站及同生态站点一行脚本接入，悬停本服物品 / 法术 / 任务 / 成就链接即显纯游戏原版黑框卡片，支持 `data-wowdb`（`ench` / `gems` / `pcs`）与可 CDN 缓存的 `GET /api/v1/tooltip/batch` 批量链接增强
+- **对外悬浮 Tooltip（对标 Wowhead Hover Tips）**：独立零依赖脚本 `/embed/power.js`（≤ 15KB gzipped + Shadow DOM 样式隔离），任何外部网站及同生态站点一行脚本接入，悬停本服物品 / 法术 / 任务 / 成就链接即显纯游戏原版黑框卡片，支持 `data-wowdb`（`ench` / `gems` / `pcs`）与可 CDN 缓存的 `GET /api/v1/tooltip/batch` 批量链接增强；单条链接可标 `data-wowdb="off"` 显式退出（无 Tooltip、不图标化 / 着色，供自绘条目图的 UI 使用）
 - **交互工具与生态集成**：全站中英文实时搜索、刷新点交互地图、`?embed=1` iframe 无缝嵌入与高度上报协议、服务端 AoWoW 兼容 URL 重定向
 - **鉴权 MCP 服务**：单端点 `POST /api/mcp` 无状态 Streamable HTTP，多令牌静态 Bearer 鉴权（全 CLI 管理，无 Web 后台）+ 五重安全闸门 + 围绕装备 / 任务 / 坐骑强化的 **18 个只读白名单工具** + 同步审计
 

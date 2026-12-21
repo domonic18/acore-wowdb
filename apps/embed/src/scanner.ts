@@ -54,9 +54,17 @@ function parseDataAttr(anchor: HTMLAnchorElement, raw: string): LinkRef | null {
   };
 }
 
-/** 解析单个链接：本服语义路径优先走 href，显式 data-wowdb 可携带动态参数并覆盖 href */
+/** 链接级显式退出值：宿主对自绘 UI 的本服链接声明「不接入 SDK」（无 Tooltip、不图标化、不着色） */
+const OPT_OUT = 'off';
+
+/**
+ * 解析单个链接：本服语义路径优先走 href，显式 data-wowdb 可携带动态参数并覆盖 href。
+ * data-wowdb 一旦出现即为权威：值为 off 时显式退出，其余解析不出的值同样不回退 href
+ * （防把写错的键猜成别的实体）；退出锚定在字面量上，不依赖「非法值恰好被拒」。
+ */
 export function parseLink(anchor: HTMLAnchorElement, baseUrl: string): LinkRef | null {
   const data = anchor.getAttribute('data-wowdb');
+  if (data === OPT_OUT) return null;
   if (data !== null) return parseDataAttr(anchor, data);
 
   const href = anchor.getAttribute('href');
