@@ -56,6 +56,67 @@ export const trafficDayRowSchema = z.object({
 });
 export type TrafficDayRow = z.infer<typeof trafficDayRowSchema>;
 
+/**
+ * 业务口径（客户端 beacon 上报，服务端已剔除爬虫）：面向运营的页面 / 功能 / 搜索词统计。
+ * 与上方技术口径（请求级 kind|route）并行增量演进，消费方按需取用；business 为可选段，缺省视为无可展示数据。
+ * 小时桶按 UTC 整点切分、日 PV/UV 按北京时间自然日（UTC+8）切分——UV 用 HLL 近似去重（访客 = sha256(北京日|IP)）。
+ */
+export const trafficBusinessPageSchema = z.object({
+  /** 规范化页面路径：详情页保留实体 id（≤128 字符），未知路径归 `/other` */
+  page: z.string().min(1).max(128),
+  pv: nonNegative,
+});
+export type TrafficBusinessPage = z.infer<typeof trafficBusinessPageSchema>;
+
+export const trafficBusinessFeatureSchema = z.object({
+  /**
+   * 业务功能键：实体类型 token（item / npc / item_set / …）+ search / compare / home / other（≤32 字符）。
+   * pv = 功能使用次数：页面访问按路由映射到所属功能，另每次搜索执行计入 search（故各功能之和可大于页面 PV）。
+   */
+  feature: z.string().min(1).max(32),
+  pv: nonNegative,
+});
+export type TrafficBusinessFeature = z.infer<typeof trafficBusinessFeatureSchema>;
+
+export const trafficBusinessTermSchema = z.object({
+  /** 原始搜索词（去首尾空白并截断，≤64 字符） */
+  term: z.string().min(1).max(64),
+  pv: nonNegative,
+  /** 其中无结果（总览分组为空）的次数 */
+  emptyPv: nonNegative,
+});
+export type TrafficBusinessTerm = z.infer<typeof trafficBusinessTermSchema>;
+
+export const trafficBusinessHourSchema = z.object({
+  /** UTC 整点 ISO */
+  hour: z.string().min(1),
+  partial: z.boolean(),
+  /** 页面访问次数（不含搜索执行，等于 pages 之和） */
+  pv: nonNegative,
+  pages: z.array(trafficBusinessPageSchema),
+  features: z.array(trafficBusinessFeatureSchema),
+  terms: z.array(trafficBusinessTermSchema),
+});
+export type TrafficBusinessHour = z.infer<typeof trafficBusinessHourSchema>;
+
+export const trafficBusinessDaySchema = z.object({
+  /** 北京时间自然日 YYYY-MM-DD */
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** 当日页面访问次数（页面 beacon） */
+  pv: nonNegative,
+  /** 当日页面访问去重访客数（HLL 近似，访客 = sha256(北京日|IP)） */
+  uv: nonNegative,
+});
+export type TrafficBusinessDay = z.infer<typeof trafficBusinessDaySchema>;
+
+export const trafficBusinessSchema = z.object({
+  /** 只含有数据的小时 */
+  hours: z.array(trafficBusinessHourSchema),
+  /** 只含区间内有数据的日子 */
+  days: z.array(trafficBusinessDaySchema),
+});
+export type TrafficBusiness = z.infer<typeof trafficBusinessSchema>;
+
 export const trafficExportSchema = z.object({
   version: z.literal(TRAFFIC_CONTRACT_VERSION),
   service: z.string().min(1),
@@ -65,5 +126,7 @@ export const trafficExportSchema = z.object({
   hours: z.array(trafficHourBucketSchema),
   /** 只含区间内有数据的日子 */
   days: z.array(trafficDayRowSchema),
+  /** 业务口径（增量字段，旧生产者不输出） */
+  business: trafficBusinessSchema.optional(),
 });
 export type TrafficExport = z.infer<typeof trafficExportSchema>;

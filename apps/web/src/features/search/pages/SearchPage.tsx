@@ -1,5 +1,6 @@
 import { ENTITY_TYPES, PAGINATION, type EntityType, type SearchHit } from '@acore-wowdb/shared';
 import { Search } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { EntityLink } from '../../../components/EntityLink';
@@ -10,10 +11,15 @@ import { Pagination } from '../../../components/ui/Pagination';
 import { DataTable, TD_CLASS, TD_NAME_CLASS, TR_CLASS } from '../../../components/ui/Table';
 import { Tabs } from '../../../components/ui/Tabs';
 import { TextInput } from '../../../components/ui/TextInput';
+import { sendBeacon } from '../../../lib/beacon';
 import { ENTITY_TYPE_LABEL_KEYS, useLocale } from '../../../lib/i18n';
 import { totalPages as calcTotalPages } from '../../../lib/pagination';
+import { useDebouncedValue } from '../../../lib/use-debounced-value';
 import { usePageTitle } from '../../../lib/use-page-title';
 import { useSearch, useSearchOverview } from '../hooks';
+
+/** 输入停顿这么久且总览成功后才上报搜索词，避免把每个按键都算作一次搜索 */
+const SEARCH_BEACON_DEBOUNCE_MS = 800;
 
 function parseType(raw: string | null): EntityType | undefined {
   return raw && (ENTITY_TYPES as readonly string[]).includes(raw) ? (raw as EntityType) : undefined;
@@ -79,6 +85,19 @@ export function SearchPage() {
   const groups = overview.data ?? [];
   const totalPages = search.data ? calcTotalPages(search.data.total, search.data.pageSize) : 1;
   usePageTitle(trimmed ? t('search.titleWithQuery', { q: trimmed }) : t('search.title'));
+
+  const beaconKeyword = useDebouncedValue(trimmed, SEARCH_BEACON_DEBOUNCE_MS);
+  const reportedKeywordRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (trimmed === '') {
+      reportedKeywordRef.current = null;
+      return;
+    }
+    if (beaconKeyword !== trimmed || !overview.isSuccess) return;
+    if (reportedKeywordRef.current === trimmed) return;
+    reportedKeywordRef.current = trimmed;
+    sendBeacon({ type: 'search', q: trimmed, empty: (overview.data ?? []).length === 0 });
+  }, [trimmed, beaconKeyword, overview.isSuccess, overview.data]);
 
   function goToPage(nextPage: number) {
     const next = new URLSearchParams(params);

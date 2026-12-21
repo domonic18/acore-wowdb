@@ -38,12 +38,19 @@ vi.mock('../db/redis.js', () => ({
           commands.push(['pfcount', args]);
           return chain;
         },
+        get(...args: unknown[]) {
+          commands.push(['get', args]);
+          return chain;
+        },
         exec: async () =>
           commands.map(([command, args]) => {
             const key = String(args[0]);
             if (command === 'hgetall') {
               const hash = redisState.hashes.get(key);
               return [null, hash ? Object.fromEntries(hash) : {}];
+            }
+            if (command === 'get') {
+              return [null, null];
             }
             return [null, redisState.hll.get(key)?.size ?? 0];
           }),

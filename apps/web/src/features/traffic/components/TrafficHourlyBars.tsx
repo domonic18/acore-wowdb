@@ -2,22 +2,20 @@ import type { HourlyPoint } from '../model';
 import { useLocale } from '../../../lib/i18n';
 import { cn } from '../../../lib/cn';
 
-/** 每小时请求柱状图（纯 Tailwind 堆叠柱：真人在下金色、爬虫在上灰色）；计数中的小时半透明并标虚线框 */
+/** 每小时页面访问柱状图（纯 Tailwind 金色单柱）；计数中的小时半透明并标虚线框 */
 export function TrafficHourlyBars({ points }: { readonly points: readonly HourlyPoint[] }) {
-  const { t } = useLocale();
-  const max = Math.max(1, ...points.map((point) => point.total));
+  const { t, locale } = useLocale();
+  const max = Math.max(1, ...points.map((point) => point.pv));
   const step = points.length <= 24 ? 4 : points.length <= 72 ? 12 : 24;
 
   return (
     <div>
       <div className="flex h-32 items-end gap-px" role="img" aria-label={t('traffic.hourly.title')}>
         {points.map((point) => {
-          const human = (point.human / max) * 100;
-          const bot = (point.bot / max) * 100;
+          const height = (point.pv / max) * 100;
           const title = [
             point.label,
-            `${t('traffic.hourly.human')} ${point.human.toLocaleString()}`,
-            `${t('traffic.hourly.bot')} ${point.bot.toLocaleString()}`,
+            `${t('traffic.col.pv')} ${point.pv.toLocaleString(locale)}`,
             point.partial ? t('traffic.hourly.partial') : null,
           ]
             .filter((part) => part !== null)
@@ -32,11 +30,10 @@ export function TrafficHourlyBars({ points }: { readonly points: readonly Hourly
                 point.partial && 'border border-dashed border-ink-muted/40 opacity-60',
               )}
             >
-              {point.bot > 0 && <div className="bg-ink-muted/60" style={{ height: `${bot}%` }} />}
-              {point.human > 0 && (
+              {point.pv > 0 && (
                 <div
                   className="bg-gradient-to-t from-gold/45 to-gold"
-                  style={{ height: `${human}%` }}
+                  style={{ height: `${height}%` }}
                 />
               )}
             </div>
