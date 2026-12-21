@@ -66,6 +66,25 @@ const TABLES: DictDbcTables = {
       requiredSkillLevel: 0,
     },
   ],
+  // 本服 DBC 样本：3312 为普通加属性附魔、3741 为招架等级宝石（Src_itemID 42152，需珠宝加工 350）
+  itemEnchants: [
+    {
+      id: 3312,
+      nameZh: '+8 力量',
+      gemItemId: null,
+      effects: [{ effect: 5, pointsMin: 8, pointsMax: 8, arg: 4 }],
+      reqSkillId: 0,
+      reqSkillValue: 0,
+    },
+    {
+      id: 3741,
+      nameZh: '+34招架等级',
+      gemItemId: 42152,
+      effects: [{ effect: 5, pointsMin: 34, pointsMax: 34, arg: 14 }],
+      reqSkillId: 755,
+      reqSkillValue: 350,
+    },
+  ],
   achievementCategories: [
     { id: 81, parentId: null, nameZh: '光辉事迹', sortIndex: 0 },
     { id: 147, parentId: 81, nameZh: '声望', sortIndex: 2 },
@@ -316,6 +335,32 @@ describe('buildDictRecords · 字典域', () => {
     }).itemSets[0];
     expect(set?.class_mask).toBe(12);
     expect(set?.set_type).toBe('profession');
+  });
+
+  it('当组装物品附魔时应整表直落并保留宝石物品与效果槽位', () => {
+    const result = build();
+    expect(result.itemEnchants).toEqual([
+      {
+        id: 3312,
+        name_zh: '+8 力量',
+        name_en: '',
+        gem_item_id: null,
+        effects_json: [{ effect: 5, pointsMin: 8, pointsMax: 8, arg: 4 }],
+        req_skill_id: 0,
+        req_skill_value: 0,
+      },
+      {
+        id: 3741,
+        name_zh: '+34招架等级',
+        name_en: '',
+        gem_item_id: 42152,
+        effects_json: [{ effect: 5, pointsMin: 34, pointsMax: 34, arg: 14 }],
+        req_skill_id: 755,
+        req_skill_value: 350,
+      },
+    ]);
+    // 附魔表不依赖线上物品：宝石 42152 不在线上也不产生跳过计数
+    expect(result.skipped).not.toHaveProperty('missingEnchantRefs');
   });
 
   it('当成就为计数器 / 无标题 / 有前置 / 有父分类时应分别落屏蔽位、描述回退、前置 ID 与父分类', () => {

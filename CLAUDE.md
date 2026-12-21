@@ -6,7 +6,7 @@
 
 ## 1. 项目定位
 
-面向站点门户及本服生态的 **AzerothCore 3.3.5a（WLK 80 级）游戏数据库查询系统**（对标 `db.nfuwow.com/80/`）：以本服运行中 worldserver 的 `acore_world`（标准表）+ 3.3.5a 客户端 `.dbc`（同步器实际读取 47 个，注册表 `DBC_LAYOUTS`）为唯一数据源，提供
+面向站点门户及本服生态的 **AzerothCore 3.3.5a（WLK 80 级）游戏数据库查询系统**（对标 `db.nfuwow.com/80/`）：以本服运行中 worldserver 的 `acore_world`（标准表）+ 3.3.5a 客户端 `.dbc`（同步器实际读取 48 个，注册表 `DBC_LAYOUTS`）为唯一数据源，提供
 
 1. 深色魔兽主题的 Web 资料库（`apps/web` + `apps/server`）；
 2. 对外 Wowhead 风格悬浮 Tooltip SDK（`apps/embed` → `/embed/power.js`）；

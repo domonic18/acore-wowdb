@@ -111,6 +111,7 @@ describe('dict 管道真实库集成测试', () => {
 
     const [counts] = await wowDb.query<{
       item_sets: number;
+      item_enchants: number;
       achievements: number;
       search_achievements: number;
       categories: number;
@@ -131,6 +132,7 @@ describe('dict 管道真实库集成测试', () => {
     }>(
       `SELECT
          (SELECT COUNT(*) FROM wowdb_item_sets) AS item_sets,
+         (SELECT COUNT(*) FROM wowdb_item_enchants) AS item_enchants,
          (SELECT COUNT(*) FROM wowdb_achievements) AS achievements,
          (SELECT COUNT(*) FROM wowdb_search_index WHERE entity_type = 'achievement') AS search_achievements,
          (SELECT COUNT(*) FROM wowdb_achievement_categories) AS categories,
@@ -152,6 +154,15 @@ describe('dict 管道真实库集成测试', () => {
     );
     expect(Number(counts?.achievements)).toBe(DICT_LIMIT);
     expect(Number(counts?.search_achievements)).toBe(DICT_LIMIT);
+    // SpellItemEnchantment 整表直落（本服 2,656 行 > 抽样上限，按 ID 升序裁剪）；焦点行 1 `石化 3`：Effect 6 / 6 点
+    expect(Number(counts?.item_enchants)).toBe(DICT_LIMIT);
+    const [enchant] = await wowDb.query<{ name_zh: string; effects_json: unknown }>(
+      'SELECT name_zh, effects_json FROM wowdb_item_enchants WHERE id = 1',
+    );
+    expect(enchant?.name_zh).toBe('石化 3');
+    expect(asJson(enchant?.effects_json)).toEqual([
+      { effect: 6, pointsMin: 6, pointsMax: 6, arg: 0 },
+    ]);
     // 成就分类不随抽样裁剪；计数器成就（统计页）列表屏蔽但保留直达
     expect(Number(counts?.categories)).toBeGreaterThan(0);
     expect(Number(counts?.root_categories)).toBeGreaterThan(0);

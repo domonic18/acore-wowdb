@@ -21,6 +21,8 @@ export interface QualityGateInput {
   readonly expectedSpells?: number | null;
   /** ItemSet.dbc 行数（扣除预期跳过的空套装 / 部件全缺套装）；抽样模式或本轮未重建时传 null */
   readonly expectedItemSets?: number | null;
+  /** SpellItemEnchantment.dbc 行数（整表直落、无跳过）；抽样模式或本轮未重建时传 null */
+  readonly expectedItemEnchants?: number | null;
   /** Achievement.dbc 行数；抽样模式或本轮未重建时传 null */
   readonly expectedAchievements?: number | null;
   /** Faction.dbc 行数；抽样模式或本轮未重建时传 null */
@@ -89,12 +91,12 @@ export async function runQualityGate(
     return total > 0 ? hits / total : 1;
   };
 
-  /** 实体宽表通用检查：非空、行数下限、名称列非空率、主键唯一 */
+  /** 实体宽表通用检查：非空、行数下限、名称列非空率、主键唯一；nameColumn 传 null 跳过名称非空率（名称列非核心语义的表） */
   const checkEntityTable = async (
     table: string,
     label: string,
     expected: number | null,
-    nameColumn: 'name_zh' | 'title_zh' | 'name_male_zh' | 'name' = 'name_zh',
+    nameColumn: 'name_zh' | 'title_zh' | 'name_male_zh' | 'name' | null = 'name_zh',
     /** 行实体依赖线上他方表（套装部件 / 货币物品）时，抽样模式下线上表可能只是子集，空表降级为告警 */
     dependentOnLive = false,
   ): Promise<number> => {
@@ -110,14 +112,16 @@ export async function runQualityGate(
     if (expected !== null && rows < expected * MIN_SOURCE_RATIO) {
       errors.push(`${label}行数 ${rows} 低于源库 ${expected} 的 98%`);
     }
-    const nameRate = await rate(
-      `SELECT COUNT(*) AS cnt, COUNT(*) FILTER (WHERE ${nameColumn} <> '') AS hits FROM "${shadow}"`,
-    );
-    metrics[`${metricKey}_${nameColumn}_rate`] = Number(nameRate.toFixed(6));
-    if (nameRate < MIN_NAME_ZH_RATE) {
-      errors.push(
-        `${label} ${nameColumn} 非空率 ${nameRate.toFixed(4)} 低于 ${(MIN_NAME_ZH_RATE * 100).toFixed(1)}%`,
+    if (nameColumn !== null) {
+      const nameRate = await rate(
+        `SELECT COUNT(*) AS cnt, COUNT(*) FILTER (WHERE ${nameColumn} <> '') AS hits FROM "${shadow}"`,
       );
+      metrics[`${metricKey}_${nameColumn}_rate`] = Number(nameRate.toFixed(6));
+      if (nameRate < MIN_NAME_ZH_RATE) {
+        errors.push(
+          `${label} ${nameColumn} 非空率 ${nameRate.toFixed(4)} 低于 ${(MIN_NAME_ZH_RATE * 100).toFixed(1)}%`,
+        );
+      }
     }
     const duplicateIds = await count(
       `SELECT COUNT(*) AS cnt FROM (SELECT id FROM "${shadow}" GROUP BY id HAVING COUNT(*) > 1) d`,
@@ -361,6 +365,16 @@ export async function runQualityGate(
       input.expectedItemSets ?? null,
       'name_zh',
       true,
+    );
+  }
+
+  // SpellItemEnchantment 整表直落：名称非空率不作门禁（本服 DBC 有 1 条空名行），gem_item_id 悬空由服务端回退占位
+  if (includes('wowdb_item_enchants')) {
+    await checkEntityTable(
+      'wowdb_item_enchants',
+      '物品附魔',
+      input.expectedItemEnchants ?? null,
+      null,
     );
   }
 

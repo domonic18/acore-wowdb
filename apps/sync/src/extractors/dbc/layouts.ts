@@ -1506,6 +1506,66 @@ export const ITEM_SET_FIELDS = {
 } as const;
 
 /**
+ * SpellItemEnchantment.dbc（3.3.5.12340）列序。
+ * 物品 `socketBonusSpellId`、`spell` 附魔槽与浮窗 `ench` 参数指向的都是本表 ID（不是 Spell.dbc）；
+ * Src_itemID 非零的行是宝石 / 附魔物品对应的名称行，供浮窗把「附魔 #ID」「镶孔奖励」占位还原为名称。
+ * EffectPointsMin / Max 按有符号读（本服样本 1 `石化 3` / 2686 `+8 力量` / 3741 `+34招架等级` 与 .dbd 核对一致）。
+ * 来源：WoWDBDefs definitions/SpellItemEnchantment.dbd（BUILD 3.1.0.9767-3.3.5.12340），许可 CC BY-SA 4.0。
+ */
+export const SPELL_ITEM_ENCHANTMENT_LAYOUT: DbcLayout = {
+  name: 'SpellItemEnchantment',
+  build: '3.3.5.12340',
+  source: 'WoWDBDefs definitions/SpellItemEnchantment.dbd (BUILD 3.1.0.9767-3.3.5.12340)',
+  license: 'CC BY-SA 4.0',
+  fieldCount: 38,
+  recordSize: 152,
+  fields: [
+    { name: 'ID', type: 'uint32' },
+    { name: 'Charges', type: 'int32' },
+    ...Array.from({ length: 3 }, (_, i) => ({ name: `Effect_${i + 1}`, type: 'uint32' as const })),
+    ...Array.from({ length: 3 }, (_, i) => ({
+      name: `EffectPointsMin_${i + 1}`,
+      type: 'int32' as const,
+    })),
+    ...Array.from({ length: 3 }, (_, i) => ({
+      name: `EffectPointsMax_${i + 1}`,
+      type: 'int32' as const,
+    })),
+    ...Array.from({ length: 3 }, (_, i) => ({
+      name: `EffectArg_${i + 1}`,
+      type: 'uint32' as const,
+    })),
+    ...locstringFields('Name_lang'),
+    { name: 'ItemVisual', type: 'uint32' },
+    { name: 'Flags', type: 'uint32' },
+    { name: 'Src_itemID', type: 'uint32' },
+    { name: 'Condition_ID', type: 'uint32' },
+    { name: 'RequiredSkillID', type: 'uint32' },
+    { name: 'RequiredSkillRank', type: 'uint32' },
+    { name: 'MinLevel', type: 'uint32' },
+  ],
+};
+
+export const SPELL_ITEM_ENCHANTMENT_FIELDS = {
+  ID: 0,
+  CHARGES: 1,
+  EFFECT_1: 2,
+  EFFECT_POINTS_MIN_1: 5,
+  EFFECT_POINTS_MAX_1: 8,
+  EFFECT_ARG_1: 11,
+  /** locale index 4 = zhCN */
+  NAME_ZH_CN: 18,
+  ITEM_VISUAL: 31,
+  FLAGS: 32,
+  SRC_ITEM_ID: 33,
+  CONDITION_ID: 34,
+  REQUIRED_SKILL_ID: 35,
+  REQUIRED_SKILL_RANK: 36,
+  MIN_LEVEL: 37,
+  EFFECT_SLOTS: 3,
+} as const;
+
+/**
  * Achievement.dbc（本服 zhCN 展开版 62 字段）。
  * Faction：-1 双方 / 0 部落 / 1 联盟；Superceded 指向被本成就替代的旧成就（同一系列的前一版本）。
  * IconID：SpellIcon.dbc 索引（实测 1,730 / 1,817 命中；未命中与 4 条 0 值的成就图标留空）。
@@ -1876,6 +1936,7 @@ export const DBC_LAYOUTS: readonly DbcLayout[] = [
   GLYPH_SLOT_LAYOUT,
   SKILL_LINE_CATEGORY_LAYOUT,
   ITEM_SET_LAYOUT,
+  SPELL_ITEM_ENCHANTMENT_LAYOUT,
   ACHIEVEMENT_LAYOUT,
   ACHIEVEMENT_CATEGORY_LAYOUT,
   ACHIEVEMENT_CRITERIA_LAYOUT,
