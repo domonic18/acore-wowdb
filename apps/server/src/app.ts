@@ -8,7 +8,7 @@ import helmet from 'helmet';
 
 import { assetOrigin } from './config/env.js';
 import { blockDisguisedBots } from './middleware/bot-block.js';
-import { requireEdgeOrigin } from './middleware/edge-origin.js';
+import { requireEdgeOrigin, trustEdgeClientIp } from './middleware/edge-origin.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { httpLogger } from './middleware/logger.js';
 import { requestId } from './middleware/request-id.js';
@@ -88,6 +88,8 @@ export function createApp(options?: CreateAppOptions): Express {
         .catch(() => callback(null, { origin: false }));
     }),
   );
+  // 令牌校验通过的请求（确经 CDN）用 EO-Client-IP 覆盖 req.ip，必须先于 trafficTracker 的 UV 采样
+  app.use(trustEdgeClientIp);
   // 流量计数必须先于一切业务路由（含 MCP），才能覆盖 API / 静态 / SPA 全部出口
   app.use(trafficTracker);
   // CDN 回源令牌校验（默认关闭）：开启后绕过 CDN 直打函数域名的请求一律 403，仍先计入统计
