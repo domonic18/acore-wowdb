@@ -385,7 +385,7 @@ describe('ItemSetListPage', () => {
     expect(await screen.findByText('共 2 个套装（第 1 / 1 页）')).toBeTruthy();
     expect(calls[0]).toContain('class=8');
     expect(calls[0]).toContain('setType=tier');
-    expect(document.title).toBe('套装 - 老克塔数据库 · LoktaDB');
+    expect(document.title).toBe('套装 - WLK 数据库 · WotLK DB');
 
     const table = screen.getByRole('table');
     const tierRow = within(table).getByRole('row', { name: /圣光使徒战甲/ });
@@ -435,7 +435,7 @@ describe('ItemSetDetailPage', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: '圣光使徒战甲' })).toBeTruthy();
     expect(screen.getByText('Lightbringer Battlegear')).toBeTruthy();
-    expect(document.title).toBe('圣光使徒战甲 - 套装 - 老克塔数据库 · LoktaDB');
+    expect(document.title).toBe('圣光使徒战甲 - 套装 - WLK 数据库 · WotLK DB');
     expect(screen.getByRole('link', { name: '套装数据库' }).getAttribute('href')).toBe(
       '/item-sets',
     );
@@ -555,7 +555,7 @@ describe('AchievementDetailPage', () => {
     renderAt('/achievement/1288', <AchievementDetailPage />, '/achievement/:id');
 
     expect(await screen.findByRole('heading', { level: 1, name: '天灾克星' })).toBeTruthy();
-    expect(document.title).toBe('天灾克星 - 成就 - 老克塔数据库 · LoktaDB');
+    expect(document.title).toBe('天灾克星 - 成就 - WLK 数据库 · WotLK DB');
 
     const facts = screen.getByRole('heading', { name: '基础信息' }).parentElement!;
     expect(within(facts).getByText('#1288')).toBeTruthy();

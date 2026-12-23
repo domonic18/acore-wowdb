@@ -1,7 +1,7 @@
 import type { LocaleText } from '@acore-wowdb/shared';
 
-export const SITE_NAME_ZH = '老克塔数据库';
-export const SITE_NAME_EN = 'LoktaDB';
+export const SITE_NAME_ZH = 'WLK 数据库';
+export const SITE_NAME_EN = 'WotLK DB';
 export const SITE_NAME = `${SITE_NAME_ZH} · ${SITE_NAME_EN}`;
 /** 浏览器标签标题：英文界面不再拼接中文名 */
 export const SITE_TITLE: LocaleText = { 'zh-CN': SITE_NAME, 'en-US': SITE_NAME_EN };
@@ -10,7 +10,7 @@ export const SITE_TAGLINE: LocaleText = {
   'en-US': 'AzerothCore 3.3.5a database',
 };
 export const SITE_LOGO_HREF = '/favicon.svg';
-export const SITE_COPYRIGHT = '© 2026 lokta.cn';
+export const SITE_COPYRIGHT = '© 2026';
 export const SITE_DISCLAIMER: LocaleText = {
   'zh-CN':
     '非官方粉丝数据库，与 Blizzard Entertainment 无关；World of Warcraft 及相关资料版权归 Blizzard Entertainment 所有。',

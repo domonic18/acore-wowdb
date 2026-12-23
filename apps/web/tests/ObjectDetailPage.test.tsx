@@ -137,7 +137,7 @@ describe('ObjectDetailPage', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: '上锁的宝箱' })).toBeTruthy();
     expect(screen.getByText('Locked Chest')).toBeTruthy();
-    expect(document.title).toBe('上锁的宝箱 - 物体 - 老克塔数据库 · LoktaDB');
+    expect(document.title).toBe('上锁的宝箱 - 物体 - WLK 数据库 · WotLK DB');
 
     // 面包屑与「物体 ID」事实行都渲染 #179484；类型出现在标题副行与类型事实行
     expect(screen.getAllByText('#179484')).toHaveLength(2);

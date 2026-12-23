@@ -70,7 +70,7 @@ describe('HomePage', () => {
 
     renderPage();
 
-    expect(screen.getByRole('heading', { level: 1, name: /老克塔数据库/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: /WLK 数据库/ })).toBeTruthy();
     expect(screen.getByRole('searchbox', { name: '全站搜索' })).toBeTruthy();
     expect(await screen.findByText('46,321 条')).toBeTruthy();
     expect(screen.getByText('30,171 条')).toBeTruthy();
@@ -142,7 +142,7 @@ describe('HomePage', () => {
 
     renderPage();
 
-    expect(document.title).toBe('老克塔数据库 · LoktaDB');
+    expect(document.title).toBe('WLK 数据库 · WotLK DB');
   });
 
   it('当站点元信息可用时应渲染物品 / NPC / 法术 / 任务 / 区域五项统计条', async () => {

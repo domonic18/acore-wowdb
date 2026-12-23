@@ -77,7 +77,7 @@ describe('ObjectListPage', () => {
     expect(doorLink.getAttribute('href')).toBe('/object/1731');
     expect(screen.getByText('共 2 个物体（第 1 / 1 页）')).toBeTruthy();
     expect(screen.getByText('#1731')).toBeTruthy();
-    expect(document.title).toBe('物体 - 老克塔数据库 · LoktaDB');
+    expect(document.title).toBe('物体 - WLK 数据库 · WotLK DB');
 
     const table = screen.getByRole('table');
     const doorRow = within(table).getByRole('row', { name: /牢狱大门/ });

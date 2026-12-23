@@ -89,7 +89,7 @@ describe('MountListPage', () => {
 
     expect(await screen.findByText('共 2 个坐骑（第 1 / 1 页）')).toBeTruthy();
     expect(screen.getByRole('heading', { name: '坐骑数据库' })).toBeTruthy();
-    expect(document.title).toBe('坐骑 - 老克塔数据库 · LoktaDB');
+    expect(document.title).toBe('坐骑 - WLK 数据库 · WotLK DB');
 
     const table = screen.getByRole('table');
     const firstRow = within(table).getByRole('row', { name: /无敌的缰绳/ });
