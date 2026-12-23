@@ -95,7 +95,7 @@ describe('SpellListPage', () => {
     expect(firstLink.getAttribute('href')).toBe('/spell/133');
     expect(screen.getByRole('heading', { name: '法术数据库' })).toBeTruthy();
     expect(screen.getByText('共 2 个法术（第 1 / 1 页）')).toBeTruthy();
-    expect(document.title).toBe('法术 - 老克塔数据库 · LoktaDB');
+    expect(document.title).toBe('法术 - WLK 数据库 · WotLK DB');
 
     const table = screen.getByRole('table');
     const firstRow = within(table).getByRole('row', { name: /火球术/ });
