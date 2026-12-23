@@ -256,7 +256,7 @@ describe('AppShell', () => {
 
     renderShell('/');
 
-    expect(screen.getByRole('link', { name: /老克塔数据库/ }).getAttribute('href')).toBe('/');
+    expect(screen.getByRole('link', { name: /WLK 数据库/ }).getAttribute('href')).toBe('/');
     const input = screen.getByRole('searchbox', { name: '全站搜索' });
     fireEvent.change(input, { target: { value: '  辛达苟萨  ' } });
     fireEvent.submit(input.closest('form') as HTMLFormElement);
@@ -274,7 +274,7 @@ describe('AppShell', () => {
 
     expect(await screen.findByText(/build abc1234/)).toBeTruthy();
     expect(screen.getByText(/数据更新于 \d{4}-\d{2}-\d{2} \d{2}:\d{2}/)).toBeTruthy();
-    expect(screen.getByText(/© 2026 lokta\.cn/)).toBeTruthy();
+    expect(screen.getByText(/© 2026/)).toBeTruthy();
     expect(screen.getByText(/与 Blizzard Entertainment 无关/)).toBeTruthy();
   });
 
@@ -285,7 +285,7 @@ describe('AppShell', () => {
 
     expect(await screen.findByText(/^v/)).toBeTruthy();
     expect(screen.queryByText(/build/)).toBeNull();
-    expect(screen.getByText(/© 2026 lokta\.cn/)).toBeTruthy();
+    expect(screen.getByText(/© 2026/)).toBeTruthy();
   });
 
   it('当经语言菜单切到 English 时导航与子菜单应改为英文且链接不变', async () => {

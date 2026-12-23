@@ -157,7 +157,7 @@ describe('ZoneDetailPage', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: '冰冠堡垒' })).toBeTruthy();
     expect(screen.getByText('Icecrown Citadel')).toBeTruthy();
-    expect(document.title).toBe('冰冠堡垒 - 区域 - 老克塔数据库 · LoktaDB');
+    expect(document.title).toBe('冰冠堡垒 - 区域 - WLK 数据库 · WotLK DB');
 
     // 面包屑与「区域 ID」事实行都渲染 #4812
     expect(screen.getAllByText('#4812')).toHaveLength(2);

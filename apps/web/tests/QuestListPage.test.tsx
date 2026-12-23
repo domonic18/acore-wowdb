@@ -131,7 +131,7 @@ describe('QuestListPage', () => {
     const firstLink = await screen.findByRole('link', { name: /消失的行动/ });
     expect(firstLink.getAttribute('href')).toBe('/quest/2744');
     expect(screen.getByText('共 3 个任务（第 1 / 1 页）')).toBeTruthy();
-    expect(document.title).toBe('任务 - 老克塔数据库 · LoktaDB');
+    expect(document.title).toBe('任务 - WLK 数据库 · WotLK DB');
     // 区域筛选条按 zoneId 查 nav-data 显示区域名，而不是裸 ID
     expect(screen.getByText('仅显示区域 灼热峡谷 的任务')).toBeTruthy();
 

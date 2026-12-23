@@ -299,7 +299,7 @@ describe('QuestDetailPage', () => {
     renderDetail('/quest/2744');
 
     expect(await screen.findByRole('heading', { level: 1, name: '消失的行动' })).toBeTruthy();
-    expect(document.title).toBe('消失的行动 - 任务 - 老克塔数据库 · LoktaDB');
+    expect(document.title).toBe('消失的行动 - 任务 - WLK 数据库 · WotLK DB');
     expect(screen.getByRole('link', { name: 'Wowhead' }).getAttribute('href')).toBe(
       'https://www.wowhead.com/wotlk/quest=2744',
     );
@@ -516,8 +516,8 @@ describe('QuestDetailPage', () => {
           element.textContent === '年轻的你的职业，你的你的种族同胞正等待着你。',
       ),
     ).toBeTruthy();
-    // 英文界面站名只用 LoktaDB
-    expect(document.title).toBe('The Vanishing - Quest - LoktaDB');
+    // 英文界面站名只用 WotLK DB
+    expect(document.title).toBe('The Vanishing - Quest - WotLK DB');
   });
 
   it('当任务带有已投影 POI 时应按区域渲染任务地点地图（未投影与无区域的点位忽略）', async () => {

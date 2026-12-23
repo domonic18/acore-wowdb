@@ -300,7 +300,7 @@ describe('SpellDetailPage', () => {
     renderDetail('/spell/133');
 
     expect(await screen.findByRole('heading', { name: '火球术' })).toBeTruthy();
-    expect(document.title).toBe('火球术 - 法术 - 老克塔数据库 · LoktaDB');
+    expect(document.title).toBe('火球术 - 法术 - WLK 数据库 · WotLK DB');
     expect(screen.getByText('Fireball')).toBeTruthy();
     expect(screen.getAllByText('#133')).toHaveLength(2);
     expect(screen.getByText('职业技能')).toBeTruthy();
@@ -393,7 +393,7 @@ describe('SpellDetailPage', () => {
     renderDetail('/spell/133?locale=0');
 
     expect(await screen.findByRole('heading', { name: 'Fireball' })).toBeTruthy();
-    expect(document.title).toBe('Fireball - Spell - LoktaDB');
+    expect(document.title).toBe('Fireball - Spell - WotLK DB');
     expect(screen.getAllByText('火球术').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Fire').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Class Skills')).toBeTruthy();

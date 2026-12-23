@@ -82,7 +82,7 @@ describe('ZoneListPage', () => {
     expect(raidLink.getAttribute('href')).toBe('/zone/4812');
     expect(screen.getByText('共 2 个区域（第 1 / 1 页）')).toBeTruthy();
     expect(screen.getByText('#4812')).toBeTruthy();
-    expect(document.title).toBe('区域 - 老克塔数据库 · LoktaDB');
+    expect(document.title).toBe('区域 - WLK 数据库 · WotLK DB');
 
     const table = screen.getByRole('table');
     const raidRow = within(table).getByRole('row', { name: /冰冠堡垒/ });
