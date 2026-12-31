@@ -15,19 +15,19 @@ on:
         type: boolean
         default: false
       sync_assets:
-        description: '数据同步后上传图标资产到 COS（按 manifest 增量，只有新增图标才会上传）'
+        description: '数据同步后上传图标资产到对象存储（按 manifest 增量，只有新增图标才会上传）'
         type: boolean
         default: true
       sync_maps:
-        description: '数据同步后上传世界地图贴图到 COS（runner 本机 MPQ 读 WorldMap 贴图 + ffmpeg 转 PNG，按 manifest 增量）'
+        description: '数据同步后上传世界地图贴图到对象存储（runner 本机 MPQ 读 WorldMap 贴图 + ffmpeg 转 PNG，按 manifest 增量）'
         type: boolean
         default: true
       sync_models:
-        description: '数据同步后上传 3D 模型资产到 COS（runner 本机 MPQ 读 M2 / SKIN / BLP，按 manifest 增量）'
+        description: '数据同步后上传 3D 模型资产到对象存储（runner 本机 MPQ 读 M2 / SKIN / BLP，按 manifest 增量）'
         type: boolean
         default: true
       sync_previews:
-        description: '数据同步后上传生态预览图到 COS（acore-resouces 坐骑 / 宠物 / NPC 截图，按 manifest 增量）'
+        description: '数据同步后上传生态预览图到对象存储（acore-resouces 坐骑 / 宠物 / NPC 截图，按 manifest 增量）'
         type: boolean
         default: true
 
@@ -45,8 +45,10 @@ jobs:
     # 资产子命令不读库也需满足 schema 必填），故整体提到 job 级；
     # DBC_DIR / MPQ_DIR 是 runner 本机路径，由 self-hosted runner 服务环境变量提供（不进仓库与 GitHub variables）；
     # 版本键前缀由 --target 推导为 wowdb:<target>:，与该环境服务端 REDIS_KEY_PREFIX 对齐；
-    # COS_* / ACORE_RES_* 为仓库级 secrets / vars（staging 与 production 共用同一个桶，environment 无覆盖时自动回落）
+    # 资产出口由 ASSETS_SINK 选择，缺省 cos 保持现网；COS_*/S3_* 仅在对应出口启用时校验。
+    # COS_* / S3_* / ACORE_RES_* 为仓库级 secrets / vars，environment 同名值可覆盖。
     env:
+      ASSETS_SINK: ${{ vars.ASSETS_SINK || 'cos' }}
       ACORE_WORLD_MYSQL_HOST: ${{ secrets.ACORE_WORLD_MYSQL_HOST }}
       ACORE_WORLD_MYSQL_PORT: ${{ secrets.ACORE_WORLD_MYSQL_PORT }}
       ACORE_WORLD_MYSQL_USER: ${{ secrets.ACORE_WORLD_MYSQL_USER }}
@@ -62,6 +64,12 @@ jobs:
       COS_BUCKET: ${{ vars.COS_BUCKET }}
       COS_REGION: ${{ vars.COS_REGION }}
       COS_PREFIX: ${{ vars.COS_PREFIX }}
+      S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
+      S3_BUCKET: ${{ vars.S3_BUCKET }}
+      S3_REGION: ${{ vars.S3_REGION || 'auto' }}
+      S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+      S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+      S3_PREFIX: ${{ vars.S3_PREFIX || 'wowdb' }}
 
     steps:
       - name: Checkout / 检出代码
@@ -117,25 +125,25 @@ jobs:
           npm ci
           node purge.mjs /api/v1/
 
-      # 图标资产：源是 runner 本机的 acore-resouces（127.0.0.1:8000），进度记在 COS 的 wowdb/assets-manifest.json
+      # 图标资产：源是 runner 本机的 acore-resouces（127.0.0.1:8000），进度记在所选对象存储的 wowdb/assets-manifest.json
       - name: Assets Upload / 图标上传
         if: inputs.dry_run == false && inputs.sync_assets
         run: pnpm --filter @acore-wowdb/sync start -- assets upload
 
       # 世界地图贴图：按 DBC_DIR 的 WorldMapArea / DungeonMap 从 runner 本机 MPQ 归档读 4×3 分块 BLP，拼图后 ffmpeg 转 PNG 上传
-      # <COS_PREFIX>/maps/<areaId>[-<floor>].png；进度记在 COS 的 wowdb/maps-manifest.json（无贴图区域记 skipped）
+      # <前缀>/maps/<areaId>[-<floor>].png；进度记在所选对象存储的 wowdb/maps-manifest.json（无贴图区域记 skipped）
       - name: Maps Upload / 地图贴图上传
         if: inputs.dry_run == false && inputs.sync_maps
         run: pnpm --filter @acore-wowdb/sync start -- assets maps upload
 
       # 3D 模型资产：读派生库 wowdb_models 的键集合，从 runner 本机 MPQ 提取 M2 / SKIN / BLP 上传
-      # <COS_PREFIX>/models/<key>.<ext>；进度记在 COS 的 wowdb/models-manifest.json（MPQ 缺失永久跳过）
+      # <前缀>/models/<key>.<ext>；进度记在所选对象存储的 wowdb/models-manifest.json（MPQ 缺失永久跳过）
       - name: Models Upload / 模型上传
         if: inputs.dry_run == false && inputs.sync_models
         run: pnpm --filter @acore-wowdb/sync start -- assets models upload
 
       # 生态预览图资产：读派生库 wowdb_previews 的 image_key / source_path，从 runner 本机 acore-resouces
-      # 下载原始图片上传 <COS_PREFIX>/previews/<image_key>；进度记在 COS 的 wowdb/previews-manifest.json
+      # 下载原始图片上传 <前缀>/previews/<image_key>；进度记在所选对象存储的 wowdb/previews-manifest.json
       - name: Previews Upload / 预览图上传
         if: inputs.dry_run == false && inputs.sync_previews
         run: pnpm --filter @acore-wowdb/sync start -- assets previews upload

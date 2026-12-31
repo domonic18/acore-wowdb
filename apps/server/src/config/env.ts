@@ -35,13 +35,17 @@ const envSchema = z.object({
   REDIS_URL: z.string().url(),
   REDIS_KEY_PREFIX: z.string().min(1).default(redisKeyPrefixForTarget('dev')),
 
-  // 以下 6 项运行时配置以 wowdb_sys_config 表为准（`make config` 写入，≤30s 热生效），env 仅作回落 / 默认值
+  // 以下 7 项运行时配置以 wowdb_sys_config 表为准（`make config` 写入，≤30s 热生效），env 仅作回落 / 默认值
   PUBLIC_BASE_URL: z.string().url().optional(),
   CORS_ALLOWED_ORIGINS: z.string().default(''),
   VITE_ASSET_BASE_URL: z.string().default(''),
 
   MCP_IP_RPM: z.coerce.number().int().positive().default(120),
   MCP_AUDIT_TIMEOUT_MS: z.coerce.number().int().positive().default(500),
+  /** 普通只读 API 每 IP 每分钟上限；0 = 临时关闭，便于误伤时无需回滚镜像 */
+  API_IP_RPM: z.coerce.number().int().min(0).max(100_000).default(120),
+  /** 仅在 CDN 回源令牌匹配后信任的客户端 IP 头；默认保留现有边缘平台，切换时改为 cf-connecting-ip */
+  EDGE_CLIENT_IP_HEADER: z.enum(['eo-client-ip', 'cf-connecting-ip']).default('eo-client-ip'),
 
   // 服务流量导出（契约 v1）：令牌为空 = 功能关闭（端点与不存在路径同为 404）；统计开关供 Redis 吃紧时一键停采
   TRAFFIC_EXPORT_TOKEN: z.string().default(''),

@@ -80,6 +80,9 @@ jobs:
           dockerfile: docker/Dockerfile
           failure-threshold: error
 
+      - name: Standalone Assets / 独立部署资产检查
+        run: bash scripts/deploy/check-standalone-assets.sh
+
   # ============================================================
   # Stage 2: Docker 镜像构建与推送（self-hosted，持久 buildkitd + 国内镜像源）
   # ============================================================
@@ -122,11 +125,13 @@ jobs:
           BRANCH=$(echo "${GITHUB_REF#refs/heads/}" | tr '/' '-')
           APP_VERSION=$(cat VERSION)
           BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          echo "sha_short=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
-          echo "branch=${BRANCH}" >> "$GITHUB_OUTPUT"
-          echo "image_tag=${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.IMAGE_NAME }}:${BRANCH}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
-          echo "app_version=${APP_VERSION}.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
-          echo "build_time=${BUILD_TIME}" >> "$GITHUB_OUTPUT"
+          {
+            echo "sha_short=${SHORT_SHA}"
+            echo "branch=${BRANCH}"
+            echo "image_tag=${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.IMAGE_NAME }}:${BRANCH}-${SHORT_SHA}"
+            echo "app_version=${APP_VERSION}.${GITHUB_RUN_NUMBER}"
+            echo "build_time=${BUILD_TIME}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Build and Push / 构建并推送
         id: build
@@ -164,7 +169,8 @@ jobs:
     runs-on: [self-hosted]
     needs: [docker]
     # 部署流水线绑定本仓库的 self-hosted runner 与腾讯云账号，fork 仓库不触发（否则会无限等待不存在的 runner）
-    if: github.event_name == 'push' && github.repository == 'domonic18/acore-wowdb' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+    # main 的 standalone 开关启用后，SCF 与 Docker 发布严格互斥；develop 仍发既有 staging。
+    if: github.event_name == 'push' && github.repository == 'domonic18/acore-wowdb' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') && (github.ref != 'refs/heads/main' || vars.STANDALONE_DEPLOY_ENABLED != 'true')
     timeout-minutes: 15
     # 审批等待发生在 job 分配到 runner 之前，不计入 timeout-minutes
     environment:
@@ -202,10 +208,12 @@ jobs:
               exit 1
               ;;
           esac
-          echo "namespace=${namespace}" >> "$GITHUB_OUTPUT"
-          echo "function=${function}" >> "$GITHUB_OUTPUT"
-          echo "label=${label}" >> "$GITHUB_OUTPUT"
-          echo "base_url=${base_url}" >> "$GITHUB_OUTPUT"
+          {
+            echo "namespace=${namespace}"
+            echo "function=${function}"
+            echo "label=${label}"
+            echo "base_url=${base_url}"
+          } >> "$GITHUB_OUTPUT"
           echo "目标环境: ${label}(命名空间 ${namespace},函数 ${function},探活 ${base_url}/healthz)"
 
       # 不用 actions/setup-node：它从 github.com 下载 node，国内基本拉不动；self-hosted runner 自带 node
@@ -288,6 +296,94 @@ jobs:
           "$HOME/.local/bin/lark-send" --md "$CARD" --task "wowdb 生产部署"
 
   # ============================================================
+  # Stage 3c: 独立生产 Docker（显式开关；与 main 的 SCF 发布互斥）
+  # 默认关闭，合并不改变现有生产目标。首次数据服务启动与数据恢复保留人工窗口。
+  # ============================================================
+  deploy-standalone:
+    name: Deploy Standalone / 独立生产部署
+    runs-on: [self-hosted]
+    needs: [docker]
+    if: github.event_name == 'push' && github.repository == 'domonic18/acore-wowdb' && github.ref == 'refs/heads/main' && vars.STANDALONE_DEPLOY_ENABLED == 'true'
+    timeout-minutes: 35
+    environment:
+      name: production
+
+    steps:
+      - name: Checkout / 检出代码
+        uses: actions/checkout@v4.2.2
+
+      - name: Set registry auth / 内联镜像仓库凭据
+        env:
+          TCR_USERNAME: ${{ secrets.TCR_USERNAME }}
+          TCR_PASSWORD: ${{ secrets.TCR_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [ -n "$TCR_USERNAME" ] && [ -n "$TCR_PASSWORD" ] || { echo 'ERROR: 缺少镜像仓库凭据' >&2; exit 1; }
+          auth=$(printf '%s:%s' "$TCR_USERNAME" "$TCR_PASSWORD" | base64 | tr -d '\n')
+          echo "DOCKER_AUTH_CONFIG={\"auths\":{\"${REGISTRY}\":{\"auth\":\"${auth}\"}}}" >> "$GITHUB_ENV"
+
+      - name: Prepare SSH files / 准备 SSH 文件
+        env:
+          DEPLOY_SSH_KEY_CONTENT: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS_CONTENT: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [ -n "$DEPLOY_SSH_KEY_CONTENT" ] && [ -n "$DEPLOY_KNOWN_HOSTS_CONTENT" ] || { echo 'ERROR: 缺少部署 SSH 密钥或主机指纹' >&2; exit 1; }
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY_CONTENT" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS_CONTENT" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+
+      - name: Release / 后台远端发布
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          WOWDB_IMAGE: ${{ env.REGISTRY }}/${{ secrets.TCR_NAMESPACE }}/${{ env.IMAGE_NAME }}:${{ needs.docker.outputs.image_tag }}
+          WOWDB_PG_IMAGE: ${{ vars.WOWDB_PG_IMAGE || 'acore-wowdb-postgres:16-pg-bigm' }}
+        run: bash scripts/deploy/remote-standalone-release.sh
+
+      - name: Public health check / 公网版本检查（可选）
+        if: vars.STANDALONE_BASE_URL != ''
+        env:
+          BASE_URL: ${{ vars.STANDALONE_BASE_URL }}
+          IMAGE_TAG: ${{ needs.docker.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          expected="${IMAGE_TAG##*-}"
+          for ((i = 0; i < 12; i++)); do
+            body=$(curl -fsS --max-time 10 "$BASE_URL/healthz" || true)
+            if [[ "$body" == *"\"buildSha\":\"$expected\""* ]]; then
+              echo '公网健康检查通过'
+              exit 0
+            fi
+            sleep 10
+          done
+          echo 'ERROR: 公网健康检查未返回目标版本' >&2
+          exit 1
+
+      - name: Feishu / 飞书结果卡片
+        if: always()
+        continue-on-error: true
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          IMAGE_TAG: ${{ needs.docker.outputs.image_tag }}
+          JOB_STATUS: ${{ job.status }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          CARD="$RUNNER_TEMP/wowdb-standalone-result.md"
+          if [ "$JOB_STATUS" = success ]; then RESULT=成功; else RESULT="失败（$JOB_STATUS）"; fi
+          cat > "$CARD" <<EOF
+          ## wowdb 独立生产部署$RESULT
+
+          - **提交**：\`${IMAGE_TAG##*-}\`
+          - **镜像**：\`${IMAGE_TAG}\`
+          - **操作人**：${ACTOR}
+          - **Run**：${RUN_URL}
+          EOF
+          "$HOME/.local/bin/lark-send" --md "$CARD" --task 'wowdb 独立生产部署'
+
+  # ============================================================
   # Stage 3b: 生产部署待审批提醒
   # 与 deploy-scf 并行启动（后者卡在 production 环境闸门），镜像构建完成即发飞书卡片
   # ============================================================
@@ -318,7 +414,7 @@ jobs:
           - **镜像**：\`${IMAGE_TAG}\`（已构建并推送）
           - **操作人**：${ACTOR}
 
-          请打开 Run 页面点击 **Review deployments** 批准，批准后自动更新 production 云函数并做健康检查：
+          请打开 Run 页面点击 **Review deployments** 批准。批准后按仓库发布开关更新生产目标并做健康检查：
           ${RUN_URL}
           EOF
           "$HOME/.local/bin/lark-send" --md "$CARD" --task "wowdb 生产部署待审批"

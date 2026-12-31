@@ -27,6 +27,6 @@ export default defineConfig({
     testTimeout: 30_000,
     // 多个集成测试文件共用同一个 *_test 库与 Redis 前缀，beforeAll 会互相清表，必须串行
     fileParallelism: false,
-    env: { WOWDB_PG_URL: testPgUrl() },
+    env: { WOWDB_PG_URL: testPgUrl(), API_IP_RPM: '0' },
   },
 });

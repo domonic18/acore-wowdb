@@ -104,9 +104,9 @@ make sync ARGS="verify"
 
 ### Level 2 · 可选：资产管线与部署
 
-- **资产管线（可选）**：图标源（`ICON_SOURCE`）与落盘出口（`ASSETS_SINK`）各二选一，`.env.example` 的默认组合 `mpq` + `local` 不依赖任何外部服务：
+- **资产管线（可选）**：图标源二选一，落盘出口支持 `local` / `cos` / `s3`，`.env.example` 的默认组合 `mpq` + `local` 不依赖任何外部服务：
   - 图标源：`mpq`（默认）从客户端 MPQ 归档枚举 `Interface\Icons\*.blp`，经内置 sharp 转 WebP；`acore-res` 走外部 acore-resouces HTTP 源（需 `ACORE_RES_*`）。生态预览图只有 acore-resouces 一个源。
-  - 落盘出口：`local`（默认）写到 `LOCAL_ASSETS_DIR`（默认 `workspace/assets`，对象键即 `<COS_PREFIX>/…` 子路径），用任意静态服务器托管并把前端的 `VITE_ASSET_BASE_URL` 指过去（如 `python3 -m http.server 8000 --directory workspace/assets` → `http://127.0.0.1:8000/wowdb`）；`cos` 上传腾讯云 COS（需 `COS_*`）。
+  - 落盘出口：`local`（默认）写到 `LOCAL_ASSETS_DIR`（默认 `workspace/assets`，对象键即 `<COS_PREFIX>/…` 子路径），用任意静态服务器托管并把前端的 `VITE_ASSET_BASE_URL` 指过去（如 `python3 -m http.server 8000 --directory workspace/assets` → `http://127.0.0.1:8000/wowdb`）；`cos` 上传腾讯云 COS（需 `COS_*`）；`s3` 上传 Cloudflare R2 / MinIO 等 S3 兼容对象存储（需 `S3_*`，R2 的 `S3_REGION=auto`）。
 
   ```bash
   make sync ARGS="assets upload"          # 图标 → <COS_PREFIX>/icons/（需 MPQ_DIR，或 acore-res 源的 ACORE_RES_*）
@@ -116,8 +116,25 @@ make sync ARGS="verify"
   ```
 
   四条管线都按落盘出口的 `<COS_PREFIX>/*-manifest.json` 增量。前端构建时把 `VITE_ASSET_BASE_URL` 设为资产公共前缀即可展示；留空则全部降级。对应数据实体 `models`（3D 模型，需 `DBC_DIR` + `MPQ_DIR`）与 `previews`（生态预览图，需 `ACORE_RES_*`）同样为可选扩展，不接入时省略即可。MPQ 归档与 DBC 均来自自备 3.3.5a 客户端。
-- **运行期配置与令牌**：8 项运行期配置（`public_base_url` / `cors_allowed_origins` / `mcp_ip_rpm` / `mcp_audit_timeout_ms` / `traffic_export_token_hash` / `edge_origin_token_hash` / `traffic_track_enabled` / `block_disguised_bots`）以数据库表 `wowdb_sys_config` 为准，前 6 项未录入时回落环境变量、后两项只有默认值，改库后 ≤30s 热生效，通过 `make config ARGS="list|set|unset|set-traffic-token|set-edge-origin-token"` 管理；MCP 令牌通过 `make mcp-token ARGS="create --name ..."` 管理（库中只存 SHA-256 哈希，明文仅输出一次）。完整变量说明见 [`.env.example`](./.env.example)。
+- **运行期配置与令牌**：9 项运行期配置（`public_base_url` / `cors_allowed_origins` / `mcp_ip_rpm` / `api_ip_rpm` / `mcp_audit_timeout_ms` / `traffic_export_token_hash` / `edge_origin_token_hash` / `traffic_track_enabled` / `block_disguised_bots`）以数据库表 `wowdb_sys_config` 为准，前 7 项未录入时回落环境变量、后两项只有默认值，改库后 ≤30s 热生效，通过 `make config ARGS="list|set|unset|set-traffic-token|set-edge-origin-token"` 管理；`api_ip_rpm=0` 可热关闭普通只读 API 限流。MCP 令牌通过 `make mcp-token ARGS="create --name ..."` 管理（库中只存 SHA-256 哈希，明文仅输出一次）。完整变量说明见 [`.env.example`](./.env.example)。
 - **生产部署**：`docker/Dockerfile` 产出单镜像，任意支持容器 / 函数镜像的平台均可部署（`docker/docker-compose.yml` 是本机全栈模拟栈，`make up` 启动）。仓库内流水线绑定运营者的 self-hosted runner 与腾讯云 COS / TCR / SCF，fork 仓库默认只运行质量闸门（`quality` job），部署 job 自动跳过。
+
+  **独立生产 Docker（默认不启用）**：`docker/docker-compose.prod.yml` 提供 app + PG + Redis，三个服务均有健康检查、资源上限和日志轮转；PG/Redis 只在内部网络，应用经外部共享 Docker 网络接现有 Caddy。真实 env 和数据放在仓库外的 `DEPLOY_ROOT`，应用连接串与 PG 初始化口令分文件，部署机不现场构建、不自动迁移或恢复数据库。
+
+  ```bash
+  cp .env.prod.example /absolute/deploy-root/.env.prod
+  cp .env.postgres.prod.example /absolute/deploy-root/.env.postgres
+  chmod 600 /absolute/deploy-root/.env.prod /absolute/deploy-root/.env.postgres
+  # 填值并预导入应用/PG 镜像后，仅首次显式 bootstrap：
+  bash scripts/deploy/standalone-release.sh \
+    --deploy-root /absolute/deploy-root \
+    --image registry.example.com/namespace/acore-wowdb:main-0000000 --bootstrap
+  # 后续发布去掉 --bootstrap，只换 app；失败自动回滚到状态文件中的上一镜像。
+  DEPLOY_ROOT=/absolute/deploy-root bash scripts/backup/standalone-backup.sh
+  DEPLOY_ROOT=/absolute/deploy-root bash scripts/backup/standalone-backup-heartbeat.sh
+  ```
+
+  Caddy 接入片段见 `docker/caddy/wowdb.caddy.example`，其容器须加入 `WOWDB_EDGE_NETWORK`。CI 仅在 main 且仓库变量 `STANDALONE_DEPLOY_ENABLED=true` 时走独立发布，并与 SCF 发布互斥；还需配置 `DEPLOY_HOST` / `DEPLOY_PATH`（变量）及 `DEPLOY_SSH_KEY` / `DEPLOY_KNOWN_HOSTS`（密钥），`WOWDB_PG_IMAGE` 可覆盖默认 PG 镜像名。`STANDALONE_BASE_URL` 可选，用于发布后的公网版本核验。异地备份上传、cron 告警包装和恢复演练在操作窗口配置，不由发布脚本隐式执行。
 
 ## 常用命令
 
