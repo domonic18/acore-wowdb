@@ -66,6 +66,7 @@ function usageText(): string {
   public_base_url            对外访问根 URL（Tooltip / MCP 返回链接）
   cors_allowed_origins       允许跨域的 Origin 列表（逗号分隔，空 = 不放开）
   mcp_ip_rpm                 MCP 分域 IP 限流（每分钟请求数）
+  api_ip_rpm                 普通只读 API 分域 IP 限流（每分钟请求数；0 = 关闭）
   mcp_audit_timeout_ms       MCP 审计写库超时（毫秒）
   traffic_track_enabled      流量统计采集开关（true / false）
   block_disguised_bots        拒绝伪装浏览器爬虫（UA 自称浏览器但请求头不自洽 → 403；true / false，默认 true）

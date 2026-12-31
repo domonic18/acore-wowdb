@@ -15,12 +15,17 @@ const WINDOW_SEC = 60;
 const WINDOW_MS = WINDOW_SEC * 1000;
 
 /**
- * 分域 IP 兜底限速（固定窗口 1 分钟）：Redis 失败开放（fail-open），
- * 超限抛 429 RATE_LIMITED 并附 retryAfterSec；错误响应形态由各路由错误出口决定。
+ * 分域 IP 兜底限速（固定窗口 1 分钟）：0 = 关闭；Redis 失败开放（fail-open），
+ * 超限抛 429 RATE_LIMITED 并附 Retry-After / retryAfterSec；错误响应形态由各路由错误出口决定。
  */
 export function createIpRateLimiter(options: IpRateLimitOptions) {
   const keyPrefix = redisKey(`rl:${options.domain}:`);
-  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const limit = typeof options.rpm === 'function' ? options.rpm() : options.rpm;
+    if (limit === 0) {
+      next();
+      return;
+    }
     const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
     const now = Date.now();
     const bucket = Math.floor(now / WINDOW_MS);
@@ -43,8 +48,9 @@ export function createIpRateLimiter(options: IpRateLimitOptions) {
       next();
       return;
     }
-    if (count > (typeof options.rpm === 'function' ? options.rpm() : options.rpm)) {
+    if (count > limit) {
       const retryAfterSec = Math.max(1, Math.ceil((WINDOW_MS - (now % WINDOW_MS)) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
       next(AppError.rateLimited('请求过于频繁，请稍后再试', retryAfterSec));
       return;
     }

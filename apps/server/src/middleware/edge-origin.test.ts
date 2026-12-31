@@ -3,6 +3,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../app.js';
+import { env } from '../config/env.js';
 import { trustEdgeClientIp } from './edge-origin.js';
 import * as systemConfigRepo from '../repositories/system-config.repo.js';
 import type { SystemConfigRow } from '../repositories/system-config.repo.js';
@@ -49,6 +50,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  env.EDGE_CLIENT_IP_HEADER = 'eo-client-ip';
   resetSystemConfigCache();
 });
 
@@ -116,6 +118,26 @@ describe('trustEdgeClientIp', () => {
       .set('x-edge-origin-token', TOKEN)
       .expect(200);
     expect(res.body.ip).toBe('203.0.113.7');
+  });
+
+  it('当配置 Cloudflare 头时应只使用 CF-Connecting-IP，且仍以回源令牌为信任前提', async () => {
+    env.EDGE_CLIENT_IP_HEADER = 'cf-connecting-ip';
+    const res = await request(echoIpApp())
+      .get('/probe')
+      .set('x-forwarded-for', SPOOFED_XFF)
+      .set('eo-client-ip', '203.0.113.8')
+      .set('cf-connecting-ip', '203.0.113.9')
+      .set('x-edge-origin-token', TOKEN)
+      .expect(200);
+    expect(res.body.ip).toBe('203.0.113.9');
+
+    const rejected = await request(echoIpApp())
+      .get('/probe')
+      .set('x-forwarded-for', SPOOFED_XFF)
+      .set('cf-connecting-ip', '203.0.113.9')
+      .set('x-edge-origin-token', 'wrong-token')
+      .expect(200);
+    expect(rejected.body.ip).toBe(SPOOFED_XFF);
   });
 
   it.each([
