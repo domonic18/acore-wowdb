@@ -55,4 +55,3 @@ printf '[backup] 完成：%s 字节，%s 张表，sha256 已落盘\n' "$BYTES" "
 find "$BACKUP_DIR" -maxdepth 1 -type f \
   \( -name 'wowdb_production_*.dump' -o -name 'wowdb_production_*.dump.sha256' \) \
   -mtime +"$RETENTION_DAYS" -print -delete
-trap - EXIT
