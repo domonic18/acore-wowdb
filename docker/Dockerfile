@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# 腾讯云 SCF 生产单镜像：Stage 1 构建 web + embed 静态资源与 server 产物，
-# Stage 2 仅保留最小生产依赖（不含 apps/sync、测试包与前端开发依赖），最终镜像 ≤ 180MB
+# 生产应用单镜像：Stage 1 构建 web + embed 静态资源与 server 产物，
+# Stage 2 仅保留最小生产依赖（不含 apps/sync、测试包与前端开发依赖），供函数平台或 standalone Docker 使用
 
 # ============================================================
 # Stage 1: 全量构建

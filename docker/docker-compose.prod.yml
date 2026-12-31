@@ -1,0 +1,127 @@
+# 独立生产栈：应用 + PostgreSQL 16/pg_bigm + Redis 7。
+# 发布资产与运行数据分离：DEPLOY_ROOT 只保存 env、workspace 和发布状态；compose 位于发布资产根。
+# 不提供 build，部署机不得现场下载构建依赖；应用与 PG 镜像须预先导入。
+name: acore-wowdb-prod
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
+x-restart: &default-restart
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: ${WOWDB_PG_IMAGE:-acore-wowdb-postgres:16-pg-bigm}
+    <<: *default-restart
+    env_file:
+      - ${DEPLOY_ROOT:?必须设置 DEPLOY_ROOT}/.env.postgres
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - max_connections=20
+      - -c
+      - log_min_duration_statement=1000
+    volumes:
+      - ${DEPLOY_ROOT}/workspace/postgres/data:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER:-postgres}" -d "$${WOWDB_PG_DATABASE:-acore_wowdb}"',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+    mem_limit: ${WOWDB_PG_MEMORY_LIMIT:-512m}
+    cpus: ${WOWDB_PG_CPUS:-1.0}
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+  redis:
+    image: redis:7.4-alpine
+    <<: *default-restart
+    # 统计键不能像普通缓存一样被 LRU 静默淘汰；容量逼近上限时应告警/扩容，而非丢失 traffic:*。
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--appendfsync',
+        'everysec',
+        '--maxmemory-policy',
+        'noeviction',
+      ]
+    volumes:
+      - ${DEPLOY_ROOT}/workspace/redis:/data
+    networks:
+      - backend
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-h', '127.0.0.1', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 18
+      start_period: 10s
+    stop_grace_period: 30s
+    mem_limit: ${WOWDB_REDIS_MEMORY_LIMIT:-256m}
+    cpus: ${WOWDB_REDIS_CPUS:-0.5}
+    pids_limit: 64
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+  app:
+    image: ${WOWDB_IMAGE:?必须提供不可变应用镜像}
+    <<: *default-restart
+    init: true
+    env_file:
+      - ${DEPLOY_ROOT}/.env.prod
+    environment:
+      NODE_ENV: production
+      APP_ENV: production
+      HOST: 0.0.0.0
+      PORT: 9000
+      NODE_OPTIONS: --max-old-space-size=192
+      WOWDB_PG_POOL_MAX: 3
+      WOWDB_PG_POOL_IDLE_MS: 5000
+      REDIS_KEY_PREFIX: 'wowdb:production:'
+      EDGE_CLIENT_IP_HEADER: cf-connecting-ip
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      backend:
+      edge:
+        aliases:
+          - wowdb-app
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:9000/healthz || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+    mem_limit: ${WOWDB_APP_MEMORY_LIMIT:-384m}
+    cpus: ${WOWDB_APP_CPUS:-0.75}
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+networks:
+  backend:
+    internal: true
+  edge:
+    # 由现有公网入口容器加入同一网络；数据库与 Redis 永不加入该网络。
+    external: true
+    name: ${WOWDB_EDGE_NETWORK:?必须设置共享入口网络名}
