@@ -1,19 +1,9 @@
 import { z } from 'zod';
 
-import {
-  ENTITY_LIST_SEGMENTS,
-  ENTITY_PATH_SEGMENTS,
-  ENTITY_TYPES,
-  type EntityType,
-} from '../constants/game.js';
+import { ENTITY_TYPES } from '../constants/game.js';
+import { PAGINATION } from '../constants/query.js';
 
 export const entityTypeSchema = z.enum(ENTITY_TYPES);
-
-/** 分页统一常量（默认 20 条 / 硬上限 50 条，防止 LLM/爬虫拉爆响应体） */
-export const PAGINATION = {
-  defaultPageSize: 20,
-  maxPageSize: 50,
-} as const;
 
 /** 路径 / 查询参数里的正整数 ID（无前导 0、不含符号），路由与服务端校验共用同一份正则 */
 export const POSITIVE_ID_PATTERN = /^[1-9]\d*$/;
@@ -88,23 +78,3 @@ export const optionalIntCsv = (min: number, max: number, maxItems: number) =>
     },
     z.array(z.number().int().min(min).max(max)).min(1).max(maxItems).optional(),
   );
-
-/** 详情页路由前缀（/item）；兼容重定向要把原始 id 串原样透传时用它拼接 */
-export function entityDetailSegment(entityType: EntityType): string {
-  return `/${ENTITY_PATH_SEGMENTS[entityType]}`;
-}
-
-/** 站内详情页路径（/item/49623）：web 链接、兼容重定向、MCP / Tooltip 的 URL 都只从这里拼 */
-export function entityDetailPath(entityType: EntityType, id: number): string {
-  return `${entityDetailSegment(entityType)}/${id}`;
-}
-
-/** 站内列表页路径（/items）：兼容重定向与流量归类从这里取段 */
-export function entityListPath(entityType: EntityType): string {
-  return `/${ENTITY_LIST_SEGMENTS[entityType]}`;
-}
-
-/** 生成站内详情页绝对 URL */
-export function buildEntityUrl(baseUrl: string, entityType: EntityType, id: number): string {
-  return `${baseUrl.replace(/\/+$/, '')}${entityDetailPath(entityType, id)}`;
-}

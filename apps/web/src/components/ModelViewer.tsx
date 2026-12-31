@@ -9,7 +9,6 @@ import { createViewer, type ModelViewerHandle } from '../lib/m2/viewer/create-vi
 import { Button } from './ui/Button';
 import { Checkbox } from './ui/Checkbox';
 import { SelectField } from './ui/SelectField';
-import { Spinner } from './ui/Skeleton';
 
 const ANIMATION_LABEL_KEYS: Record<'stand' | 'walk' | 'run', MessageKey> = {
   stand: 'models.animation.stand',
@@ -87,7 +86,6 @@ export default function ModelViewer({ model }: { readonly model: EntityModel }) 
     <div className="space-y-2">
       {status === 'loading' && (
         <div className="flex h-80 flex-col items-center justify-center gap-3 rounded-md border border-edge-subtle bg-canvas text-sm text-ink-soft">
-          <Spinner className="h-5 w-5" />
           {t('models.loading')}
         </div>
       )}

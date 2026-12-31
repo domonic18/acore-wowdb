@@ -12,7 +12,20 @@
     <title>WLK 数据库 · WotLK DB</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!--
+        入口 JS 到位前的静态加载外壳：纯内联样式、不依赖脚本与外部样式文件，HTML 一到即可显示。
+        配色取自 src/app/theme.css（canvas / gold / ink / ink-soft）；main.tsx 挂载前清空 #root。
+        刻意不用 style 标签：构建工具会把内联样式并入外部样式文件，外壳就失去「不依赖外部资源」的意义。
+        刻意不加转圈等动画：等待时界面保持安静，只留一行文字说明状态。
+      -->
+      <!-- prettier-ignore -->
+      <div data-boot-shell style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b0d10;color:#e6e1d3;font-family:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
+        <div style="font-size:20px;font-weight:700;letter-spacing:0.08em;color:#ffd100">WLK 数据库 <span style="font-size:12px;font-weight:400;letter-spacing:0;color:#a39f93">WotLK DB</span></div>
+        <div style="font-size:13px;color:#a39f93">正在加载…</div>
+        <noscript>本站需要启用 JavaScript 才能使用。</noscript>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

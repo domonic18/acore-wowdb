@@ -1,5 +1,3 @@
-import { Loader2 } from 'lucide-react';
-
 import { cn } from '../../lib/cn';
 
 /** 骨架块：加载中占位，shimmer 动画（reduced-motion 下由全局规则关闭） */
@@ -55,14 +53,5 @@ export function SkeletonDetail() {
         <Skeleton className="h-48 rounded-panel" />
       </div>
     </div>
-  );
-}
-
-export function Spinner({ className }: { readonly className?: string }) {
-  return (
-    <Loader2
-      aria-hidden="true"
-      className={cn('inline-block h-4 w-4 animate-spin text-gold', className)}
-    />
   );
 }

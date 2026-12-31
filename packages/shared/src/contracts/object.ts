@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { OBJECT_SORT_VALUES } from '../constants/query.js';
 import { paginationQuerySchema } from './common.js';
 import { npcDropSchema, npcSpawnSchema } from './creature.js';
 
@@ -9,10 +10,6 @@ const optionalInt = (min: number, max: number) =>
     (value) => (value === '' ? undefined : value),
     z.coerce.number().int().min(min).max(max).optional(),
   );
-
-/** `-` 前缀表示降序 */
-export const OBJECT_SORT_VALUES = ['id', '-id', 'name', '-name'] as const;
-export type ObjectSort = (typeof OBJECT_SORT_VALUES)[number];
 
 export const objectListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),

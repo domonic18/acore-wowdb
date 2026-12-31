@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { ENTITY_TYPES } from '../constants/game.js';
+import { PAGINATION } from '../constants/query.js';
 import {
   buildEntityUrl,
   entityDetailPath,
   entityDetailSegment,
   entityListPath,
-  PAGINATION,
-  paginationQuerySchema,
-  positiveIdParamSchema,
-} from './common.js';
+} from '../utils/routes.js';
+import { paginationQuerySchema, positiveIdParamSchema } from './common.js';
 
 describe('paginationQuerySchema', () => {
   it('当未传分页参数时应套用默认值', () => {

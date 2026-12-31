@@ -1,6 +1,7 @@
 export * from './blp.js';
 export * from './constants/game.js';
 export * from './constants/locale.js';
+export * from './constants/query.js';
 export * from './constants/redis.js';
 export * from './constants/spell.js';
 export * from './contracts/achievement.js';
@@ -30,5 +31,6 @@ export * from './utils/item.js';
 export * from './utils/locale.js';
 export * from './utils/player.js';
 export * from './utils/quest-text.js';
+export * from './utils/routes.js';
 export * from './utils/spell.js';
 export * from './utils/world.js';

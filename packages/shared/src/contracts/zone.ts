@@ -1,11 +1,8 @@
 import { z } from 'zod';
 
 import { ZONE_TYPES } from '../constants/game.js';
+import { ZONE_SORT_VALUES } from '../constants/query.js';
 import { optionalBoolean, optionalInt, paginationQuerySchema } from './common.js';
-
-/** `-` 前缀表示降序 */
-export const ZONE_SORT_VALUES = ['id', '-id', 'level', '-level', 'name', '-name'] as const;
-export type ZoneSort = (typeof ZONE_SORT_VALUES)[number];
 
 export const zoneListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),
