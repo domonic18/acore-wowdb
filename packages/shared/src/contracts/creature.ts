@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { REACTION_VALUES } from '../constants/game.js';
+import { NPC_SORT_VALUES } from '../constants/query.js';
 import { paginationQuerySchema } from './common.js';
 import { entityModelSchema } from './model.js';
 import { entityPreviewsSchema } from './preview.js';
@@ -19,10 +20,6 @@ const optionalBoolean = z.preprocess((value) => {
   if (value === 'false' || value === '0') return false;
   return value;
 }, z.boolean().optional());
-
-/** `-` 前缀表示降序 */
-export const NPC_SORT_VALUES = ['id', '-id', 'level', '-level', 'name', '-name'] as const;
-export type NpcSort = (typeof NPC_SORT_VALUES)[number];
 
 export const npcListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),

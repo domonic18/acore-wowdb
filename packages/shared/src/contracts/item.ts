@@ -1,24 +1,10 @@
 import { z } from 'zod';
 
 import { ITEM_SIDES, SOURCE_TYPES } from '../constants/game.js';
+import { ITEM_SORT_VALUES } from '../constants/query.js';
 import { optionalInt, optionalIntCsv, paginationQuerySchema } from './common.js';
 import { entityModelSchema } from './model.js';
 import { entityPreviewsSchema } from './preview.js';
-
-/** `-` 前缀表示降序 */
-export const ITEM_SORT_VALUES = [
-  'id',
-  '-id',
-  'ilvl',
-  '-ilvl',
-  'quality',
-  '-quality',
-  'name',
-  '-name',
-  'requiredLevel',
-  '-requiredLevel',
-] as const;
-export type ItemSort = (typeof ITEM_SORT_VALUES)[number];
 
 export const itemListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),

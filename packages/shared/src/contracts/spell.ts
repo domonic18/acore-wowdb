@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { ITEM_SIDES } from '../constants/game.js';
+import { SPELL_SORT_VALUES, MOUNT_SORT_VALUES } from '../constants/query.js';
 import { MOUNT_SOURCE_TYPES, MOUNT_TYPES } from '../constants/spell.js';
 import { optionalInt, optionalIntCsv, paginationQuerySchema } from './common.js';
 import { entityPreviewsSchema } from './preview.js';
@@ -14,10 +15,6 @@ const categoryType = z.number().int().min(0).max(9);
 // ------------------------------------------------------------
 // 法术列表
 // ------------------------------------------------------------
-
-/** `-` 前缀表示降序 */
-export const SPELL_SORT_VALUES = ['id', '-id', 'level', '-level', 'name', '-name'] as const;
-export type SpellSort = (typeof SPELL_SORT_VALUES)[number];
 
 export const spellListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),
@@ -380,10 +377,6 @@ export type ItemSpells = z.infer<typeof itemSpellsSchema>;
 // ------------------------------------------------------------
 // 坐骑
 // ------------------------------------------------------------
-
-/** `-` 前缀表示降序 */
-export const MOUNT_SORT_VALUES = ['id', '-id', 'name', '-name', 'speed', '-speed'] as const;
-export type MountSort = (typeof MOUNT_SORT_VALUES)[number];
 
 export const mountListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),

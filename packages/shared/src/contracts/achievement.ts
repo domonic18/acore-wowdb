@@ -1,10 +1,7 @@
 import { z } from 'zod';
 
+import { ACHIEVEMENT_SORT_VALUES } from '../constants/query.js';
 import { optionalInt, paginationQuerySchema } from './common.js';
-
-/** `-` 前缀表示降序 */
-export const ACHIEVEMENT_SORT_VALUES = ['id', '-id', 'points', '-points', 'name', '-name'] as const;
-export type AchievementSort = (typeof ACHIEVEMENT_SORT_VALUES)[number];
 
 export const achievementListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),

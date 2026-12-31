@@ -1,10 +1,7 @@
 import { z } from 'zod';
 
+import { FACTION_SORT_VALUES } from '../constants/query.js';
 import { optionalInt, paginationQuerySchema } from './common.js';
-
-/** `-` 前缀表示降序 */
-export const FACTION_SORT_VALUES = ['id', '-id', 'name', '-name'] as const;
-export type FactionSort = (typeof FACTION_SORT_VALUES)[number];
 
 export const factionListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),
