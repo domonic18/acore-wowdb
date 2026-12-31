@@ -1,12 +1,9 @@
 import { z } from 'zod';
 
+import { QUEST_SORT_VALUES } from '../constants/query.js';
 import { optionalInt, paginationQuerySchema } from './common.js';
 
 const nonNegative = z.number().int().min(0);
-
-/** `-` 前缀表示降序 */
-export const QUEST_SORT_VALUES = ['id', '-id', 'level', '-level', 'name', '-name'] as const;
-export type QuestSort = (typeof QUEST_SORT_VALUES)[number];
 
 export const questListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),

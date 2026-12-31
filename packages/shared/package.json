@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "description": "零框架依赖公共契约：3.3.5a 常量、REST/Tooltip/MCP Zod 契约与纯工具函数",
   "exports": {
     ".": {

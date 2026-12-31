@@ -164,7 +164,7 @@ export function TrafficAdminPage() {
               <RefreshCw
                 size={12}
                 aria-hidden="true"
-                className={query.isFetching ? 'animate-spin' : undefined}
+                className={query.isFetching ? 'opacity-50' : undefined}
               />
               {t('traffic.refresh')}
             </Button>

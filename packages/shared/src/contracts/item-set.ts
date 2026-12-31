@@ -1,11 +1,8 @@
 import { z } from 'zod';
 
 import { ITEM_SET_TYPES } from '../constants/game.js';
+import { ITEM_SET_SORT_VALUES } from '../constants/query.js';
 import { optionalInt, paginationQuerySchema } from './common.js';
-
-/** `-` 前缀表示降序 */
-export const ITEM_SET_SORT_VALUES = ['id', '-id', 'name', '-name', 'ilvl', '-ilvl'] as const;
-export type ItemSetSort = (typeof ITEM_SET_SORT_VALUES)[number];
 
 export const itemSetListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(50).optional(),
