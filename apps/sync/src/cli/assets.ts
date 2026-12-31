@@ -5,6 +5,7 @@ import { runAssetsUpload } from '../assets/assets-pipeline.js';
 import { createUploader, type Uploader } from '../assets/cos-uploader.js';
 import { createIconSource, type IconSource } from '../assets/icon-source.js';
 import { createLocalUploader } from '../assets/local-uploader.js';
+import { createS3Uploader } from '../assets/s3-uploader.js';
 import {
   openMpqMapSource,
   parseWorldMapAreaRows,
@@ -25,7 +26,7 @@ import {
   type PreviewCatalogSourceRow,
 } from '../assets/previews-pipeline.js';
 import { createSharpWebpTranscoder } from '../assets/webp-transcoder.js';
-import { cosEnvSchema, env } from '../config/env.js';
+import { cosEnvSchema, env, s3EnvSchema, type SyncEnv } from '../config/env.js';
 import { FileDbcSource } from '../extractors/dbc/dbc-source.js';
 import { WORLD_MAP_AREA_LAYOUT } from '../extractors/dbc/layouts.js';
 import { createWowDb } from '../loaders/target-db.js';
@@ -68,12 +69,33 @@ function parseAssetsOptions(args: readonly string[]): AssetsOptions {
   return { concurrency, force, limit };
 }
 
-/** 四条资产管线的落盘出口：ASSETS_SINK=local → LOCAL_ASSETS_DIR 目录；cos → COS_* 凭据必须齐全 */
-function createAssetsUploader(): { readonly uploader: Uploader; readonly keyPrefix: string } {
-  if (env.ASSETS_SINK === 'local') {
-    return { uploader: createLocalUploader(env.LOCAL_ASSETS_DIR), keyPrefix: env.COS_PREFIX };
+/** 四条资产管线共用出口；local/cos 沿用 COS_PREFIX，s3 使用独立的 S3_PREFIX（默认均为 wowdb）。 */
+export function createAssetsUploader(source: SyncEnv = env): {
+  readonly uploader: Uploader;
+  readonly keyPrefix: string;
+} {
+  if (source.ASSETS_SINK === 'local') {
+    return { uploader: createLocalUploader(source.LOCAL_ASSETS_DIR), keyPrefix: source.COS_PREFIX };
   }
-  const parsed = cosEnvSchema.safeParse(env);
+  if (source.ASSETS_SINK === 's3') {
+    const parsed = s3EnvSchema.safeParse(source);
+    if (!parsed.success) {
+      throw new Error(
+        `ASSETS_SINK=s3 但 S3 配置不全：${z.prettifyError(parsed.error)}（见 .env.example [S3 兼容资产上传]，或改 ASSETS_SINK=local）`,
+      );
+    }
+    return {
+      uploader: createS3Uploader({
+        endpoint: parsed.data.S3_ENDPOINT,
+        accessKeyId: parsed.data.S3_ACCESS_KEY_ID,
+        secretAccessKey: parsed.data.S3_SECRET_ACCESS_KEY,
+        bucket: parsed.data.S3_BUCKET,
+        region: parsed.data.S3_REGION,
+      }),
+      keyPrefix: parsed.data.S3_PREFIX,
+    };
+  }
+  const parsed = cosEnvSchema.safeParse(source);
   if (!parsed.success) {
     throw new Error(
       `ASSETS_SINK=cos 但 COS 配置不全：${z.prettifyError(parsed.error)}（见 .env.example [COS 资产上传]，或改 ASSETS_SINK=local）`,

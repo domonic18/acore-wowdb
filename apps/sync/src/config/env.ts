@@ -33,6 +33,18 @@ const acoreResRequired = {
 };
 
 export const cosEnvSchema = z.object(cosRequired);
+
+/** S3 兼容对象存储只在 ASSETS_SINK=s3 时二次校验；region 通常取 auto（R2）或服务商区域。 */
+const s3Required = {
+  S3_ENDPOINT: z.string().url(),
+  S3_BUCKET: z.string().min(1),
+  S3_REGION: z.string().min(1),
+  S3_ACCESS_KEY_ID: z.string().min(1),
+  S3_SECRET_ACCESS_KEY: z.string().min(1),
+  S3_PREFIX: z.string().min(1),
+};
+
+export const s3EnvSchema = z.object(s3Required);
 export const acoreResEnvSchema = z.object(acoreResRequired);
 
 const envSchema = z.object({
@@ -80,8 +92,8 @@ const envSchema = z.object({
 
   // 图标源（`assets upload`）：acore-res = acore-resouces HTTP 整库（CI / runner 现状）；mpq = MPQ_DIR 归档 Interface\Icons BLP → sharp WebP
   ICON_SOURCE: z.enum(['acore-res', 'mpq']).default('acore-res'),
-  // 资产落盘（四条 assets 管线）：cos = COS_*；local = LOCAL_ASSETS_DIR 目录（任意静态服务器可托管，对象键即相对路径）
-  ASSETS_SINK: z.enum(['cos', 'local']).default('cos'),
+  // 资产落盘（四条 assets 管线）：cos = COS_*；s3 = S3_*；local = LOCAL_ASSETS_DIR
+  ASSETS_SINK: z.enum(['cos', 'local', 's3']).default('cos'),
   LOCAL_ASSETS_DIR: z.string().min(1).default('./workspace/assets'),
 
   // COS 资产上传：仅资产子命令消费，缺省不影响其他命令（CLI 内按 ASSETS_SINK=cos 用 cosEnvSchema 二次校验 fail-fast）
@@ -90,6 +102,14 @@ const envSchema = z.object({
   COS_BUCKET: cosRequired.COS_BUCKET.default(''),
   COS_REGION: cosRequired.COS_REGION.default('ap-beijing'),
   COS_PREFIX: cosRequired.COS_PREFIX.default('wowdb'),
+
+  // S3 兼容资产上传：Cloudflare R2 / MinIO 等，仅 ASSETS_SINK=s3 时必填
+  S3_ENDPOINT: s3Required.S3_ENDPOINT.default(''),
+  S3_BUCKET: s3Required.S3_BUCKET.default(''),
+  S3_REGION: s3Required.S3_REGION.default('auto'),
+  S3_ACCESS_KEY_ID: s3Required.S3_ACCESS_KEY_ID.default(''),
+  S3_SECRET_ACCESS_KEY: s3Required.S3_SECRET_ACCESS_KEY.default(''),
+  S3_PREFIX: s3Required.S3_PREFIX.default('wowdb'),
 
   // 图标源 acore-resouces：本机 / self-hosted runner 上的只读账号 wowdb-sync
   ACORE_RES_BASE_URL: acoreResRequired.ACORE_RES_BASE_URL.default('http://127.0.0.1:8000'),
