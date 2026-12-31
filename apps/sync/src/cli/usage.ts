@@ -35,10 +35,10 @@ export const USAGE = `wowdb-sync — 离线 ETL 同步器
 省略时 target 由 APP_ENV 推导、前缀取 REDIS_KEY_PREFIX（本地开发默认 wowdb:dev:）。
 
 环境变量见 .env.example（ACORE_WORLD_MYSQL_* / WOWDB_PG_URL / REDIS_URL / DBC_DIR / MPQ_DIR；dbc 子命令只读本地文件、不连数据库与网络；
-四条资产管线的落盘出口按 ASSETS_SINK：cos（默认，需 COS_*）/ local（LOCAL_ASSETS_DIR 目录，键 = <COS_PREFIX>/… 子路径）；
+四条资产管线的落盘出口按 ASSETS_SINK：cos（默认，需 COS_*）/ s3（S3 兼容对象存储，需 S3_*）/ local（LOCAL_ASSETS_DIR 目录，键 = <COS_PREFIX>/… 子路径）；
 assets upload 的图标源按 ICON_SOURCE：acore-res（默认，需 ACORE_RES_*）/ mpq（需 MPQ_DIR，BLP 经 sharp 转 WebP）；
 assets maps upload 另需 MPQ_DIR / DBC_DIR / FFMPEG_PATH；assets models upload 另需 MPQ_DIR + 派生库连接；
-assets previews upload 另需 ACORE_RES_* + 派生库连接；进度记在落盘出口的 <COS_PREFIX>/{assets,maps,models,previews}-manifest.json）。
+assets previews upload 另需 ACORE_RES_* + 派生库连接；进度记在落盘出口的 <前缀>/{assets,maps,models,previews}-manifest.json）。
 `;
 
 export function printUsage(): void {
