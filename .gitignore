@@ -1,5 +1,7 @@
 .DS_Store
 .env
+.env.prod
+.env.postgres
 .env.local
 .env.*.local
 node_modules/

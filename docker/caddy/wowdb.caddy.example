@@ -1,0 +1,5 @@
+# 合并到现有公网入口 Caddyfile，并让该 Caddy 容器加入 WOWDB_EDGE_NETWORK。
+# 示例域名必须替换为实际入口；DNS、TLS、回源令牌与缓存规则不由本文件自动修改。
+{$WOWDB_DOMAIN:db.example.com} {
+	reverse_proxy wowdb-app:9000
+}

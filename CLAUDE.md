@@ -29,8 +29,8 @@
 | `packages/shared` | `@acore-wowdb/shared` | 零框架契约层（zod 契约 + 3.3.5a 常量 + 纯工具） | [packages/shared/CLAUDE.md](packages/shared/CLAUDE.md) |
 | `packages/db` | `@acore-wowdb/db` | 39 张表 PostgreSQL DDL + Kysely 强类型 + 权威表清单 + 连接串解析 `parsePgUrl` | [packages/db/CLAUDE.md](packages/db/CLAUDE.md) |
 | `e2e` | `@acore-wowdb/e2e` | 顶层 Playwright 端到端测试（规划中：当前仅 healthz 冒烟脚手架） | —（规则同 `docs/arch/04`） |
-| `docker/` | — | `Dockerfile`（SCF 单镜像）+ `postgres/`（派生库镜像：PG 16 + pg_bigm + 三库初始化）+ `world-mysql/`（可选的本地 `acore_world` 源库 init：MySQL 8.0 + 只读账号，compose profile `world-mysql`）+ 生产/开发 compose | `docs/arch/05` |
-| `scripts/` | — | `deploy/`（SCF 更新镜像）、`edge/`（EdgeOne 清边缘缓存：独立 npm 工具，生产 sync 切表后自动调用）、`backup/`（pg_dump 逻辑备份）、`dev/`（`world-import.sh` 向本地源库导入 AzerothCore SQL） | `docs/arch/05` |
+| `docker/` | — | `Dockerfile`（应用单镜像）+ `postgres/`（派生库镜像：PG 16 + pg_bigm + 三库初始化）+ `world-mysql/`（可选的本地 `acore_world` 源库 init）+ 本地/开发/独立生产 compose + `caddy/`（现有共享入口接入示例） | `docs/arch/05` |
+| `scripts/` | — | `deploy/`（SCF 更新镜像 + standalone 本地/远端发布）、`edge/`（EdgeOne 清边缘缓存）、`backup/`（本地与 standalone PG 逻辑备份/心跳）、`dev/`（本地源库导入） | `docs/arch/05` |
 | `workspace/` | — | 宿主机持久化（bind mount，9 子目录各带 `.gitkeep`：postgres / redis / dbc / mpq / cache / backups / logs / world-mysql / assets） | `docs/arch/05` |
 
 **新增或重命名一级代码目录时，必须在同一提交内同步**：本表、`docs/arch/00` 目录树、`pnpm-workspace.yaml`。
