@@ -104,9 +104,9 @@ make sync ARGS="verify"
 
 ### Level 2 · 可选：资产管线与部署
 
-- **资产管线（可选）**：图标源（`ICON_SOURCE`）与落盘出口（`ASSETS_SINK`）各二选一，`.env.example` 的默认组合 `mpq` + `local` 不依赖任何外部服务：
+- **资产管线（可选）**：图标源二选一，落盘出口支持 `local` / `cos` / `s3`，`.env.example` 的默认组合 `mpq` + `local` 不依赖任何外部服务：
   - 图标源：`mpq`（默认）从客户端 MPQ 归档枚举 `Interface\Icons\*.blp`，经内置 sharp 转 WebP；`acore-res` 走外部 acore-resouces HTTP 源（需 `ACORE_RES_*`）。生态预览图只有 acore-resouces 一个源。
-  - 落盘出口：`local`（默认）写到 `LOCAL_ASSETS_DIR`（默认 `workspace/assets`，对象键即 `<COS_PREFIX>/…` 子路径），用任意静态服务器托管并把前端的 `VITE_ASSET_BASE_URL` 指过去（如 `python3 -m http.server 8000 --directory workspace/assets` → `http://127.0.0.1:8000/wowdb`）；`cos` 上传腾讯云 COS（需 `COS_*`）。
+  - 落盘出口：`local`（默认）写到 `LOCAL_ASSETS_DIR`（默认 `workspace/assets`，对象键即 `<COS_PREFIX>/…` 子路径），用任意静态服务器托管并把前端的 `VITE_ASSET_BASE_URL` 指过去（如 `python3 -m http.server 8000 --directory workspace/assets` → `http://127.0.0.1:8000/wowdb`）；`cos` 上传腾讯云 COS（需 `COS_*`）；`s3` 上传 Cloudflare R2 / MinIO 等 S3 兼容对象存储（需 `S3_*`，R2 的 `S3_REGION=auto`）。
 
   ```bash
   make sync ARGS="assets upload"          # 图标 → <COS_PREFIX>/icons/（需 MPQ_DIR，或 acore-res 源的 ACORE_RES_*）
