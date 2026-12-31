@@ -19,6 +19,8 @@ export default defineConfig({
       CORS_ALLOWED_ORIGINS: 'http://localhost:5173',
       MCP_IP_RPM: '120',
       MCP_AUDIT_TIMEOUT_MS: '500',
+      // 普通 API 限流在专项用例中显式开启；其余历史单测继续以无 Redis 降级形态运行
+      API_IP_RPM: '0',
       TRAFFIC_EXPORT_TOKEN: 'test-traffic-token',
       // 单测零网络：采集默认旁路，避免未 mock Redis 的用例在响应后真连本地 Redis；采集行为在 middleware/traffic.test.ts 内显式开启
       TRAFFIC_TRACK_ENABLED: 'false',

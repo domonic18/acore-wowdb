@@ -45,6 +45,7 @@ const ORIGINAL_ENV = {
   PUBLIC_BASE_URL: env.PUBLIC_BASE_URL,
   CORS_ALLOWED_ORIGINS: env.CORS_ALLOWED_ORIGINS,
   MCP_IP_RPM: env.MCP_IP_RPM,
+  API_IP_RPM: env.API_IP_RPM,
   MCP_AUDIT_TIMEOUT_MS: env.MCP_AUDIT_TIMEOUT_MS,
   TRAFFIC_EXPORT_TOKEN: env.TRAFFIC_EXPORT_TOKEN,
   TRAFFIC_TRACK_ENABLED: env.TRAFFIC_TRACK_ENABLED,
@@ -59,6 +60,7 @@ afterEach(() => {
   env.PUBLIC_BASE_URL = ORIGINAL_ENV.PUBLIC_BASE_URL;
   env.CORS_ALLOWED_ORIGINS = ORIGINAL_ENV.CORS_ALLOWED_ORIGINS;
   env.MCP_IP_RPM = ORIGINAL_ENV.MCP_IP_RPM;
+  env.API_IP_RPM = ORIGINAL_ENV.API_IP_RPM;
   env.MCP_AUDIT_TIMEOUT_MS = ORIGINAL_ENV.MCP_AUDIT_TIMEOUT_MS;
   env.TRAFFIC_EXPORT_TOKEN = ORIGINAL_ENV.TRAFFIC_EXPORT_TOKEN;
   env.TRAFFIC_TRACK_ENABLED = ORIGINAL_ENV.TRAFFIC_TRACK_ENABLED;
@@ -71,6 +73,7 @@ describe('buildSystemConfig', () => {
       row('public_base_url', 'https://db.example.com'),
       row('cors_allowed_origins', 'https://a.example.com, https://b.example.com'),
       row('mcp_ip_rpm', '30'),
+      row('api_ip_rpm', '90'),
       row('mcp_audit_timeout_ms', '1500'),
       row('traffic_export_token_hash', 'a'.repeat(64), { isSecret: true }),
       row('edge_origin_token_hash', 'b'.repeat(64), { isSecret: true }),
@@ -81,6 +84,7 @@ describe('buildSystemConfig', () => {
       publicBaseUrl: 'https://db.example.com',
       corsAllowedOrigins: ['https://a.example.com', 'https://b.example.com'],
       mcpIpRpm: 30,
+      apiIpRpm: 90,
       mcpAuditTimeoutMs: 1500,
       trafficExportTokenHash: 'a'.repeat(64),
       edgeOriginTokenHash: 'b'.repeat(64),
@@ -91,11 +95,13 @@ describe('buildSystemConfig', () => {
 
   it('当 DB 无行时应回落环境变量', () => {
     env.MCP_IP_RPM = 77;
+    env.API_IP_RPM = 66;
     env.TRAFFIC_TRACK_ENABLED = true;
     const config = buildSystemConfig([]);
     expect(config.publicBaseUrl).toBe('http://127.0.0.1:9000');
     expect(config.corsAllowedOrigins).toEqual(['http://localhost:5173']);
     expect(config.mcpIpRpm).toBe(77);
+    expect(config.apiIpRpm).toBe(66);
     expect(config.mcpAuditTimeoutMs).toBe(500);
     expect(config.trafficExportTokenHash).toBe(sha256Hex('test-traffic-token'));
     expect(config.trafficTrackEnabled).toBe(true);
@@ -109,9 +115,11 @@ describe('buildSystemConfig', () => {
   it('当单键数据非法时应只回落该键且不影响其它键', () => {
     const config = buildSystemConfig([
       row('mcp_ip_rpm', 'abc'),
+      row('api_ip_rpm', '-1'),
       row('public_base_url', 'https://db.example.com/'),
     ]);
     expect(config.mcpIpRpm).toBe(120);
+    expect(config.apiIpRpm).toBe(0);
     expect(config.publicBaseUrl).toBe('https://db.example.com');
   });
 });
@@ -170,6 +178,8 @@ describe('validateSystemConfigValue', () => {
     ],
     ['cors_allowed_origins', '', ''],
     ['mcp_ip_rpm', ' 60 ', '60'],
+    ['api_ip_rpm', ' 90 ', '90'],
+    ['api_ip_rpm', '0', '0'],
     ['mcp_audit_timeout_ms', '500', '500'],
     ['traffic_track_enabled', 'false', 'false'],
     ['block_disguised_bots', ' true ', 'true'],
@@ -186,6 +196,8 @@ describe('validateSystemConfigValue', () => {
     ['cors_allowed_origins', 'javascript:alert(1)'],
     ['mcp_ip_rpm', '0'],
     ['mcp_ip_rpm', '1.5'],
+    ['api_ip_rpm', '-1'],
+    ['api_ip_rpm', '1.5'],
     ['mcp_audit_timeout_ms', '-5'],
     ['traffic_track_enabled', 'yes'],
     ['block_disguised_bots', '0'],

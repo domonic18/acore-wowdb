@@ -14,6 +14,7 @@ export const SYSTEM_CONFIG_KEYS = [
   'public_base_url',
   'cors_allowed_origins',
   'mcp_ip_rpm',
+  'api_ip_rpm',
   'mcp_audit_timeout_ms',
   'traffic_export_token_hash',
   'edge_origin_token_hash',
@@ -49,6 +50,8 @@ export interface SystemConfig {
   readonly publicBaseUrl: string;
   readonly corsAllowedOrigins: readonly string[];
   readonly mcpIpRpm: number;
+  /** 普通只读 API 每 IP 每分钟上限；0 = 关闭 */
+  readonly apiIpRpm: number;
   readonly mcpAuditTimeoutMs: number;
   /** SHA-256 十六进制；空串 = 服务流量导出功能关闭 */
   readonly trafficExportTokenHash: string;
@@ -105,6 +108,14 @@ function validatePositiveInt(raw: string): string {
   return trimmed;
 }
 
+function validateApiRateLimit(raw: string): string {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed) || Number(trimmed) > MAX_LIMIT) {
+    throw AppError.badRequest(`须为 0–${MAX_LIMIT} 的整数（0 = 关闭普通 API 限流）`);
+  }
+  return trimmed;
+}
+
 /** 校验并规整单条配置值（供 CLI `set` 与读取时防脏数据共用） */
 export function validateSystemConfigValue(key: SystemConfigKey, rawValue: string): string {
   switch (key) {
@@ -115,6 +126,8 @@ export function validateSystemConfigValue(key: SystemConfigKey, rawValue: string
     case 'mcp_ip_rpm':
     case 'mcp_audit_timeout_ms':
       return validatePositiveInt(rawValue);
+    case 'api_ip_rpm':
+      return validateApiRateLimit(rawValue);
     case 'traffic_track_enabled':
     case 'block_disguised_bots': {
       const trimmed = rawValue.trim();
@@ -141,6 +154,7 @@ function envFallback(): SystemConfig {
     publicBaseUrl: env.PUBLIC_BASE_URL ?? '',
     corsAllowedOrigins: parseOrigins(env.CORS_ALLOWED_ORIGINS),
     mcpIpRpm: env.MCP_IP_RPM,
+    apiIpRpm: env.API_IP_RPM,
     mcpAuditTimeoutMs: env.MCP_AUDIT_TIMEOUT_MS,
     trafficExportTokenHash: token === '' ? '' : sha256Hex(token),
     // 无 env 回落：接入 CDN 并在网关配置好回源令牌头之前保持不校验
@@ -188,6 +202,12 @@ export function buildSystemConfig(rows: readonly SystemConfigRow[]): SystemConfi
       'mcp_ip_rpm',
       (v) => Number(validateSystemConfigValue('mcp_ip_rpm', v)),
       fallback.mcpIpRpm,
+    ),
+    apiIpRpm: readValidated(
+      rowsByKey,
+      'api_ip_rpm',
+      (v) => Number(validateSystemConfigValue('api_ip_rpm', v)),
+      fallback.apiIpRpm,
     ),
     mcpAuditTimeoutMs: readValidated(
       rowsByKey,
@@ -307,6 +327,7 @@ export async function listSystemConfigEntries(): Promise<SystemConfigEntry[]> {
     public_base_url: current.publicBaseUrl,
     cors_allowed_origins: current.corsAllowedOrigins.join(','),
     mcp_ip_rpm: String(current.mcpIpRpm),
+    api_ip_rpm: String(current.apiIpRpm),
     mcp_audit_timeout_ms: String(current.mcpAuditTimeoutMs),
     traffic_export_token_hash: current.trafficExportTokenHash,
     edge_origin_token_hash: current.edgeOriginTokenHash,
